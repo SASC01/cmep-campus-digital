@@ -2,11 +2,46 @@
 
 Único lugar del backend que importa `@prisma/client`, `@prisma/adapter-pg`, `pg`, el cliente
 generado por Prisma (`db/generated/`, no versionado; lo crea `prisma generate`), `pg-boss`, `minio`,
-`resend`, `argon2`, `jose` y `livekit-server-sdk` (AGENTS.md, regla 1; ESLint lo vigila con
+`resend`, `argon2`, `jose` y `fast-xml-parser` (AGENTS.md, regla 1; ESLint lo vigila con
 `no-restricted-imports`).
 
 Módulos: `db`, `auth`, `storage`, `notifier`, `queue` (cola y trabajos diferidos de pg-boss, con su única instancia; no hay un módulo `scheduler` aparte, TAREAS-01), `live`. Cada uno traduce los
 errores de su proveedor a `AppError`; nadie fuera de `adapters/db` conoce los códigos de Prisma.
+
+## `live` (ENVIVO-01a, §D-0 y §D-6)
+
+BigBlueButton por su API, detrás del puerto `ProveedorDeAula` de `core/envivo/proveedor.ts` (hoy
+`abrirSala`, `enlaceDeEntrada` y `estadoDeLaSala`; las grabaciones llegan en 01d). Único importador
+de `fast-xml-parser`, con límites de entidades: una bomba de entidades no se expande y `createTime`
+solo se acepta como número. `index.ts` (`crearProveedorDeAula`) devuelve, sin la cuenta
+(`opcionesDeEnVivo` de `config/envivo.ts` da `null`), un proveedor que responde 503
+`ENVIVO_NO_DISPONIBLE` en toda operación (DH-18 a).
+
+- **Firma:** `${base}/api/${llamada}?${consulta}&checksum=${hash(llamada + consulta + secreto)}`,
+  con el algoritmo de `BBB_CHECKSUM`. La consulta se firma tal como se envía: los valores se
+  codifican también con `!'()*`, que `encodeURIComponent` deja pasar y que `fetch` o el navegador
+  volverían a codificar. `BBB_URL` puede terminar en `/bigbluebutton` o `/bigbluebutton/api`, con o
+  sin barra.
+- **La entrada (`join`) se firma en local**, sin red, con `createTime` (N-22).
+- **Fallas:** red, tiempo agotado (5 s por llamada), HTTP, XML ilegible y `returncode=FAILED` se
+  traducen a 503 `ENVIVO_NO_DISPONIBLE`; ni el mensaje ni la causa llevan la URL, el secreto o el
+  `checksum`: la causa dice solo la llamada y el `messageKey`. Las llamadas a la API no siguen
+  redirecciones (`redirect: "error"`). `notFound` de `getMeetingInfo` es una sala cerrada.
+- **Corrección de la ronda 1 (T-01 a T-03):** la causa lleva solo la llamada, un motivo fijo nuestro
+  (`FAILED`, `returncode no reconocido`, `HTTP <n>`, `sin respuesta`…) y un `messageKey` con forma
+  de identificador camelCase que no repite el secreto ni el host; nunca el `returncode` crudo.
+  `getMeetingInfo` exige `running`, `participantCount` y `moderatorCount` legibles (y `createTime` si
+  la sala está abierta): si no, 503, nunca una sala vacía. La base se arma con la URL analizada
+  (origen y ruta), y `config/env.ts` rechaza una `BBB_URL` con consulta, fragmento, usuario o blancos.
+- **Corrección de la ronda 2 (T-05):** el `messageKey` pasa a la causa solo si está en la lista
+  cerrada `CLAVES_CONOCIDAS` de `bbb.ts`, y además no repite el secreto, el host ni una firma que el
+  cliente mandó (`repiteUnDatoSensible`: sin distinguir mayúsculas, con trozos de 6 y ventanas de 8).
+  El script usa la misma lista y la misma barrera, con listas cerradas o formas exactas para cada dato
+  que imprime y la ruta por su forma (segmentos conocidos, `recordID`, archivo conocido u «(otro)»).
+- `crearComprobacionesBbb` (version, firma, `getRecordings` y `deleteRecordings`) es interna del
+  adaptador: la usa solo `scripts/comprobar-bbb.ts` (`npm run envivo:comprobar`), no el puerto.
+- Las pruebas nunca llaman al proveedor: `bbb.test.ts` usa un `fetch` falso y las demás, el doble
+  `test/proveedor-de-aula-en-memoria.ts`. `test/setup.ts` borra `BBB_URL` y `BBB_SECRET` heredadas.
 
 ## `queue` (AUTH-02)
 

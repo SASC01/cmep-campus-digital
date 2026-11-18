@@ -343,3 +343,221 @@ describe("validarEnvAdmin", () => {
     ])
   })
 })
+
+// ENVIVO-01a (VIVO-1A01): BBB_URL y BBB_SECRET van juntas o ninguna, opcionales en todos los entornos
+// (DH-18 a). Valores ficticios; el centinela comprueba que ningún mensaje repite un valor.
+describe("validarEnv: clases en vivo (VIVO-1A01)", () => {
+  const CENTINELA = "centinela-de-envivo-9f3a"
+  const urlBbb = `https://${CENTINELA}.prueba/bigbluebutton/`
+  const secretoBbb = `secreto-${CENTINELA}-de-prueba`
+
+  const erroresDe = (extra: Record<string, string>): string[] => {
+    const resultado = validarEnv({ ...minimo, ...extra })
+    if (resultado.ok) throw new Error("Se esperaba una configuración inválida y fue válida.")
+    return resultado.errores
+  }
+
+  const envDe = (extra: Record<string, string>) => {
+    const resultado = validarEnv({ ...minimo, ...extra })
+    if (!resultado.ok) {
+      throw new Error(`Se esperaba una configuración válida: ${resultado.errores.join(" | ")}`)
+    }
+    return resultado.env
+  }
+
+  it("VIVO-1A01: BBB_URL sin BBB_SECRET falla con un mensaje para BBB_SECRET, sin valores", () => {
+    const errores = erroresDe({ BBB_URL: urlBbb })
+
+    expect(errores).toEqual(["BBB_SECRET: debe definirse junto con BBB_URL"])
+    expect(errores.join("\n")).not.toContain(CENTINELA)
+  })
+
+  it("VIVO-1A01: BBB_SECRET sin BBB_URL falla con un mensaje para BBB_URL, sin valores", () => {
+    const errores = erroresDe({ BBB_SECRET: secretoBbb })
+
+    expect(errores).toEqual(["BBB_URL: debe definirse junto con BBB_SECRET"])
+    expect(errores.join("\n")).not.toContain(CENTINELA)
+  })
+
+  it("VIVO-1A01: las dos juntas pasan, también en production con https", () => {
+    const env = envDe({ BBB_URL: urlBbb, BBB_SECRET: secretoBbb })
+    expect(env.BBB_URL).toBe(urlBbb)
+    expect(env.BBB_SECRET).toBe(secretoBbb)
+
+    const enProduction = envDe({
+      ...almacenValido,
+      NODE_ENV: "production",
+      BBB_URL: urlBbb,
+      BBB_SECRET: secretoBbb,
+    })
+    expect(enProduction.BBB_URL).toBe(urlBbb)
+  })
+
+  it("VIVO-1A01: ninguna de las dos pasa en development y en production (DH-18 a)", () => {
+    const env = envDe({})
+    expect(env.BBB_URL).toBeUndefined()
+    expect(env.BBB_SECRET).toBeUndefined()
+
+    const enProduction = envDe({ ...almacenValido, NODE_ENV: "production" })
+    expect(enProduction.BBB_URL).toBeUndefined()
+    expect(enProduction.BBB_SECRET).toBeUndefined()
+  })
+
+  it("VIVO-1A01: BBB_URL= y BBB_SECRET= vacías (o de solo espacios) cuentan como ausentes (N-14)", () => {
+    const vacias = envDe({ BBB_URL: "", BBB_SECRET: "" })
+    expect(vacias.BBB_URL).toBeUndefined()
+    expect(vacias.BBB_SECRET).toBeUndefined()
+
+    const espacios = envDe({ BBB_URL: "   ", BBB_SECRET: " " })
+    expect(espacios.BBB_URL).toBeUndefined()
+    expect(espacios.BBB_SECRET).toBeUndefined()
+
+    // Una vacía y la otra con valor: la vacía falta.
+    expect(erroresDe({ BBB_URL: urlBbb, BBB_SECRET: "" })).toEqual([
+      "BBB_SECRET: debe definirse junto con BBB_URL",
+    ])
+  })
+
+  it("VIVO-1A01: http:// pasa fuera de production y falla en production, sin repetir la URL", () => {
+    const urlHttp = `http://${CENTINELA}.prueba/bigbluebutton`
+    expect(envDe({ BBB_URL: urlHttp, BBB_SECRET: secretoBbb }).BBB_URL).toBe(urlHttp)
+
+    const errores = erroresDe({
+      ...almacenValido,
+      NODE_ENV: "production",
+      BBB_URL: urlHttp,
+      BBB_SECRET: secretoBbb,
+    })
+    expect(errores).toEqual(["BBB_URL: en production debe empezar con https://"])
+    expect(errores.join("\n")).not.toContain(CENTINELA)
+  })
+
+  it("VIVO-1A01: BBB_URL que no es http(s) falla sin repetir su valor", () => {
+    const errores = erroresDe({ BBB_URL: `ftp://${CENTINELA}.prueba/`, BBB_SECRET: secretoBbb })
+
+    expect(errores).toEqual(["BBB_URL: debe ser una URL que empiece con http:// o https://"])
+    expect(errores.join("\n")).not.toContain(CENTINELA)
+  })
+
+  it("VIVO-1A01: un secreto de 15 caracteres falla y uno de 16 pasa, sin repetir el valor", () => {
+    const quince = "centinela-15-ab"
+    expect(quince).toHaveLength(15)
+    const errores = erroresDe({ BBB_URL: urlBbb, BBB_SECRET: quince })
+    expect(errores).toEqual(["BBB_SECRET: debe tener al menos 16 caracteres"])
+    expect(errores.join("\n")).not.toContain(quince)
+
+    expect(envDe({ BBB_URL: urlBbb, BBB_SECRET: `${quince}c` }).BBB_SECRET).toHaveLength(16)
+  })
+
+  it("VIVO-1A01: BBB_CHECKSUM fuera del enum falla; sha1, sha256, sha384 y sha512 pasan", () => {
+    const errores = erroresDe({ BBB_CHECKSUM: `md5-${CENTINELA}` })
+    expect(errores).toEqual(["BBB_CHECKSUM: debe ser sha1, sha256, sha384 o sha512"])
+    expect(errores.join("\n")).not.toContain(CENTINELA)
+
+    for (const algoritmo of ["sha1", "sha256", "sha384", "sha512"]) {
+      expect(envDe({ BBB_CHECKSUM: algoritmo }).BBB_CHECKSUM).toBe(algoritmo)
+    }
+  })
+
+  it("VIVO-1A01: ENVIVO_CUPO_POR_SALA 1 y 301 fallan; 2 y 300 pasan", () => {
+    for (const valor of ["1", "301", "50.5", `x${CENTINELA}`]) {
+      const errores = erroresDe({ ENVIVO_CUPO_POR_SALA: valor })
+      expect(errores).toEqual(["ENVIVO_CUPO_POR_SALA: debe ser un entero entre 2 y 300"])
+      expect(errores.join("\n")).not.toContain(CENTINELA)
+    }
+
+    expect(envDe({ ENVIVO_CUPO_POR_SALA: "2" }).ENVIVO_CUPO_POR_SALA).toBe(2)
+    expect(envDe({ ENVIVO_CUPO_POR_SALA: "300" }).ENVIVO_CUPO_POR_SALA).toBe(300)
+  })
+
+  it("VIVO-1A01: GRABACION_TAMANO_MAXIMO_MB 0 y 20481 fallan; 1 y 20480 pasan", () => {
+    for (const valor of ["0", "20481", `x${CENTINELA}`]) {
+      const errores = erroresDe({ GRABACION_TAMANO_MAXIMO_MB: valor })
+      expect(errores).toEqual(["GRABACION_TAMANO_MAXIMO_MB: debe ser un entero entre 1 y 20480"])
+      expect(errores.join("\n")).not.toContain(CENTINELA)
+    }
+
+    expect(envDe({ GRABACION_TAMANO_MAXIMO_MB: "1" }).GRABACION_TAMANO_MAXIMO_MB).toBe(1)
+    expect(envDe({ GRABACION_TAMANO_MAXIMO_MB: "20480" }).GRABACION_TAMANO_MAXIMO_MB).toBe(20480)
+  })
+
+  it("VIVO-1A01: sin variables de clases en vivo, el esquema no les pone valor por omisión", () => {
+    const env = envDe({})
+
+    expect(env.BBB_CHECKSUM).toBeUndefined()
+    expect(env.ENVIVO_CUPO_POR_SALA).toBeUndefined()
+    expect(env.GRABACION_TAMANO_MAXIMO_MB).toBeUndefined()
+  })
+})
+
+// Corrección de la ronda 1 (T-03, O-03 y O-04): hermanos que las *.ataque del tester no cubren.
+describe("validarEnv: clases en vivo, formas que el adaptador no puede usar (VIVO-1A01, T-03)", () => {
+  const CENTINELA = "centinela-r1-de-envivo-41b2"
+  const urlBbb = `https://${CENTINELA}.prueba/bigbluebutton/`
+  const secretoBbb = `secreto-${CENTINELA}`
+
+  const erroresDe = (extra: Record<string, string>): string[] => {
+    const resultado = validarEnv({ ...minimo, ...extra })
+    if (resultado.ok) throw new Error("Se esperaba una configuración inválida y fue válida.")
+    return resultado.errores
+  }
+
+  const envDe = (extra: Record<string, string>) => {
+    const resultado = validarEnv({ ...minimo, ...extra })
+    if (!resultado.ok) {
+      throw new Error(`Se esperaba una configuración válida: ${resultado.errores.join(" | ")}`)
+    }
+    return resultado.env
+  }
+
+  it("VIVO-1A01 (T-03): BBB_URL con consulta vacía, fragmento vacío, credenciales o un tabulador se rechaza con un solo mensaje fijo", () => {
+    for (const url of [
+      `https://${CENTINELA}.prueba/bigbluebutton?`,
+      `https://${CENTINELA}.prueba/bigbluebutton#`,
+      `https://usuario@${CENTINELA}.prueba/bigbluebutton`,
+      `https://${CENTINELA}.prueba/bigbluebutton\t`,
+      `\nhttps://${CENTINELA}.prueba/bigbluebutton`,
+    ]) {
+      const errores = erroresDe({ BBB_URL: url, BBB_SECRET: secretoBbb })
+
+      expect(errores).toEqual([
+        "BBB_URL: debe ser la dirección de la API, sin consulta, fragmento, usuario ni espacios",
+      ])
+      expect(errores.join("\n")).not.toContain(CENTINELA)
+    }
+  })
+
+  it("VIVO-1A01 (T-03): BBB_URL con puerto y sin la ruta /bigbluebutton se acepta tal cual", () => {
+    for (const url of [
+      `https://${CENTINELA}.prueba:8443/bigbluebutton/`,
+      `https://${CENTINELA}.prueba/`,
+    ]) {
+      expect(envDe({ BBB_URL: url, BBB_SECRET: secretoBbb }).BBB_URL).toBe(url)
+    }
+  })
+
+  it("VIVO-1A01 (O-04): un BBB_SECRET con espacios al inicio o al final se rechaza sin repetirlo", () => {
+    for (const secreto of [` ${secretoBbb}`, `${secretoBbb} `, `${secretoBbb}\t`]) {
+      const errores = erroresDe({ BBB_URL: urlBbb, BBB_SECRET: secreto })
+
+      expect(errores).toEqual(["BBB_SECRET: no puede empezar ni terminar con espacios"])
+      expect(errores.join("\n")).not.toContain(CENTINELA)
+    }
+  })
+
+  it("VIVO-1A01 (O-03): ENVIVO_CUPO_POR_SALA en hexadecimal, exponente o con espacios se rechaza con un solo mensaje", () => {
+    for (const valor of ["0x10", "1e2", " 50", "50 ", "+50", "5_0"]) {
+      expect(erroresDe({ ENVIVO_CUPO_POR_SALA: valor })).toEqual([
+        "ENVIVO_CUPO_POR_SALA: debe ser un entero entre 2 y 300",
+      ])
+    }
+  })
+
+  it("VIVO-1A01 (O-03): GRABACION_TAMANO_MAXIMO_MB fraccionario, hexadecimal o con espacios da un solo mensaje", () => {
+    for (const valor of ["0.5", "0x10", "1e2", " 10", "-0"]) {
+      expect(erroresDe({ GRABACION_TAMANO_MAXIMO_MB: valor })).toEqual([
+        "GRABACION_TAMANO_MAXIMO_MB: debe ser un entero entre 1 y 20480",
+      ])
+    }
+  })
+})

@@ -14,7 +14,7 @@ CMEP Campus Digital es una plataforma educativa web para una sola institución. 
 
 - **`/frontend`** — (desplegado en Cloudflare Pages) React + Vite + TypeScript (SPA), Tailwind CSS, shadcn/ui reestilizado, TanStack Query, React Router, FullCalendar
 - **`/backend`** — Node.js + Fastify + TypeScript (monolito modular), PostgreSQL con Prisma, pg-boss (cola y trabajos diferidos), autenticación propia (argon2id + JWT), archivos por protocolo S3 (R2 en `prod`, MinIO en `dev`), clases en vivo con BigBlueButton por su API (proveedor alojado), correo con Resend. Corre en Docker Compose sobre un Droplet de DigitalOcean
-- **`/infra`** — Docker Compose, Caddyfile y scripts de respaldo. El servicio `livekit` de desarrollo y `infra/livekit/` ya no se usan: los retira ENVIVO
+- **`/infra`** — Docker Compose, Caddyfile y scripts de respaldo
 - **`/shared`** — tipos y esquemas zod comunes a ambos
 - **`/docs`** — `PRD.md`, `ARCHITECTURE.md`, `ARCHITECTURE-ESSENTIALS.md`, `DESIGN.md` (con su captura de referencia en `design/`)
 
@@ -93,7 +93,6 @@ features/
 - `services/calificacionesService.ts` — las claves de las calificaciones de una clase (`clavePrefijoDeCalificaciones`, `claveGradebook` y `claveMisCalificaciones`: gradebook y "Mis calificaciones"), compartidas por `features/tareas`, que las marca viejas al calificar, `features/clases`, que las marca viejas al agregar o quitar un alumno (FORO-01, DH-21), y `features/calificaciones`
 - `services/almacenService.ts` — sube un archivo al almacén con la URL prefirmada que dio la API (`PUT`, sin `Authorization` ni credenciales). Es el único `fetch` fuera de `apiClient`
 - `services/descargaService.ts` — `descargarArchivo`: entrega al navegador un archivo armado en la página (URL de un `Blob` y un enlace con `download`), sin red (CALIFICACIONES-02)
-- `services/liveService.ts` — hoy solo comentarios con el contrato previsto para LiveKit, que ya no aplica: con BigBlueButton el navegador abre el enlace que firma la API. ENVIVO lo reescribe o lo borra
 - `app/` — rutas, layouts, guardas por rol y `FondoDeLaApp` (el fondo con orbes, montado una sola vez en `main.tsx`, fuera del router)
 - `styles/index.css` — entrada de Tailwind (`@import "tailwindcss"`), importa `tokens.css`
 - `styles/tokens.css` — tokens de diseño
@@ -102,7 +101,7 @@ features/
 
 ```
 core/        lógica pura, sin I/O ni librerías de infraestructura
-adapters/    db (Prisma), auth, storage (R2 / MinIO), notifier (canales in-app y correo con Resend), queue (pg-boss: cola y trabajos diferidos), live (BigBlueButton por su API; llega con ENVIVO)
+adapters/    db (Prisma), auth, storage (R2 / MinIO), notifier (canales in-app y correo con Resend), queue (pg-boss: cola y trabajos diferidos), live (BigBlueButton por su API)
 config/      validación de las variables de entorno con zod (env.ts) y opciones del logger (logger.ts); el único código de src/ que lee process.env. No es core/ ni adapters/
 middleware/  authenticate, withProfile, withPasswordGate, withAccess, requireRole, requireMembership, requireOwnership
 handlers/    un plugin de Fastify por dominio

@@ -22,7 +22,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "seed:admin": "tsx --env-file-if-exists=.env src/scripts/seed-admin.ts",
-    "reset:admin": "tsx --env-file-if-exists=.env src/scripts/reset-admin.ts"
+    "reset:admin": "tsx --env-file-if-exists=.env src/scripts/reset-admin.ts",
+    "envivo:comprobar": "tsx --env-file-if-exists=.env src/scripts/comprobar-bbb.ts"
   },
   "dependencies": {
     "@campus/shared": "*",
@@ -30,6 +31,7 @@
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.10.0",
     "argon2": "^0.45.1",
+    "fast-xml-parser": "^5.11.2",
     "fastify": "^5.12.5",
     "fastify-plugin": "^6.0.0",
     "jose": "^6.2.12",

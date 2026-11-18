@@ -16,7 +16,7 @@ const libreriasDeInfraestructura = [
   "resend",
   "argon2",
   "jose",
-  "livekit-server-sdk",
+  "fast-xml-parser",
 ]
 
 const soloEnAdapters = libreriasDeInfraestructura.map((name) => ({

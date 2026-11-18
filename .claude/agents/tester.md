@@ -81,7 +81,7 @@ Decisión del humano (2026-10-03). Aplica a toda corrida completa del backend (`
 - Operaciones por lote del admin con lista vacía, duplicados e identificadores inexistentes.
 
 **Arquitectura (revisión estática)**
-- `grep` de `@prisma/client`, `pg-boss`, `minio`, `resend`, `argon2`, `jose` o `livekit-server-sdk` fuera de `adapters/`; de cualquier paquete `aws-*`, `@aws-sdk`, `nodemailer` u otra librería de correo distinta de `resend` en todo el repositorio; de `$queryRawUnsafe` o SQL concatenado; de consultas dentro de ciclos; de verificaciones de rol dentro de handlers; de secretos o `console.log` con datos personales.
+- `grep` de `@prisma/client`, `pg-boss`, `minio`, `resend`, `argon2`, `jose` o `fast-xml-parser` fuera de `adapters/`; de cualquier paquete `aws-*`, `@aws-sdk`, `nodemailer` u otra librería de correo distinta de `resend` en todo el repositorio; de `$queryRawUnsafe` o SQL concatenado; de consultas dentro de ciclos; de verificaciones de rol dentro de handlers; de secretos o `console.log` con datos personales.
 
 **Frontend**
 - Estados de error, carga y vacío presentes. `?? []` ocultando datos. Valores por defecto sobre `estadoPago`, `rol`, `accesoRestringido` o `calificacion`.

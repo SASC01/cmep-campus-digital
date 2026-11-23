@@ -16,7 +16,7 @@ import {
 import { construirApp } from "../app.js"
 import { cargarEnv } from "../config/env.js"
 import { esAppError } from "../core/errores.js"
-import { perfilDe, protegido } from "./index.js"
+import { perfilDe, protegido, salaDe } from "./index.js"
 import { marcaDeLaCadena } from "./guarda-de-rutas.js"
 
 const nombresDe = (opciones?: Parameters<typeof protegido>[0]) =>
@@ -224,5 +224,40 @@ describe("el admin y el sexto paso (CLASES-02a, M-01)", () => {
         )
       }
     }
+  })
+})
+
+// ENVIVO-01c (§E4.5; VIVO-1C02): el sexto paso de las salas.
+describe("el sexto paso de las salas (ENVIVO-01c)", () => {
+  it("VIVO-1C02a: con pertenencia «invitacion», el sexto paso es requireInvitacion y lleva su marca", () => {
+    const cadena = protegido({ roles: ["admin"], pertenencia: "invitacion" }).preHandler
+    expect(cadena.map((paso) => paso.name)).toEqual([
+      "authenticate",
+      "withProfile",
+      "withPasswordGate",
+      "withAccess",
+      "requireRole",
+      "requireInvitacion",
+    ])
+    expect(marcaDeLaCadena(cadena.at(-1))).toBe("requireInvitacion")
+  })
+
+  it("VIVO-1C02b: enClaseArchivada con pertenencia «invitacion» no deja construir la cadena", () => {
+    expect(() =>
+      protegido({ roles: ["admin"], pertenencia: "invitacion", enClaseArchivada: "lectura" }),
+    ).toThrow("protegido(): enClaseArchivada no aplica a pertenencia «invitacion».")
+  })
+
+  it("VIVO-1C02c: salaDe lanza 500 SALA_AUSENTE cuando la petición no pasó por requireInvitacion", () => {
+    let capturado: unknown
+    try {
+      salaDe({ sala: null } as FastifyRequest)
+    } catch (error) {
+      capturado = error
+    }
+    expect(esAppError(capturado)).toBe(true)
+    if (!esAppError(capturado)) throw new Error("Se esperaba un AppError")
+    expect(capturado.codigo).toBe("SALA_AUSENTE")
+    expect(capturado.estado).toBe(500)
   })
 })

@@ -224,3 +224,237 @@ export const programarValido = (inicio: Date | null = new Date(Date.now() + 2 * 
   inicio: inicio === null ? null : inicio.toISOString(),
   duracionMinutos: 60,
 })
+
+// ENVIVO-01c: salas del administrador (clase_id nulo) e invitaciones, sembradas directo en la base.
+// Una sala no muere con una clase: la limpieza de cada archivo las borra con borrarSalasDePrueba antes
+// que los usuarios (las invitaciones caen en cascada).
+
+export const urlSalasAdmin = "/api/admin/salas"
+export const urlSalaAdmin = (salaId: string): string => `${urlSalasAdmin}/${salaId}`
+export const urlEntradaSala = (salaId: string): string => `/api/envivo/salas/${salaId}/entrada`
+export const urlProximas = "/api/envivo/proximas"
+
+export interface OpcionesSalaDePrueba {
+  creadoPor: string
+  titulo?: string
+  inicio?: Date
+  duracionMinutos?: number
+  abiertaEn?: Date | null
+  trabajoId?: string | null
+  version?: number
+  claseIds?: readonly string[]
+  usuarioIds?: readonly string[]
+}
+
+export const crearSalaDePrueba = async (
+  registro: string[],
+  {
+    creadoPor,
+    titulo = "Sala de prueba",
+    inicio = new Date(Date.now() + 2 * HORA_MS),
+    duracionMinutos = 60,
+    abiertaEn = null,
+    trabajoId = null,
+    version = 0,
+    claseIds = [],
+    usuarioIds = [],
+  }: OpcionesSalaDePrueba,
+): Promise<{ id: string; meetingId: string }> => {
+  const meetingId = randomBytes(16).toString("base64url")
+  const { id } = await obtenerDb().sesionEnVivo.create({
+    data: {
+      claseId: null,
+      creadoPor,
+      titulo,
+      inicio,
+      duracionMinutos,
+      terminaEn: new Date(inicio.getTime() + duracionMinutos * MINUTO_MS),
+      meetingId,
+      abiertaEn,
+      trabajoId,
+      version,
+      invitaciones: {
+        create: [
+          ...claseIds.map((claseId) => ({ claseId })),
+          ...usuarioIds.map((usuarioId) => ({ usuarioId })),
+        ],
+      },
+    },
+    select: { id: true },
+  })
+  registro.push(id)
+  return { id, meetingId }
+}
+
+export const borrarSalasDePrueba = async (ids: readonly string[]): Promise<void> => {
+  if (ids.length === 0) return
+  await obtenerDb().sesionEnVivo.deleteMany({ where: { id: { in: [...ids] }, claseId: null } })
+}
+
+export const leerInvitacionesDb = (salaId: string) =>
+  obtenerDb().invitacionDeSala.findMany({
+    where: { sesionId: salaId },
+    select: { claseId: true, usuarioId: true },
+  })
+
+export interface EscenarioDeSalas {
+  adminId: string
+  tokenAdmin: string
+  // La clase activa, con su maestra y su alumna inscrita.
+  claseId: string
+  maestra: UsuarioDePrueba
+  alumna: UsuarioDePrueba
+  tokenMaestro: string
+  tokenAlumno: string
+  // Una alumna para invitar directamente.
+  directa: UsuarioDePrueba
+  tokenDirecta: string
+  // Una clase archivada con su alumno inscrito (una clase archivada no invita).
+  claseArchivadaId: string
+  tokenAlumnoArchivada: string
+  // Sin invitación.
+  tokenMaestroAjeno: string
+  tokenAlumnoAjeno: string
+  // Una alumna con acceso restringido y un maestro con el cambio de contraseña pendiente, para
+  // invitar directamente.
+  restringidaId: string
+  tokenRestringida: string
+  conCambioId: string
+  tokenConCambio: string
+  // Una cuenta inactiva, para invitar en el cuerpo.
+  inactiva: UsuarioDePrueba
+}
+
+export const crearEscenarioDeSalas = async (
+  idsUsuarios: string[],
+  idsClases: string[],
+): Promise<EscenarioDeSalas> => {
+  const maestra = await crearUsuarioDePrueba(idsUsuarios, {
+    rol: "maestro",
+    nombre: "Maestra Sala",
+  })
+  const alumna = await crearUsuarioDePrueba(idsUsuarios, { nombre: "Alumna Sala" })
+  const directa = await crearUsuarioDePrueba(idsUsuarios, { nombre: "Invitada Directa" })
+  const alumnoArchivada = await crearUsuarioDePrueba(idsUsuarios, { nombre: "Alumno Archivada" })
+  const maestroAjeno = await crearUsuarioDePrueba(idsUsuarios, {
+    rol: "maestro",
+    nombre: "Maestro Ajeno",
+  })
+  const alumnoAjeno = await crearUsuarioDePrueba(idsUsuarios, { nombre: "Alumno Ajeno" })
+  const restringida = await crearUsuarioDePrueba(idsUsuarios, {
+    nombre: "Invitada Restringida",
+    accesoRestringido: true,
+    motivoRestriccion: "Prueba",
+  })
+  const conCambio = await crearUsuarioDePrueba(idsUsuarios, {
+    rol: "maestro",
+    nombre: "Maestro Con Cambio",
+    debeCambiarContrasena: true,
+  })
+  const inactiva = await crearUsuarioDePrueba(idsUsuarios, { nombre: "Inactiva", activo: false })
+  const clase = await crearClaseDePrueba(idsClases, { maestroId: maestra.id })
+  const archivada = await crearClaseDePrueba(idsClases, { maestroId: maestroAjeno.id })
+  await inscribirDePrueba(clase.id, alumna.id)
+  await inscribirDePrueba(archivada.id, alumnoArchivada.id)
+  await obtenerDb().clase.update({
+    where: { id: archivada.id },
+    data: { activa: false, archivadaEn: new Date() },
+    select: { id: true },
+  })
+  const admin = await obtenerDb().usuario.findFirst({
+    where: { rol: "admin" },
+    select: { id: true },
+  })
+  if (admin === null) throw new Error("Precondición: la base desechable tiene el admin")
+  return {
+    adminId: admin.id,
+    tokenAdmin: await tokenDelAdminDePrueba(),
+    claseId: clase.id,
+    maestra,
+    alumna,
+    tokenMaestro: await firmarTokenDePrueba({ usuarioId: maestra.id }),
+    tokenAlumno: await firmarTokenDePrueba({ usuarioId: alumna.id }),
+    directa,
+    tokenDirecta: await firmarTokenDePrueba({ usuarioId: directa.id }),
+    claseArchivadaId: archivada.id,
+    tokenAlumnoArchivada: await firmarTokenDePrueba({ usuarioId: alumnoArchivada.id }),
+    tokenMaestroAjeno: await firmarTokenDePrueba({ usuarioId: maestroAjeno.id }),
+    tokenAlumnoAjeno: await firmarTokenDePrueba({ usuarioId: alumnoAjeno.id }),
+    restringidaId: restringida.id,
+    tokenRestringida: await firmarTokenDePrueba({ usuarioId: restringida.id }),
+    conCambioId: conCambio.id,
+    tokenConCambio: await firmarTokenDePrueba({ usuarioId: conCambio.id }),
+    inactiva,
+  }
+}
+
+export const salaValida = (
+  invitados: { claseIds?: readonly string[]; usuarioIds?: readonly string[] },
+  inicio: Date | null = new Date(Date.now() + 2 * HORA_MS),
+) => ({
+  titulo: "Junta de maestros",
+  inicio: inicio === null ? null : inicio.toISOString(),
+  duracionMinutos: 60,
+  invitados: { claseIds: invitados.claseIds ?? [], usuarioIds: invitados.usuarioIds ?? [] },
+})
+
+// Gancho en un ejecutor (como los de lecturas-fx-r2): corre `accion` una sola vez, justo después de
+// la llamada `modelo.metodo` dentro de las transacciones que el adaptador abra con ese ejecutor.
+type Funcion = (...argumentos: unknown[]) => unknown
+
+const conGancho = <T extends object>(
+  objetivo: T,
+  gancho: (llamada: string) => Promise<void>,
+): T => {
+  const envolverModelo = (modelo: string, delegado: object): object =>
+    new Proxy(delegado, {
+      get(destino, metodo) {
+        const valor: unknown = Reflect.get(destino, metodo)
+        if (typeof valor !== "function" || typeof metodo !== "string") return valor
+        const original = valor as Funcion
+        return async (...argumentos: unknown[]): Promise<unknown> => {
+          const resultado: unknown = await original.apply(destino, argumentos)
+          await gancho(`${modelo}.${metodo}`)
+          return resultado
+        }
+      },
+    })
+  return new Proxy(objetivo, {
+    get(destino, propiedad) {
+      const valor: unknown = Reflect.get(destino, propiedad)
+      if (propiedad === "$transaction" && typeof valor === "function") {
+        const original = valor as Funcion
+        return (fn: (tx: object) => Promise<unknown>, opciones?: unknown): unknown => {
+          const envuelta = (tx: object): Promise<unknown> => fn(conGancho(tx, gancho))
+          return opciones === undefined
+            ? original.call(destino, envuelta)
+            : original.call(destino, envuelta, opciones)
+        }
+      }
+      if (
+        typeof propiedad === "string" &&
+        !propiedad.startsWith("$") &&
+        typeof valor === "object" &&
+        valor !== null
+      ) {
+        return envolverModelo(propiedad, valor)
+      }
+      return valor
+    },
+  })
+}
+
+export const ejecutorConGancho = (
+  llamada: string,
+  accion: () => Promise<void>,
+): { ejecutor: ReturnType<typeof obtenerDb>; disparado: () => boolean } => {
+  let disparado = false
+  return {
+    ejecutor: conGancho(obtenerDb(), async (hecha) => {
+      if (disparado || hecha !== llamada) return
+      disparado = true
+      await accion()
+    }),
+    disparado: () => disparado,
+  }
+}

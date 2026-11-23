@@ -6,6 +6,7 @@ import {
   DURACION_MINIMA_MINUTOS,
   LONGITUD_MAXIMA_TITULO_SESION,
   MENSAJE_DURACION_SESION,
+  MENSAJE_TITULO_SALA,
   MENSAJE_TITULO_SESION,
   MINIMO_VISIBLES_TEXTO,
   type SesionEnVivo,
@@ -13,6 +14,7 @@ import {
 
 import type { RelacionConClase } from "../clases/pertenencia.js"
 import { AppError } from "../errores.js"
+import type { TipoDeAula } from "./entrada.js"
 
 // ENVIVO-01b (§D-4, §E2.2; S-01 y S-03). Reglas puras de las clases en vivo de una clase. El
 // adaptador las aplica dentro de la transacción, con la fila de la clase bloqueada.
@@ -25,22 +27,42 @@ const DIA_MS = 86_400_000
 
 const errorDeValidacion = (mensaje: string): AppError => new AppError("VALIDACION", mensaje, 400)
 
-export const errorSesionNoEncontrada = (): AppError =>
-  new AppError("SESION_NO_ENCONTRADA", "Esa clase en vivo ya no existe.", 404)
+// ENVIVO-01c (§E4.3, N-10 y N-29): una sala del administrador sigue las mismas reglas con sus textos.
+// Sin `tipo`, los de la clase en vivo (01b).
+const TEXTOS: Record<
+  TipoDeAula,
+  {
+    noEncontrada: string
+    yaIniciada: string
+    modificada: string
+    titulo: string
+    anticipacion: string
+  }
+> = {
+  clase: {
+    noEncontrada: "Esa clase en vivo ya no existe.",
+    yaIniciada: "Esta clase en vivo ya se impartió: no se puede cambiar ni cancelar.",
+    modificada: "Otra persona cambió esta clase en vivo. Revisa los datos y vuelve a guardar.",
+    titulo: MENSAJE_TITULO_SESION,
+    anticipacion: `La clase en vivo se puede programar hasta ${DIAS_MAXIMOS_DE_ANTICIPACION} días adelante.`,
+  },
+  sala: {
+    noEncontrada: "Esa sala ya no existe.",
+    yaIniciada: "Esta sala ya se abrió: no se puede cambiar ni borrar.",
+    modificada: "Otra persona cambió esta sala. Revisa los datos y vuelve a guardar.",
+    titulo: MENSAJE_TITULO_SALA,
+    anticipacion: `La sala se puede programar hasta ${DIAS_MAXIMOS_DE_ANTICIPACION} días adelante.`,
+  },
+}
 
-export const errorSesionYaIniciada = (): AppError =>
-  new AppError(
-    "SESION_YA_INICIADA",
-    "Esta clase en vivo ya se impartió: no se puede cambiar ni cancelar.",
-    409,
-  )
+export const errorSesionNoEncontrada = (tipo: TipoDeAula = "clase"): AppError =>
+  new AppError("SESION_NO_ENCONTRADA", TEXTOS[tipo].noEncontrada, 404)
 
-export const errorSesionModificada = (): AppError =>
-  new AppError(
-    "SESION_MODIFICADA",
-    "Otra persona cambió esta clase en vivo. Revisa los datos y vuelve a guardar.",
-    409,
-  )
+export const errorSesionYaIniciada = (tipo: TipoDeAula = "clase"): AppError =>
+  new AppError("SESION_YA_INICIADA", TEXTOS[tipo].yaIniciada, 409)
+
+export const errorSesionModificada = (tipo: TipoDeAula = "clase"): AppError =>
+  new AppError("SESION_MODIFICADA", TEXTOS[tipo].modificada, 409)
 
 const errorCursorInvalido = (): AppError => errorDeValidacion("cursor: no es válido")
 
@@ -63,15 +85,17 @@ export const validarSesion = ({
   inicio,
   duracionMinutos,
   ahora,
+  tipo = "clase",
 }: {
   titulo: string
   inicio: Date | null
   duracionMinutos: number
   ahora: Date
+  tipo?: TipoDeAula
 }): SesionValidada => {
   const tituloLimpio = titulo.trim()
   if (contarCaracteresVisibles(tituloLimpio) < MINIMO_VISIBLES_TEXTO) {
-    throw errorDeValidacion(MENSAJE_TITULO_SESION)
+    throw errorDeValidacion(TEXTOS[tipo].titulo)
   }
   if (tituloLimpio.length > LONGITUD_MAXIMA_TITULO_SESION) {
     throw errorDeValidacion(`No puede tener más de ${LONGITUD_MAXIMA_TITULO_SESION} caracteres`)
@@ -89,9 +113,7 @@ export const validarSesion = ({
     throw errorDeValidacion("La fecha y hora deben ser futuras.")
   }
   if (inicioReal.getTime() > ahora.getTime() + DIAS_MAXIMOS_DE_ANTICIPACION * DIA_MS) {
-    throw errorDeValidacion(
-      `La clase en vivo se puede programar hasta ${DIAS_MAXIMOS_DE_ANTICIPACION} días adelante.`,
-    )
+    throw errorDeValidacion(TEXTOS[tipo].anticipacion)
   }
 
   return {
@@ -108,17 +130,25 @@ export const decidirEdicion = ({
   abiertaEn,
   versionGuardada,
   versionEnviada,
+  tipo = "clase",
 }: {
   abiertaEn: Date | null
   versionGuardada: number
   versionEnviada: number
+  tipo?: TipoDeAula
 }): void => {
-  if (abiertaEn !== null) throw errorSesionYaIniciada()
-  if (versionGuardada !== versionEnviada) throw errorSesionModificada()
+  if (abiertaEn !== null) throw errorSesionYaIniciada(tipo)
+  if (versionGuardada !== versionEnviada) throw errorSesionModificada(tipo)
 }
 
-export const decidirCancelacion = ({ abiertaEn }: { abiertaEn: Date | null }): void => {
-  if (abiertaEn !== null) throw errorSesionYaIniciada()
+export const decidirCancelacion = ({
+  abiertaEn,
+  tipo = "clase",
+}: {
+  abiertaEn: Date | null
+  tipo?: TipoDeAula
+}): void => {
+  if (abiertaEn !== null) throw errorSesionYaIniciada(tipo)
 }
 
 // T-09. Una escritura condicionada (editar o cancelar) que no tocó ninguna fila: otra transacción
@@ -126,10 +156,13 @@ export const decidirCancelacion = ({ abiertaEn }: { abiertaEn: Date | null }): v
 // razón sale de la fila releída, en el mismo orden que decidirEdicion: no existe ⇒ 404; abierta ⇒ 409
 // SESION_YA_INICIADA (antes que la versión); si sigue sin abrir, otra persona la cambió en medio (otra
 // versión al editar) ⇒ 409 SESION_MODIFICADA.
-export const motivoSinFilasAfectadas = (fila: { abiertaEn: Date | null } | null): AppError => {
-  if (fila === null) return errorSesionNoEncontrada()
-  if (fila.abiertaEn !== null) return errorSesionYaIniciada()
-  return errorSesionModificada()
+export const motivoSinFilasAfectadas = (
+  fila: { abiertaEn: Date | null } | null,
+  tipo: TipoDeAula = "clase",
+): AppError => {
+  if (fila === null) return errorSesionNoEncontrada(tipo)
+  if (fila.abiertaEn !== null) return errorSesionYaIniciada(tipo)
+  return errorSesionModificada(tipo)
 }
 
 // El trabajo CLASE_POR_COMENZAR corre 15 minutos antes del inicio, o en `ahora` si ese momento ya

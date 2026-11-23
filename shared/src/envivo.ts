@@ -107,6 +107,128 @@ export const entradaAlAulaSchema = z.strictObject({
   url: z.url({ protocol: /^https?$/, error: "La entrada al aula debe ser http o https" }),
 })
 
+// ENVIVO-01c (§D-3, rutas 6 a 12; DH-05 a). Las salas del administrador: se programan como una clase en
+// vivo, sin clase, con invitados (clases completas y personas una por una). Las personas invitadas
+// salen con nombre y rol, nunca con correo, estado de pago ni restricción.
+export const MAXIMO_CLASES_INVITADAS = 50
+export const MAXIMO_PERSONAS_INVITADAS = 200
+export const MENSAJE_TITULO_SALA = "Escribe el título de la sala"
+export const MENSAJE_SIN_INVITADOS = "Invita al menos a una clase o a una persona"
+
+export const salaIdSchema = z
+  .uuid("salaId: debe ser un identificador válido")
+  .transform((id) => id.toLowerCase())
+
+export const salaIdParamSchema = z.object({ salaId: salaIdSchema })
+
+// Los ids se comparan en minúsculas: un UUID es el mismo en mayúsculas y en minúsculas.
+const idsSinRepetidos = ({
+  maximo,
+  invalido,
+  demasiados,
+  repetido,
+}: {
+  maximo: number
+  invalido: string
+  demasiados: string
+  repetido: string
+}) =>
+  z
+    .array(
+      z.uuid({ error: invalido }).transform((id) => id.toLowerCase()),
+      { error: invalido },
+    )
+    .max(maximo, demasiados)
+    .refine((ids) => new Set(ids).size === ids.length, repetido)
+
+export const invitadosSchema = z
+  .object(
+    {
+      claseIds: idsSinRepetidos({
+        maximo: MAXIMO_CLASES_INVITADAS,
+        invalido: "Elige una clase válida",
+        demasiados: `Puedes invitar hasta ${MAXIMO_CLASES_INVITADAS} clases`,
+        repetido: "Una clase está repetida",
+      }),
+      usuarioIds: idsSinRepetidos({
+        maximo: MAXIMO_PERSONAS_INVITADAS,
+        invalido: "Elige una persona válida",
+        demasiados: `Puedes invitar hasta ${MAXIMO_PERSONAS_INVITADAS} personas`,
+        repetido: "Una persona está repetida",
+      }),
+    },
+    { error: MENSAJE_SIN_INVITADOS },
+  )
+  .refine(
+    (invitados) => invitados.claseIds.length + invitados.usuarioIds.length > 0,
+    MENSAJE_SIN_INVITADOS,
+  )
+
+const tituloDeSalaSchema = textoDeUnaLineaSchema(LONGITUD_MAXIMA_TITULO_SESION, MENSAJE_TITULO_SALA)
+
+export const crearSalaSchema = z.object({
+  titulo: tituloDeSalaSchema,
+  inicio: inicioDeSesionSchema.nullable(),
+  duracionMinutos: duracionDeSesionSchema.default(DURACION_POR_OMISION_MINUTOS),
+  invitados: invitadosSchema,
+})
+
+export const editarSalaSchema = z.object({
+  titulo: tituloDeSalaSchema,
+  inicio: inicioDeSesionSchema,
+  duracionMinutos: duracionDeSesionSchema,
+  version: editarSesionSchema.shape.version,
+  invitados: invitadosSchema,
+})
+
+export const rolDeInvitadoSchema = z.enum(["estudiante", "maestro"])
+
+// Solo el admin ve una sala: siempre lleva la versión. puedeGestionar es falso si ya se abrió.
+export const salaSchema = z.strictObject({
+  id: z.uuid(),
+  titulo: z.string(),
+  inicio: z.iso.datetime(),
+  duracionMinutos: z.number().int().min(DURACION_MINIMA_MINUTOS).max(DURACION_MAXIMA_MINUTOS),
+  abierta: z.boolean(),
+  puedeGestionar: z.boolean(),
+  puedeIniciar: z.boolean(),
+  version: z.number().int().min(0),
+  invitados: z.strictObject({
+    clases: z.array(z.strictObject({ id: z.uuid(), nombre: z.string() })),
+    personas: z.array(
+      z.strictObject({ id: z.uuid(), nombre: z.string(), rol: rolDeInvitadoSchema }),
+    ),
+  }),
+})
+
+export const salaRespuestaSchema = z.strictObject({ sala: salaSchema })
+
+// La misma consulta que la lista de sesiones de una clase (momento y cursor con posición).
+export const listaDeSalasConsultaSchema = listaDeSesionesConsultaSchema
+
+export const listaDeSalasRespuestaSchema = z.strictObject({
+  salas: z.array(salaSchema),
+  siguienteCursor: z.uuid().nullable(),
+  siguienteCursorInicio: z.iso.datetime().nullable(),
+})
+
+// «Próximas clases en vivo» (DH-13 a): las de hoy y los próximos 7 días, hasta 20, de las clases
+// activas de quien las pide y de las salas a las que lo invitaron. clase es null en una sala.
+export const MAXIMO_PROXIMAS = 20
+
+export const proximaClaseEnVivoSchema = z.strictObject({
+  id: z.uuid(),
+  tipo: z.enum(["clase", "sala"]),
+  titulo: z.string(),
+  inicio: z.iso.datetime(),
+  duracionMinutos: z.number().int().min(DURACION_MINIMA_MINUTOS).max(DURACION_MAXIMA_MINUTOS),
+  clase: z.strictObject({ id: z.uuid(), nombre: z.string() }).nullable(),
+})
+
+export const proximasRespuestaSchema = z.strictObject({
+  proximas: z.array(proximaClaseEnVivoSchema).max(MAXIMO_PROXIMAS),
+})
+
 export const CODIGOS_ENVIVO = {
   ENVIVO_NO_DISPONIBLE: "ENVIVO_NO_DISPONIBLE",
   CLASE_EN_VIVO_NO_INICIADA: "CLASE_EN_VIVO_NO_INICIADA",
@@ -114,6 +236,7 @@ export const CODIGOS_ENVIVO = {
   SESION_YA_INICIADA: "SESION_YA_INICIADA",
   SESION_MODIFICADA: "SESION_MODIFICADA",
   SESION_NO_ENCONTRADA: "SESION_NO_ENCONTRADA",
+  SIN_ACCESO_A_LA_SALA: "SIN_ACCESO_A_LA_SALA",
 } as const
 
 export type CodigoEnVivo = (typeof CODIGOS_ENVIVO)[keyof typeof CODIGOS_ENVIVO]
@@ -126,3 +249,14 @@ export type SesionEnVivo = z.infer<typeof sesionEnVivoSchema>
 export type SesionEnVivoRespuesta = z.infer<typeof sesionEnVivoRespuestaSchema>
 export type ListaDeSesionesRespuesta = z.infer<typeof listaDeSesionesRespuestaSchema>
 export type EntradaAlAula = z.infer<typeof entradaAlAulaSchema>
+export type SalaIdParam = z.infer<typeof salaIdParamSchema>
+export type Invitados = z.infer<typeof invitadosSchema>
+export type CrearSala = z.infer<typeof crearSalaSchema>
+export type EditarSala = z.infer<typeof editarSalaSchema>
+export type RolDeInvitado = z.infer<typeof rolDeInvitadoSchema>
+export type Sala = z.infer<typeof salaSchema>
+export type SalaRespuesta = z.infer<typeof salaRespuestaSchema>
+export type ListaDeSalasConsulta = z.infer<typeof listaDeSalasConsultaSchema>
+export type ListaDeSalasRespuesta = z.infer<typeof listaDeSalasRespuestaSchema>
+export type ProximaClaseEnVivo = z.infer<typeof proximaClaseEnVivoSchema>
+export type ProximasRespuesta = z.infer<typeof proximasRespuestaSchema>

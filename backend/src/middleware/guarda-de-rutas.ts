@@ -16,9 +16,10 @@ const PASOS_OBLIGATORIOS = [
 
 export type PasoObligatorio = (typeof PASOS_OBLIGATORIOS)[number]
 
-// El sexto paso (pertenencia, §D-0.2) se marca con uno de estos dos nombres, además de los cinco
-// obligatorios.
-export type PasoDeLaCadena = PasoObligatorio | "requireMembership" | "requireOwnership"
+// El sexto paso (pertenencia, §D-0.2) se marca con uno de estos nombres, además de los cinco
+// obligatorios. ENVIVO-01c (§E4.5): requireInvitacion es el sexto paso de las rutas con :salaId.
+export type PasoDeLaCadena =
+  PasoObligatorio | "requireMembership" | "requireOwnership" | "requireInvitacion"
 
 // Registro por identidad de las funciones que produce protegido() (T-06). Una función ajena con el
 // mismo nombre, o una cadena compuesta a mano, no está aquí y no pasa la guarda.
@@ -83,12 +84,38 @@ const segmentoDeClaseInvalido = (url: string): boolean => {
 // un futuro "/clasesInactivas/*") se tratara como si fuera esta familia.
 const CLASES_COMODIN = /\/clases(?![A-Za-z0-9_]).*\*/
 
-const tienePertenencia = (preHandler: readonly unknown[]): boolean => {
+const marcaDelSextoPaso = (preHandler: readonly unknown[]): PasoDeLaCadena | undefined => {
   const sexto = preHandler[PASOS_OBLIGATORIOS.length]
-  if (typeof sexto !== "function") return false
-  const marca = pasosDeLaCadena.get(sexto)
+  if (typeof sexto !== "function") return undefined
+  return pasosDeLaCadena.get(sexto)
+}
+
+// requireInvitacion no cuenta como pertenencia a una clase (§E4.5).
+const tienePertenencia = (preHandler: readonly unknown[]): boolean => {
+  const marca = marcaDelSextoPaso(preHandler)
   return marca === "requireMembership" || marca === "requireOwnership"
 }
+
+// ENVIVO-01c (§E4.5, con H-01 de la verificación de la Enmienda 4): las mismas tres reglas que
+// :claseId, para las salas. Toda ruta que nombre el parámetro salaId en cualquier posición (seguido
+// de un carácter que no pueda ser parte del nombre, o del fin), y todo comodín bajo /salas a
+// cualquier profundidad, lleva requireInvitacion como sexto paso; bajo /salas/, el segmento siguiente
+// que empieza con ":" solo puede ser exactamente :salaId. Un segmento estático (/salas/nueva) no
+// entra en el chequeo. Como una ruta lleva un solo sexto paso, una con :salaId y :claseId a la vez
+// nunca arranca: la regla de :claseId exige requireMembership o requireOwnership y esta,
+// requireInvitacion.
+const TIENE_SALA_ID = /:salaId(?!\w)/
+
+const segmentoDeSalaInvalido = (url: string): boolean => {
+  const coincidencia = /\/salas\/(:[^/]*)/.exec(url)
+  if (coincidencia === null) return false
+  return coincidencia[1] !== ":salaId"
+}
+
+const SALAS_COMODIN = /\/salas(?![A-Za-z0-9_]).*\*/
+
+const tieneInvitacion = (preHandler: readonly unknown[]): boolean =>
+  marcaDelSextoPaso(preHandler) === "requireInvitacion"
 
 // CHORE-02: un parámetro o un comodín en los dos primeros segmentos podría atender
 // /api/clases/<id>/… sin la regla de :claseId (/api/*, /api/:seccion/*, /:seccion/*, *).
@@ -172,6 +199,12 @@ const motivoDeRechazo = ({
   }
   if ((TIENE_CLASE_ID.test(url) || CLASES_COMODIN.test(url)) && !tienePertenencia(preHandler)) {
     return "tiene :claseId y no pasa por requireMembership ni requireOwnership"
+  }
+  if (segmentoDeSalaInvalido(url)) {
+    return "nombra el parámetro de sala distinto de :salaId"
+  }
+  if ((TIENE_SALA_ID.test(url) || SALAS_COMODIN.test(url)) && !tieneInvitacion(preHandler)) {
+    return "tiene :salaId y no pasa por requireInvitacion"
   }
   const declarados = hooksAnteriores
     .filter(([, hooks]) => hooks.length > 0)

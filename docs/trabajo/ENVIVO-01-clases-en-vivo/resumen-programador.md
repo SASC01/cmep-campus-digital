@@ -1058,3 +1058,453 @@ En la carrera inversa con cancelar queda un aula creada en el proveedor para una
   - Me pasó dos veces seguidas al correr juntos `sesiones.test.ts`, `envivo-sesiones` y `envivo-01b-r1`. También en la mutación N1, por la misma razón y no por la mutación.
   - Corrido solo, salió verde tres veces, y en la selección completa salió verde.
   - Propuesta (decide el manager; no toco la `*.ataque`): que la cuente solo por los trabajos de la clase de la prueba (`data ->> 'sesionEnVivoId'` de las sesiones de esa clase) o por la sesión que habría creado.
+
+## ENVIVO-01c — implementación
+
+Fecha: 2026-11-23. Base: `601332e`.
+- Plan: `plan.md` (SHA-256 `d72f8676…dc`, con la Enmienda 4).
+- Carril sensible (`middleware/`). Pasos completados: todos los de §E4 en su orden: shared → core → middleware → adapters/db → handler y `app.ts` → integración → E6 → README.
+- Sin PARADAS.
+- Ninguna `*.ataque` abierta para escribir; no toqué `schema.prisma`, migraciones ni nada de "No se toca".
+- Contra la base local no corrí nada: 01c no lleva migración.
+
+### Lo que quedó
+- **`shared/src/envivo.ts`** (y su exportación en `index.ts`): las salas, los invitados y «Próximas».
+  - `salaIdSchema` con su prefijo «salaId:» (C-8), `salaIdParamSchema` e `invitadosSchema` (0..50 clases, 0..200 personas, sin repetidos, al menos uno).
+  - `crearSalaSchema` y `editarSalaSchema` (con `version`).
+  - `salaSchema`, con los invitados: clases `{ id, nombre }` y personas `{ id, nombre, rol }`, sin correo.
+  - `salaRespuestaSchema`, `listaDeSalasConsultaSchema` (la misma consulta que las sesiones) y `listaDeSalasRespuestaSchema`.
+  - `proximaClaseEnVivoSchema` y `proximasRespuestaSchema` (hasta 20).
+  - `CODIGOS_ENVIVO` suma `SIN_ACCESO_A_LA_SALA`.
+- **`core/envivo/salas.ts`**: `validarInvitados`, `evaluarInvitacion(perfil, datos, admiteAdmin)` (devuelve `AppError | null`), `relacionConLaSala`, `rolEnLaSala`, `vistaDeSala` y los errores.
+  - Solo importa de `core/` y de `@campus/shared` (C-20 en verde).
+- **`core/envivo/sesiones.ts`**: el parámetro `tipo: TipoDeAula = "clase"` en los tres errores, `validarSesion` (dentro de su objeto), `decidirEdicion`, `decidirCancelacion` y `motivoSinFilasAfectadas`, con los textos de la sala.
+  - Sin `tipo`, los textos de 01b no cambian: `sesiones.test.ts` sigue igual y en verde.
+- **`middleware/`**:
+  - `require-invitacion.ts` (nuevo): `requireInvitacion`, como se describe en §E4.5.
+  - `index.ts`: `pertenencia: "invitacion"`, el paso marcado, `enClaseArchivada` con `invitacion` que no deja construir la cadena, `decorateRequest("sala")` y `salaDe`.
+  - `tipos.ts`: `sala` y `salaDe`, con `500 SALA_AUSENTE` si falta.
+  - `guarda-de-rutas.ts`: `requireInvitacion` en `PasoDeLaCadena`, `TIENE_SALA_ID`, `segmentoDeSalaInvalido` y `SALAS_COMODIN` (H-01). `tienePertenencia` sigue aceptando solo las dos marcas de clase.
+  - `index.test.ts`: tres casos nuevos al final; los suyos no cambian.
+- **`adapters/db/salas.ts`**: sin SQL propio.
+  - Funciones: `buscarDatosDeInvitacion`, `bloquearSala`, `crearSala`, `editarSala`, `borrarSala`, `leerSala`, `listarSalas`, `leerSalaParaEntrar` y `marcarSalaAbierta`.
+  - El `meetingID` se genera con `randomBytes(16).toString("base64url")`.
+  - Editar y borrar toman `bloquearSala` **antes** de leer el `trabajo_id`.
+  - Si una escritura no toca ninguna fila, se relee la sala y decide `motivoSinFilasAfectadas(fila, "sala")`.
+  - H-02 se traduce con `traducirErrorPrisma(..., { alFaltarReferencia })`.
+- **`adapters/db/proximas.ts`**: un solo `$queryRaw` parametrizado con `UNION ALL` (E6).
+- **`adapters/db/index.ts`**: exporta las funciones nuevas.
+- **`handlers/envivo/salas.ts`** (nuevo, rutas 6 a 12), registrado en `app.ts` **después** de `sesionesEnVivoHandler`. La línea de `forosHandler` queda intacta.
+- **`backend/test/ayudas-envivo.ts`**: las salas de prueba, el escenario de salas, `salaValida` y el ejecutor con gancho para VIVO-1C35.
+- **Las cuatro pruebas de integración nuevas.**
+- **E6** (`bloqueo-usuario.integracion.test.ts`), con el texto literal de §E4.1.
+- **Los tres README.**
+
+### Pruebas requeridas de 01c → archivo y título exacto
+Conteo: `npx vitest list src/core/envivo/salas.test.ts src/middleware/index.test.ts test/guarda-sala.integracion.test.ts test/envivo-salas.integracion.test.ts test/envivo-salas-autorizacion.integracion.test.ts test/envivo-proximas.integracion.test.ts | grep -ac "VIVO-1C"` da **112**:
+- `salas.test` 11
+- `middleware/index.test` 3
+- `guarda-sala` 8
+- `envivo-salas` 20
+- `envivo-salas-autorizacion` 66
+- `envivo-proximas` 4
+
+**VIVO-1C01** → `backend/src/core/envivo/salas.test.ts`:
+- «VIVO-1C01a: con todas las clases activas y las personas válidas, no lanza»
+- «VIVO-1C01b: sin invitados, con 51 clases, con 201 personas o con repetidos ⇒ 400 VALIDACION»
+- «VIVO-1C01c: una clase archivada o inexistente, o una persona inactiva o admin (cuentas menores) ⇒ 400 «Hay una clase o una persona que ya no se puede invitar.»»
+- «VIVO-1C01d: sala inexistente (datos null) ⇒ 403 SIN_ACCESO_A_LA_SALA para todos, también el admin»
+- «VIVO-1C01e: invitado (directo o por una clase activa, como alumno o como maestro) ⇒ pasa; no invitado ⇒ 403»
+- «VIVO-1C01f: el admin pasa en toda sala que exista solo si la ruta lo nombra en roles»
+- «VIVO-1C01g: la relación y el rol en el aula: el admin modera; el invitado asiste»
+- La clase archivada se prueba en el adaptador, que filtra por clase activa: VIVO-1C06b.
+
+**VIVO-1C02** (ampliado con H-01):
+- `backend/src/middleware/index.test.ts`:
+  - «VIVO-1C02a: con pertenencia «invitacion», el sexto paso es requireInvitacion y lleva su marca»
+  - «VIVO-1C02b: enClaseArchivada con pertenencia «invitacion» no deja construir la cadena»
+  - «VIVO-1C02c: salaDe lanza 500 SALA_AUSENTE cuando la petición no pasó por requireInvitacion»
+- `backend/test/guarda-sala.integracion.test.ts`:
+  - «VIVO-1C02d: /api/x/:salaId sin sexto paso no arranca; con requireInvitacion, sí»
+  - «VIVO-1C02e: /api/x/:salaId con requireMembership o requireOwnership no arranca»
+  - «VIVO-1C02f: :claseId con requireInvitacion no arranca (requireInvitacion no cuenta como pertenencia a una clase)»
+  - «VIVO-1C02g: :salaId junto a :claseId no arranca, con cualquiera de los sextos pasos»
+  - «VIVO-1C02h: :salaId?, :salaId(regex) y :sala-:salaId sin requireInvitacion no arrancan»
+  - «VIVO-1C02i (H-01): bajo /salas/, un parámetro con otro nombre o caja no arranca, ni siquiera con requireInvitacion; un comodín sin requireInvitacion tampoco»
+  - «VIVO-1C02j: /api/x/salas (GET y POST, sin parámetro) y /api/x/proximas con protegido() sin sexto paso sí arrancan»
+  - «VIVO-1C02k: una ruta con requireInvitacion y sin :salaId responde 500 SALA_AUSENTE; un :salaId mal formado, 400; una sala inexistente, 403 SIN_ACCESO_A_LA_SALA»
+
+**VIVO-1C03 a 1C06, 1C08 y 1C30 a 1C35** → `backend/test/envivo-salas.integracion.test.ts`:
+- VIVO-1C03:
+  - «VIVO-1C03a: 201 con la sala sin clase, sus invitaciones, un meetingID de 128 bits y un CLASE_POR_COMENZAR con start_after = inicio − 15 min»
+  - «VIVO-1C03b: una clase archivada o inexistente, una persona inactiva o el admin ⇒ 400 «Hay una clase o una persona que ya no se puede invitar.» sin escribir»
+  - «VIVO-1C03c: sin invitados, 51 clases, ids repetidos o mal formados ⇒ 400 en español, sin escribir»
+- VIVO-1C04:
+  - «VIVO-1C04a: reemplaza las invitaciones; editar el inicio cancela el trabajo y crea otro; la versión sube»
+  - «VIVO-1C04b: editar sin cambiar el inicio no toca el trabajo»
+  - «VIVO-1C04c y VIVO-1C30: otra versión ⇒ 409 SESION_MODIFICADA; abierta ⇒ 409 SESION_YA_INICIADA, con los textos de la sala y sin escribir»
+- VIVO-1C05:
+  - «VIVO-1C05a: 204; la sala y sus invitaciones se borran y su trabajo se cancela»
+  - «VIVO-1C05b (N-10): una sala ya abierta ⇒ 409 SESION_YA_INICIADA sin borrar ni cancelar»
+- VIVO-1C06 (el doble en `modoDeApertura: "sin-nadie-dentro"` en 1C06a):
+  - «VIVO-1C06a: antes de que el admin la abra, el invitado recibe 409 con el texto de la sala sin preguntar al proveedor; el admin la abre (cupo 50) y modera como «Administración»; el invitado directo, la alumna y la maestra de la clase invitada entran como asistentes con el createTime de la sala (sin nadie dentro)»
+  - «VIVO-1C06b: el no invitado, el alumno de una clase invitada archivada y el id de una sesión de una clase ⇒ 403 SIN_ACCESO_A_LA_SALA con el mismo cuerpo que una sala inexistente»
+  - «VIVO-1C06c: con la sala llena, el invitado recibe 409 SALA_LLENA con el texto de la sala; el admin entra igual»
+  - «VIVO-1C06d: si la sala se borra mientras el admin la abre, la entrada responde 404 sin firmar»
+- VIVO-1C08:
+  - en `envivo-salas`, «VIVO-1C08b: la sala, la lista y la entrada no traen correo, estado de pago, restricción, meetingId ni trabajoId»;
+  - en `salas.test.ts`, «VIVO-1C08a: la sala lleva la versión e invitados con nombre y rol, sin correo; puedeGestionar es falso si ya se abrió»;
+  - y la plantilla de autorización (VIVO-1C11 y VIVO-1C14).
+- VIVO-1C30: «VIVO-1C30: el admin abre la sala mientras otra petición la edita (las dos detrás de la fila de la sala; la entrada primero) ⇒ la edición responde 409 SESION_YA_INICIADA con el texto de la sala». El caso «sin abrir y con otra versión», con su texto, está en VIVO-1C04c.
+- VIVO-1C31: «VIVO-1C31: borrar contra editar el inicio, a la vez (detrás de la fila de la sala): la sala no existe y no queda vivo ningún CLASE_POR_COMENZAR suyo; borrar dos veces a la vez ⇒ 204 y 404»
+- VIVO-1C32:
+  - «VIVO-1C32a: el cursor de próximas en pasadas, una sala que terminó entre dos páginas y el id de una sesión de una clase ⇒ 400 «cursor: no es válido» con el mismo cuerpo que un id inexistente»
+  - «VIVO-1C32b: recorrer próximas y pasadas de 2 en 2 con empates de inicio: cada sala de la prueba sale una sola vez, en su lista y en su orden»
+- VIVO-1C34: «VIVO-1C34: cada encolar y cancelar de handlers/envivo/salas.ts lleva el sql de la transacción»
+- VIVO-1C35:
+  - «VIVO-1C35a: crear con la clase borrada después de la validación ⇒ 400 VALIDACION con el texto de la validación, sin sala, invitaciones ni trabajo»
+  - «VIVO-1C35b: editar con la clase borrada después de la validación ⇒ 400 VALIDACION, las invitaciones de antes siguen y no se encola nada»
+
+**VIVO-1C07** → `backend/test/envivo-proximas.integracion.test.ts`:
+- «VIVO-1C07a: el alumno ve las de sus clases activas y las salas a las que lo invitaron (directo o por clase), en curso y hasta 7 días, ascendentes; no las de una clase archivada, una ajena, una sala sin invitación ni las que terminaron o empiezan después»
+- «VIVO-1C07b: el maestro ve las de sus clases y las salas que invitan a su clase; la respuesta lleva el tipo y la clase»
+- «VIVO-1C07c: hasta 20, aunque haya más»
+- «VIVO-1C07d: el admin recibe 403 ROL_NO_PERMITIDO»
+
+**VIVO-1C33** → `salas.test.ts`:
+- «VIVO-1C33a: los textos de la sala en los errores, decidirEdicion, decidirCancelacion y motivoSinFilasAfectadas»
+- «VIVO-1C33b: validarSesion con tipo «sala»: el título y el límite de 366 días dicen «sala»»
+- «VIVO-1C33c: con tipo omitido, los textos de 01b (la clase en vivo)»
+
+**Plantilla de autorización (VIVO-1C09 a 1C15)** → `backend/test/envivo-salas-autorizacion.integracion.test.ts`. Son 66 casos «VIVO-1C<nn> ruta <n> (<nombre>): …» sobre las rutas 6 a 12, con el HEAD de 6, 8 y 12:
+- 1C09 «sin token, 401 NO_AUTENTICADO»
+- 1C10 «un maestro invitado con el cambio de contraseña pendiente, 403 CAMBIO_DE_CONTRASENA_REQUERIDO»
+- 1C11 «una alumna invitada con acceso restringido, 403 ACCESO_RESTRINGIDO»
+- 1C12 «<actor>, rol no admitido, 403 ROL_NO_PERMITIDO»: alumno y maestro en 6 a 10; admin en 12
+- 1C13 «sala inexistente, ajena o el id de una sesión de una clase, 403 SIN_ACCESO_A_LA_SALA con el mismo cuerpo». Se aplica a las rutas 8 a 11 y en la 11 incluye al alumno de la clase invitada archivada.
+- 1C14 «<actor> con acceso responde con éxito y sin campos prohibidos»
+- 1C15 «409 SESION_YA_INICIADA y la sala sigue» (borrar una sala abierta)
+
+Cada caso afirma que la petición no escribió, o que el cuerpo no lleva `estadoPago`, `accesoRestringido`, `meetingId`, `recordId`, `clave`, `checksum`, `BBB_SECRET`, `trabajoId` ni `terminaEn`, ni un correo.
+
+**Vigiladas con datos de 01b:** `envivo-sesiones` (VIVO-1B06, que lee `handlers/envivo/sesiones.ts`, sin cambio), `envivo-01b-r1` y `-r2`, `clases-archivadas-r1` (ADM-T1A09) y `clases-archivadas-matriz`, `gestion-clases-autorizacion` (PR-2A24) y `movimientos-inscripcion`: en verde dentro de la corrida.
+
+### Verificación (comando y última línea)
+- **`shared/`:**
+  - `npm run build` → `> tsc -p tsconfig.json` (código 0).
+  - `npm run lint` → «All matched files use Prettier code style!».
+- **backend:**
+  - `npm run lint` → `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (código 0).
+  - `npm run build` → `> tsc -p tsconfig.json` (código 0).
+- **backend, módulos tocados y vigiladas:** `npx vitest run src/core/envivo src/core/eventos src/config src/adapters/live src/scripts src/middleware` más 75 archivos de `test/`, que se arman con este glob y quedaron en `scratchpad/programador-01c/lista-suite.txt`:
+  - `sesiones-y-cadena`, `lecturas-fx-r1/r2`, todos los `envivo*` (también mis cuatro nuevas y las trece `*.ataque` de ENVIVO que viven en `test/`), `clases-archivadas-r1/matriz` y `gestion-clases-autorizacion`;
+  - `movimientos-inscripcion`, `recursos-autorizacion`, las migraciones, `sexto-paso-02a`, `higiene`, `arquitectura-cuentas-r1`, `temas-01a-r1/r3`, `hilo-01c-r1`, `muro-c-r1/r2` y `tareas-01b-r1`;
+  - `bloqueo-usuario` (E6), los estáticos de calificaciones, exportación y foros, todos los `logs-*`, `arranque-r1`, todos los `guarda-*`, `nombres-guarda` y `middleware-orden`;
+  - `protegido-clase-archivada`, `foros-01a-r1-archivada`, `entregas-01b-r1` y `api-real`.
+  - Resultado: `Test Files  1 failed | 102 passed (103)` · `Tests  1 failed | 1722 passed (1723)`.
+  - **El único rojo es C-6**: `lecturas-fx-r1.ataque.test.ts`, «…treinta lecturas…»; la única diferencia es `+ "adapters/db/salas.ts:2"`.
+  - C-5, C-7, C-8 y E6, en verde.
+- **frontend:**
+  - `npm run lint` → `> tsc -b` (código 0).
+  - `npm run build` → «✓ built in 5.11s».
+  - `npx vitest run src/lib` → `Tests  296 passed (296)` (23 archivos, con C-8).
+
+### El dato para C-6 (lo escribe el tester en la ronda 0 bis)
+- Apariciones de `instantaneaUnica: true` en los archivos nuevos de `adapters/db`:
+  - **`adapters/db/salas.ts`: 2**, en las líneas 171 (`leerSala`) y 478 (`listarSalas`). Las dos están en código; ningún comentario lo nombra.
+  - **`adapters/db/proximas.ts`: 0**, así que no va en la lista.
+- La entrada es `"adapters/db/salas.ts:2",`, con el comentario literal de §E4.1. Va entre `"adapters/db/recursos.ts:2",` y el comentario de ENVIVO-01b que precede a `"adapters/db/sesiones-en-vivo.ts:1"`: «salas» va antes que «sesiones».
+- El título pasa de «…las treinta lecturas (…cinco de foros y una de sesiones en vivo)» a **«…las treinta y dos lecturas (…cinco de foros, una de sesiones en vivo y dos de salas)»**.
+
+### `git status --short` contra "Se toca"
+Salen 27 archivos, sin contar `docs/trabajo/` (los 28 de §E4.6 menos C-6, que es de la ronda 0 bis):
+- **15 modificados:**
+  - `shared/src/envivo.ts` y `index.ts`
+  - `core/envivo/sesiones.ts`
+  - `middleware/index.ts`, `tipos.ts`, `guarda-de-rutas.ts` e `index.test.ts`
+  - `adapters/db/index.ts` y `app.ts`
+  - `test/ayudas-envivo.ts` y `test/bloqueo-usuario.integracion.test.ts`
+  - los tres README
+- **9 nuevos:**
+  - `core/envivo/salas.ts` y su prueba
+  - `middleware/require-invitacion.ts`
+  - `adapters/db/salas.ts` y `proximas.ts`
+  - `handlers/envivo/salas.ts`
+  - `test/envivo-salas`, `envivo-salas-autorizacion` y `envivo-proximas`
+- **`guarda-sala`**, que también es nuevo.
+- **Las tres `*.ataque` de C-5, C-7 y C-8**, que cambió el tester en la ronda 0.
+
+### Mutaciones
+Método: copia en `scratchpad\programador-01c\`, un ancla única, restauración y `cmp`; todas quedaron idénticas. El árbol quedó igual al de antes de mutar (`git status --short` sin diferencias).
+
+| Id | Guarda | Archivo | Rojo con la mutación |
+|---|---|---|---|
+| S01 | `requireInvitacion` lanza el error de `evaluarInvitacion` | `middleware/require-invitacion.ts` | VIVO-1C02k, VIVO-1C06b, VIVO-1C13 (rutas 8, 8 HEAD, 9 y 10) |
+| S02 | una sala inexistente ⇒ 403 | `core/envivo/salas.ts` | VIVO-1C01d, VIVO-1C13 (rutas 8 a 11) |
+| S03 | el admin solo si la ruta lo nombra | `salas.ts` | VIVO-1C01f |
+| S04 | el no invitado ⇒ 403 | `salas.ts` | VIVO-1C01e, VIVO-1C06b, VIVO-1C13 ruta 11 |
+| S05 | solo invita una clase **activa** (sexto paso) | `adapters/db/salas.ts` | VIVO-1C06b, VIVO-1C13 ruta 11 |
+| S06 | el sexto paso con `clase_id` nulo (una sesión de una clase no es una sala) | `adapters/db/salas.ts` | VIVO-1C06b, VIVO-1C13 (rutas 8 a 11) |
+| S07 | H-01: `segmentoDeSalaInvalido` | `middleware/guarda-de-rutas.ts` | VIVO-1C02i |
+| S08 | `TIENE_SALA_ID` | `guarda-de-rutas.ts` | VIVO-1C02d, e, g y h |
+| S09 | H-01: `SALAS_COMODIN` | `guarda-de-rutas.ts` | VIVO-1C02i |
+| S10 | `bloquearSala` al borrar | `adapters/db/salas.ts` | VIVO-1C31 |
+| S11 | `bloquearSala` al editar | `adapters/db/salas.ts` | **nada cayó** (20 en verde; ver abajo) |
+| S12 | la relectura al editar | `adapters/db/salas.ts` | **nada cayó** (ver abajo) |
+| S11 + S12 | las dos a la vez | `adapters/db/salas.ts` | VIVO-1C30 |
+| S13 | el cursor con `clase_id` nulo | `adapters/db/salas.ts` | VIVO-1C32a |
+| S14 | el cursor con el filtro del momento | `adapters/db/salas.ts` | VIVO-1C32a, VIVO-1C32b |
+| S15 | el cupo de la sala | `handlers/envivo/salas.ts` | VIVO-1C06c |
+| S16 | H-02 (`alFaltarReferencia`) | `adapters/db/salas.ts` | VIVO-1C35a, VIVO-1C35b |
+| S17 | la sala con `estadoPago` y `meetingId` (sin el esquema) | `handlers/envivo/salas.ts` | VIVO-1C08b, VIVO-1C14 ruta 8 |
+| S18 | la lista con `accesoRestringido` (sin el esquema) | `handlers/envivo/salas.ts` | VIVO-1C08b, VIVO-1C32b, VIVO-1C14 ruta 6 |
+| S19 | `encolar` con el `sql` | `handlers/envivo/salas.ts` | VIVO-1C34 |
+| S20 | una persona admin no se invita | `adapters/db/salas.ts` | VIVO-1C03b |
+| S21 | una clase archivada no se invita | `adapters/db/salas.ts` | VIVO-1C03b |
+
+**S11 y S12, redundancia declarada con su mecanismo.** Al editar, el candado de la sala y la relectura cubren la misma carrera (§E4.3): la apertura del admin entre la lectura y la escritura.
+- Sin el candado, la escritura condicionada (`abiertaEn: null`) espera la fila, ya no la cumple y la relectura responde 409.
+- Sin la relectura, el candado pone la apertura antes de la lectura y `decidirEdicion` responde 409.
+- Sin los dos, VIVO-1C30 cae (404). Lo vigila esa prueba, como par.
+- El plan pide los dos (§E4.3: «aun así, si la escritura no afecta filas, se relee»). Al borrar, el candado sí es necesario por sí solo (S10, la carrera de ATQ-VIVO-B02a).
+
+### Decisiones que el plan no fijaba
+1. **`evaluarInvitacion` y la relación.** Devuelve `AppError | null`, como dice el plan, y la relación sale aparte de `relacionConLaSala(perfil)`: el admin, o el invitado. Es el mismo reparto que `relacionConClase` y `evaluarPertenencia` de las clases.
+2. **`buscarDatosDeInvitacion` devuelve `{ invitado }` o `null`.** Es un `findFirst` con un filtro `some`/`OR` sobre las invitaciones (directa, o por una clase activa donde la persona está inscrita o es maestra) y `take: 1`.
+3. **La lista de salas lleva los invitados completos de cada sala** (`salaSchema`), en la misma consulta de Prisma. No lleva conteos.
+4. **`salaSchema` lleva siempre `version` y `puedeIniciar: true`** (solo lo ve el admin), y `puedeGestionar` es falso en una abierta.
+5. **«Iniciar ahora» también en una sala** (`inicio: null`), como en una sesión. Duración por omisión: 60 minutos.
+6. **Editar vuelve a validar todos los invitados.** Una clase invitada que se archivó después da 400 con el texto de §D-4, y el admin la quita para guardar.
+7. **La regla «:salaId y :claseId a la vez no arranca» no tiene código propio.** Una ruta lleva un solo sexto paso, y las dos reglas piden sextos pasos distintos. Lo fija VIVO-1C02g.
+8. **`protegido()` con `pertenencia: "invitacion"` y `enClaseArchivada` lanza al construir**, con su propio mensaje.
+9. **El texto de «sin invitados» vive en `shared/`** (`MENSAJE_SIN_INVITADOS`): «Invita al menos a una clase o a una persona». El repetido que detecta `core/` dice «Hay un invitado repetido».
+10. **«Próximas» mapea las filas en el handler** (la clase es `null` en una sala). La forma la fija `proximasRespuestaSchema`.
+11. **Los ids de la plantilla** van de VIVO-1C09 a 1C15, dentro del rango 1C09 a 1C2x que reserva el plan.
+
+### Dudas y avisos
+- **`envivo-salas-autorizacion` y `VIVO-1C32b` toleran salas de otros archivos, que corren a la vez.**
+  - VIVO-1C32b recorre la lista completa del admin y solo afirma sobre las salas de la prueba, con inicios a ±300 días.
+  - En la corrida no hubo intermitencias.
+  - Las salas que deja cada archivo se borran en su `afterAll`; las que crea la ruta 7 de la plantilla se registran para borrarse.
+- **Los conteos de trabajos se filtran siempre por el `sesionEnVivoId` de la sala**, la lección de ATQ-VIVO-B02b.
+
+### Lo que queda para 01d
+- **El orden de bloqueo de una grabación de sala:** sala y después grabación (§E4.3). Una grabación de sala no se muestra en ninguna clase: solo en «Grabaciones» del admin.
+- **El sondeo de 01d recorre las sesiones abiertas con `sesiones_en_vivo_abiertas_idx`**, salas incluidas: `marcarSalaAbierta` escribe `abierta_en` en cada apertura, como la entrada de 01b.
+- **`borrarSala` borra la fila.** Con grabaciones, la llave foránea de `grabaciones.sesion_id` es `SET NULL`, así que la grabación queda sin sesión. 01d decide si borrar una sala con grabaciones las conserva para el admin.
+- **La prueba VIVO-1C34 lee `handlers/envivo/salas.ts` por su ruta.** Entra al inventario (1) de las subentregas siguientes.
+
+## Corrección del arranque — 01c (VIVO-1C31)
+
+Fecha: 2026-11-23. Disparador: la ronda 0 bis del tester (`reporte-tester.md`, «## Ronda 0 bis — 01c»). VIVO-1C31 salió en rojo dentro de la selección completa (`expected 404 to be 200`: el borrado le ganó a la edición), y corrida sola pasaba.
+
+### Diagnóstico
+- **No es un defecto del código de producción. Es la prueba.**
+  - Para editar y borrar la misma sala a la vez, cualquiera de los dos órdenes da un resultado válido:
+    - **la edición primero:** 200 y 204. El borrado toma el candado después, lee el `trabajo_id` nuevo y lo cancela;
+    - **el borrado primero:** 204 y 404. La edición encuentra la sala borrada en `bloquearSala`.
+  - En los dos órdenes no queda ningún `CLASE_POR_COMENZAR` vivo ni una sala a medio editar, y nunca hay un 500.
+  - El plan no fija cuál de las dos gana. Por eso no cambié código de producción.
+- **PostgreSQL no garantiza el orden de llegada con la retención que usaba la prueba.**
+  - La transacción de la prueba retenía la fila de la sala con un `updateMany` (un `UPDATE`), que crea una versión nueva de la fila.
+  - Las dos peticiones esperan detrás de esa fila:
+    - la primera, la edición, espera el fin de la transacción retenedora y tiene el candado de tupla;
+    - la segunda, el borrado, espera ese candado de tupla.
+  - Al confirmar la retenedora, las dos encuentran su versión ya actualizada (`TM_Updated`), sueltan el candado de tupla y vuelven a buscar la versión nueva (el re-chequeo de READ COMMITTED). Sobre la versión nueva no hay cola: gana la que llegue primero, y con la máquina cargada puede ser la segunda.
+  - Con `SELECT … FOR UPDATE` en la retenedora (bloquea sin escribir), la fila no cambia de versión. La primera en espera la bloquea mientras todavía tiene el candado de tupla, y la segunda queda formada detrás de **esa** transacción: el orden de llegada se conserva. Es lo que ya hacen `conFilaRetenida` (`ayudas-concurrencia.ts`) y las pruebas de 01b del tester.
+  - El diagnóstico coincide con el del tester. Lo saqué del funcionamiento del código de PostgreSQL (`heap_update` y `heap_lock_tuple`, el candado de tupla para la equidad y el re-chequeo de una fila actualizada).
+- **Lo comprobado y lo que no.**
+  - Con un caso de diagnóstico temporal (100 carreras por modo, dos a la vez, en la misma prueba), los dos modos dieron siempre la edición primero: `updateMany` 50 + 25 y `FOR UPDATE` 50 + 25. Así que **no pude reproducir la inversión sin la carga de la selección completa**.
+  - Ese caso temporal lo quité: el archivo quedó idéntico a su copia previa (`cmp`) antes del remedio.
+  - La evidencia de que el remedio la quita son las tres corridas completas de abajo.
+
+### Remedio
+`backend/test/envivo-salas.integracion.test.ts` es mío y está en "Se toca". Las dos carreras que retienen la fila de la sala (VIVO-1C30 y VIVO-1C31) ahora la retienen con:
+- `tx.$queryRaw\`SELECT id FROM sesiones_en_vivo WHERE id = ${sala.id}::uuid FOR UPDATE\``, en lugar del `updateMany`;
+- con un comentario que explica por qué;
+- con la misma `timeout` explícita (30 s), mayor que la espera de 10 s.
+
+Los dos casos siguen lanzando la primera petición, comprobando que espera la fila (`formadasDetrasDe` ≥ 1), lanzando la segunda y comprobando que espera detrás (≥ 2). Las afirmaciones siguen siendo las de antes:
+- **VIVO-1C31:** la edición da 200 y el borrado 204; la sala no existe y no queda vivo ningún trabajo suyo.
+- **VIVO-1C30:** la entrada da 200 y la edición 409 `SESION_YA_INICIADA` con el texto de la sala.
+
+Ahora el orden es determinista. Sin bloqueos de tabla y sin código de producción cambiado.
+
+### La mutación repetida
+Método: copia en `scratchpad\programador-01c\`, ancla única, restauración y `cmp`.
+- **S10, sin `bloquearSala` al borrar:** `Tests  1 failed | 19 passed (20)`. Cae «VIVO-1C31: borrar contra editar el inicio, a la vez…». Restaurado idéntico.
+- **S11 + S12, sin el candado y sin la relectura al editar:** cae «VIVO-1C30: el admin abre la sala mientras otra petición la edita…». Restaurado idéntico.
+
+### Hermanos: carreras que retienen una fila y sueltan a dos o más peticiones, o que afirman quién gana
+| Caso | Archivo | ¿Depende del orden de llegada? | Qué hice |
+|---|---|---|---|
+| VIVO-1C31, edición contra borrado | `envivo-salas` (01c) | Sí, con la retención por `UPDATE` | Corregido: `FOR UPDATE` |
+| VIVO-1C31, segunda parte: borrar dos veces a la vez | `envivo-salas` | No: afirma el par ordenado `[204, 404]` sin decir quién gana | Sin cambio |
+| VIVO-1C30, entrada del admin contra edición | `envivo-salas` | Sí, la misma retención por `UPDATE` con dos peticiones detrás | Corregido: `FOR UPDATE` |
+| VIVO-1C06d, borrar mientras el admin abre el aula | `envivo-salas` | No: la retención es del doble (`antesDeAbrirSala`), y el borrado corre solo antes de soltarla | Sin cambio |
+| VIVO-1C35a y b, la clase borrada en medio | `envivo-salas` | No: el gancho corre en un punto fijo del adaptador | Sin cambio |
+| `envivo-salas-autorizacion` y `envivo-proximas` | 01c | Sin carreras | Sin cambio |
+| VIVO-1B15, dos ediciones a la vez | `envivo-sesiones` (01b, commit `601332e`) | No: `Promise.all` y el par ordenado `[200, 409]` | **No es "Se toca" de 01c**; no hace falta cambio |
+| VIVO-1B15, la clase retenida con su sesión cambiada | `envivo-sesiones` (01b) | No: la retenedora hace `UPDATE`, pero detrás espera **una sola** petición (la edición), así que no hay a quién ceder el turno | No hace falta cambio |
+| VIVO-1B14 (N-09), cancelar con `abrirSala` retenido | `envivo-entrada` (01b) | No: retención del doble y la cancelación corre sola | No hace falta cambio |
+| VIVO-1B16, VIVO-1B06 y las demás de 01b | `envivo-sesiones` y `envivo-entrada` | Sin carreras de dos peticiones | No hace falta cambio |
+
+De 01b no hay nada que reportar para decidir con el manager: ningún caso suyo depende del orden de llegada.
+
+### Tres corridas seguidas de la selección completa
+Comando (desde `backend/`): `npx vitest run src/core/envivo src/core/eventos src/config src/adapters/live src/scripts src/middleware` más los 75 archivos de `test/` de `scratchpad/programador-01c/lista-suite.txt`, que incluye `envivo-01b-r1` y C-6 aplicado. Las tres seguidas, una detrás de otra:
+- Corrida 1: `Test Files  103 passed (103)` · `Tests  1723 passed (1723)`
+- Corrida 2: `Test Files  103 passed (103)` · `Tests  1723 passed (1723)`
+- Corrida 3: `Test Files  103 passed (103)` · `Tests  1723 passed (1723)`
+
+Cero rojos. `npm run lint` del backend termina con `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`, código 0.
+
+### `git status --short`
+Salen 28 entradas, sin contar `docs/trabajo/`: los 28 archivos de "Se toca" de 01c, ahora con C-6, que aplicó el tester. Esta corrección solo cambió `backend/test/envivo-salas.integracion.test.ts`.
+
+### Desviaciones
+Ninguna.
+
+## Corrección de la ronda 1 — 01c
+
+Fecha: 2026-11-23. Insumos: la ronda 1 del tester (`reporte-tester.md`, «## Ronda 1 — 01c») y el arbitraje del manager (`revision.md`, «## Arbitraje de la ronda 1 — ENVIVO-01c»). Lo que implementé es la opción (c) del manager.
+- Solo toqué archivos de "Se toca" de 01c.
+- No abrí ninguna `*.ataque` para escribir, no hay migración ni cambios a `schema.prisma`, y no agregué SQL propio en `adapters/db/salas.ts`.
+- No cambié `shared/`.
+
+### T-10 — corregido
+- **Causa.** Al editar, se borraban **todas** las invitaciones (`deleteMany`) y después se creaban las nuevas (`createMany`).
+  - La edición tomaba así la fila de la invitación a X y después pedía X por la llave foránea.
+  - El borrado definitivo va en el orden inverso: toma X y después, en cascada, sus invitaciones.
+  - Ese cruce formaba un ciclo: `40P01` → `P2034` → `500`.
+- **Remedio:** las invitaciones se reemplazan **por diferencia**.
+  - **`backend/src/core/envivo/salas.ts:120`**: la función pura `diferenciaDeInvitados(actuales, pedidos)` devuelve `{ entran, salen }`.
+    - Entran las clases y las personas pedidas que la sala no tiene.
+    - Salen, por el id de su fila, las que tiene y ya no se piden.
+    - Las que se conservan no aparecen en ninguna de las dos listas.
+  - **`backend/src/adapters/db/salas.ts:226-245`**: `reemplazarInvitaciones`. Con la sala ya bloqueada por `bloquearSala`:
+    - lee las invitaciones actuales, en una consulta;
+    - crea **primero** solo las que entran;
+    - borra **después** solo las que salen (`deleteMany` por `id` y `sesionId`);
+    - no toca las que se conservan.
+  - **`salas.ts:368`**: la usa `editarSala`.
+  - **`salas.ts:210`**: `crearInvitaciones` no hace nada si no entra nadie.
+  - Si una clase que entra se borró en medio, la llave foránea da el `400 VALIDACION` de H-02.
+- **Lo que no hice**, como pidió el manager: no bloqueo las clases invitadas ni capturo `P2034` para reintentar.
+- **Resultado:** ATQ-VIVO-C01 está en verde y PA-07 queda en 0 en las tres corridas: ningún `40P01`, «deadlock detected» ni «Error no controlado».
+
+### Los diez hermanos de T-10 (el arbitraje, uno por uno)
+| # | Hermano | Caso | Resultado esperado y obtenido | ¿Rojo con el código viejo? |
+|---|---|---|---|---|
+| 1 | Editar con X conservada contra borrar X | ATQ-VIVO-C01 (tester) | 200; la edición ya no toca X ni pide X | Sí (500 por interbloqueo) |
+| 2 | Editar con X solo en la lista nueva contra borrar X | VIVO-1C36a | 400 VALIDACION de H-02; la sala, sus invitaciones, su versión y su trabajo intactos; X borrada | No (el viejo también daba 400: la creación nueva no tiene filas de X) |
+| 3 | Editar con X solo en la lista vieja contra borrar X | VIVO-1C36b | 200; el borrado de X espera la invitación que la edición quita y termina después | No |
+| 4a | Sale X y entra Y, contra borrar X | VIVO-1C36c | 200 con Y; el borrado de X espera detrás y termina | No |
+| 4b | Sale X y entra Y, contra borrar Y (y X e Y borrándose en la misma transacción) | VIVO-1C36d | 400 VALIDACION; el borrado confirma sin ser víctima de un interbloqueo; ningún `40P01` | **Sí**: con el código viejo, el borrado de X esperaba la invitación de la edición y la edición esperaba Y (interbloqueo) |
+| 5 | Crear contra borrar X | VIVO-1C35a (sin cambio) | 400 VALIDACION. Afirma `codigo === "VALIDACION"` y el texto de H-02, así que un `40P01` (P2034) lo pondría en rojo | No |
+| 6 | Dos ediciones de la misma sala a la vez | VIVO-1C36e | Las dos responden 200, en serie por el candado (la sala retenida con `FOR UPDATE`; la segunda con la versión que deja la primera). La segunda calcula la diferencia sobre lo que confirmó la primera y al final quedan exactamente sus invitados | No |
+| 7 | Editar contra dar de baja a una persona invitada | Sin caso (razón del manager) | La baja es un `UPDATE` de `activo`, compatible con el `KEY SHARE` de la llave foránea; la cascada por `usuario_id` solo existe al borrar un usuario, y en producción no se borran. La diferencia se aplica igual a las personas (VIVO-1C36g). O-26 aceptada | — |
+| 8 | Borrar la sala contra borrar X | Sin caso (razón del manager) | Borrar la sala no pide la fila de X: no hay ciclo | — |
+| 9 | La entrada | Sin caso (razón del manager) | Escribe en su propia fila y no pide ninguna clase | — |
+| 10 | Nota para 01e | — | El borrado con grabaciones y vínculos sigue el mismo principio («la clase primero») | Queda en «lo que queda» |
+| — | No tocar las que se conservan | VIVO-1C36f (además de VIVO-1C36g en `core/`) | Las conservadas mantienen su id y su `creado_en`; solo entran las nuevas y salen las que se quitan | **Sí**: el código viejo las borraba y las recreaba con otro id |
+
+**Cómo fijé el orden en cada carrera** (la lección de VIVO-1C31):
+- **1C36a y 1C36d:** la retenedora toma la clase con `SELECT … FOR UPDATE`, como `borrarClaseDefinitivamente`. La edición, lanzada por la API, se forma detrás de **esa** fila (`formadasDetrasDe` ≥ 1, por la llave foránea de la clase que entra), y solo entonces la retenedora borra. `timeout` de 30 s.
+- **1C36b y 1C36c:** un gancho en el adaptador, justo después del `deleteMany` de las que salen. Ahí se lanza el borrado de X desde otra conexión y se espera a que quede en espera de un candado (`pg_stat_activity`), antes de que la edición confirme.
+- **1C36e:** la fila de la sala retenida con `FOR UPDATE`, y las dos ediciones formadas detrás en orden.
+
+Todos los casos afirman lo que corresponde al orden que fijan.
+
+### T-11 — corregido (VIVO-1C32b)
+- **Causa.** La prueba recorría completa la lista global `GET /admin/salas`, de 2 en 2. Si otro archivo borraba o cambiaba la sala que había quedado como cursor, la respuesta era `400 «cursor: no es válido»`, que es la conducta correcta. El defecto estaba en la prueba.
+- **Remedio** (`backend/test/envivo-salas.integracion.test.ts`, VIVO-1C32b):
+  - una sala **marcadora propia** por lista, justo antes de su tramo (un minuto antes en próximas y uno después en pasadas);
+  - inicios lejanos y al azar, a 400–700 días;
+  - el recorrido parte de la marcadora como cursor y se detiene en cuanto vio sus cinco salas;
+  - afirma lo mismo que antes: cada sala propia sale una sola vez, en su lista y en su orden, con empates de inicio.
+
+| Caso de 01c que lee listas o conteos | ¿Depende de datos globales? | Qué hice |
+|---|---|---|
+| VIVO-1C32b | Sí: recorría la lista completa | Corregido: marcadora propia |
+| VIVO-1C32a | No: los cursores son salas propias (y un id inexistente); afirma el `400` y el cuerpo, no el contenido de una página | Sin cambio |
+| VIVO-1C14, ruta 6 (y su HEAD) | Lee la primera página global, sin cursor, y afirma solo el estado y la ausencia de campos prohibidos, no la presencia de sus salas | Sin cambio |
+| VIVO-1C08b (lista) | Primera página global, sin cursor: afirma solo los campos | Sin cambio |
+| VIVO-1C03b y 1C03c | Cuentan salas por un título único de la prueba (`randomUUID`) | Sin cambio |
+| VIVO-1C07 («Próximas») | La lista es de cada persona (usuarios propios de la prueba) | Sin cambio |
+| Los conteos de trabajos | Siempre por el `sesionEnVivoId` de la sala de la prueba | Sin cambio |
+
+### Casos nuevos y cambiados (primero en rojo con el código viejo, después el código)
+- **`backend/src/core/envivo/salas.test.ts`:** «VIVO-1C36g: entran solo las nuevas; salen solo las que ya no están (por id); las que se conservan no aparecen en ninguna de las dos». Rojo antes de existir la función.
+- **`backend/test/envivo-salas.integracion.test.ts`** (`describe` «VIVO-1C36: editar una sala contra borrar una clase invitada (T-10)»):
+  - «VIVO-1C36a (hermano 2): con X solo en la lista nueva, borrar X a la vez ⇒ 400 VALIDACION de H-02; la sala, sus invitaciones y su trabajo quedan como estaban»
+  - «VIVO-1C36b (hermano 3): con X solo en la lista vieja, la edición quita su invitación y el borrado de X espera detrás de esa fila; la edición responde 200 y el borrado termina después»
+  - «VIVO-1C36c (hermano 4, contra borrar X): sale X y entra Y; el borrado de X espera la invitación que la edición quita; la edición responde 200 con Y»
+  - «VIVO-1C36d (hermano 4, contra borrar Y, y con X e Y borrándose en la misma transacción): la edición espera Y sin tener ninguna fila de X; responde 400 VALIDACION, el borrado confirma y no hay interbloqueo» (**rojo con el código viejo**)
+  - «VIVO-1C36e (hermano 6): dos ediciones de la misma sala, en serie por el candado (la sala retenida con FOR UPDATE): la segunda calcula la diferencia sobre lo que confirmó la primera; al final quedan exactamente sus invitados»
+  - «VIVO-1C36f: editar no toca las invitaciones que se conservan (mismo id y misma fecha); solo crea las que entran y borra las que salen» (**rojo con el código viejo**)
+- **Con el código viejo:** `npx vitest run test/envivo-salas.integracion.test.ts -t "VIVO-1C36"` dio `Tests  2 failed | 4 passed` (1C36d y 1C36f), y ATQ-VIVO-C01 también estaba en rojo.
+- **Cambiado:** «VIVO-1C32b: recorrer próximas y pasadas de 2 en 2 con empates de inicio, desde una sala marcadora propia: cada sala de la prueba sale una sola vez, en su lista y en su orden» (T-11).
+
+### Conteos
+- `npx vitest list src/core/envivo/salas.test.ts src/middleware/index.test.ts test/guarda-sala.integracion.test.ts test/envivo-salas.integracion.test.ts test/envivo-salas-autorizacion.integracion.test.ts test/envivo-proximas.integracion.test.ts | grep -ac "VIVO-1C"` → **119**: 112 de antes más 7 nuevos.
+
+### Verificación (comando y última línea)
+- **backend:**
+  - `npm run lint` → `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (código 0).
+  - `npm run build` → `> tsc -p tsconfig.json` (código 0).
+- **La selección, tres veces seguidas** (desde `backend/`): `npx vitest run src/core/envivo src/core/eventos src/config src/adapters/live src/scripts src/middleware`, más los 75 archivos de `test/` (`scratchpad/programador-01c/lista-suite.txt`), más `test/envivo-01c-r1.ataque.test.ts`.
+  - Corrida 1: `Test Files  104 passed (104)` · `Tests  1743 passed (1743)`
+  - Corrida 2: `Test Files  104 passed (104)` · `Tests  1743 passed (1743)`
+  - Corrida 3: `Test Files  104 passed (104)` · `Tests  1743 passed (1743)`
+  - Cero rojos en las tres. Son los 1736 de la corrida del tester más los 7 nuevos.
+- **PA-07, en cada una de las tres corridas** (`grep -c` sobre la salida): `40P01` 0, `deadlock detected` 0, `could not serialize` 0, `too many clients` 0, `"Error no controlado"` 0, `"code":"P2028"` 0.
+
+### Mutaciones
+Método: copia en `scratchpad\programador-01c\`, ancla única, restauración y `cmp`; todas quedaron idénticas.
+
+| Id | Guarda | Archivo | Rojo con la mutación |
+|---|---|---|---|
+| T10a | crear las que entran **antes** de borrar las que salen (invertido) | `adapters/db/salas.ts` | VIVO-1C36d |
+| T10b | no tocar las conservadas (borrar todas y crear todas) | `adapters/db/salas.ts` | VIVO-1C04b, VIVO-1C31, VIVO-1C36a, 1C36b, 1C36e y 1C36f |
+| T10c | la diferencia excluye las conservadas | `core/envivo/salas.ts` | VIVO-1C36g, VIVO-1C04b, VIVO-1C31, VIVO-1C36e y 1C36f |
+
+### `git status --short` contra "Se toca"
+Salen 29 entradas, sin contar `docs/trabajo/`: los 28 de "Se toca" de 01c más `backend/test/envivo-01c-r1.ataque.test.ts`, nuevo y del tester. Esta corrección cambió:
+- `backend/src/core/envivo/salas.ts` y `salas.test.ts`
+- `backend/src/adapters/db/salas.ts`
+- `backend/test/envivo-salas.integracion.test.ts`
+
+### Desviaciones y dudas
+- **Desviaciones:** ninguna. La función pura de la diferencia vive en `core/envivo/salas.ts` para poder probarla en una prueba unitaria. El arbitraje no decía dónde; el adaptador solo la aplica.
+- **Para el arquitecto:** el texto del arbitraje para §E4.3 («Editar reemplaza las invitaciones por diferencia…») describe exactamente lo implementado. C-7 no cambia: lo que sale se sigue borrando con `invitacionDeSala.deleteMany`.
+- **Para 01e (hermano 10):** toda escritura que toque filas que cuelgan de una clase y después pida esa clase por llave foránea es un ciclo en potencia. El borrado con grabaciones y vínculos debe seguir «la clase primero».
+- **Un incidente menor, mío y ya resuelto:** dejé abierto por error un `cat` esperando entrada en un comando mío. Lo terminé yo mismo (era un proceso que arranqué yo) y no afectó a ningún archivo ni prueba.
+
+## Corrección de la revisión final — 01c (M-01)
+
+Fecha: 2026-11-23. Solo texto: ningún cambio de código ni de pruebas.
+
+### M-01, `backend/src/adapters/README.md`, viñeta «Los invitados»
+- **Antes:** «… al mismo `400 VALIDACION` (H-02). Editar reemplaza las invitaciones (`deleteMany` y `createMany`) en la misma transacción.»
+- **Después:** «… al mismo `400 VALIDACION` (H-02). Editar reemplaza las invitaciones por diferencia (`reemplazarInvitaciones`, con `diferenciaDeInvitados` de `core/envivo/salas.ts`), en la misma transacción y con la sala ya bloqueada: se crean primero las que entran (`createMany`), se borran después, por id, las que salen (`deleteMany`), y las que se conservan no se tocan. Así la edición nunca toma la fila de una invitación a una clase y después pide esa clase por la llave foránea, el orden inverso al del borrado definitivo de una clase (T-10).»
+
+### Hermanos revisados
+Busqué en `backend/src` «`deleteMany` y `createMany`» y «reemplaza las invitaciones», excluyendo `**/.env*`:
+- **`backend/src/adapters/db/salas.ts`, comentario de `editarSala`:** decía «sube la versión y reemplaza las invitaciones», sin decir cómo. Lo corregí: «… reemplaza las invitaciones por diferencia (reemplazarInvitaciones: crea primero las que entran y después borra las que salen; T-10) …». No nombra ninguna palabra prohibida de §E1.7.
+- **`backend/src/core/envivo/salas.ts`:** su comentario de `diferenciaDeInvitados` ya describía la diferencia (T-10). No cambió.
+- **`backend/src/handlers/README.md`:** no describe cómo se reemplazan las invitaciones; solo dice que crear, editar y borrar encolan o cancelan el trabajo. No cambió.
+- **`backend/src/middleware/README.md`:** no habla de las invitaciones al editar. No cambió.
+- La otra coincidencia de «`deleteMany` y `createMany`» en `adapters/README.md` es la de `puntajeRubrica` (CALIFICACIONES), sin relación.
+
+### Verificación
+- `npm run lint` (`backend/`) → `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (código 0).
+- Toqué un comentario de un `.ts`, así que corrí las pruebas que leen el código: `npx vitest run src/core/envivo test/lecturas-fx-r1.ataque.test.ts test/lecturas-fx-r2.ataque.test.ts test/envivo-01a-r1.ataque.test.ts` → `Test Files  6 passed (6)` · `Tests  94 passed (94)`.
+
+### `git status --short`
+Salen 31 entradas, sin contar `docs/trabajo/`:
+- los 28 archivos de "Se toca" de 01c;
+- las dos `*.ataque` del tester (`envivo-01c-r1` y `envivo-01c-r2`);
+- `docs/ARCHITECTURE-ESSENTIALS.md`, que transcribió el orquestador.
+
+Esta corrección solo cambió `backend/src/adapters/README.md` y un comentario de `backend/src/adapters/db/salas.ts`.

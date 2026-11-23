@@ -597,7 +597,13 @@ describe("ataque: superficie de rutas", () => {
   // DELETE de /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId; POST de
   // /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId/entrada. Ninguna crea cuentas ni cambia
   // roles y ninguna es pública.
-  it("bajo /api solo existen las rutas de AUTH-01, AUTH-02a, AUTH-03a, AUTH-03b, AUTH-03c, CLASES-a, CLASES-b, CLASES-c, CLASES-d, CLASES-02a, TAREAS-01a, TAREAS-01b, ENTREGAS-01b, ENTREGAS-01c, CALIFICACIONES-01a, CALIFICACIONES-01b, CLASES-03a, CLASES-03b, CALIFICACIONES-02a, ADMIN-01a, ADMIN-01b, ADMIN-01e, FORO-01a, FORO-01b y ENVIVO-01b: ninguna crea admins; solo /admin/maestros, /admin/maestros/lote y /auth/registro-maestro crean maestros", () => {
+  // ENVIVO-01c, C-5 (§D-3, rutas 6 a 12): se agregan exactamente las 10 entradas de las salas del
+  // administrador y «Próximas»: GET, HEAD y POST de /api/admin/salas; GET, HEAD, PUT y DELETE de
+  // /api/admin/salas/:salaId; POST de /api/envivo/salas/:salaId/entrada; GET y HEAD de
+  // /api/envivo/proximas. Ninguna crea cuentas ni cambia roles y ninguna es pública. printRoutes
+  // anida /:salaId bajo /api/admin/salas, y /salas y /proximas bajo /api/envivo; el análisis por
+  // sangría los reconstruye.
+  it("bajo /api solo existen las rutas de AUTH-01, AUTH-02a, AUTH-03a, AUTH-03b, AUTH-03c, CLASES-a, CLASES-b, CLASES-c, CLASES-d, CLASES-02a, TAREAS-01a, TAREAS-01b, ENTREGAS-01b, ENTREGAS-01c, CALIFICACIONES-01a, CALIFICACIONES-01b, CLASES-03a, CLASES-03b, CALIFICACIONES-02a, ADMIN-01a, ADMIN-01b, ADMIN-01e, FORO-01a, FORO-01b, ENVIVO-01b y ENVIVO-01c: ninguna crea admins; solo /admin/maestros, /admin/maestros/lote y /auth/registro-maestro crean maestros", () => {
     const arbol = obtenerApp().printRoutes({ commonPrefix: false })
     const rutas = new Set<string>()
     const noReconocidas: string[] = []
@@ -626,6 +632,7 @@ describe("ataque: superficie de rutas", () => {
     expect([...rutas].sort()).toEqual([
       "DELETE /api/admin/clases/:claseId",
       "DELETE /api/admin/clases/:claseId/maestros/:maestroId",
+      "DELETE /api/admin/salas/:salaId",
       "DELETE /api/clases/:claseId/alumnos/:alumnoId",
       "DELETE /api/clases/:claseId/dudas/:dudaId",
       "DELETE /api/clases/:claseId/dudas/:dudaId/respuestas/:respuestaId",
@@ -644,6 +651,8 @@ describe("ataque: superficie de rutas", () => {
       "GET /api/admin/maestros/candidatos",
       "GET /api/admin/movimientos-inscripcion",
       "GET /api/admin/resumen",
+      "GET /api/admin/salas",
+      "GET /api/admin/salas/:salaId",
       "GET /api/admin/usuarios",
       "GET /api/admin/usuarios/:id",
       "GET /api/clases/:claseId",
@@ -683,6 +692,7 @@ describe("ataque: superficie de rutas", () => {
       "GET /api/clases/anteriores",
       "GET /api/clases/impartidas",
       "GET /api/clases/inscritas",
+      "GET /api/envivo/proximas",
       "GET /api/me",
       "GET /api/salud",
       "HEAD /api/admin/clases",
@@ -692,6 +702,8 @@ describe("ataque: superficie de rutas", () => {
       "HEAD /api/admin/maestros/candidatos",
       "HEAD /api/admin/movimientos-inscripcion",
       "HEAD /api/admin/resumen",
+      "HEAD /api/admin/salas",
+      "HEAD /api/admin/salas/:salaId",
       "HEAD /api/admin/usuarios",
       "HEAD /api/admin/usuarios/:id",
       "HEAD /api/clases/:claseId",
@@ -731,6 +743,7 @@ describe("ataque: superficie de rutas", () => {
       "HEAD /api/clases/anteriores",
       "HEAD /api/clases/impartidas",
       "HEAD /api/clases/inscritas",
+      "HEAD /api/envivo/proximas",
       "HEAD /api/me",
       "HEAD /api/salud",
       "POST /api/admin/alumnos",
@@ -743,6 +756,7 @@ describe("ataque: superficie de rutas", () => {
       "POST /api/admin/enlaces-registro/:id/revocar",
       "POST /api/admin/maestros",
       "POST /api/admin/maestros/lote",
+      "POST /api/admin/salas",
       "POST /api/admin/usuarios/:id/restablecer-contrasena",
       "POST /api/admin/usuarios/buscar",
       "POST /api/auth/cambiar-contrasena",
@@ -778,9 +792,11 @@ describe("ataque: superficie de rutas", () => {
       "POST /api/clases/:claseId/tareas/:tareaId/entregas/:alumnoId/comentarios",
       "POST /api/clases/:claseId/temas",
       "POST /api/clases/unirse",
+      "POST /api/envivo/salas/:salaId/entrada",
       "PUT /api/admin/alumnos/:id/acceso",
       "PUT /api/admin/alumnos/estado-pago",
       "PUT /api/admin/clases/:claseId",
+      "PUT /api/admin/salas/:salaId",
       "PUT /api/admin/usuarios/:id/activo",
       "PUT /api/admin/usuarios/:id/correo",
       "PUT /api/admin/usuarios/:id/nombre",

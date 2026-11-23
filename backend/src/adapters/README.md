@@ -822,3 +822,34 @@ gana `tipo` (`"tarea"` o `"foro"`); ninguna consulta cambia.
 - **`queue/colas.ts`:** `CLASE_POR_COMENZAR` (`core/eventos/envivo.ts`, datos `{ sesionEnVivoId }`)
   con la política de los avisos: 3 reintentos, 7 días y la cola de fallidos de los avisos. Sin
   consumidor hasta NOTIFICACIONES.
+
+## Las salas del administrador en `db/salas.ts` y «Próximas» en `db/proximas.ts` (ENVIVO-01c, §D-4 y §E4.3)
+
+- **`db/salas.ts`, sin SQL propio** (E6 solo suma `proximas.ts`): una sala es una fila de
+  `sesiones_en_vivo` con `clase_id` nulo; toda consulta lo exige, así que el id de una sesión de una
+  clase no es una sala. El `meeting_id` se genera aquí, `randomBytes(16).toString("base64url")`.
+- **El candado de la sala:** `bloquearSala` es un `updateMany` de `actualizado_en` sobre la fila de la
+  sala (`FOR NO KEY UPDATE`, como `bloquearClase`). Editar y borrar lo toman **antes** de leer el
+  `trabajo_id`, `abierta_en` y la versión; la entrada del admin (`marcarSalaAbierta`) espera ese mismo
+  candado, así que editar, borrar y abrir la misma sala quedan en serie. Orden de bloqueo: la sala,
+  después sus invitaciones (y en 01d, su grabación). Si el `updateMany` o el `deleteMany`
+  condicionado no toca filas, se relee la sala y `motivoSinFilasAfectadas(fila, "sala")` decide.
+- **Los invitados:** una consulta cuenta las clases activas y otra las personas activas que no son el
+  admin; `validarInvitados` (`core/envivo/salas.ts`) decide. Si una clase invitada se borra entre la
+  validación y el `createMany`, la llave foránea se traduce con `traducirErrorPrisma(...,
+{ alFaltarReferencia })` al mismo `400 VALIDACION` (H-02). Editar reemplaza las invitaciones por
+  diferencia (`reemplazarInvitaciones`, con `diferenciaDeInvitados` de `core/envivo/salas.ts`), en la
+  misma transacción y con la sala ya bloqueada: se crean primero las que entran (`createMany`), se
+  borran después, por id, las que salen (`deleteMany`), y las que se conservan no se tocan. Así la
+  edición nunca toma la fila de una invitación a una clase y después pide esa clase por la llave
+  foránea, el orden inverso al del borrado definitivo de una clase (T-10).
+- **El sexto paso:** `buscarDatosDeInvitacion(salaId, usuarioId)`, un `findFirst` con filtros de
+  relación: la sala con `clase_id` nulo y, si existe, si la persona está invitada directamente o por
+  una clase activa donde está inscrita o es maestra.
+- **Las lecturas:** `leerSala` (la sala con sus invitados) y `listarSalas` (por momento, con la fila
+  del cursor leída con `clase_id` nulo y comprobada con el filtro del momento) corren en la instantánea
+  única.
+- **`db/proximas.ts`:** `listarProximas` es una sola consulta `$queryRaw` parametrizada con
+  `UNION ALL`: las sesiones de las clases activas de la persona (inscrita o maestra) y las salas que la
+  invitan (directo o por una de esas clases), con `termina_en >= ahora AND inicio <= ahora + 7 días`,
+  ordenadas por inicio e id, con `LIMIT`.

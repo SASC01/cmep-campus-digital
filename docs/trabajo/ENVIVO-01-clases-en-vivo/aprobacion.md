@@ -407,3 +407,195 @@ Sigue la revisión final del manager, con las suites completas del backend y del
 - **El commit de 01b:** `git add -n -A -- backend frontend shared docs/ESTADO.md docs/trabajo/ENVIVO-01-clases-en-vivo` da 39 rutas: 32 de los paquetes (los 30 de "Se toca", con las cinco `*.ataque` de los C-n, y las dos `*.ataque` nuevas del tester), `docs/ESTADO.md` y 6 de la carpeta del encargo (con `comprobaciones.md`, nuevo). `docs/trabajo/DEPLOY-investigacion-vps.md` queda fuera.
 
 Sigue el commit del humano; después, la enmienda corta de arranque de 01c (arquitecto y manager).
+
+## Commit de 01b (2026-11-23)
+
+- El humano avisó "commit realizado". Leído con `git log`: **`601332e`** (`feat(envivo): ENVIVO-01b, clases en vivo de una clase: programar, editar, cancelar y entrar`), 39 archivos, sobre `fff958a`. Árbol limpio salvo `docs/trabajo/DEPLOY-investigacion-vps.md`. `601332e` es la base de 01c dentro de los paquetes.
+- **Sigue:** la enmienda corta de arranque de 01c (Enmienda 4 del arquitecto, con las notas del manager de `revision.md`, "Revisión final — ENVIVO-01b", punto 7 d), su verificación por el manager y la aprobación del humano (01c toca `middleware/`: carril sensible). Copia previa del plan: `envivo01/plan-antes-enmienda-4.md`, SHA-256 `5b76bcddc3638053dc589e129c474f979d9bb734915563d82a71347472ffe7f6` (1432 líneas).
+- **Docker y red, respuesta del humano del 2026-11-23:** "docker encedido y red de casa". Vale solo para ese día y esa red.
+
+## Enmienda 4 del plan (2026-11-23), del arquitecto: arranque de 01c
+
+- **Entregó:** `plan.md` con la sección `## §E4. Enmienda 4 (2026-11-23)` (líneas 14 a 110), que manda sobre §E3, §E2 y §E1 en lo de 01c. 1530 líneas, SHA-256 `4759be3690a91f9eed24ab40ecc7fef60daaca4b409c57e0bafedb463f873ce3`. Copia previa: `envivo01/plan-antes-enmienda-4.md` (`5b76bcdd…e7f6`, 1432 líneas). Estado: LISTO. No toca el SQL de §E2.1, el puerto, el adaptador ni el doble de 01a.
+- **Qué resuelve:** C-5 a C-8 con texto literal contra `601332e` (ronda 0 del tester: C-5, C-7 y C-8; ronda 0 bis: C-6) y E6 (prueba normal: la cambia el programador); los inventarios; las tres lecciones de 01b como requisitos de 01c (el bloqueo de la fila de la sala antes de leer el `trabajo_id`; el `409` de una sala que se abre a la vez, con `motivoSinFilasAfectadas` y un parámetro `tipo`; el cursor de `GET /admin/salas` con pertenencia y filtro del momento), con VIVO-1C30 a 1C34; la entrada a una sala con la regla de §E3.1; `middleware/` contra el código real (`require-invitacion.ts` nuevo; `index.ts`, `tipos.ts` y `guarda-de-rutas.ts` cambian) y el texto de ESSENTIALS "Autorización" precisado.
+- **"Se toca" de 01c: 28 archivos** (no se parte): entra `core/envivo/sesiones.ts`; salen `core/envivo/entrada.ts` y su prueba.
+- **Decisiones para el humano, según el arquitecto:** ninguna.
+- **Corrección a lo que el orquestador le dijo al humano el 2026-11-18 sobre 01e:** el plan sí fija qué copia `copiarReferenciasDeOrigen`, aunque de forma implícita: §D-4, "Vincular", copia `FROM grabaciones_de_clase WHERE clase_id = origen` (todo lo que la clase muestra, también lo que recibió antes), limitado a grabaciones `lista` (§E2.3), y DH-12 (a) dice «recibe también las grabaciones que ya existían». Por tanto, con un vínculo quitado y otro nuevo, las grabaciones sí pueden llegar a un segundo nivel con el tiempo; la respuesta "un solo nivel" valía solo para vínculos simultáneos. Se le corrige al humano ahora y se le lleva como confirmación al arrancar 01e, con la alternativa (solo lo grabado en las sesiones propias del origen); está anotado en §E4.7.
+
+Sigue la verificación del manager y la aprobación de la Enmienda 4 por el humano.
+
+## Verificación de la Enmienda 4 por el manager (2026-11-23): CAMBIOS REQUERIDOS (H-01)
+
+- `revision.md`, "## Verificación de la Enmienda 4 — ENVIVO-01 (2026-11-23)": 1207 líneas, SHA-256 `eba267f2b70553aa2cf488df670209a1746c27fbbcce59a837e2df78ea6e2bc1`. El diff contra la copia son 101 inserciones y 3 líneas cambiadas en 5 hunks, todos de la enmienda. C-5 a C-8 y E6, los inventarios, `bloquearSala`, `motivoSinFilasAfectadas` con `tipo`, la entrada a una sala, `middleware/` y los 28 archivos, conformes con `601332e`.
+- **H-01 (bloquea el arranque de 01c):** para `:claseId`, la guarda de rutas exige además que bajo `/clases/` el parámetro se llame exactamente `:claseId` y rechaza un comodín; §E4.5 no copiaba esas dos reglas para `/salas/`, así que una ruta de salas mal escrita arrancaría sin `requireInvitacion`. Remedio: dos reglas en la guarda (`segmentoDeSalaInvalido` y `SALAS_COMODIN`) y su caso en VIVO-1C02. **H-02** (nota): invitar una clase mientras se borra definitivamente puede dar 500 por la llave foránea; debe ser `400 VALIDACION`. **H-03** (detalle): son trece `*.ataque` de ENVIVO, no catorce.
+- **Sin decisiones nuevas para el humano**, pero H-01 cambia el texto de ESSENTIALS "Autorización" que el humano autoriza transcribir; el manager lo dio corregido.
+- **01e:** el manager coincide con el arquitecto: `copiarReferenciasDeOrigen` copia lo que el origen muestra en el momento de vincular (también lo recibido antes por un vínculo ya quitado), una sola vez; las grabaciones nuevas de aquella primera clase ya no llegan.
+- Copia previa del plan para la corrección: `envivo01/plan-antes-enmienda-4-h.md` (`4759be36…3ce3`, 1530 líneas).
+- **Corrección del arquitecto (H-01 a H-03, la nota de 01e y el párrafo en llano):** ediciones dentro de §E4 y en la marca de §E1.2 punto 6b. H-01: la guarda copia para `/salas/` las dos reglas de `/clases/` (`segmentoDeSalaInvalido` y `SALAS_COMODIN`); `GET` y `POST /api/admin/salas` y `GET /api/envivo/proximas` siguen arrancando sin sexto paso; VIVO-1C02 ampliado. H-02: requisito con VIVO-1C35 (`400 VALIDACION` «Hay una clase o una persona que ya no se puede invitar.», por `traducirErrorPrisma`). H-03: trece. El texto de ESSENTIALS "Autorización" es el literal del manager. **`plan.md` queda en 1535 líneas, SHA-256 `d72f8676421dfda2f1ca36f1bff9a12296b1a2fe98777b27bc79e6eac14bd1dc`.** "Se toca" de 01c sigue en 28. Estado: LISTO.
+
+## Verificación de la corrección de la Enmienda 4 por el manager (2026-11-23): APROBADO PARA EL HUMANO
+
+- `revision.md`, "### Verificación de la corrección de la Enmienda 4 (H-01 a H-03)": 1237 líneas, SHA-256 `80442dd1ce81f05f3de234e11f6e21ec85d92233f3d37681dddaf6318ee52998`. El diff son 12 inserciones y 7 líneas cambiadas, dentro de §E4 y en la marca de §E1.2 6b. H-01, H-02 y H-03, cerrados; ninguna ruta existente contiene `/salas`. El texto de ESSENTIALS "Autorización" y el párrafo en llano son los del manager, literales.
+- Plan vigente: `plan.md`, 1535 líneas, SHA-256 `d72f8676421dfda2f1ca36f1bff9a12296b1a2fe98777b27bc79e6eac14bd1dc` (Enmiendas 1 a 4).
+
+## Aprobación de la Enmienda 4 y del texto de ESSENTIALS (2026-11-23): respuestas del humano
+
+- **Enmienda 4:** "Apruebo la Enmienda 4 (Recomendada)". Plan vigente y aprobado: `plan.md`, 1535 líneas, SHA-256 `d72f8676421dfda2f1ca36f1bff9a12296b1a2fe98777b27bc79e6eac14bd1dc`.
+- **Texto de `docs/ARCHITECTURE-ESSENTIALS.md`, "Autorización"** (pregunta del orquestador, con el texto literal del manager a la vista): "Autorizo ese texto (Recomendada)". Texto autorizado: «`requireInvitacion` (ENVIVO-01c): sexto paso de las rutas con `:salaId`; la guarda no deja arrancar una ruta con `:salaId` sin él, ni una ruta bajo `/salas/` que nombre el parámetro de otra forma o use un comodín. Deja pasar al admin si la ruta lo nombra en `roles` y a quien esté invitado directamente o por una clase activa donde esté inscrito o sea maestro; una sala inexistente, ajena o el id de una sesión de una clase responden el mismo `403 SIN_ACCESO_A_LA_SALA`.» Lo transcribe el orquestador al cerrar 01c, con cotejo y hash.
+
+Arranca 01c: ronda 0 del tester (C-5, C-7 y C-8), programador (con `middleware/`), ronda 0 bis (C-6 y comprobación de arranque), verificación del manager, ataque y revisión final con las dos suites completas (01c toca `shared/`).
+
+## Ronda 0 del tester en 01c (2026-11-23): C-5, C-7 y C-8 aplicados, sin PARADA
+
+- **Entregó:** la sección "## Ronda 0 — 01c (C-5, C-7 y C-8)" de `reporte-tester.md` (1120 líneas, SHA-256 `543ed7fc05189b183fd10c926dee84b256a8109231cd700a1f5a7ef244a28b84`).
+- **Grep sobre `601332e`:** ninguna ruta usa hoy `:salaId` ni cuelga de `/salas`; la lista cerrada de pruebas normales sigue siendo solo E6; las anclas, donde dice el plan y una sola vez.
+- **Aplicados con el texto literal de §E4.1:** C-5 (`sesiones-y-cadena.ataque.test.ts`, +17/−1: las diez rutas y el título), C-7 (`lecturas-fx-r2.ataque.test.ts`, +3/−1) y C-8 (`frontend/src/lib/errores-ch3-r2.ataque.test.ts`, +2). Sin Prettier.
+- **Estado de partida:** backend, 2 rojos a propósito (C-5: faltan las 10 rutas; C-7: falta `invitacionDeSala`) y 52 verdes; frontend, `errores-ch3-r2` 85 verdes. `lint` de los dos, salida 0. Sin mutaciones ni incidentes.
+- **V-01:** 325 `*.ataque`; cambian solo esas tres. Lista `envivo01/v01-envivo-01c-r0.txt` (SHA-256 `a951cffb315afa82f4895c1376df5c27d9f104277f17d5ecc075fbcc04d92170`).
+
+Sigue el programador de 01c.
+
+## Implementación de 01c por el programador (2026-11-23): sin PARADAS
+
+- **Entregó:** la sección "## ENVIVO-01c — implementación" de `resumen-programador.md` (SHA-256 `190932f299cb468dc65f49039daedc281700d154a56565909a026e88d6ab53a8`). Sin PARADAS ni incidentes; sin migración.
+- **Declara:** backend, `lint` y `build` con salida 0; 103 archivos y 1723 casos de los módulos tocados y las vigiladas, con 1 rojo esperado (C-6, del tester); C-5, C-7, C-8 y E6 en verde; 112 casos `VIVO-1C` en seis archivos (66 de la plantilla de autorización); `shared/`, `lint` y `build` con salida 0; frontend, `lint`, `build` y `src/lib` con 296 casos; 21 mutaciones restauradas (19 tumbaron una prueba; S11, el bloqueo de la sala al editar, y S12, la relectura al editar, son redundantes entre sí y lo declara con su mecanismo: con las dos quitadas, VIVO-1C30 cae).
+- **Dato para C-6:** `"adapters/db/salas.ts:2"` (dos apariciones de `instantaneaUnica: true`, en `leerSala` y `listarSalas`; `proximas.ts` tiene 0 y no entra), entre `"adapters/db/recursos.ts:2",` y el comentario de ENVIVO-01b; el título pasa a «treinta y dos lecturas (… cinco de foros, una de sesiones en vivo y dos de salas)».
+- **Decisiones que el plan no fijaba (11), para el manager;** entre ellas: la relación con la sala sale de `relacionConLaSala`; la lista de salas trae los invitados completos; editar vuelve a validar todos los invitados; «`:salaId` junto a `:claseId`» no tiene código propio (cada ruta lleva un solo sexto paso; VIVO-1C02g).
+- **Para 01d:** las grabaciones de una sala que se borra (la llave foránea las deja sin sesión), el orden sala y después grabación, y que VIVO-1C34 lee `handlers/envivo/salas.ts` por su ruta.
+- **Comprobado por el orquestador:** `git status` sin `docs/trabajo/` da 27 archivos, los de "Se toca" menos C-6; `backend/prisma` sin cambio frente a `601332e`; V-01 idéntico a la lista de la ronda 0 (325); ninguna suite corriendo.
+
+Sigue la ronda 0 bis del tester (C-6 y comprobación de arranque), la verificación del manager y el ataque.
+
+## Ronda 0 bis del tester en 01c (2026-11-23): C-6 aplicado; PARADA por VIVO-1C31, intermitente
+
+- **C-6** aplicado en `backend/test/lecturas-fx-r1.ataque.test.ts` (+4/−1) tras verificar el dato en el código; queda verde. V-01: 325; respecto de la ronda 0 cambia solo ese archivo. Lista `envivo01/v01-envivo-01c-r0bis.txt` (SHA-256 `1a51ed02354b2505f3c4a9774bd33ecbc7f39344693ada54f2994265de337f1a`).
+- **Comprobación de arranque del backend:** 103 archivos y 1723 casos, **1 rojo: VIVO-1C31** (`test/envivo-salas.integracion.test.ts:387`, «expected 404 to be 200»), una prueba nueva del programador en esta subentrega. C-5 a C-8 y E6, en verde; `lint` con salida 0. El tester se detuvo y no corrió el frontend.
+- **Diagnóstico del tester (sin mutaciones):** sola pasa; es intermitente bajo carga. Causa probable, en la prueba: la transacción que retiene la sala usa un `updateMany`, que crea una versión nueva de la fila; al soltarla, cualquiera de las dos peticiones en espera puede ganar. `formadasDetrasDe` garantiza que las dos esperaban, no cuál gana. No sabe si hay además una conducta del código detrás.
+- **Decisión del orquestador:** no es una prueba existente que el plan dejara sin inventariar, sino un caso nuevo de esta subentrega que su autor entregó inestable: se devuelve al programador para que lo haga determinista (y revise sus otras carreras con el mismo patrón) y diga si hay conducta del código detrás. El manager lo valora en su verificación del resumen. Después, el tester repite la comprobación de arranque completa, con el frontend.
+
+## Corrección del arranque de 01c por el programador (2026-11-23): VIVO-1C31, determinista
+
+- **Entregó** la sección "## Corrección del arranque — 01c (VIVO-1C31)" de `resumen-programador.md` (SHA-256 `11ae7724d6095c7858872ed0086f6c5f9dfeee6bac174bc200e0231be48d5be3`). Solo cambió `backend/test/envivo-salas.integracion.test.ts`; el código de producción no cambió.
+- **Diagnóstico:** coincide con el tester: la prueba retenía la fila con un `UPDATE` (versión nueva de la fila) y, al soltarla, el orden de las dos peticiones en espera no estaba garantizado; los dos órdenes dan un resultado válido (200 y 204, o 204 y 404), sin trabajo vivo ni sala a medias. No lo pudo reproducir sin carga (100 carreras por modo). **Remedio:** VIVO-1C30 y VIVO-1C31 retienen la fila con `SELECT … FOR UPDATE`, que la bloquea sin escribirla.
+- **Declara:** la selección completa, tres veces seguidas: 103 archivos y 1723 casos, cero rojos; `lint` del backend con salida 0; las mutaciones S10 y S11 + S12 repetidas (caen VIVO-1C31 y VIVO-1C30), restauradas. Hermanos: solo esos dos casos dependían del orden; ninguno de 01b.
+- **Comprobado por el orquestador:** 28 archivos fuera de `docs/trabajo/` (los de "Se toca", con C-6); V-01 idéntico a la lista de la ronda 0 bis (325); ninguna suite corriendo.
+
+Sigue la verificación del resumen por el manager; después, el tester repite la comprobación de arranque (con el frontend) y ataca.
+
+## Verificación del resumen de 01c por el manager (2026-11-23): ACEPTADO
+
+- **Entregó:** la sección "## Verificación del resumen del programador — ENVIVO-01c (2026-11-23)" de `revision.md` (1354 líneas, SHA-256 `26a2079cc84f6f09ed284b376d5b7d6e24b681ec3f95107c86fe763405085960`).
+- **Su corrida coincide con el resumen:** `build` de `shared/` y `lint` y `build` de los dos paquetes, con salida 0; la selección del backend, dos corridas seguidas, 103 archivos y 1723 casos, cero rojos; frontend `src/lib`, 23 / 296; 112 casos `VIVO-1C`; 28 archivos; "No se toca" sin cambios frente a `601332e`; de las `*.ataque` cambian solo las cuatro de C-5 a C-8.
+- **VIVO-1C31:** diagnóstico y remedio, correctos; `SELECT … FOR UPDATE` en la prueba respeta las reglas de pruebas; acepta el orden fijo y la redundancia S11/S12 (en una sala, el bloqueo y el dato son la misma fila; VIVO-1C30 los vigila como par).
+- **Código:** `middleware/` cumple §E4.5 y H-01; las siete rutas llevan la cadena correcta, sin verificaciones a mano en el handler; las tres lecciones de 01b y H-02, aplicadas; `proximas.ts`, SQL parametrizado, con índice, `LIMIT 20` y sin N+1; ninguna respuesta lleva `meetingId`, estado de pago ni restricción.
+- **M-01 (hueco de prueba, para el tester):** nada vigila que el maestro no vea en «Próximas» las clases en vivo de su clase archivada ni las salas que la invitan (su mutación MC1 no tumbó nada; el código de hoy es correcto).
+- **Puntos de ataque, en orden:** editar una sala que invita a la clase X mientras X se borra definitivamente (posible interbloqueo `40P01` y 500); M-01; la lista de salas con todos sus invitados (hasta 100 salas × 250 invitados por página); editar una sala cuya clase invitada se archivó; la guarda con `/Salas/` en mayúsculas y otros prefijos; la entrada de un invitado cuya clase se archiva entre dos peticiones; VIVO-1C31 en el orden inverso.
+- **Las 11 decisiones del programador:** aceptadas, con notas para la enmienda de arranque de 01h (decisiones 3, 5, 6 y 9) y para la de 01d (el orden sala y después grabación, el sondeo con salas, borrar una sala con grabaciones, y VIVO-1C34 al inventario).
+
+Sigue el tester: repite la comprobación de arranque (con el frontend) y la ronda 1 de ataque.
+
+## Arranque repetido y ronda 1 del tester en 01c (2026-11-23): arranque limpio; ROTO (T-10 media, T-11 baja)
+
+- **Entregó:** las secciones "## Comprobación de arranque repetida — 01c" y "## Ronda 1 — 01c" de `reporte-tester.md` (1310 líneas, SHA-256 `fe227b4cce7313e9a71df6ad69936e58500aac4e561d775dc0ee2a134f72813a`) y `backend/test/envivo-01c-r1.ataque.test.ts` (13 casos: 12 verdes y 1 rojo).
+- **Arranque repetido, limpio:** backend 103 archivos y 1723 casos; frontend `src/lib` 296; `lint` con salida 0.
+- **T-10 (media; la prioridad 1 del manager, confirmada):** editar una sala que invita a la clase X mientras X se borra definitivamente provoca un interbloqueo en PostgreSQL (`40P01`) y la edición responde `500 ERROR_INTERNO`. Causa: la edición toma la fila de la invitación a X (`deleteMany`) y después pide X por la llave foránea (`createMany`); el borrado toma X y su cascada pide la invitación. Rojo: ATQ-VIVO-C01, determinista.
+- **T-11 (baja; prueba del programador):** VIVO-1C32b recorre toda la lista global de salas y, cuando otro archivo cambia salas en paralelo, cae con `400 «cursor: no es válido»` (la conducta es correcta; la prueba depende de datos globales). Con el archivo del tester presente cayó en 3 de 4 corridas.
+- **M-01 del manager, cerrado:** ATQ-VIVO-C02a y C02b vigilan que «Próximas» no muestre lo de una clase archivada (caen al quitar el filtro).
+- **Lo demás resistió:** `requireInvitacion` (mismo 403 para sala inexistente, ajena o id de sesión de clase; el invitado no lee, lista, edita ni borra; el maestro invitado entra como asistente), la guarda de rutas, la lista de 100 salas × 250 invitados (sin N+1; unos 2 MB), el invitado dado de baja, restringido o con la clase archivada.
+- **Decisión pendiente (PA-07):** la carrera de ATQ-VIVO-C01 deja en el log un `40P01`, un «deadlock detected» y un «Error no controlado»; aun con T-10 corregido, el `40P01` puede seguir saliendo. Se lleva al manager, junto con el remedio de T-10 (el plan, §E4.3, eligió no bloquear la clase invitada).
+- **V-01:** 326 `*.ataque` (las 325 de la ronda 0 bis, idénticas, y la nueva). Lista `envivo01/v01-envivo-01c-r1.txt` (SHA-256 `bb8460952a40fc7e086ca4ff0b75e21de4bfff509bbfdb5549e7baaeb52ad01f`).
+- **Observaciones:** O-26 (invitación a una cuenta dada de baja en medio; inofensivo), O-27 (la guarda de `/salas/` distingue mayúsculas, como la de `/clases/`), O-28 (el peso de una página de salas llenas); para 01e: el orden de bloqueo detrás de T-10.
+
+## Arbitraje del manager sobre la ronda 1 de 01c (2026-11-23)
+
+- `revision.md`, "## Arbitraje de la ronda 1 — ENVIVO-01c (2026-11-23)": 1416 líneas, SHA-256 `93cce8c1d3f9441e2fc3528d64e8bd1e8e6f14e24574d1767f47358b8810ad37`. Sin suites; leyó el reporte, `adapters/db/salas.ts` y `bloqueo-clase.ts`.
+- **T-10, remedio (c): las invitaciones se reemplazan por diferencia.** Con la sala bloqueada, se leen las invitaciones actuales, se crean primero solo las que entran, después se borran solo las que salen, y las que se conservan no se tocan. Así la edición nunca toma la fila de una invitación a una clase y después pide esa clase por la llave foránea (el orden inverso al del borrado definitivo). Si una clase que entra se borró en medio, sale el `400` de H-02. Descartó bloquear las clases invitadas (responde 403 si la clase no existe, mueve `actualizado_en`, exige un ciclo de consultas o SQL propio, y §E4.3 ya lo había descartado) y el reintento (el `40P01` seguiría ocurriendo).
+- **Cambio al plan:** una viñeta técnica nueva en §E4.3, que precisa la frase de §D-4 «editar: `deleteMany` y `createMany`»; según el manager, sin decisión del humano (no cambia rutas, textos, códigos ni esquema). El orquestador la pide al arquitecto con el texto exacto del manager y se lo informa al humano. Copia previa del plan: `envivo01/plan-antes-arbitraje-t10.md` (`d72f8676…bd1dc`, 1535 líneas).
+- **Hermanos de T-10 (10 en la sección);** con caso nuevo: editar con X conservada, con X solo en la lista nueva, con X solo en la vieja, sale X y entra Y (contra borrar X y contra borrar Y) y dos ediciones de la misma sala a la vez; crear contra borrar X ya es VIVO-1C35a (se afirma además que no aparece `40P01`).
+- **PA-07 queda en 0:** no se admite ningún `40P01` como permitido; si reaparece, es hallazgo de la ronda 2.
+- **T-11, al programador:** VIVO-1C32b parte de una sala marcadora propia o recorre solo sus salas; hermanos VIVO-1C32a y la ruta 6 de VIVO-1C14. Para 01d: `GET /admin/grabaciones` sigue la misma regla.
+- O-26, aceptada; O-27, aceptada como patrón previo, pendiente para el retiro de compatibilidad antes de DEPLOY; O-28, nota para la enmienda de arranque de 01h.
+
+## Interrupción por el límite de uso en la corrección de la ronda 1 de 01c (2026-11-23) y reanudación
+
+- El límite de uso cortó al programador (corrección de T-10 y T-11) y al arquitecto (la viñeta de §E4.3) poco después de arrancar. El humano pidió analizar el estado y reanudar.
+- **Árbol comprobado por el orquestador (14:15):** rama en `601332e`; 29 archivos fuera de `docs/trabajo/` (los 28 de "Se toca" y la `*.ataque` del tester), ninguno modificado después de las 10:53 (la ronda 1 del tester): **el programador no llegó a cambiar código ni pruebas**; `resumen-programador.md` sin sección nueva (1366 líneas); **`plan.md` sin cambio** (`d72f8676…bd1dc`, 1535 líneas): el arquitecto no llegó a escribir; V-01 idéntico a `v01-envivo-01c-r1.txt` (326); `backend/prisma` sin cambio; ningún proceso de pruebas corriendo; Docker responde. La respuesta de Docker y red del humano es de hoy mismo y sigue vigente.
+- Se reanuda a los dos agentes con el mismo encargo.
+
+## Ajuste del plan por el arbitraje de T-10 (2026-11-23), del arquitecto
+
+- Transcripción del arbitraje del manager: una fila en la tabla de §E4, la viñeta nueva de §E4.3 «(Arbitraje de la ronda 1 de 01c, 2026-11-23; T-10)», tres notas en §E4.7 (para 01e, 01d y 01h) y la marca en la frase de §D-4 "Sala nueva o editada". Sin choques con el resto del plan (VIVO-1C04 sigue valiendo: el conjunto final de invitados es el mismo). **`plan.md` queda en 1544 líneas, SHA-256 `fd126ba2f4bffc68783663d403bdae199674d32b839573103db768a96d304502`.** Copia previa: `envivo01/plan-antes-arbitraje-t10.md` (`d72f8676…bd1dc`). Sin decisiones para el humano, según el manager y el arquitecto; se le informó al humano. El manager verifica el diff en la revisión final.
+
+## Corrección de la ronda 1 de 01c por el programador (2026-11-23)
+
+- **Entregó** la sección "## Corrección de la ronda 1 — 01c" de `resumen-programador.md` (SHA-256 `5ee9c005e2bb8039f32d1da47e84c6b8ce730369e4f2e2f01c31028310f11c12`). Sin PARADA; no tocó `shared/`, `schema.prisma` ni ninguna `*.ataque` (V-01 idéntico, 326).
+- **T-10:** editar una sala aplica solo la diferencia de invitaciones: con la sala bloqueada, `reemplazarInvitaciones` (`adapters/db/salas.ts`) lee las actuales, crea primero las que entran, borra después por id las que salen y no toca las que se conservan; la diferencia la calcula `diferenciaDeInvitados` (`core/envivo/salas.ts`), función pura con su prueba. Sin SQL propio ni bloqueo de las clases invitadas. **T-11:** VIVO-1C32b arranca desde una sala marcadora propia y ya no recorre la lista global.
+- **Declara:** la selección con la `*.ataque` del tester, tres veces seguidas: 104 archivos y 1743 casos, cero rojos y PA-07 en 0 en las tres; ATQ-VIVO-C01 en verde; `lint` y `build` del backend con salida 0; 119 casos `VIVO-1C` (antes 112): VIVO-1C36a a 1C36g para los hermanos de T-10 (tres vistos en rojo con el código viejo); tres mutaciones, todas tumban su caso, restauradas. Las carreras fijan el orden con `FOR UPDATE` y `formadasDetrasDe`, o con «un gancho justo en el punto del adaptador» (el tester y el manager valoran si ese gancho vive en código de producción).
+- **Incidente menor declarado:** terminó un `cat` suyo que quedó esperando entrada.
+- **Comprobado por el orquestador:** 29 archivos fuera de `docs/trabajo/`; `backend/prisma` sin cambio; ninguna suite corriendo.
+
+Sigue la ronda 2 del tester.
+
+## Ronda 2 del tester en 01c (2026-11-23): RESISTE
+
+- **Entregó:** la sección "## Ronda 2 — 01c" de `reporte-tester.md` (1391 líneas, SHA-256 `7254b135ca7b14223e83f1f363389c042cd6b3d8f3276762910a6faa5170676a`) y `backend/test/envivo-01c-r2.ataque.test.ts` (14 casos, todos verdes).
+- **T-10 y T-11: cerrados** (ATQ-VIVO-C01 verde sin tocarla; vuelve el 500 al deshacer el remedio). Sin hallazgos nuevos. **PA-07 en 0** en todas las corridas.
+- **El «gancho» del programador no es código de producción:** es `ejecutorConGancho` de `backend/test/ayudas-envivo.ts`, que la prueba pasa por un parámetro `ejecutor` que los adaptadores ya aceptaban; los handlers nunca lo pasan y no hay punto de inyección en `src/`.
+- **Atacado:** la diferencia de invitaciones (resultado exacto, ids conservados, 250 invitados con un cambio, atomicidad con H-02) y las carreras (editar contra borrar X en sus tres variantes; sale X y entra Y con los dos borrados; editar contra archivar X; borrar la sala contra borrar X; dos ediciones a la vez): ni un 500 ni un interbloqueo.
+- **Cifras del tester:** la selección con sus dos archivos de 01c, cinco corridas: 105 archivos y 1757 casos, cero rojos; `lint` del backend con salida 0; tres mutaciones restauradas.
+- **V-01:** 327 `*.ataque` (las 326 de la r1, idénticas, y la nueva). Lista `envivo01/v01-envivo-01c-r2.txt` (SHA-256 `7cdba0d6fb53aeb55d676d53bf68de7a6458167051ad7cbdde6b4e0e221eab63`).
+- **Observación O-29:** en C01, con X conservada, la edición llega a esperar detrás de la fila de X y después responde 200; no identificó qué sentencia espera; sin ciclo y sin efecto.
+- **Recorrido de 01c:** ronda 0; ronda 0 bis con PARADA (VIVO-1C31, intermitente; corregida por el programador); arranque repetido limpio; r1 ROTO (T-10 y T-11); arbitraje del manager; r2 RESISTE.
+
+## `docs/ARCHITECTURE-ESSENTIALS.md`, "Autorización" (2026-11-23): transcrito por el orquestador
+
+- **Autorización del humano:** "Autorizo ese texto (Recomendada)" (2026-11-23), sobre el texto literal del manager; y §E1.2 punto 6b del plan aprobado («el paso 6 de la cadena suma una tercera variante, `requireInvitacion`»).
+- **Cómo:** `envivo01/essentials_01c.py`, que toma el texto de la línea de §E4.5 del plan, comprueba que es idéntico al autorizado y lo inserta como viñeta nueva después de la de `requireMembership`; además suma « / `requireInvitacion`» al paso 6 de la línea de la cadena. Copia previa `envivo01/ESSENTIALS-antes-01c.md` (`13e9b26d…af18`).
+- **Cotejo:** `git diff -U0 601332e`: 2 hunks (la línea de la cadena y la viñeta nueva); 2 inserciones y 1 línea reemplazada; 159 líneas. **SHA-256 resultante: `667a8d4dd920984d94cd5dfd160a87f8bc95caa9d7e943645fa5f2d275341803`.**
+- **Para el manager:** la viñeta es el texto literal autorizado; el cambio en la línea de la cadena no es texto literal del plan, sino la forma mínima de escribir «el paso 6 suma una tercera variante» (§E1.2, 6b). Que lo verifique.
+
+Sigue la revisión final del manager, con las suites completas del backend y del frontend.
+
+## Revisión final de 01c por el manager (2026-11-23): CAMBIOS REQUERIDOS, por una línea de documentación (M-01)
+
+- **Entregó:** la sección "## Revisión final — ENVIVO-01c (2026-11-23)" de `revision.md` (desde la línea 1418; 1738 líneas, SHA-256 `f7f8981a3f9e17f2d1db0d6e93072a413fc2aa8a70f590b97c4a110004ef2f41`).
+- **Suites completas, una después de la otra:** `build` de `shared/` con salida 0; backend, `lint` y `build` con salida 0 y 330 archivos / 4072 casos; frontend, `lint` y `build` con salida 0 y 382 / 9008. Frente a 01b (323 / 3926), el backend suma 7 archivos y 146 casos (119 `VIVO-1C`, 13 `ATQ-VIVO-C` y 14 `ATQ-VIVO-D`); el frontend no cambia. PA-07 igual que en 01b: ningún `40P01`.
+- **M-01 (bloquea):** `backend/src/adapters/README.md`, viñeta «Los invitados», todavía dice que editar reemplaza las invitaciones con `deleteMany` y `createMany`: lo contrario del remedio de T-10. Lo corrige el programador; el manager revisa ese diff y el `lint`, sin repetir suites.
+- **M-02 (no bloquea):** ATQ-VIVO-C01 tiene su precondición dentro de una transacción que termina en `.catch(() => undefined)`; con el código corregido falla en silencio (tarda 10,5 s y solo afirma «no 500»). El hermano 1 lo cubre ATQ-VIVO-D02a y C01 sigue cayendo al deshacer el remedio. Va como C-n a la enmienda de arranque de 01d.
+- **O-29, resuelta:** con X conservada, la edición no espera a X y no hay ciclo posible (responde 200 en 64 ms; una sonda de solo lectura sobre la base desechable no vio esperas en unas 700 muestras).
+- **Verificado:** T-10 y T-11 contra el código (tres mutaciones del manager, restauradas); el plan (el diff es solo su arbitraje); ESSENTIALS (la viñeta literal y « / `requireInvitacion`» en la cadena, correcto); `AGENTS.md` con su hash; "Se toca" (28 y las dos `*.ataque`) y "No se toca"; `prisma migrate status` al día; V-01 (327: frente a `601332e`, 321 sin cambio, las 4 de los C-n y 2 nuevas; el «323» del mensaje del orquestador fue un desliz). Definición de terminado del carril sensible, cumplida salvo M-01.
+- **Desviación del orquestador que registra el manager, sin efecto:** el resumen de la corrección de la ronda 1 no pasó por la verificación del manager antes de que el tester atacara la ronda 2 (`AGENTS.md`, "Resúmenes verificables": vale para cada entrega del programador). La hizo en la revisión final y las cifras coinciden. Lo mismo ocurrió en las correcciones de 01a y 01b. Desde ahora, cada corrección pasa por el manager antes de la ronda siguiente.
+- **Para 01d:** el arquitecto puede adelantar la enmienda de arranque después del commit de 01c (recuento, inventarios, C-9 a C-12 y E6, el C-n de M-02, las notas acumuladas, el orden de bloqueo de las grabaciones, `borrarSala` con grabaciones, el sondeo con las salas, la regla de T-11) y deja marcado como pendiente lo que depende de las comprobaciones 2 y 3 (`abrirVideo`, formatos, tiempo de procesamiento, O-17 y `borrar`).
+
+## Corrección de M-01 y veredicto final de 01c (2026-11-23): APROBADO. Cierre de 01c
+
+- **Programador:** sección "## Corrección de la revisión final — 01c (M-01)" de `resumen-programador.md` (SHA-256 `188a19869abac4c366a4376e1b861fb1c3a317cf506c93ac5d50233ce57327a7`): solo texto, en la viñeta «Los invitados» de `backend/src/adapters/README.md` y en el comentario de `editarSala` de `adapters/db/salas.ts`.
+- **Manager:** "### Verificación de M-01 y veredicto final — ENVIVO-01c" de `revision.md` (1772 líneas, SHA-256 `806ae56373ffc0d3ee62e0644b64240dec2c9ada299ae1c20b493bb7868ab931`): **APROBADO.** El cambio es solo texto (el comentario no usa palabras prohibidas y C-6 no cambia); `lint` del backend con salida 0; las pruebas que leen ese archivo, en verde (6 archivos / 94 casos y 9 / 151); no repitió las suites completas a propósito: valen las de la revisión final (backend 330 archivos / 4072 casos; frontend 382 / 9008). M-02 (la precondición de ATQ-VIVO-C01) va como C-n a la enmienda de arranque de 01d.
+- **`docs/ESTADO.md`, cierre aplicado por el orquestador** (`envivo01/cierre_estado_envivo01c.py`, de anclas únicas, que copia de `revision.md` la fila que cambia, cuatro filas nuevas y la tabla de medición; ensayado antes; copia previa `envivo01/ESTADO-antes-cierre-01c.md`, SHA-256 `08e4d27e267b7ee34e73617ba7597a44565b456c8a7af11a2eb89a896656828a`): el encabezado; la sección 2 (commit de 01b, Enmienda 4 aprobada, 01c cerrada con qué trae, recorrido, cifras y lo que sigue); en la sección 3, la fila de las notas de 01b, la fila de la pregunta de 01e corregida (el plan sí lo fija; pasa a confirmación del humano) y cuatro filas nuevas (O-27, las notas para 01d y para 01h, y el principio de orden de bloqueo de T-10 para 01e); las decisiones de 01c en la sección 4; y la medición de 01c en la sección 6. Queda en 984 líneas, SHA-256 `d0f4c12c7dbbfc7283047b353e36ee61df95998dac161ceeb441d6267bb84a49`.
+- **El commit de 01c:** `git add -n -A -- backend frontend shared docs/ESTADO.md docs/ARCHITECTURE-ESSENTIALS.md docs/trabajo/ENVIVO-01-clases-en-vivo` da 37 rutas: 30 de los paquetes (los 28 de "Se toca", con las cuatro `*.ataque` de los C-n, y las dos `*.ataque` nuevas del tester), `docs/ARCHITECTURE-ESSENTIALS.md`, `docs/ESTADO.md` y 5 de la carpeta del encargo. `docs/trabajo/DEPLOY-investigacion-vps.md` queda fuera.
+
+Sigue el commit del humano; después, la enmienda de arranque de 01d (lo que no depende del proveedor) y, del lado del humano, las comprobaciones 2 y 3 del paso cero.
+
+## Comprobación 2 del paso cero: `crear` falla con `checksumError` (2026-11-23)
+
+- **El humano corrió** `npm run envivo:comprobar -- crear` desde `backend/` y pegó la salida: «Las clases en vivo no están disponibles en este momento. Inténtalo de nuevo en unos minutos.» y «detalle: BigBlueButton create: FAILED (checksumError)», con código de salida 1. La salida no trae URL, firma ni secreto.
+- **Qué significa:** el proveedor rechazó la firma de la llamada `create`. La comprobación 1 del 2026-11-18 (`firma`: `getMeetings` firmado con `sha256`, sin parámetros) había pasado. O la cuenta cambió desde entonces (URL o secreto), o la firma falla solo en llamadas con parámetros (por ejemplo, por cómo se codifican).
+- **Alcance, si es lo segundo:** `abrirSala` del adaptador de 01a usa esa misma llamada; las entradas de 01b y 01c fallarían contra el proveedor real con un 503. Las pruebas no lo ven porque usan el doble (por diseño); para eso es el paso cero.
+- **El commit de 01c sigue pendiente** (la rama está en `601332e`).
+- **Siguiente paso:** diagnóstico por un programador nuevo, sin cambiar código: repetir `firma`, correr `grabaciones` con un id de prueba (una llamada de solo lectura con parámetro) y leer el adaptador. `crear` lo sigue corriendo solo el humano.
+
+## Diagnóstico del `checksumError` de `create` (2026-11-23): sin causa confirmada; PARADA del paso cero
+
+- **Programador nuevo, sin cambiar ningún archivo.** Corrió una vez cada uno, desde `backend/`:
+  - `npm run envivo:comprobar -- firma` → salida 0, «firma con sha256: SUCCESS». La URL y el secreto no cambiaron desde el día 18 (con el supuesto, sin comprobar, de que el proveedor revise la firma de `getMeetings`).
+  - `npm run envivo:comprobar -- grabaciones campus-prueba-diagnostico01` → salida 1, «detalle: BigBlueButton getRecordings: XML sin returncode». El proveedor respondió 2xx, pero el cuerpo no es el XML de BigBlueButton. **No dice si una llamada con parámetros pasa la firma, y revela un hallazgo aparte: `getRecordings` de esta cuenta no responde como BigBlueButton** (afecta a 01d: sondeo, MP4 y borrado).
+- **Lo que comprobó en el código:** la consulta firmada y la enviada son la misma cadena byte a byte, y el analizador de URL de Node no la reescribe. La diferencia está en lo que hace el otro lado.
+- **Hipótesis, en su orden:** (a) el espacio codificado como `%20` y no como `+` en `name` (un proxy del proveedor que rearma la consulta antes de revisar la firma; los ejemplos oficiales usan `+`); (b) `:` como `%3A`; (g) el plan gratuito restringe `create` (grabación automática o `maxParticipants` 53) y responde un `checksumError` genérico; (h) la cuenta no expone la API de grabaciones. Descartadas: valores booleanos o numéricos; un cambio de secreto o URL.
+- **Cambio mínimo que propone si se confirma (a):** en `codificar` de `backend/src/adapters/live/bbb.ts`, espacios como `+` (un `+` literal ya sale como `%2B`); cambian los vectores de firma de VIVO-1A03 y VIVO-1A04 y los de ATQ-VIVO-03 del tester. No aplicado.
+- **Pruebas que harían falta contra el proveedor** (ninguna corrida; necesitan un guion temporal que firme variantes, y por eso la decisión es del humano): P1 `getMeetingInfo` con un id simple; P2 el mismo con un espacio, codificado `%20` y `+`; P3 con `:`; P4 `getMeetings` con la firma alterada a propósito (debe fallar); P6 `getRecordings` mostrando solo el estado HTTP, el tipo de contenido filtrado y la etiqueta raíz. Todas de solo lectura; ninguna crea una sala. P5 (un `create` con nombre sin espacios) lo correría el humano.
+- **Estado:** PARADA de la comprobación 2 (§D-1: «Si algo falla, PARADA y decisión del humano»). El commit de 01c sigue pendiente (rama en `601332e`; 31 archivos fuera de `docs/trabajo/`).
+
+## Autorización del humano para el guion temporal de diagnóstico (2026-11-23)
+
+- **Pregunta del orquestador:** si autoriza cinco llamadas de solo lectura al proveedor con un guion temporal que usa `BBB_URL` y `BBB_SECRET` sin leerlos ni imprimirlos. **Respuesta del humano:** "Autorizo el guion temporal (Recomendada)".
+- **Alcance autorizado:** un guion fuera del repositorio, que solo hace consultas de lectura (`getMeetingInfo` de salas inexistentes, `getMeetings` con la firma alterada, `getRecordings`), no crea ninguna sala, imprime solo códigos de respuesta (nunca la URL, la firma ni el secreto) y se borra al terminar. Solo contra la cuenta de prueba.

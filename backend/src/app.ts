@@ -25,6 +25,7 @@ import { gestionDeClasesHandler } from "./handlers/clases/gestion.js"
 import { dudasHandler } from "./handlers/clases/dudas.js"
 import { muroHandler } from "./handlers/clases/muro.js"
 import { recursosHandler } from "./handlers/clases/recursos.js"
+import { salasEnVivoHandler } from "./handlers/envivo/salas.js"
 import { sesionesEnVivoHandler, type OpcionesDeEnVivo } from "./handlers/envivo/sesiones.js"
 import { erroresDeEnrutamiento, manejoDeErrores } from "./handlers/errores.js"
 import { forosHandler } from "./handlers/foros.js"
@@ -112,6 +113,7 @@ export const construirApp = async ({
   await app.register(calificacionesHandler, { prefix: "/api", almacen: almacenDeLaApp })
   await app.register(forosHandler, { prefix: "/api", almacen: almacenDeLaApp })
   await app.register(sesionesEnVivoHandler, { prefix: "/api", ...envivoDeLaApp })
+  await app.register(salasEnVivoHandler, { prefix: "/api", ...envivoDeLaApp })
   await app.register(adminHandler, {
     prefix: "/api/admin",
     limiteDiarioInvitaciones: env.INVITACIONES_LIMITE_DIARIO,

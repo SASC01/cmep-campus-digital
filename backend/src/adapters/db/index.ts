@@ -289,3 +289,17 @@ export {
   type SesionEnVivoDb,
   type SesionParaEntrarDb,
 } from "./sesiones-en-vivo.js"
+export {
+  borrarSala,
+  buscarDatosDeInvitacion,
+  crearSala,
+  editarSala,
+  leerSala,
+  leerSalaParaEntrar,
+  listarSalas,
+  marcarSalaAbierta,
+  type InvitadosDb,
+  type ListaDeSalasDb,
+  type SalaParaEntrarDb,
+} from "./salas.js"
+export { listarProximas, type ProximaDb } from "./proximas.js"

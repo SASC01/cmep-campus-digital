@@ -755,7 +755,7 @@ describe("ataque FIX-CLASES r1 (punto 3): aislamiento", () => {
     expect(rc.niveles).toEqual(Array.from({ length: CONEXIONES_DEL_POOL }, () => "read committed"))
   }, 60_000)
 
-  it("la opción solo se puede activar dentro de adapters/db: ningún archivo fuera de adapters/db nombra enTransaccion, instantaneaUnica o isolationLevel, index.ts no reexporta enTransaccion, isolationLevel solo vive en cliente.ts y la opción solo se pide en las treinta lecturas (cuatro de clases, una de clases archivadas, una del conteo de borrado, dos del muro, dos de tareas, cuatro de entregas, dos de calificaciones, dos de recursos, dos de dudas, una de la exportación, dos de gestión de usuarios, una de movimientos, cinco de foros y una de sesiones en vivo)", () => {
+  it("la opción solo se puede activar dentro de adapters/db: ningún archivo fuera de adapters/db nombra enTransaccion, instantaneaUnica o isolationLevel, index.ts no reexporta enTransaccion, isolationLevel solo vive en cliente.ts y la opción solo se pide en las treinta y dos lecturas (cuatro de clases, una de clases archivadas, una del conteo de borrado, dos del muro, dos de tareas, cuatro de entregas, dos de calificaciones, dos de recursos, dos de dudas, una de la exportación, dos de gestión de usuarios, una de movimientos, cinco de foros, una de sesiones en vivo y dos de salas)", () => {
     const raiz = join(import.meta.dirname, "..", "src")
     const archivos = readdirSync(raiz, { recursive: true, encoding: "utf8" })
       .map((ruta) => ruta.split(sep).join("/"))
@@ -839,6 +839,9 @@ describe("ataque FIX-CLASES r1 (punto 3): aislamiento", () => {
       // CLASES-03a, C-2 (§D-R0; §D-0.4, §D-3.5 y §D-3.6): listarRecursos y leerRecurso corren en la
       // instantánea única. El conteo sigue siendo del texto del archivo.
       "adapters/db/recursos.ts:2",
+      // ENVIVO-01c, C-6 (§"Acceso a datos"): listarSalas y leerSala corren en la instantánea única. El
+      // conteo es del texto del archivo; el número lo declara el programador.
+      "adapters/db/salas.ts:2",
       // ENVIVO-01b, C-2 (§"Acceso a datos"): listarSesiones corre en la instantánea única (lee la fila
       // del cursor). El conteo es del texto del archivo; el número lo declara el programador.
       "adapters/db/sesiones-en-vivo.ts:1",

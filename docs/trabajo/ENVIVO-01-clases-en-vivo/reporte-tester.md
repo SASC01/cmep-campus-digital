@@ -1060,3 +1060,332 @@ Todas en archivos de «Se toca» de 01b, con copia en `scratchpad/r2-01b/`, ancl
 
 ### Veredicto (ronda 2)
 **RESISTE.** T-08 y T-09 quedan **CERRADOS**. ATQ-VIVO-B02b corregida y estable en tres corridas. Sin hallazgos nuevos.
+
+## Ronda 0 — 01c (C-5, C-7 y C-8)
+
+Fecha: 2026-11-23. Base: `601332e` (01b cerrada). Plan con la Enmienda 4: 1535 líneas, SHA-256 `d72f8676…bd1dc`; precedencia para 01c: §E4 > §E3 > §E2 > §E1 > resto.
+
+Condiciones:
+- Docker encendido y red de casa, con la respuesta del humano de hoy; nadie más corría pruebas y nunca hubo dos suites a la vez (primero el backend y después el frontend).
+- Nada contra el proveedor. Ninguna mutación en esta ronda.
+- Búsquedas con exclusión de `**/.env` y `**/.env.*`.
+
+Resultado: **sin PARADA.** Apliqué C-5, C-7 y C-8. C-6 y la comprobación de arranque quedan para la ronda 0 bis; E6 lo cambia el programador (lista cerrada).
+
+### Los grep de la subentrega (sobre `601332e`)
+| Comando | Resultado | ¿Coincide con el plan? |
+|---|---|---|
+| `git log --oneline -1` | `601332e feat(envivo): ENVIVO-01b, …` | sí (base) |
+| `rg -n --glob '!**/.env' --glob '!**/.env.*' "salaId\|/salas" backend frontend/src shared/src` | 0 coincidencias (salida 1) | sí (§E4.2 (1)): hoy ninguna prueba ni ningún código registra una ruta con `:salaId` ni bajo `/salas` |
+| `rg -n --glob '!**/.env' --glob '!**/.env.*' --glob '*.test.*' "salaId\|/admin/salas\|envivo/proximas\|requireInvitacion\|proximas\.ts\|motivoSinFilasAfectadas\|validarSesion\(" backend frontend/src shared/src` | solo `backend/src/core/envivo/sesiones.test.ts` (sus llamadas a `validarSesion` y `motivoSinFilasAfectadas`, sin `tipo`) | sí (§E4.6: «siguen iguales, parámetro con valor por omisión»). `bloqueo-usuario.integracion.test.ts` (E6) no sale en este grep porque todavía no nombra `proximas.ts`; entra a la lista cerrada por el cambio de texto de §E4.1, y es la única prueba normal de esa lista |
+| Anclas de C-5 (`grep -cF`) | El final del comentario de C-1 en `:599` y el título del `it` en `:600` («…FORO-01a, FORO-01b y ENVIVO-01b: ninguna crea admins…»): una vez cada uno. Las ocho entradas tras las que se insertan las diez nuevas (`"DELETE /api/admin/clases/:claseId/maestros/:maestroId"`, `"GET /api/admin/resumen"`, `"GET /api/clases/inscritas"`, `"HEAD /api/admin/resumen"`, `"HEAD /api/clases/inscritas"`, `"POST /api/admin/maestros/lote"`, `"POST /api/clases/unirse"` y `"PUT /api/admin/clases/:claseId"`): una vez cada una | sí |
+| Anclas de C-7 | El título en `:976` («…dudas, participaciones de foro y sesiones en vivo; nada borra…», una vez), la lista en `:988`, y `"inscripcion",` (`:996`) seguido de `"maestroDeClase",` (`:997`): el par aparece una vez | sí |
+| Ancla de C-8 | `"sesionEnVivoId",` en `:264` (una vez), seguida de `])` | sí |
+| `git diff --quiet 601332e -- <los tres archivos>` antes de tocarlos | iguales a la base | sí |
+
+Comprobé el lugar de cada entrada nueva de C-5 contra el orden de `.sort()`:
+- `…/admin/clases/…` < `…/admin/salas…` < `…/admin/usuarios…`
+- `…/clases/inscritas` < `…/envivo/proximas` < `/api/me`
+- `POST /api/clases/unirse` < `POST /api/envivo/salas/:salaId/entrada` < los `PUT`
+
+### Los C-n aplicados
+Hice una copia previa de cada archivo en `scratchpad/r0-01c/` (`C5.antes`, `C7.antes`, `C8.antes`). Usé la herramienta de edición, con un cambio por ancla, así que no se perdió ninguna barra invertida. Los SHA-256 de antes son los de `601332e`.
+
+| C-n | Archivo (líneas) | Qué cambió | SHA-256 antes → después |
+|---|---|---|---|
+| C-5 | `backend/test/sesiones-y-cadena.ataque.test.ts` (+17 −1) | El comentario literal de C-5 (en seis líneas) después del de C-1. El título suma «, ENVIVO-01b y ENVIVO-01c» («…FORO-01a, FORO-01b, ENVIVO-01b y ENVIVO-01c: ninguna crea admins…»). La lista ordenada suma las diez entradas en los lugares que fija §E4.1 | `103ad0d8…b9ac` → `9f6fe853…5ded` |
+| C-7 | `backend/test/lecturas-fx-r2.ataque.test.ts` (+3 −1) | El título pasa a «…dudas, participaciones de foro, sesiones en vivo e invitaciones de sala; nada borra…». La lista suma `"invitacionDeSala",` entre `"inscripcion",` y `"maestroDeClase",`, con su comentario literal | `e852d53a…954f` → `fec3701f…6e9d` |
+| C-8 | `frontend/src/lib/errores-ch3-r2.ataque.test.ts` (+2) | Después de `"sesionEnVivoId",`, el comentario literal de C-8 (en una línea) y `"salaId",` | `a879647c…c0d4` → `6a51e436…7eca` |
+
+**Prettier:** `prettier --check` da por buenos los tres archivos, cada uno en su paquete, así que no formateé ninguno. La línea del comentario de C-8 pasa de 100 caracteres; Prettier no corta comentarios y `lint` del frontend pasa.
+
+### Estado de partida de cada caso tocado
+**Backend**, `npx vitest run test/sesiones-y-cadena.ataque.test.ts test/lecturas-fx-r2.ataque.test.ts` (`backend/`): `Test Files  2 failed (2)` · `Tests  2 failed | 52 passed (54)`. PA-07 en esa salida: los seis términos en 0.
+
+Rojo a propósito, hasta que el programador implemente:
+- **C-5:** «bajo /api solo existen las rutas de … FORO-01a, FORO-01b, ENVIVO-01b y ENVIVO-01c: …». El diff de la aserción trae exactamente las diez entradas nuevas con `-` (las rutas de 01c todavía no existen) y ninguna con `+`.
+- **C-7:** «O-4: en backend/src solo se borran …, sesiones en vivo e invitaciones de sala; …». El diff trae solo `- "invitacionDeSala"`: nadie borra todavía invitaciones.
+
+Verde: los otros 52 casos de los dos archivos. Nada más de esos archivos cambió de estado: en `601332e` estaban en verde (las suites completas de 01b cerraron en verde).
+
+**Frontend**, `npx vitest run src/lib/errores-ch3-r2.ataque.test.ts` (`frontend/`), después del backend: `Test Files  1 passed (1)` · `Tests  85 passed (85)`. C-8 queda en verde: el `INVENTARIO` admite nombres de más, y `"salaId"` empieza a usarse cuando 01c escriba `salaIdSchema` en `shared/src/envivo.ts`.
+
+### lint
+| Comando | Salida | Última línea |
+|---|---|---|
+| `npm run lint` (`backend/`) | 0 | `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` |
+| `npm run lint` (`frontend/`) | 0 | `> tsc -b` |
+
+### Archivos tocados en esta ronda
+Solo los tres de los C-n (`git status --short`, sin `docs/`): `backend/test/sesiones-y-cadena.ataque.test.ts`, `backend/test/lecturas-fx-r2.ataque.test.ts` y `frontend/src/lib/errores-ch3-r2.ataque.test.ts`. Ningún código de producción, ninguna prueba normal y ninguna mutación.
+
+## Ronda 0 bis — 01c (C-6 y comprobación de arranque)
+
+Fecha: 2026-11-23. Árbol del programador sobre `601332e`, después de su "ENVIVO-01c — implementación".
+
+Condiciones:
+- Docker encendido y red de casa, con la respuesta del humano de hoy; nadie más corría pruebas y nunca hubo dos suites a la vez (solo corrió el backend: la PARADA detuvo la del frontend).
+- Nada contra el proveedor ni contra la base local. Ninguna mutación.
+- Búsquedas con exclusión de `**/.env*`.
+
+Resultado: **PARADA.** C-6 está aplicado y en verde, pero queda en rojo una prueba **normal** del programador que no está inventariada: `VIVO-1C31` de `backend/test/envivo-salas.integracion.test.ts`. Según la regla me detuve: no corrí la suite del frontend (`src/lib`). Sí corrí `lint`, que no es una suite y no depende de la PARADA.
+
+### C-6 (`backend/test/lecturas-fx-r1.ataque.test.ts`)
+**Verifiqué el dato en el código antes de escribir:**
+- `grep -c "instantaneaUnica: true"` da **2** en `adapters/db/salas.ts`: la línea 171 (`leerSala`, que empieza en `:167`) y la 478 (`listarSalas`, que empieza en `:424`). `grep -n "instantaneaUnica"` no encuentra ninguna en un comentario.
+- En `adapters/db/proximas.ts` da **0**, así que no entra en la lista.
+- Orden alfabético: `salas.ts` < `sesiones-en-vivo.ts` (`a` < `e`), así que va entre `"adapters/db/recursos.ts:2",` y el comentario de ENVIVO-01b. Coincide con §E4.1.
+- Las anclas aparecen una sola vez: `"adapters/db/recursos.ts:2",` seguido del comentario de ENVIVO-01b, «las treinta lecturas (» y «una de movimientos, cinco de foros y una de sesiones en vivo)».
+- El archivo era igual a `601332e`.
+
+**Lo aplicado.** Copia previa en `scratchpad/r0bis-01c/C6.antes`, con la herramienta de edición y un cambio por ancla (+4 −1):
+- la lista suma `"adapters/db/salas.ts:2",` con el comentario literal de §E4.1, en dos líneas;
+- el título pasa a «…la opción solo se pide en las treinta y dos lecturas (…, una de movimientos, cinco de foros, una de sesiones en vivo y dos de salas)».
+
+Prettier: `--check` lo da por bueno, sin cambios. SHA-256: `23f95fa7…5a52` → `ccb4c952…c877`.
+
+### Comprobación de arranque (§D-R0, con §E4.2 y §E4.6)
+**Selección del backend:** los seis directorios de `src` (incluido `src/middleware`) más 75 archivos de `test/`.
+- Es la unión de mi selección de 01b, las `envivo*`, `guarda-*`, `nombres-guarda-r3`, `protegido-clase-archivada` y `sexto-paso-02a-r1`, y la lista del programador (`scratchpad/programador-01c/lista-suite.txt`).
+- La unión dio los mismos 75 archivos que su lista. Incluye:
+  - las cuatro pruebas nuevas (`envivo-salas`, `envivo-salas-autorizacion`, `envivo-proximas` y `guarda-sala`);
+  - E6 (`bloqueo-usuario`);
+  - las trece `*.ataque` de ENVIVO (las siete de `src/` van por sus carpetas) y las cinco de los C-n;
+  - las vigiladas de §E4.6 y las que leen `src/` entero.
+
+| Qué | Comando (carpeta) | Salida | Última línea |
+|---|---|---|---|
+| Suite backend | `npx vitest run src/core/envivo src/core/eventos src/config src/adapters/live src/scripts src/middleware test/<los 75>` (`backend/`) | 1 | `Test Files  1 failed | 102 passed (103)` · `Tests  1 failed | 1722 passed (1723)` |
+| Suite frontend | `npx vitest run src/lib` | — | **no corrida** (PARADA) |
+| lint backend | `npm run lint` (`backend/`) | 0 | `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` |
+
+PA-07 en la salida del backend: los seis términos en 0 (`40P01`, `deadlock detected`, `could not serialize`, `too many clients`, `"Error no controlado"` y `"code":"P2028"`).
+
+### PARADA: VIVO-1C31 en rojo (prueba normal del programador, no inventariada)
+- **El caso:** «VIVO-1C31: borrar contra editar el inicio, a la vez (detrás de la fila de la sala): la sala no existe y no queda vivo ningún CLASE_POR_COMENZAR suyo; borrar dos veces a la vez ⇒ 204 y 404» (`test/envivo-salas.integracion.test.ts:387`).
+- **Lo que falló:** `expected 404 to be 200`. La edición, que se lanza primero, respondió `404`: el borrado le ganó.
+- **Lo demás de C-6 y de los C-n:** C-6 (`lecturas-fx-r1`), C-5, C-7, C-8 y E6 están en verde dentro de esa misma corrida. Fue el único rojo de los 1723.
+- **Lo que comprobé, sin corregir ni repetir la corrida completa:**
+  - el mismo caso, solo (`npx vitest run test/envivo-salas.integracion.test.ts -t "VIVO-1C31"`), pasa: `Tests  3 passed | 17 skipped (20)`. Así que es intermitente bajo carga (PA-12: reporto la corrida tal como salió, sin repetirla para limpiarla);
+  - leí la prueba: el **orden** de las dos peticiones no está garantizado por cómo retiene la fila. La transacción retenedora no hace `SELECT … FOR UPDATE`, sino un `updateMany` de `actualizado_en` sobre la sala, que crea una versión nueva de la fila;
+  - al confirmar, la primera en espera (la edición) encuentra su versión de la fila ya actualizada, suelta el candado de tupla y vuelve a buscar la versión nueva (re-chequeo de `READ COMMITTED`). En ese hueco, la segunda (el borrado) puede tomar primero la versión nueva. `formadasDetrasDe` asegura que las dos esperan, pero no quién gana después;
+  - con un `SELECT … FOR UPDATE` (sin versión nueva), como hacen `conClaseRetenida` de ADMIN-01 y mis pruebas de 01b, el orden sí se conserva.
+  
+  Es mi diagnóstico del código de la prueba; no lo comprobé con una mutación porque esta ronda no admite mutaciones.
+- **Qué no sé:** si además hay una conducta del código de producción detrás. El resultado que obtuvo la prueba (borrado `204` y después edición `404`) es coherente con «borrar primero» y no rompe la regla 8 por sí mismo. La prueba no llegó a revisar los trabajos vivos porque se detuvo antes.
+- **Decisión que no me toca:** es una prueba normal del programador. Para el manager y el orquestador: si se acepta como intermitencia de la prueba (y el programador la reescribe con `SELECT … FOR UPDATE`, o aceptando los dos órdenes con su resultado coherente) o si se pide investigarla más. Cuando se decida, corro la suite del frontend y repito la comprobación de arranque.
+
+### Archivos tocados en esta ronda
+Solo `backend/test/lecturas-fx-r1.ataque.test.ts` (C-6). Ningún código de producción, ninguna prueba normal y ninguna mutación.
+
+## Comprobación de arranque repetida — 01c
+
+Fecha: 2026-11-23. Árbol del programador después de su "Corrección del arranque — 01c (VIVO-1C31)"; solo cambió `backend/test/envivo-salas.integracion.test.ts`.
+
+Condiciones:
+- Docker encendido y red de casa, con la respuesta del humano de hoy; nadie más corría pruebas y nunca hubo dos suites a la vez.
+- Búsquedas con exclusión de `**/.env*`.
+
+| Qué | Comando (carpeta) | Salida | Última línea |
+|---|---|---|---|
+| Suite backend | `npx vitest run src/core/envivo src/core/eventos src/config src/adapters/live src/scripts src/middleware test/<los 75 de la ronda 0 bis>` (`backend/`) | 0 | `Test Files  103 passed (103)` · `Tests  1723 passed (1723)` |
+| Suite frontend, después | `npx vitest run src/lib` (`frontend/`) | 0 | `Test Files  23 passed (23)` · `Tests  296 passed (296)` |
+| lint backend | `npm run lint` (`backend/`) | 0 | `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` |
+
+- PA-07 en el backend: los seis términos en 0.
+- **Resultado: limpio.** VIVO-1C31 está en verde. Con eso pasé a la ronda 1 en el mismo turno.
+
+## Ronda 1 — 01c
+
+Veredicto: **ROTO** (2 hallazgos: T-10, media, y T-11, baja; ninguno crítico ni alto).
+Verificación propia: `npm run lint` (`backend/`) con salida 0. Corrí dos veces la selección más mi archivo: las cuatro corridas (dos con la primera versión de mi archivo y dos con la final) tienen en rojo mi ATQ-VIVO-C01 (T-10) y, en tres de las cuatro, la VIVO-1C32b del programador (T-11); detalle en «Conteos».
+
+Archivo nuevo: `backend/test/envivo-01c-r1.ataque.test.ts` (13 casos `ATQ-VIVO-C…`).
+
+### Hallazgos
+
+#### T-10 — Editar una sala que invita a la clase X mientras X se borra definitivamente: interbloqueo (`40P01`) y `500 ERROR_INTERNO` (prioridad 1 del manager, confirmada)
+Severidad: **media** (un 500 en un flujo del administrador por una carrera; no se pierden datos, porque la transacción de la edición se deshace)
+
+Prueba: `backend/test/envivo-01c-r1.ataque.test.ts`, «ATQ-VIVO-C01: con X tomada FOR UPDATE y borrada en cascada mientras la edición espera su llave foránea ⇒ la edición nunca responde 500» (rojo).
+
+Pasos (orden determinista, con `formadasDetrasDe` y `timeout` de 30 s):
+1. Una sala invita a la clase X, que está activa y sin alumnos.
+2. Una transacción de la prueba hace lo mismo que `borrarClaseDefinitivamente`: toma X con `SELECT … FOR UPDATE`.
+3. Se edita la sala por la API (`PUT /api/admin/salas/:salaId`) con los mismos invitados, y la edición avanza así:
+   - `bloquearSala`;
+   - `comprobarInvitados`: X sigue activa, porque lo que va a pasar aún no está confirmado;
+   - `updateMany` de la sala;
+   - `invitacionDeSala.deleteMany`, que **toma la fila de la invitación a X**;
+   - `createMany`, cuya llave foránea pide `KEY SHARE` sobre X y **espera a la retenedora**.
+4. La retenedora borra X (`DELETE FROM clases`). La cascada quiere borrar la invitación a X, que la edición tiene tomada: se forma un ciclo.
+5. PostgreSQL detecta el interbloqueo (`40P01`, «deadlock detected») y aborta la edición.
+6. El error llega como `P2034` («Transaction failed due to a write conflict or a deadlock»). `crearInvitaciones` lo pasa por `traducirErrorPrisma` con `alDuplicar` y `alFaltarReferencia`, que no lo cubren, y la respuesta es **`500 {"codigo":"ERROR_INTERNO"}`**. El log trae `"Error no controlado"` con `code: "P2034"` y `originalCode: "40P01"`.
+
+Esperado / Obtenido:
+- Esperado: ningún 500. Lo coherente sería el `400 VALIDACION` «Hay una clase o una persona que ya no se puede invitar.» de H-02 (la clase ya no existe), o un `503`/`409` de reintento.
+- Obtenido: `500 ERROR_INTERNO` y `"Error no controlado"` en el log.
+
+Regla violada: §E4.3 (H-02 y VIVO-1C35: «nunca un 500» cuando una clase invitada se borra en medio de crear o editar una sala; aquí es el orden inverso, que H-02 no cubre); verificación del manager, punto 1; PA-07 (un `"Error no controlado"` fuera del inventario cada vez que esta carrera ocurre).
+
+Vecinos que comprobé por lectura del código:
+- **Crear una sala que invita a X mientras X se borra:** no se interbloquea. La creación no tiene invitaciones previas tomadas: su fila nueva, sin confirmar, no es visible para la cascada, que no la espera. Termina en el `P2003` de H-02 (`400`), como lo fija VIVO-1C35.
+- **Borrar una sala contra borrar X:** no hay ciclo. Borrar la sala no pide la fila de X.
+- **Invitar a una persona mientras se le da de baja:** no hay ciclo. La baja es un `UPDATE` de `activo`, no un borrado; queda invitada una cuenta inactiva, que no puede entrar. Lo dejo como observación (O-26).
+
+
+#### T-11 — VIVO-1C32b (prueba del programador) recorre toda la lista global de salas y se cae cuando otro archivo cambia salas a la vez
+Severidad: **baja** (no es un defecto del código de producción: el `400` es la conducta correcta de ESSENTIALS. Pero deja en rojo la selección del módulo y, con mis pruebas, la suite completa)
+
+Prueba que lo muestra: la propia «VIVO-1C32b: recorrer próximas y pasadas de 2 en 2 con empates de inicio: cada sala de la prueba sale una sola vez, en su lista y en su orden» (`backend/test/envivo-salas.integracion.test.ts:687`), en rojo en **tres de mis cuatro corridas** de la selección con mi archivo presente, siempre con `400 {"codigo":"VALIDACION","mensaje":"cursor: no es válido"}`. Sin mi archivo (la comprobación de arranque) estaba en verde.
+
+Causa, por lectura del código de la prueba:
+- recorre `GET /api/admin/salas` **completa**, de 2 en 2 y hasta 500 páginas, porque la lista del admin es global;
+- Vitest corre los archivos en paralelo, y cualquier otro archivo que borre o cambie el inicio de la sala que quedó como cursor entre dos páginas la hace responder `400`, como debe (T-08);
+- el mío crea más de 100 salas lejanas (ATQ-VIVO-C03), que alargan su recorrido, y las borra en su `afterAll`; lo más probable es que ese borrado le quite su cursor. No lo confirmé por separado, sin cambiar mis aserciones.
+
+Esperado / Obtenido:
+- Esperado: una prueba que no dependa de lo que otros archivos hagan con datos globales (la misma regla que me hizo corregir ATQ-VIVO-B02b en 01b; plan §E4.2 (2)). Por ejemplo, pedir su página partiendo de una sala marcadora propia, como hago ahora en ATQ-VIVO-C03 y C07.
+- Obtenido: rojo intermitente (PA-12).
+
+Regla violada: §E4.2 (2) del plan (conducta fijada con datos de toda la base); `AGENTS.md`, «Pruebas» (una corrida que cae por un rojo intermitente queda sin verificar).
+
+### Prioridades del manager
+| # | Punto | Resultado |
+|---|---|---|
+| 1 | Editar una sala contra borrar la clase invitada | **Confirmado: T-10** (500 por interbloqueo) |
+| 2 | M-01: «Próximas» con una clase archivada | **Cerrado el hueco de prueba** con ATQ-VIVO-C02a (maestro) y C02b (alumno, e invitación directa sin duplicados). Las dos caen al quitar `AND c.archivada_en IS NULL` de su rama (mutaciones MT-1 y MT-2) |
+| 3 | La lista de salas con todos sus invitados | Sin hallazgo (ATQ-VIVO-C03): 100 salas × 250 invitados (50 clases y 200 personas). La página de 100 (pedida con una sala marcadora como cursor) responde `200`, es válida contra el esquema estricto y trae exactamente mis 100 salas, en orden y cada una con sus 250 invitados. Tardó **190 ms** sola y hasta **405 ms** dentro de la selección, con **2 122 763 bytes** (≈ 2 MB). Por el código, Prisma resuelve la relación con una consulta por nivel (sesiones, invitaciones y, por un `IN`, clases y usuarios), no por fila |
+| 4 | Editar con una clase invitada que se archivó | Sin hallazgo (ATQ-VIVO-C04): `400 VALIDACION` «Hay una clase o una persona que ya no se puede invitar.», sin cambiar la sala (título y versión) ni sus dos invitaciones. Es la decisión 6, aceptada; el texto no dice cuál quitar (nota del manager para 01h) |
+| 5 | La guarda de rutas | Sin hallazgo (ATQ-VIVO-C08, y VIVO-1C02 del programador en verde): `/x/salas/:salaId-:otro` no arranca («nombra el parámetro de sala distinto de :salaId»), `/x/salas/:salaId/*` sin `requireInvitacion` no arranca y con él sí. `/Salas/` en mayúsculas no la ve la guarda, igual que `/Clases/` (patrón previo): va como O-27 |
+| 6 | La entrada de un invitado que pierde el acceso | Sin hallazgo (ATQ-VIVO-C05): tres alumnos invitados por su clase entran con la sala abierta. Dado de baja, `403 SIN_ACCESO_A_LA_SALA`; restringido, `403 ACCESO_RESTRINGIDO`; con la clase archivada, `403 SIN_ACCESO_A_LA_SALA` |
+| 7 | VIVO-1C31 en el orden inverso | No lo fijé: el orden de las carreras de borrar contra editar ya lo cubren VIVO-1C31 y mis ATQ-VIVO-B02a y B12c de 01b. Lo dejo para la ronda 2 si hace falta |
+
+### Atacado sin hallazgos (ronda 1)
+- **ATQ-VIVO-C06a:** una sala inexistente, una sala que no lo invita y el id de una **sesión de clase** dan el mismo `403 SIN_ACCESO_A_LA_SALA` (estado y cuerpo idénticos). Un id mal formado da `400` «salaId: debe ser un identificador válido».
+- **ATQ-VIVO-C06b:** el maestro y la alumna invitados reciben `403 ROL_NO_PERMITIDO` al leer, listar, editar y borrar la sala, sin el id de nadie en el cuerpo, y la sala sigue existiendo. Solo el admin la gestiona y ve sus invitados.
+- **ATQ-VIVO-C06c:** el maestro invitado por su clase recibe `409 CLASE_EN_VIVO_NO_INICIADA` antes de que el admin abra. Después entra como **asistente**, no modera (el doble escribe el rol del puerto, `asistente`), con `Cache-Control: no-store`.
+- **ATQ-VIVO-C07:** con una sala marcadora como cursor, la página de 1 salta la sesión de clase que está en medio y trae la sala siguiente: una sesión de clase no sale en la lista de salas. Su id como cursor da el mismo `400` que un id inexistente.
+- **ATQ-VIVO-C07b:** crear una sala responde sin el `meetingID` ni `estadoPago`, `accesoRestringido`, correo o `trabajoId`.
+- **ATQ-VIVO-C02c:** un alumno ajeno no ve en «Próximas» la sesión ni la sala de otra clase, y las terminadas no aparecen.
+- **Regresión:** las trece `*.ataque` de ENVIVO, las cinco de los C-n, las de guarda y cadena (`guarda-clase-r1/r2`, `guarda-ch-*`, `guarda-r2`, `nombres-guarda-r3`, `sexto-paso-02a-r1` y `middleware-orden`), la plantilla 1C09 a 1C15 y VIVO-1C30 a 1C35 siguen en verde en las dos corridas: `requireMembership` y las rutas con `:claseId` no cambiaron de conducta.
+
+### Mutaciones (ronda 1)
+El archivo es `backend/src/adapters/db/proximas.ts`, de «Se toca» de 01c. Hice copia en `scratchpad/r1-01c/`, ancla única, restauración desde la copia y `cmp`. El SHA-256 `4f4499bc…3643` es igual antes y después.
+
+| Id | Cambio | Qué cayó |
+|---|---|---|
+| MT-1 | quitar `AND c.archivada_en IS NULL` del `JOIN` de la rama de `maestros_de_clase` (la MC1 del manager) | «ATQ-VIVO-C02a: el maestro no ve las clases en vivo de su clase archivada…» |
+| MT-2 | quitar `AND c.archivada_en IS NULL` del `JOIN` de la rama de `inscripciones` | «ATQ-VIVO-C02b: el alumno inscrito tampoco ve…» |
+
+### Conteos (ronda 1)
+- `npx vitest list test/envivo-01c-r1.ataque.test.ts` (`backend/`), contado con `grep -ac "ATQ-VIVO-C"`, da **13** casos: 12 verdes y 1 rojo (T-10).
+- Dos corridas (`backend/`), una tras otra: `npx vitest run src/core/envivo src/core/eventos src/config src/adapters/live src/scripts src/middleware test/<los 75> test/envivo-01c-r1.ataque.test.ts`:
+  | Corrida | Versión de mi archivo | Salida | Última línea | Rojos |
+  |---|---|---|---|---|
+  | 1 | primera | 1 | `Test Files  1 failed | 103 passed (104)` · `Tests  1 failed | 1735 passed (1736)` | ATQ-VIVO-C01 |
+  | 2 | primera | 1 | `Test Files  2 failed | 102 passed (104)` · `Tests  2 failed | 1734 passed (1736)` | ATQ-VIVO-C01 y VIVO-1C32b |
+  | 3 | final | 1 | `Test Files  2 failed | 102 passed (104)` · `Tests  2 failed | 1734 passed (1736)` | ATQ-VIVO-C01 y VIVO-1C32b |
+  | 4 | final | 1 | `Test Files  2 failed | 102 passed (104)` · `Tests  2 failed | 1734 passed (1736)` | ATQ-VIVO-C01 y VIVO-1C32b |
+
+  Entre la corrida 2 y la 3 cambié mi archivo: ATQ-VIVO-C03 y C07 ya no recorren la lista global de salas (piden su página con una sala marcadora como cursor) y quedaron arreglados dos errores de tipos que tumbaban `lint`.
+- **PA-07, en cada corrida:** `40P01` 1, `deadlock detected` 1, `"Error no controlado"` 1, y `could not serialize`, `too many clients` y `"code":"P2028"` en 0.
+  - Los tres que no son 0 vienen **exactamente** de mi ATQ-VIVO-C01: es la carrera que demuestra T-10, en `PUT /api/admin/salas/:salaId` (`requestId` `req-1` de la app de mi archivo; `P2034` con `originalCode` `40P01`).
+  - Por la regla (a) de PA-07 me detengo aquí y lo reporto.
+  - **Decisión para el manager y el orquestador:** cuando se corrija T-10, la carrera seguirá dejando un `40P01` en el log (es PostgreSQL quien lo detecta), aunque ya no sea un 500. Hay que decidir si entra a la lista de permitidos de PA-07 o si la prueba cambia su forma de provocarlo.
+- La página de ATQ-VIVO-C03 (versión final) tardó 190 ms sola y 398 y 405 ms dentro de las corridas 3 y 4, con 2 122 763 bytes.
+- `npm run lint` (`backend/`) con salida 0. Prettier solo sobre mi archivo.
+- `*.ataque`: hay 326, las 325 de V-01 y la mía.
+
+### Observaciones (no son hallazgos)
+**De 01c:**
+- **O-26.** Invitar a una persona mientras se le da de baja deja una invitación a una cuenta inactiva: la validación cuenta `activo` sin tomar la fila. Es inofensivo, porque la cuenta no puede iniciar sesión.
+- **O-27.** La guarda de `/salas/` distingue mayúsculas (`/Salas/:id` no entra en `segmentoDeSalaInvalido` ni en `SALAS_COMODIN`), igual que la de `/clases/` desde CLASES-a. Una ruta así no nombraría `:salaId` y no podría leer `salaDe`. Patrón previo, sin caso.
+- **O-28.** La lista de salas con invitados completos pesa ≈ 2 MB por página de 100 salas llenas (decisión 3). La nota del manager para 01h (conteos en la lista y los invitados en el detalle) lo reduciría.
+
+**De 01d en adelante:**
+- La causa de T-10 es la del orden de bloqueo: la edición toma las invitaciones antes de pedir la clase, y el borrado toma la clase antes que sus invitaciones. 01e (borrado de una clase con grabaciones y vínculos) tocará el mismo borrado y conviene que lo tenga presente.
+
+### Veredicto (ronda 1)
+**ROTO**: T-10 (media) y T-11 (baja). Las demás prioridades del manager no son hallazgo: M-01 queda vigilado por ATQ-VIVO-C02a y C02b. Además, la carrera de T-10 deja `40P01` y `"Error no controlado"` en PA-07, y hay que decidir cómo tratarlos.
+
+## Ronda 2 — 01c
+
+Fecha: 2026-11-23. Ataca la "Corrección de la ronda 1 — 01c" del programador, según el arbitraje del manager (`revision.md`, «Arbitraje de la ronda 1 — ENVIVO-01c»: el remedio (c) para T-10 y PA-07 en 0, sin ningún `40P01` permitido). Lo verifiqué contra el código: `reemplazarInvitaciones` en `adapters/db/salas.ts` y `diferenciaDeInvitados` en `core/envivo/salas.ts`.
+
+Condiciones:
+- Docker encendido y red de casa, con la respuesta del humano de hoy; nadie más corría pruebas y nunca hubo dos suites a la vez.
+- Nada contra el proveedor ni contra la base local.
+- Búsquedas con exclusión de `**/.env*`.
+
+Veredicto: **RESISTE.** T-10 y T-11 quedan cerrados; no hay hallazgos nuevos y PA-07 quedó en 0 en todas las corridas.
+Verificación propia: `npm run lint` (`backend/`) con salida 0. Corrí cuatro veces la selección con mis dos archivos de 01c: las cuatro dieron `Test Files  105 passed (105)` · `Tests  1757 passed (1757)`, con PA-07 en 0 (más una quinta de confirmación, abajo).
+
+### Estado de T-10 y T-11
+| Hallazgo | Estado | Con qué se comprobó |
+|---|---|---|
+| T-10 (interbloqueo y 500 al editar una sala contra borrar una clase invitada) | **CERRADO** | ATQ-VIVO-C01 en verde sin tocarla. Si se deshace el remedio (borrar todas las invitaciones y después crearlas todas: MT-4), vuelve el `500 ERROR_INTERNO`. Además, ATQ-VIVO-D01 a D03 de la r2 (abajo), todos con PA-07 en 0 |
+| T-11 (VIVO-1C32b recorría la lista global) | **CERRADO** | VIVO-1C32b arranca desde una sala marcadora propia. En verde en las cuatro corridas, con mis dos archivos de 01c presentes (antes caía en tres de cuatro) |
+
+### El «gancho» del programador
+No es código de producción. Es `ejecutorConGancho` de `backend/test/ayudas-envivo.ts`: un `Proxy` sobre el cliente de Prisma que la prueba pasa por el parámetro `ejecutor` que los adaptadores ya aceptan (el patrón de `lecturas-fx-r2`). Corre la acción una vez, después de la llamada `modelo.metodo` nombrada.
+- Busqué en `backend/src/adapters/db/salas.ts`, `core/envivo/salas.ts`, `handlers/envivo/salas.ts` y `middleware/require-invitacion.ts` (`gancho|antesDe|hook|paraPruebas|soloPruebas|testHook`, con exclusión de `.env*`): ningún punto de inyección. Las únicas coincidencias son el tipo `preHandlerAsyncHookHandler` de Fastify.
+- Los handlers llaman a los adaptadores sin `ejecutor`, así que en producción el parámetro siempre es `obtenerDb()`.
+- **No es hallazgo.** Yo también lo usé en ATQ-VIVO-D01e.
+
+### Hallazgos nuevos
+Ninguno.
+
+### Atacado sin hallazgos (ronda 2)
+Archivo nuevo: `backend/test/envivo-01c-r2.ataque.test.ts`, con 14 casos `ATQ-VIVO-D…`.
+
+**La diferencia (ATQ-VIVO-D01):**
+- **D01a:** salen X y P1, entran Z y P3, y se conservan Y y P2. Queda exactamente la lista pedida, y las conservadas mantienen su id y su `creado_en`.
+- **D01b:** cambiar solo la hora no toca ninguna invitación (mismos ids y `creado_en`) y deja un solo trabajo vivo, con `start_after = nueva hora − 15 min`.
+- **D01c:** todo sale y todo entra, y se invierte el tipo (sale la clase X y entra una persona; después, al revés). Queda exactamente lo pedido; el `CHECK` de un solo destino y los únicos parciales no chocan.
+- **D01d:** con 250 invitados (50 clases y 200 personas) y un solo cambio, queda exactamente la lista pedida y 249 conservan su id.
+- **D01e:** si la creación de las que entran falla (la clase W se borra en medio, con `ejecutorConGancho` después de `invitacionDeSala.findMany`), la edición lanza `400` y no se borró ninguna invitación. La sala conserva título, versión, inicio y `trabajo_id`: es atómico.
+- Los repetidos en la petición los rechaza el esquema (`Una clase está repetida`), y la misma clase que «sale y entra» en una petición es, por construcción, una conservada.
+
+**Las carreras (ATQ-VIVO-D02 y D03):** cada una con la retenedora (`FOR UPDATE`, `timeout` de 30 s), `formadasDetrasDe` y PA-07 en 0 en la corrida del archivo solo y en las cuatro de la selección.
+- **D02a:** editar contra borrar X, con X conservada, solo en la lista vieja y solo en la nueva. Nunca 500, nunca interbloqueo, la retenedora confirma y la sala queda coherente: `200` con la lista pedida menos X, o el `400 VALIDACION` de H-02 cuando X entraba.
+- **D02b:** sale X y entra Y, con las dos clases borradas a la vez, en los dos órdenes (X y después Y; Y y después X). Responde `400 VALIDACION`, sin interbloqueo y sin cambios en la sala (solo queda la persona; X la quitó la cascada).
+- **D02c:** editar contra archivar X (entra X) responde `200`. X queda invitada estando archivada, lo que es inofensivo: `buscarDatosDeInvitacion` no deja entrar por una clase archivada (§E4.3).
+- **D02d:** borrar la sala contra borrar X responde `204`; la sala y X quedan borradas.
+- **D03a:** dos ediciones de la misma sala con la misma versión: `200` y `409 SESION_MODIFICADA`. Quedan exactamente los invitados de la primera.
+- **D03b:** la segunda edición, con la versión que deja la primera, calcula la diferencia **sobre lo que dejó la primera** (gracias a `bloquearSala`): `200` y `200`, quedan exactamente sus invitados y `version` 2.
+- **Editar contra dar de baja a un alumno invitado directo:** no lo escribí. La baja es un `UPDATE` de `activo` y no pide la fila que toma la edición; queda una invitación a una cuenta inactiva (O-26, aceptada por el manager).
+
+**Regresión:** mis 13 casos de la r1 (C01 en verde), la plantilla de autorización de las salas, `requireInvitacion`, la guarda de rutas, «Próximas» (C02a y C02b), la entrada y las cuatro `*.ataque` de los C-n, en verde en las cuatro corridas.
+
+### Mutaciones (ronda 2)
+El archivo es `backend/src/adapters/db/salas.ts`, de «Se toca» de 01c. Hice copia en `scratchpad/r2-01c/`, ancla única, restauración desde la copia y `cmp`. El SHA-256 `2269feee…e064` es igual antes y después.
+
+| Id | Cambio | Qué cayó |
+|---|---|---|
+| MT-4 | deshacer el remedio de T-10: en `reemplazarInvitaciones`, `deleteMany` de **todas** y después `crearInvitaciones` de **todas** | «ATQ-VIVO-C01…» (r1): vuelve el `500 ERROR_INTERNO` del interbloqueo |
+| MT-5 | no borrar nunca las que salen (`if (salen.length >= 0) return`) | D01a, D01c y D01d (quedan invitaciones de más) |
+| MT-6 | quitar `bloquearSala` de `editarSala` | D03b: la segunda edición ya no espera detrás de la primera (precondición `[true, false]`) y no calcula sobre lo que dejó la primera |
+
+### Conteos (ronda 2)
+- `npx vitest list test/envivo-01c-r2.ataque.test.ts` (`backend/`) da **14** casos `ATQ-VIVO-D…`, todos en verde. Mi archivo de la r1 sigue con 13, todos en verde.
+- La corrida de mi archivo solo dio `Tests  14 passed (14)`, con PA-07 en 0.
+- **Cuatro corridas** (`backend/`), una tras otra: `npx vitest run src/core/envivo src/core/eventos src/config src/adapters/live src/scripts src/middleware test/<los 75> test/envivo-01c-r1.ataque.test.ts test/envivo-01c-r2.ataque.test.ts`:
+  | Corrida | Salida | Última línea | `40P01` | `deadlock detected` | `could not serialize` | `too many clients` | `"Error no controlado"` | `"code":"P2028"` |
+  |---|---|---|---|---|---|---|---|---|
+  | 1 | 0 | `Test Files  105 passed (105)` · `Tests  1757 passed (1757)` | 0 | 0 | 0 | 0 | 0 | 0 |
+  | 2 | 0 | `Test Files  105 passed (105)` · `Tests  1757 passed (1757)` | 0 | 0 | 0 | 0 | 0 | 0 |
+  | 3 | 0 | `Test Files  105 passed (105)` · `Tests  1757 passed (1757)` | 0 | 0 | 0 | 0 | 0 | 0 |
+  | 4 | 0 | `Test Files  105 passed (105)` · `Tests  1757 passed (1757)` | 0 | 0 | 0 | 0 | 0 | 0 |
+  | 5 (confirmación) | 0 | `Test Files  105 passed (105)` · `Tests  1757 passed (1757)` | 0 | 0 | 0 | 0 | 0 | 0 |
+
+  Las corridas 1 a 4 se hicieron con una versión de mi archivo de la r2 que tenía dos errores de `lint` (una importación sin usar y un parámetro sin usar). Los corregí sin cambiar ninguna aserción (la expresión `[clases.Y].filter(...)` pasó a un ternario equivalente) e hice la corrida 5 con el archivo final. SHA-256 final: `envivo-01c-r2` `f6a30410…f980`; `envivo-01c-r1`, sin cambio desde la r1, `072a9a9f…3e72`.
+- `npm run lint` (`backend/`) con salida 0; última línea `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`. Prettier solo sobre mi archivo.
+- `*.ataque`: hay 327, las 326 de V-01 y la mía de la r2. Ninguna existente cambió.
+
+### Observaciones (no son hallazgos)
+- **O-29.** En ATQ-VIVO-C01, con X conservada, la edición también queda formada detrás de la retenedora que tiene X, y después responde `200`. No identifiqué qué sentencia es la que espera. Sin efecto: no hay ciclo y PA-07 queda en 0.
+- O-26 (aceptada), O-27 (pendiente para antes de DEPLOY) y O-28 (nota para 01h): sin cambio.
+
+### Veredicto (ronda 2)
+**RESISTE.** T-10 y T-11 quedan **CERRADOS**. Sin hallazgos nuevos; PA-07 en 0 en las cinco corridas.

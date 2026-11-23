@@ -592,7 +592,12 @@ describe("ataque: superficie de rutas", () => {
   // FORO-01b, C-1 bis (§E7.5.2; §D-11): se agrega exactamente DELETE
   // /api/clases/:claseId/foros/:foroId/participaciones/:participacionId (solo el admin borra una
   // participación o una réplica). No crea cuentas ni cambia roles y no es pública.
-  it("bajo /api solo existen las rutas de AUTH-01, AUTH-02a, AUTH-03a, AUTH-03b, AUTH-03c, CLASES-a, CLASES-b, CLASES-c, CLASES-d, CLASES-02a, TAREAS-01a, TAREAS-01b, ENTREGAS-01b, ENTREGAS-01c, CALIFICACIONES-01a, CALIFICACIONES-01b, CLASES-03a, CLASES-03b, CALIFICACIONES-02a, ADMIN-01a, ADMIN-01b, ADMIN-01e, FORO-01a y FORO-01b: ninguna crea admins; solo /admin/maestros, /admin/maestros/lote y /auth/registro-maestro crean maestros", () => {
+  // ENVIVO-01b, C-1 (§D-3, rutas 1 a 5): se agregan exactamente las 6 entradas de las sesiones en
+  // vivo de una clase: GET y HEAD de /api/clases/:claseId/sesiones-en-vivo; POST de la misma; PUT y
+  // DELETE de /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId; POST de
+  // /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId/entrada. Ninguna crea cuentas ni cambia
+  // roles y ninguna es pública.
+  it("bajo /api solo existen las rutas de AUTH-01, AUTH-02a, AUTH-03a, AUTH-03b, AUTH-03c, CLASES-a, CLASES-b, CLASES-c, CLASES-d, CLASES-02a, TAREAS-01a, TAREAS-01b, ENTREGAS-01b, ENTREGAS-01c, CALIFICACIONES-01a, CALIFICACIONES-01b, CLASES-03a, CLASES-03b, CALIFICACIONES-02a, ADMIN-01a, ADMIN-01b, ADMIN-01e, FORO-01a, FORO-01b y ENVIVO-01b: ninguna crea admins; solo /admin/maestros, /admin/maestros/lote y /auth/registro-maestro crean maestros", () => {
     const arbol = obtenerApp().printRoutes({ commonPrefix: false })
     const rutas = new Set<string>()
     const noReconocidas: string[] = []
@@ -629,6 +634,7 @@ describe("ataque: superficie de rutas", () => {
       "DELETE /api/clases/:claseId/mis-comentarios/:comentarioId",
       "DELETE /api/clases/:claseId/publicaciones/:publicacionId",
       "DELETE /api/clases/:claseId/publicaciones/:publicacionId/comentarios/:comentarioId",
+      "DELETE /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId",
       "DELETE /api/clases/:claseId/tareas/:tareaId",
       "DELETE /api/clases/:claseId/temas/:temaId",
       "GET /api/admin/clases",
@@ -665,6 +671,7 @@ describe("ataque: superficie de rutas", () => {
       "GET /api/clases/:claseId/publicaciones/:publicacionId/comentarios",
       "GET /api/clases/:claseId/recursos",
       "GET /api/clases/:claseId/recursos/:recursoId",
+      "GET /api/clases/:claseId/sesiones-en-vivo",
       "GET /api/clases/:claseId/tareas/:tareaId",
       "GET /api/clases/:claseId/tareas/:tareaId/entrega",
       "GET /api/clases/:claseId/tareas/:tareaId/entrega/comentarios",
@@ -712,6 +719,7 @@ describe("ataque: superficie de rutas", () => {
       "HEAD /api/clases/:claseId/publicaciones/:publicacionId/comentarios",
       "HEAD /api/clases/:claseId/recursos",
       "HEAD /api/clases/:claseId/recursos/:recursoId",
+      "HEAD /api/clases/:claseId/sesiones-en-vivo",
       "HEAD /api/clases/:claseId/tareas/:tareaId",
       "HEAD /api/clases/:claseId/tareas/:tareaId/entrega",
       "HEAD /api/clases/:claseId/tareas/:tareaId/entrega/comentarios",
@@ -758,6 +766,8 @@ describe("ataque: superficie de rutas", () => {
       "POST /api/clases/:claseId/foros/:foroId/participaciones/:participacionId/replicas",
       "POST /api/clases/:claseId/publicaciones",
       "POST /api/clases/:claseId/publicaciones/:publicacionId/comentarios",
+      "POST /api/clases/:claseId/sesiones-en-vivo",
+      "POST /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId/entrada",
       "POST /api/clases/:claseId/tareas",
       "POST /api/clases/:claseId/tareas/:tareaId/entrega",
       "POST /api/clases/:claseId/tareas/:tareaId/entrega/anular",
@@ -780,6 +790,7 @@ describe("ataque: superficie de rutas", () => {
       "PUT /api/clases/:claseId/foros/:foroId/participantes/:alumnoId/calificacion",
       "PUT /api/clases/:claseId/publicaciones/:publicacionId/tema",
       "PUT /api/clases/:claseId/recursos/:recursoId",
+      "PUT /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId",
       "PUT /api/clases/:claseId/tareas/:tareaId",
       "PUT /api/clases/:claseId/tareas/:tareaId/entregas/:alumnoId/calificacion",
       "PUT /api/clases/:claseId/temas/:temaId",

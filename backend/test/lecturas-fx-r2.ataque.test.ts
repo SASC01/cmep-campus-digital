@@ -973,7 +973,7 @@ describe("ataque FIX-CLASES r2: las lecturas con cursor que quedan fuera (O-4 y 
   // participación o una réplica con participacionForo.deleteMany; las réplicas de una principal caen
   // en cascada. Lo que protege no cambia: sigue sin DELETE FROM ni TRUNCATE crudos y nada borra
   // enlaces_registro ni usuarios.
-  it("O-4: en backend/src solo se borran clases, movimientos de inscripción, inscripciones, asignaciones de maestro, publicaciones, comentarios, temas, categorías, criterios de rúbrica, puntajes de rúbrica, dudas y participaciones de foro; nada borra enlaces_registro ni usuarios", () => {
+  it("O-4: en backend/src solo se borran clases, movimientos de inscripción, inscripciones, asignaciones de maestro, publicaciones, comentarios, temas, categorías, criterios de rúbrica, puntajes de rúbrica, dudas, participaciones de foro y sesiones en vivo; nada borra enlaces_registro ni usuarios", () => {
     const raiz = join(import.meta.dirname, "..", "src")
     const borrados = new Set<string>()
     const crudos: string[] = []
@@ -1000,6 +1000,8 @@ describe("ataque FIX-CLASES r2: las lecturas con cursor que quedan fuera (O-4 y 
       "participacionForo",
       "publicacion",
       "puntajeRubrica",
+      // ENVIVO-01b, C-3 (§D-4): cancelar una clase en vivo borra su fila con Prisma.
+      "sesionEnVivo",
       "tema",
     ])
     expect(crudos).toEqual([])

@@ -238,3 +238,172 @@ Sigue la revisión final del manager, con las suites completas del backend y del
 
 Sigue el commit del humano; después, la comprobación 1 (versión y firma) y la enmienda corta de 01b.
 - **El commit de 01a:** `git add -n -A -- backend frontend infra eslint.config.mjs README.md package-lock.json AGENTS.md CLAUDE.md .claude/agents/tester.md docs/ARCHITECTURE-ESSENTIALS.md docs/ARCHITECTURE.md docs/ESTADO.md docs/trabajo/ENVIVO-01-clases-en-vivo` da 43 rutas, más los dos borrados que ya están en el índice (`frontend/src/services/liveService.ts` e `infra/livekit/livekit.dev.yaml`): 45 en total (23 del programador, 11 `*.ataque` del tester, 5 documentos de transición, `docs/ESTADO.md` y 5 de la carpeta del encargo). `docs/trabajo/DEPLOY-investigacion-vps.md` queda fuera.
+
+## Commit de 01a (2026-11-18)
+
+- El humano avisó "commit realizado". Leído con `git log`: **`fff958a`** (`feat(envivo): ENVIVO-01a, retiro de LiveKit, configuración BBB_* y adaptador de BigBlueButton`), 45 archivos, sobre `21de3c3`. Árbol limpio salvo `docs/trabajo/DEPLOY-investigacion-vps.md`, que sigue fuera. `fff958a` es la base de 01b dentro de los paquetes.
+- **Sigue, en paralelo:** la comprobación 1 de §D-1 (el programador corre `version` y `firma` con la cuenta de prueba y escribe `comprobaciones.md`; es la primera llamada real al proveedor) y la enmienda corta de 01b (Enmienda 3 del arquitecto, con las notas del manager de `revision.md`, "Para el arquitecto"). Copia previa del plan: `envivo01/plan-antes-enmienda-3.md`, SHA-256 `0e4b55d0bf9bccdbb5b198b4d48c1df16914b44f59810aa37d93b80ae60fe968`.
+
+## Docker y red del 2026-11-18, y comprobación 1 de §D-1
+
+- **Docker y red, respuesta del humano de hoy:** "Docker encendido, red de casa". Vale solo para el 2026-11-18 y esa red.
+- **Comprobación 1 (versión y firma), corrida por el programador el 2026-11-18** con la cuenta de prueba, una ejecución de cada subcomando, desde `backend/`:
+  - `npm run envivo:comprobar -- firma`: salida 0, «firma con sha256: SUCCESS». **Pasa.**
+  - `npm run envivo:comprobar -- version`: salida 0, «bbbVersion: (sin dato legible)» y «apiVersion: 2.7». **Abierto:** la versión de BigBlueButton no se pudo leer; `apiVersion` no es la versión de BigBlueButton. Según el arbitraje del manager (O-17) no es PARADA: el humano la lee en el panel del proveedor y confirma que es 2.6 o mayor.
+  - Sin 503 ni redirecciones. El programador declara que ninguna salida mostró URL, host, `checksum` ni secreto, que no leyó ningún `.env` y que no corrió `crear`, `grabaciones`, `video` ni `borrar`.
+  - Registro: `comprobaciones.md` (nuevo), con las comprobaciones 2 y 3 pendientes.
+
+## Enmienda 3 del plan (2026-11-18), del arquitecto: corta, antes de 01b
+
+- **Entregó:** `plan.md` con la sección `## §E3. Enmienda 3 (2026-11-18)` (líneas 14 a 88), que manda sobre §E2, §E1 y el resto. 1420 líneas, SHA-256 `7a66128df29fb379b0ddfee9ff10a88cd8abcca891522e7165fba2e4af93f04a`. Copia previa: `envivo01/plan-antes-enmienda-3.md` (`0e4b55d0…fe968`, 1345 líneas). Estado del plan: LISTO.
+- **Qué resuelve:** D-3 (el «+ 3» del cupo, solo en el adaptador); O-01 (la regla de `decidirEntradaDeAsistente`: sin `abierta_en` o con `createTime` nulo, `409 CLASE_EN_VIVO_NO_INICIADA`; asistentes = `max(0, participantes − moderadores)`; al cupo, `409 SALA_LLENA`; no exige `running`); O-13; O-10; el `createTime` de la entrada; el cupo en `construirApp`; el doble con `modoDeApertura`; VIVO-1B05 con siete casos, VIVO-1B11 y 1B12 reescritas y VIVO-1B20 nueva.
+- **Inventarios de 01b contra `fff958a`:** C-1 a C-4 conservan sus anclas; **C-20 nuevo** (`backend/test/envivo-01a-r1.ataque.test.ts:42-51`, ATQ-VIVO-30: la regla que prohíbe todo `import` en `core/envivo/` pasa a admitir solo `AppError` y `@campus/shared`); lista cerrada de pruebas normales: `clases-archivadas-matriz.integracion.test.ts`. "Se toca" de 01b: 30 archivos (antes 28): entran `config/envivo.ts` y esa `*.ataque`.
+- **Decisiones para el humano, según el arquitecto:** ninguna (la regla de O-01 precisa DH-06 (a), ya aprobada; el alumno ve lo mismo). No toca el SQL de §E2.1, el puerto ni el adaptador de 01a.
+- Notas para la enmienda de arranque de 01d, apuntadas en §E3.4.
+
+Sigue la verificación del manager y, con ella, la aprobación de la Enmienda 3 por el humano.
+
+## Verificación de la Enmienda 3 por el manager (2026-11-18): CAMBIOS REQUERIDOS (G-01), y corrección del arquitecto
+
+- **El manager** (`revision.md`, "## Verificación de la Enmienda 3 — ENVIVO-01 (2026-11-18)"; 795 líneas, SHA-256 `127b2a67a7b9cdedf11af986b0461d015f731446e028ed53174fa5a0f0720581`): el diff contra la copia son solo los 6 hunks de la enmienda; D-3, O-01, O-10, O-13, el `createTime`, el cupo en `construirApp`, el doble y las anclas de C-1 a C-4 y C-20, conformes con el código de 01a; 30 archivos cabe en "unos 30". **G-01 (bloquea 01b):** el texto nuevo de C-20 pondría en rojo las pruebas de `core/envivo/`, que importan `vitest`. G-02 (dónde se genera el `meetingID`), G-03 (decir quién aplica los C-n) y G-04 (qué anota la comprobación 2), notas. Coincide con el arquitecto: ninguna decisión nueva para el humano. Sobre la versión ilegible de la comprobación 1: 01b puede arrancar; su cierre espera la respuesta del humano.
+- **Corrección del arquitecto** (copia previa `envivo01/plan-antes-enmienda-3-g.md`, `7a66128d…f04a`, 1420 líneas): 15 inserciones y 3 líneas reemplazadas en 6 hunks, todos dentro de §E3. G-01: la primera línea del bloque de C-20 salta los `*.test.ts`; G-02: el `meetingID` lo genera `adapters/db/sesiones-en-vivo.ts` con `randomBytes` de `node:crypto`, nunca `core/`; G-03: los C-n los aplica el tester, nunca el programador (ronda 0: C-1, C-3, C-4 y C-20; ronda 0 bis: C-2 y la comprobación de arranque); G-04 y los dos estados límite del proveedor, anotados. **`plan.md` queda en 1432 líneas, SHA-256 `5b76bcddc3638053dc589e129c474f979d9bb734915563d82a71347472ffe7f6`.** Estado: LISTO.
+
+Sigue la verificación del diff por el manager y la aprobación de la Enmienda 3 por el humano.
+
+## Verificación de la corrección de la Enmienda 3 por el manager (2026-11-18): APROBADO PARA EL HUMANO
+
+- `revision.md`, "### Verificación de la corrección de la Enmienda 3 (G-01 a G-04)": 831 líneas, SHA-256 `8b90cd1ed48b16820b717db5f724b550903254538ff0898a251a6b2d66222146`. El diff son 15 inserciones y 3 líneas cambiadas en 6 hunks, todos dentro de §E3. G-01 a G-04, cerrados. G-05 (detalle, sin cambio al plan): una línea del bloque de C-20 mide 103 caracteres; el tester formatea solo ese archivo después de aplicarlo y en la ronda 0 se coteja el contenido.
+- Plan vigente: `plan.md`, 1432 líneas, SHA-256 `5b76bcddc3638053dc589e129c474f979d9bb734915563d82a71347472ffe7f6` (Enmiendas 1, 2 y 3).
+
+## Aprobación de la Enmienda 3 y versión de BigBlueButton (2026-11-18): respuestas del humano
+
+- **Enmienda 3:** "Apruebo la Enmienda 3 (Recomendada)". Plan vigente y aprobado: `plan.md`, 1432 líneas, SHA-256 `5b76bcddc3638053dc589e129c474f979d9bb734915563d82a71347472ffe7f6`.
+- **Versión de BigBlueButton** (pregunta del orquestador: qué versión muestra el panel de Aulas en Vivo; el script solo reportó `apiVersion: 2.7`): "Es 2.6 o mayor". El humano no dio el número exacto. Con esto y con «firma con sha256: SUCCESS», **la comprobación 1 de §D-1 queda cumplida**.
+
+Arranca 01b: ronda 0 del tester (C-1, C-3, C-4 y C-20), programador (con la PARADA de la migración), ronda 0 bis (C-2 y comprobación de arranque), verificación del manager, ataque y revisión final con las dos suites completas (01b toca `shared/`).
+
+## Ronda 0 del tester en 01b (2026-11-18): C-1, C-3, C-4 y C-20 aplicados, sin PARADA
+
+- **Entregó:** la sección "## Ronda 0 — 01b (C-1, C-3, C-4 y C-20)" de `reporte-tester.md` (hasta la línea 789; las 708 anteriores no cambiaron, SHA-256 `9cba1383…491f`). Archivo: 789 líneas, SHA-256 `c032f77d081b7101e712d879fbc958bc5a54dfed2902d80b6ffd7aaad4bafba7`.
+- **Grep sobre `fff958a`:** la lista cerrada de pruebas normales sigue siendo solo `clases-archivadas-matriz.integracion.test.ts`; las anclas de C-1, C-3, C-4 y C-20, donde dice el plan y una sola vez.
+- **Aplicados con el texto literal:** C-1 (`sesiones-y-cadena.ataque.test.ts`, +12/−1), C-3 (`lecturas-fx-r2.ataque.test.ts`, +3/−1), C-4 (`frontend/src/lib/errores-ch3-r2.ataque.test.ts`, +3) y C-20 (`envivo-01a-r1.ataque.test.ts`, +17/−1, formateado con Prettier solo ese archivo). En C-1 y C-4 usó `:sesionEnVivoId` y `"sesionEnVivoId"`, como mandan §E1.7, §E1.8 (N-23) y §E3.2 sobre el texto viejo de la sección 01b.
+- **Estado de partida:** backend, 2 rojos a propósito (C-1: faltan las 6 rutas nuevas; C-3: falta `sesionEnVivo`) y 60 verdes; frontend, `errores-ch3-r2` 85 verdes. `lint` de los dos, salida 0.
+- **V-01:** 323 `*.ataque`; cambian solo esas cuatro. Lista `envivo01/v01-envivo-01b-r0.txt` (SHA-256 `814e194d4bc6fd3cd3e9df9f86903733055123f70b7d6ce696cf5b3b66c8e813`).
+- **Desviación del orquestador (se informa al humano):** para comprobar C-20 le pedí al tester mutar `backend/src/core/envivo/proveedor.ts`, que en 01b es "No se toca" (§E3.2), sin pedir antes la autorización del humano que exige `AGENTS.md` ("Mutaciones en archivos de «No se toca»") y sin comprobar la lista antes de instruir. El tester hizo seis mutaciones temporales (cuatro `import` prohibidos tumbaron la regla; `AppError` y `@campus/shared` la dejaron verde), restauró desde la copia cada vez y lo señaló en su entrega. Comprobado por el orquestador: `git diff --quiet fff958a -- backend/src/core/envivo/proveedor.ts`, sin diferencias. Queda para la ronda 0 bis el caso de un `*.test.ts` que importa `vitest` (G-01), ya con los archivos de 01b.
+- **Incidentes del tester:** un guion suyo perdió las barras invertidas de C-20 y se detuvo antes de escribir; lo aplicó después con la herramienta de edición. Sin lecturas de `.env`.
+
+Sigue el programador de 01b, hasta la PARADA de la migración.
+
+## Interrupción del programador en la fase 1 de 01b (2026-11-18, límite de uso) y reanudación
+
+- El programador de 01b se cortó por el límite de uso mientras editaba `backend/prisma/schema.prisma` (su último mensaje: «Ahora `schema.prisma`: el enum y los cinco modelos, con las relaciones inversas.»). El humano pidió analizar el estado y reanudar.
+- **Árbol comprobado por el orquestador (13:06):** rama en `fff958a`; modificados `backend/prisma/schema.prisma` (a medias, sin validar) y `shared/src/index.ts`; nuevos `shared/src/envivo.ts`, `core/envivo/sesiones.ts`, `entrada.ts` y `core/eventos/envivo.ts` con sus pruebas; las cuatro `*.ataque` de la ronda 0, sin más cambios (V-01 idéntico a `v01-envivo-01b-r0.txt`, 323). **Ninguna migración creada** (la última carpeta sigue siendo `20261114224719_foro_01_participaciones`); ningún proceso de `vitest`, `npm` ni `prisma` corriendo. Nada se aplicó a ninguna base.
+- Se reanuda al mismo agente para que termine la fase 1 y se detenga en la PARADA de la migración.
+
+## PARADA de la migración de 01b (2026-11-18): el SQL, a la vista del humano
+
+- **El programador terminó la fase 1** (`shared/src/envivo.ts` e `index.ts`; `core/envivo/sesiones.ts`, `entrada.ts` y `core/eventos/envivo.ts` con sus pruebas; `schema.prisma` con el enum y los cinco modelos) y se detuvo. Declara: 38 casos unitarios en verde (4 archivos, con C-20), 30 con id `VIVO-1B`; `lint` del backend y `lint` y `build` de `shared/` con salida 0; `prisma validate` válido.
+- **La migración, creada con `--create-only` y sin aplicar:** `backend/prisma/migrations/20261118190710_envivo_01_clases_en_vivo/migration.sql`, 173 líneas, SHA-256 `e73dd7cd7eaadb907d67d386fe28e55590b0ef5efab302f4f5a9287058467eef`. El programador declara que `prisma migrate status` la lista como no aplicada y que antes de crearla la base local estaba al día.
+- **Cotejo mecánico del orquestador contra §E2.1** (`envivo01/comparar_sql.py`: quita comentarios, normaliza espacios y compara sentencia por sentencia): 40 sentencias en el plan y 40 en la migración; ninguna solo en el plan, ninguna solo en la migración, ninguna repetida. Las cuatro marcas `-- A mano` llevan el texto de F-02. Diferencias, solo de forma: el orden (Prisma agrupa tipo, tablas, índices y llaves foráneas; lo escrito a mano va al final, por tabla) y los comentarios.
+- **Decisiones del programador dentro del plan, para el manager:** el evento `CLASE_POR_COMENZAR` lleva `{ sesionEnVivoId }` (N-23 aplicado también al evento); título de una línea; `momento` obligatorio en la consulta; `sesionEnVivoRespuestaSchema` para programar y editar; `puedeIniciar` y `puedeGestionar` no consideran la clase archivada (las escrituras responden 409).
+- Nada se aplicó a ninguna base. Se espera la confirmación escrita del humano para `prisma migrate dev`.
+
+## Confirmación escrita de la migración de 01b (2026-11-18)
+
+- **El humano, por escrito:** "Confirmo la migración envivo_01_clases_en_vivo: aplícala en campus_dev con prisma migrate dev y reanuda al programador con la segunda fase."
+- Migración confirmada: `backend/prisma/migrations/20261118190710_envivo_01_clases_en_vivo/migration.sql`, SHA-256 `e73dd7cd7eaadb907d67d386fe28e55590b0ef5efab302f4f5a9287058467eef` (la misma que se le mostró). Solo en la base local de desarrollo; nada contra `prod`.
+- **Dos preguntas del humano que no bloquean** (responder con la sección del plan que las cubre, o anotarlas como pendiente con destino): (1) al borrar definitivamente una clase, qué pasa con las grabaciones que ninguna otra clase muestra; (2) en `clases_vinculadas`, dónde se valida un círculo (A recibe de B y B de A) o una cadena (A→B→C), y si una cadena reparte las grabaciones hasta el final o solo un nivel.
+- **Fase 2 de 01b:** el orquestador reanudó al programador con la confirmación literal; antes de aplicar comprueba el SHA-256 del archivo, y si Prisma pide reiniciar la base, detecta diferencias o propone otra migración, se detiene.
+- **Respuestas a las dos preguntas del humano (secciones del plan):**
+  1. **Grabaciones al borrar definitivamente una clase:** cubierto en 01e. DH-10 (a), que el humano eligió (líneas 378 y 645 del plan): se borran las grabaciones que solo esa clase muestra y se conservan las que también muestra otra. Mecánica: "Borrado definitivo (01e, DH-10)" de §D-4 (línea 908) con la lápida de §E1.5 (línea 412): en la misma transacción del borrado, la grabación pasa a `borrada`, sus referencias se quitan, su `clave_objeto` va a `BORRAR_OBJETOS` y su `record_id` a `BORRAR_GRABACION_DEL_PROVEEDOR`; el conteo del diálogo suma las dos cifras (líneas 893 y 917). Prueba: VIVO-1E04. `backend/src/adapters/db/borrado-de-clase.ts` es "Se toca" de 01e.
+  2. **Círculos y cadenas en `clases_vinculadas`:** cubierto en 01e. DH-12 (a) (líneas 381 y 655): una vinculada tiene un solo origen (la llave primaria es `clase_id`) y no hay cadenas: una clase de origen no puede ser vinculada, ni al revés; eso rechaza tanto el círculo como la cadena. No cabe en un `CHECK` (línea 866): lo valida `decidirVinculo` de `core/envivo/vinculos.ts` (línea 960) dentro de la transacción, con las filas de las clases bloqueadas en orden por id. Pruebas: VIVO-1E01 y el punto de ataque 8 (línea 1351). Como no hay cadenas, el reparto es de un solo nivel.
+  - **Pendiente que el orquestador no encontró fijado en el plan (destino: el arquitecto lo precisa antes de arrancar 01e):** quitar un vínculo conserva lo recibido; si después esa clase pasa a ser origen de otra, `copiarReferenciasDeOrigen` (línea 267) copia las referencias de grabaciones `lista` del origen, y el plan no dice si son solo las grabadas en sus propias sesiones o todas las que muestra (incluidas las que recibió antes). Con lo segundo, las grabaciones llegarían a un segundo nivel con el tiempo.
+
+## Fase 2 de 01b por el programador (2026-11-18): migración aplicada en la base local e implementación entregada
+
+- **Migración:** el programador comprobó el SHA-256 del archivo (`e73dd7cd…7eef`, el confirmado; el orquestador lo volvió a comprobar después) y corrió `npx prisma migrate dev` solo contra la base local. Declara: aplicó únicamente `20261118190710_envivo_01_clases_en_vivo`, sin diferencias detectadas, sin pedir reinicio y sin proponer otra migración («Your database is now in sync with your schema.»); `prisma migrate status`: «Database schema is up to date!».
+- **Entregó:** la sección "## ENVIVO-01b — implementación" de `resumen-programador.md` (940 líneas, SHA-256 `916c8ae9ba1aa491c84a01a170be85196661f06a45c20eea6cc9da7b99f66c34`). Sin PARADAS ni incidentes.
+- **Declara:** backend, `lint` y `build` con salida 0; 88 archivos y 1386 casos de los módulos tocados y las vigiladas, con 1 rojo esperado (C-2, del tester); C-1, C-3, C-4 y C-20 en verde; 135 casos `VIVO-1B` en sus siete archivos de prueba (60 de la plantilla de autorización); `shared/`, `lint` y `build` con salida 0; frontend, `lint`, `build` y `src/lib` con 296 casos en verde; 17 mutaciones, todas tumbaron una prueba y quedaron restauradas (M05 sobrevivió la primera vez y sumó un caso; no mutó el bloqueo de programar ni el de cancelar: lo declara punto de ataque).
+- **Dato para C-2:** `"adapters/db/sesiones-en-vivo.ts:1"` (la prueba cuenta apariciones de `instantaneaUnica: true`, no líneas; una, en `listarSesiones`), entre `"adapters/db/recursos.ts:2",` y `"adapters/db/tareas.ts:2",`; el título pasa de «veintinueve lecturas» a «treinta lecturas» y suma «, una de sesiones en vivo».
+- **Decisiones que el plan no fijaba (11 en su resumen), para el manager;** entre ellas: el evento lleva `{ sesionEnVivoId }`; `exigirSesionAbierta` responde 409 sin preguntar al proveedor; una prueba nueva lee el código del handler (entra al inventario de pruebas que leen código); VIVO-1B07 compara contra las horas de antes y después de la petición.
+- **Comprobado por el orquestador:** `git status` sin `docs/trabajo/` da 29 archivos, todos de "Se toca" (falta solo `lecturas-fx-r1.ataque.test.ts`, C-2); V-01 idéntico a la lista de la ronda 0 (323); ningún proceso de pruebas ni de Prisma corriendo.
+
+Sigue la ronda 0 bis del tester (C-2, comprobación de arranque y el caso de G-01), después la verificación del resumen por el manager y el ataque.
+
+## Ronda 0 bis del tester en 01b (2026-11-18): C-2 aplicado, arranque limpio, sin PARADA
+
+- **Entregó:** la sección "## Ronda 0 bis — 01b (C-2 y comprobación de arranque)" de `reporte-tester.md` (855 líneas, SHA-256 `9c700bf4b837928468cb071b23178dcc305582b1bb86c5328549920b363a2cf1`).
+- **C-2** en `backend/test/lecturas-fx-r1.ataque.test.ts` (+4/−1), tras verificar el dato en el código (una aparición de `instantaneaUnica: true` en `adapters/db/sesiones-en-vivo.ts`, en `listarSesiones`).
+- **Comprobación de arranque:** backend, 88 archivos y 1386 casos, cero rojos (coincide con el programador); frontend `src/lib`, 23 archivos y 296 casos; `lint` del backend con salida 0.
+- **G-01:** C-20 queda verde con las pruebas de `core/envivo/` que importan `vitest` y sigue vigilando el código de producción (mutaciones en `sesiones.ts` y `entrada.ts`, de "Se toca", restauradas e idénticas; no tocó `proveedor.ts`).
+- **V-01:** 323 `*.ataque`; respecto de la ronda 0 cambia solo `lecturas-fx-r1.ataque.test.ts`. Lista `envivo01/v01-envivo-01b-r0bis.txt` (SHA-256 `ba314afc9db99a049d5bde41114eadd3eac1d89c14fa921bf5e9cec48231f6e3`).
+- **Incidente de herramienta, sin efecto:** el programador y el tester comparten el scratchpad de la sesión y un guion del tester (`mutar.py`) fue reemplazado por otro del programador; la corrida falló antes de escribir nada. Desde ahora cada agente usa una subcarpeta propia.
+
+Sigue la verificación del resumen por el manager y, después, la ronda 1 de ataque.
+
+## Verificación del resumen de 01b por el manager (2026-11-18): ACEPTADO
+
+- **Entregó:** la sección "## Verificación del resumen del programador — ENVIVO-01b (2026-11-18)" de `revision.md` (943 líneas, SHA-256 `7eeecb4ec501cc7bc5fba510c19edf93c5aee72ea7b2673757ea16a6430efb43`).
+- **Su corrida coincide con el resumen:** `build` de `shared/`, `lint` y `build` de backend y frontend y `prisma validate`, con salida 0; backend 88 archivos / 1386 casos, cero rojos; frontend `src/lib` 23 / 296; 135 casos `VIVO-1B`; 30 archivos de "Se toca"; "No se toca" sin cambios frente a `fff958a`; 323 `*.ataque`, con solo las cinco de los C-n cambiadas.
+- **Migración y esquema:** las 40 sentencias son las de §E2.1; `prisma migrate diff --from-empty --to-schema` (sin conectarse a ninguna base) genera 27 sentencias, todas en la migración; las otras 13 son las escritas a mano. No comprobó el estado de la base local.
+- **Código:** la entrada sigue §E3.1; el cupo, el `meetingID`, las reglas 5 y 8 y la lista cerrada, conformes; ninguna respuesta lleva `meetingId`, `estadoPago` ni `accesoRestringido`.
+- **Hallazgos para el tester:** **M-01** (prioridad 1): `listarSesiones` no comprueba que la fila del cursor cumpla el filtro del momento; ESSENTIALS pide `400`. **M-02** (prioridad 2): ninguna prueba vigila `bloquearClase` al programar ni al cancelar (sus mutaciones MB1 y MB2 lo quitaron y nada cayó). Otros puntos: la entrada del moderador contra editar, `abierta_en` reescrito en cada apertura, los bordes de `termina_en`, `momento` ausente o repetido, ids en mayúsculas.
+- **Las 11 decisiones del programador:** aceptadas, con notas para 01f (decisión 5), para los inventarios de 01c en adelante (decisión 10) y para la corrección de M-01 (decisión 8).
+- **El hueco de 01e** (qué copia `copiarReferenciasDeOrigen` cuando una clase que recibió grabaciones pasa a ser origen): el manager opina que lo coherente es copiar todo lo que esa clase muestra. Como eso deja llegar grabaciones a un segundo nivel con el tiempo y el humano preguntó justamente por los niveles, el orquestador lo lleva al humano como decisión al arrancar 01e, con las opciones que escriba el arquitecto.
+
+Sigue la ronda 1 de ataque del tester.
+
+## Ronda 1 del tester en 01b (2026-11-18): ROTO (T-08 media, T-09 baja)
+
+- **Entregó:** la sección "## Ronda 1 — 01b" de `reporte-tester.md` (963 líneas, SHA-256 `8b5a3a509336e3c3ba51fbca85ab68f23afbdc1ae9b0fa33c617bb2d18f5cde1`) y `backend/test/envivo-01b-r1.ataque.test.ts` (22 casos: 18 verdes y 4 rojos).
+- **T-08 (media; M-01 confirmado):** `listarSesiones` no comprueba que la fila del cursor cumpla el filtro del momento: un cursor de «próximas» usado en «pasadas», o una sesión que terminó entre dos páginas, responde 200 con una página que empieza en otro lugar; ESSENTIALS ("Cursor con posición") pide `400`. Rojos: ATQ-VIVO-B01a y B01b.
+- **T-09 (baja):** si el maestro abre el aula mientras otra persona edita o cancela la misma sesión, la edición o la cancelación responde `404 SESION_NO_ENCONTRADA` sobre una sesión que existe y quedó abierta; debe ser `409 SESION_YA_INICIADA` (§D-4, DH-06). Rojos: los dos ATQ-VIVO-B03.
+- **M-02 no es hallazgo:** el bloqueo de la clase sí hace falta y ahora lo vigilan dos carreras verdes que caen al quitarlo (ATQ-VIVO-B02a, cancelar contra editar: sin él queda vivo un `CLASE_POR_COMENZAR` de una sesión borrada; B02b, programar contra borrar la clase: sin él, `500` en lugar de `403`).
+- **Cifras del tester:** 89 archivos y 1408 casos, 4 rojos (los hallazgos); los 1386 de antes, en verde; `lint` del backend con salida 0; dos mutaciones restauradas. Sin incidentes.
+- **V-01:** 324 `*.ataque` (las 323 de la ronda 0 bis, idénticas, y la nueva). Lista `envivo01/v01-envivo-01b-r1.txt` (SHA-256 `94445b96c52117a180805ad43e1bb6c83d8d40cf5bf901579d20abe3d4f627dd`).
+- **Observaciones:** O-22 (el borde de `termina_en` no se puede fijar sin reloj en `construirApp`), O-23 (se puede editar o cancelar una sesión terminada que nunca se abrió), O-24 (programar no es idempotente); para 01c: la causa de T-09 y la carrera de B02a aplican igual a las salas.
+
+Sigue la corrección del programador (T-08 y T-09, con hermanos y estados vecinos) y la ronda 2.
+
+## Corrección de la ronda 1 de 01b por el programador (2026-11-18)
+
+- **Entregó** la sección "## Corrección de la ronda 1 — 01b" de `resumen-programador.md` (SHA-256 `81ee6f6715f29e880893ed3ff3a2d44991dd35a9f7768146b4f93c04ef1a55bd`). Sin PARADA; no tocó `shared/`, `schema.prisma`, la migración ni ninguna `*.ataque` (V-01 idéntico, 324).
+- **T-08:** la fila del cursor debe pertenecer a la lista que se pide (`esDelMomento` en `core/envivo/sesiones.ts`; `comprobarPosicionDelCursor` recibe el momento y la hora); si no, `400` «cursor: no es válido». **T-09:** cuando editar o cancelar no afecta ninguna fila, el adaptador vuelve a leer la sesión en la misma transacción y `motivoSinFilasAfectadas` decide: no existe, 404; abierta, `409 SESION_YA_INICIADA`; sin abrir, `409 SESION_MODIFICADA`.
+- **Declara:** 89 archivos y 1411 casos, cero rojos (los 1408 de la ronda y 3 propios nuevos, vistos en rojo antes del código; 138 `VIVO-1B`); `lint` y `build` del backend con salida 0; 6 mutaciones restauradas.
+- **Prueba intermitente del tester, según el programador:** ATQ-VIVO-B02b falla a veces en paralelo con otros archivos («expected 9 to be 8»): cuenta los trabajos `CLASE_POR_COMENZAR` de toda la base. No la tocó; propone que cuente solo los de su clase. Se lleva al tester (es su prueba) y lo verifica el manager.
+- **Dato para el manager:** si una cancelación le gana al maestro que abre el aula, el maestro recibe 404 pero el aula ya quedó creada en el proveedor; nadie puede entrar y el proveedor la cierra al seguir vacía.
+- O-23 y O-24 quedan como observaciones (el plan solo prohíbe editar o cancelar una sesión abierta; el doble clic es del frontend, 01f). Para 01c: T-09, la carrera de B02a y el filtro del momento aplican igual a las salas.
+
+Sigue la ronda 2 del tester.
+
+## Ronda 2 del tester en 01b (2026-11-18): RESISTE
+
+- **Entregó:** la sección "## Ronda 2 — 01b" de `reporte-tester.md` (1062 líneas, SHA-256 `8a7962fdfb4028bb0c1bad4f5af4cbc96e437e73774b7948b59161ceb098a070`) y `backend/test/envivo-01b-r2.ataque.test.ts` (10 casos, todos verdes).
+- **T-08 y T-09: cerrados** (sus casos de la r1 en verde; caen al quitar cada remedio). Sin hallazgos nuevos.
+- **ATQ-VIVO-B02b era intermitente, como dijo el programador:** contaba los trabajos `CLASE_POR_COMENZAR` de toda la base. El tester la corrigió en su propio archivo (cuenta solo los trabajos de su `inicio`, con milisegundos propios), con el motivo en un comentario; `envivo-01b-r1.ataque.test.ts` pasa de `df348f29…d672` a `57b663df…dd11`. Sigue cayendo al quitar `bloquearClase` en `programarSesion`. El manager lo verifica en la revisión final.
+- **Cifras del tester:** la selección completa, tres veces seguidas: 90 archivos y 1421 casos, cero rojos, sin intermitencia; `lint` del backend con salida 0; tres mutaciones restauradas. Sin incidentes (dejó un ciclo de espera propio que solo lee un archivo y termina solo).
+- **V-01:** 325 `*.ataque`; respecto de la r1 cambia `envivo-01b-r1` (corrección del propio tester) y se agrega `envivo-01b-r2`. Lista `envivo01/v01-envivo-01b-r2.txt` (SHA-256 `f17317d2118f96da145150c00a6d7564821a942341751bc1c04f3235159baa76`).
+- **Observaciones:** O-25 (para NOTIFICACIONES: una sesión abierta antes de su hora conserva vivo su `CLASE_POR_COMENZAR`); O-22 a O-24, sin cambio.
+- **Recorrido de 01b:** ronda 0, ronda 0 bis, r1 ROTO (T-08 y T-09) y r2 RESISTE.
+
+Sigue la revisión final del manager, con las suites completas del backend y del frontend (01b toca `shared/`).
+
+## Interrupción de la revisión final de 01b (límite semanal de uso) y reanudación (2026-11-22)
+
+- El manager se cortó el 2026-11-18 por el límite semanal de uso, al arrancar la revisión final de 01b; el tester (que ya había entregado la ronda 2) recibió el mismo corte. El humano pidió el 2026-11-22 analizar el estado y reanudar.
+- **Árbol comprobado por el orquestador (2026-11-22, 18:44):** rama `feat/envivo-01-clases-en-vivo` en `fff958a`; 32 archivos fuera de `docs/trabajo/` (los 30 de "Se toca" de 01b y las dos `*.ataque` del tester), sin cambio desde la ronda 2; V-01 idéntico a `v01-envivo-01b-r2.txt` (325); la migración sigue en `e73dd7cd…7eef`; `revision.md` sin cambio desde la verificación del resumen (943 líneas, `7eeecb4e…fb43`): **la sección de la revisión final no llegó a escribirse**; ningún proceso de `vitest`, `npm` ni `prisma` corriendo.
+- **Docker Desktop está apagado** (`docker ps` no encuentra el motor). La autorización de Docker y red del 2026-11-18 ya no vale: se pregunta al humano antes de reanudar al manager, que necesita la suite completa del backend.
+- **Docker y red, respuesta del humano del 2026-11-22:** "Ya lo encendí, red de casa". Vale solo para ese día y esa red. Se reanuda al manager para la revisión final de 01b.
+
+## Revisión final de 01b por el manager (2026-11-22): APROBADO. Cierre de 01b
+
+- **Entregó:** la sección "## Revisión final — ENVIVO-01b (2026-11-22)" de `revision.md` (1135 líneas, SHA-256 `4b5fd9759d2aecad83bc0dae0471a3cb9ab7e91c089916447b57d695f8acaea7`). Suites corridas de nuevo el día 22, sin reutilizar nada del 18.
+- **Suites completas, una después de la otra:** backend, 323 archivos y 3926 casos; frontend, 382 y 9008; `build` de `shared/` y `lint` y `build` de los dos, con salida 0. Frente al cierre de 01a (314 / 3756), el backend suma 9 archivos y 170 casos (138 `VIVO-1B` del programador y 32 `ATQ-VIVO-B` del tester); el frontend no cambia. PA-07 del backend, limpia. `prisma migrate status` contra la base local: «Database schema is up to date!».
+- **Correcciones de T-08 y T-09:** en el código como las describe el programador; dos mutaciones del manager, una por remedio, restauradas e idénticas. **La corrección del tester a su ATQ-VIVO-B02b, legítima** (ya no depende de un conteo global y sigue vigilando el bloqueo al programar). El aula que queda creada en el proveedor cuando una cancelación le gana al maestro, aceptable (nota a R-16 y a la comprobación 2).
+- **"Se toca" (30 y las 2 `*.ataque` nuevas), "No se toca" frente a `fff958a`, la migración (`e73dd7cd…7eef`), `AGENTS.md` (`78da2a32…f03a`) y V-01 (325):** conformes. Definición de terminado de 01b, cumplida.
+- **Observaciones:** O-22 cerrada; O-23 y O-24, aceptadas con notas para la enmienda de arranque de 01f; O-25, fila nueva de `ESTADO.md` §3 con destino NOTIFICACIONES; las tres lecciones para las salas (T-09, la carrera de B02a y el filtro del cursor de T-08), a 01c.
+- **Recomendación del manager:** una enmienda corta de arranque de 01c, que él revisa antes de que arranque el programador (anclas de C-5 a C-8 y E6 contra el árbol de 01b; las pruebas nuevas que leen el código; las tres lecciones como requisitos y pruebas; `middleware/` es carril sensible; recontar "Se toca"). Sobre `copiarReferenciasDeOrigen` en 01e: de acuerdo en llevarlo al humano.
+- **`docs/ESTADO.md`, cierre aplicado por el orquestador** (`envivo01/cierre_estado_envivo01b.py`, de anclas únicas, que copia de `revision.md` la fila que cambia, dos filas nuevas y la tabla de medición; ensayado antes; copia previa `envivo01/ESTADO-antes-cierre-01b.md`, SHA-256 `7f5d7ed73fda3667f65ad77e0d095ef4e32a43258531aab7927eb54c2eaa74a9`): el encabezado; la sección 2 (commit de 01a, comprobación 1 cumplida, Enmienda 3 aprobada, 01b cerrada con qué trae, recorrido, cifras y lo que sigue); en la sección 3, la fila de las notas de 01a y tres filas nuevas (O-25, las notas para 01c y 01f, y la decisión del humano para 01e, esta última escrita por el orquestador); las decisiones de 01b en la sección 4; y la medición de 01b en la sección 6. Queda en 965 líneas, SHA-256 `08e4d27e267b7ee34e73617ba7597a44565b456c8a7af11a2eb89a896656828a`.
+- **El commit de 01b:** `git add -n -A -- backend frontend shared docs/ESTADO.md docs/trabajo/ENVIVO-01-clases-en-vivo` da 39 rutas: 32 de los paquetes (los 30 de "Se toca", con las cinco `*.ataque` de los C-n, y las dos `*.ataque` nuevas del tester), `docs/ESTADO.md` y 6 de la carpeta del encargo (con `comprobaciones.md`, nuevo). `docs/trabajo/DEPLOY-investigacion-vps.md` queda fuera.
+
+Sigue el commit del humano; después, la enmienda corta de arranque de 01c (arquitecto y manager).

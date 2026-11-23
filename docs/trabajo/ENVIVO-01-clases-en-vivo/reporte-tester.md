@@ -706,3 +706,357 @@ Resultado: `Test Files  28 passed (28)` · `Tests  654 passed (654)`.
 
 ### Veredicto (ronda 4)
 **RESISTE.** T-07 queda **CERRADO**. No hay hallazgos nuevos ni regresión en lo que depende de `mismoRecurso`.
+
+## Ronda 0 — 01b (C-1, C-3, C-4 y C-20)
+
+Fecha: 2026-11-18. Base: `fff958a` (01a cerrada). Plan con la Enmienda 3: 1432 líneas, SHA-256 `5b76bcdd…e7f6`; precedencia §E3 > §E2 > §E1 > resto.
+
+Condiciones:
+- Docker encendido y red de casa, con la autorización del humano de hoy; nadie más corría pruebas y nunca hubo dos suites a la vez (primero el backend y después el frontend).
+- Nada contra el proveedor.
+- Todas las búsquedas excluyeron `**/.env` y `**/.env.*`.
+- Ninguna salida mostró una línea de un `.env`.
+
+Resultado: **sin PARADA**. Apliqué C-1, C-3, C-4 y C-20. **C-2** y la comprobación de arranque quedan para la ronda 0 bis.
+
+### Los grep de la subentrega (sobre `fff958a`)
+| Comando | Resultado | ¿Coincide con el plan? |
+|---|---|---|
+| `git log --oneline -1` | `fff958a feat(envivo): ENVIVO-01a, …` | sí (base) |
+| `rg -n --glob '!**/.env' --glob '!**/.env.*' --glob '*.test.*' "sesiones-en-vivo\|sesionEnVivoId\|CLASE_POR_COMENZAR\|maxParticipantes\|decidirEntradaDeAsistente" backend frontend shared` | 0 coincidencias (salida 1) | sí (§E3.2) |
+| el mismo con `"sesiones-en-vivo\|sesionId\|CLASE_POR_COMENZAR"` | solo `sesionId` en `bloqueo-usuario.integracion.test.ts:637,659` y en `cuentas-03a-r1.ataque.test.ts` (sesiones de `auth`) | sí (§E1.7: por eso el parámetro es `:sesionEnVivoId`) |
+| `rg -n "const TABLA" backend/test/clases-archivadas-matriz.integracion.test.ts` | `:125` | sí: la lista cerrada de pruebas normales sigue siendo solo ese archivo |
+| Anclas de C-n (`grep -n`/`-cF`) | C-1: el `it("bajo /api solo existen…` en `sesiones-y-cadena.ataque.test.ts:595` (una vez). C-3: el título en `lecturas-fx-r2.ataque.test.ts:976` y la lista en `:988`. C-4: `INVENTARIO` en `errores-ch3-r2.ataque.test.ts:231`. C-20: el `it` en `envivo-01a-r1.ataque.test.ts:42` y la línea `expect(codigo, ruta).not.toMatch(…)` en `:49` (una vez, después de `const codigo = …`, variable `ruta`, seis espacios de sangría) | sí, todas donde dice el plan y una sola vez |
+| `git diff --quiet fff958a -- <los cuatro archivos>` antes de tocarlos | iguales a la base | sí |
+
+**Lectura de los textos de C-1 y C-4.** La sección "ENVIVO-01b" del plan (1156 y 1159) todavía dice `:sesionId` y `"sesionId"`. §E1.7 (N-23), §E1.8 («donde dice `:sesionId` se lee `:sesionEnVivoId`») y §E3.2 (C-4 «con `"sesionEnVivoId"`, N-23») mandan sobre ella. Por eso apliqué `:sesionEnVivoId` en las tres entradas de C-1 y en su comentario, y `"sesionEnVivoId"` en C-4. No es PARADA: el propio plan lo resuelve por precedencia.
+
+### Los C-n aplicados
+Hice una copia previa de cada archivo en el scratchpad (`r0-01b/C1.antes`, `C3.antes`, `C4.antes` y `C20.antes`), con un cambio por ancla, y comprobé cada ancla antes de cambiarla (una sola aparición). Los SHA-256 de antes son los de `fff958a`.
+
+| C-n | Archivo (líneas cambiadas) | Qué cambió | SHA-256 antes → después |
+|---|---|---|---|
+| C-1 | `backend/test/sesiones-y-cadena.ataque.test.ts` (+12 −1) | El comentario de C-1 (en cinco líneas, con `:sesionEnVivoId`) antes del `it`. El título pasa de «FORO-01a y FORO-01b» a «FORO-01a, FORO-01b y ENVIVO-01b». La lista ordenada suma, en su lugar alfabético (el de `.sort()`), las seis entradas: `DELETE …/sesiones-en-vivo/:sesionEnVivoId`, `GET` y `HEAD …/sesiones-en-vivo`, `POST …/sesiones-en-vivo` y `…/:sesionEnVivoId/entrada`, y `PUT …/:sesionEnVivoId` | `157e8742…0ede` → `103ad0d8…b9ac` |
+| C-3 | `backend/test/lecturas-fx-r2.ataque.test.ts` (+3 −1) | El título suma «sesiones en vivo» a la enumeración («dudas, participaciones de foro y sesiones en vivo»). La lista suma `"sesionEnVivo"` entre `"puntajeRubrica"` y `"tema"`, con su comentario literal | `3dbb12da…830a` → `e852d53a…954f` |
+| C-4 | `frontend/src/lib/errores-ch3-r2.ataque.test.ts` (+3) | `INVENTARIO` suma `"sesionEnVivoId"` al final, con su comentario literal en dos líneas | `776d6532…b6d4` → `a879647c…c0d4` |
+| C-20 | `backend/test/envivo-01a-r1.ataque.test.ts` (+17 −1) | La línea `expect(codigo, ruta).not.toMatch(/\bimport\b\|require\(\|process\.env\|fetch\(/u)` se reemplaza por el bloque literal de §E3.2, que empieza con `if (ruta.endsWith(".test.ts")) continue …`. El título no cambia | `f417db92…be76` → `002406a0…7c28` |
+
+**Prettier (G-05).** Solo formateé `envivo-01a-r1.ataque.test.ts`, con `npx prettier --write`, acotado a `backend/`.
+- Lo único que cambió fue la forma: la condición `!(/^\.\.?\//u.test(origen) && !/^\.\.\/\.\.\//u.test(origen) && !/adapters\//u.test(origen))` quedó repartida en cinco líneas (`!(` / las tres condiciones unidas por `&&` / `),`), sin cambiar el texto.
+- La línea `if (ruta.endsWith(".test.ts")) continue // …`, de más de 100 caracteres, queda igual: Prettier no corta comentarios.
+- Los otros tres archivos pasan `prettier --check` sin cambios.
+
+### Estado de partida de cada caso tocado
+**Backend**, `npx vitest run test/sesiones-y-cadena.ataque.test.ts test/lecturas-fx-r2.ataque.test.ts test/envivo-01a-r1.ataque.test.ts` (`backend/`): `Test Files  2 failed | 1 passed (3)` · `Tests  2 failed | 60 passed (62)`. PA-07 en esa salida: los seis términos en 0.
+
+Rojo a propósito, hasta que el programador implemente:
+- **C-1:** «bajo /api solo existen las rutas de … FORO-01a, FORO-01b y ENVIVO-01b: …». El diff de la aserción trae solo las seis entradas que faltan (las seis líneas con `-`, ninguna con `+`): las rutas de 01b todavía no existen.
+- **C-3:** «O-4: en backend/src solo se borran …, dudas, participaciones de foro y sesiones en vivo; …». El diff trae solo `- "sesionEnVivo"`: todavía nadie borra `sesionEnVivo`. No hay ningún borrado de más ni `DELETE FROM`.
+
+Verde:
+- **C-20:** «ATQ-VIVO-30: core/envivo/ no importa nada de infraestructura ni de adapters/». Hoy `core/envivo/` solo tiene `proveedor.ts`, sin importaciones.
+- Los demás 59 casos de los tres archivos (ATQ-VIVO-30 y 31 restantes; los demás casos de `sesiones-y-cadena` y de `lecturas-fx-r2`). Nada más de esos archivos cambió de estado: los tres estaban en verde en `fff958a`, donde las suites completas de 01a cerraron en verde.
+
+**Frontend**, `npx vitest run src/lib/errores-ch3-r2.ataque.test.ts` (`frontend/`), después del backend: `Test Files  1 passed (1)` · `Tests  85 passed (85)`.
+- C-4 queda verde: el `INVENTARIO` admite nombres de más; `"sesionEnVivoId"` empieza a usarse cuando 01b escriba `shared/src/envivo.ts`.
+
+### La mutación de C-20
+El archivo fue `backend/src/core/envivo/proveedor.ts`.
+- **Quién lo pidió:** el orquestador, que pidió de forma expresa mutar ese archivo. Ojo: está en «No entran / No se toca» de 01b (§E3.2), así que, por `AGENTS.md` («Pruebas», mutaciones en archivos de "No se toca»), necesita la autorización del humano. **Pido al orquestador que confirme que el humano la dio.** El archivo quedó idéntico a la base: `git diff --quiet fff958a -- src/core/envivo/proveedor.ts` dice «IGUAL A fff958a».
+- **Cómo:** copia previa en el scratchpad (`r0-01b/proveedor.copia`); el ancla es su primera línea (`// Puerto del aula en vivo (ENVIVO-01a, §D-0).`, una sola aparición), con la línea de prueba delante. Corrí solo «ATQ-VIVO-30: core/envivo/ no importa…»; después de cada corrida restauré desde la copia y comprobé con `cmp`. Las seis corridas quedaron idénticas.
+
+| Línea agregada | Resultado |
+|---|---|
+| `import { x } from "../../adapters/db/index.js"` | **cae** (rojo) |
+| `import { Client } from "minio"` | **cae** |
+| `import "../../adapters/db/index.js"` (solo efecto) | **cae** |
+| `const m = await import("minio")` (dinámico) | **cae** |
+| `import { AppError } from "../errores.js"` | sigue verde (permitido) |
+| `import { contarCaracteresVisibles } from "@campus/shared"` | sigue verde (permitido) |
+
+**No verificado hoy:** que un `*.test.ts` de `core/envivo/` que importa `vitest` no tumbe la regla, es decir, la primera línea del bloque (G-01). Habría que dejar un archivo de prueba temporal en `src/core/envivo/`, así que lo dejo para la ronda 0 bis, cuando existan `sesiones.test.ts` y `entrada.test.ts`.
+
+### lint
+| Comando | Salida | Última línea |
+|---|---|---|
+| `npm run lint` (`backend/`) | 0 | `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` |
+| `npm run lint` (`frontend/`) | 0 | `> tsc -b` |
+
+### Archivos tocados en esta ronda
+Solo los cuatro de los C-n (`git status --short`, sin `docs/`): `backend/test/envivo-01a-r1.ataque.test.ts`, `backend/test/lecturas-fx-r2.ataque.test.ts`, `backend/test/sesiones-y-cadena.ataque.test.ts` y `frontend/src/lib/errores-ch3-r2.ataque.test.ts`. Ningún código de producción cambió: la mutación quedó restaurada e idéntica.
+
+### Incidente de herramienta (sin efecto)
+El primer guion de aplicación (Python desde un heredoc) perdió las barras invertidas del bloque de C-20 y no encontró el ancla. Se detuvo **antes de escribir ese archivo**; C-1, C-3 y C-4, que no tienen barras invertidas, se escribieron bien (cotejado con `git diff`). C-20 lo apliqué después con la herramienta de edición, con el texto literal, y el diff lo confirma. Por un problema de comillas, el reporte también lo agregué desde un archivo del scratchpad, con `cat >>`.
+
+## Ronda 0 bis — 01b (C-2 y comprobación de arranque)
+
+Fecha: 2026-11-18. Árbol del programador sobre `fff958a`, después de su "ENVIVO-01b — implementación".
+
+Condiciones:
+- Docker encendido y red de casa, con la autorización de hoy; nadie más corría pruebas y nunca hubo dos suites a la vez (primero el backend y después el frontend).
+- Nada contra el proveedor ni contra la base local: solo la base desechable de las pruebas.
+- Búsquedas con exclusión de `**/.env*`.
+
+Resultado: **limpio, sin PARADA.**
+
+### C-2 (`backend/test/lecturas-fx-r1.ataque.test.ts`)
+**Verifiqué el dato en el código antes de escribir:**
+- La prueba (`:783`) cuenta las apariciones de `instantaneaUnica: true` en el texto de cada archivo de `adapters/db/`.
+- `grep -c "instantaneaUnica: true" backend/src/adapters/db/sesiones-en-vivo.ts` da **1**: está en la línea 309, dentro de `listarSesiones` (que empieza en `:257`), y no hay ninguna en un comentario.
+- Las anclas existen una sola vez: `"adapters/db/recursos.ts:2",` seguido de `"adapters/db/tareas.ts:2",`, y «veintinueve lecturas» con «una de movimientos y cinco de foros)» en el título.
+- El archivo era igual a `fff958a`.
+- Coincide con el plan (sección 01b y §E3.2) y con lo que declaró el programador.
+
+**Lo aplicado.** Copia previa en `scratchpad/r0bis-01b/C2.antes`, un cambio por ancla y +4 −1 líneas:
+- la lista suma `"adapters/db/sesiones-en-vivo.ts:1"` entre `recursos.ts:2` y `tareas.ts:2`, con el comentario literal del plan en dos líneas;
+- el título cambia «veintinueve lecturas» por «treinta lecturas» y la enumeración termina en «…, una de movimientos, cinco de foros y una de sesiones en vivo)».
+
+Prettier: `--check` lo da por bueno, así que no lo formateé. SHA-256: `e212c1b0…97cf` → `23f95fa7…5a52`.
+
+### Comprobación de arranque (§D-R0, con §E3.2)
+**Backend.** Corrí los cinco directorios de `src` más 62 archivos de `test/`, seleccionados por nombre:
+- `envivo-*`, `migracion-*`, `clases-archivadas-matriz`, `-migracion` y `-r1`;
+- `calificaciones-migracion`, `sexto-paso-02a-r1`, `sesiones-y-cadena` y `lecturas-fx-r1/r2`;
+- `higiene-de-pruebas`, `arquitectura-cuentas-r1`, `temas-01a-r1/r3`, `hilo-01c-r1`, `muro-c-r1/r2`, `tareas-01b-r1` y `bloqueo-usuario`;
+- `calificaciones-estatico*`, `calificaciones-lecturas-estatico`, `exportacion-calificaciones-estatico`, `foros-estatico`, `foros-01a-r1-archivada` y `entregas-01b-r1`;
+- `logs-*`, `arranque-r1`, `api-real`, `guarda-clase-r1/r2`, `guarda-todas-las-rutas` y `middleware-orden`;
+- `gestion-clases-autorizacion`, `movimientos-inscripcion` y `recursos-autorizacion`.
+
+Esa selección incluye la lista cerrada, las once `*.ataque` de 01a, `envivo-sin-livekit`, `bbb.test.ts`, `config/envivo.test.ts`, `scripts/comprobar-bbb.test.ts` y las pruebas que leen `src/` entero.
+
+| Qué | Comando (carpeta) | Salida | Última línea |
+|---|---|---|---|
+| Suite backend | `npx vitest run src/core/envivo src/core/eventos src/config src/adapters/live src/scripts test/<los 62>` (`backend/`) | 0 | `Test Files  88 passed (88)` · `Tests  1386 passed (1386)` |
+| Suite frontend, después | `npx vitest run src/lib` (`frontend/`) | 0 | `Test Files  23 passed (23)` · `Tests  296 passed (296)` |
+| lint backend | `npm run lint` (`backend/`) | 0 | `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` |
+
+- **Nada en rojo** con C-2 aplicado, como pide §D-R0. C-1, C-2, C-3, C-4 y C-20 en verde.
+- Las cifras coinciden con las del programador: 88 archivos y 1386 casos; él tenía 1 rojo, que era C-2.
+- PA-07 en la salida del backend: `40P01` 0, `deadlock detected` 0, `could not serialize` 0, `too many clients` 0, `"Error no controlado"` 0 y `"code":"P2028"` 0.
+
+### G-01 y su mutación
+- **G-01, confirmado.** `core/envivo/` tiene `sesiones.test.ts` y `entrada.test.ts`, que importan `vitest` (`import { describe, expect, it } from "vitest"`, en su línea 1). C-20 («ATQ-VIVO-30: core/envivo/ no importa…») sigue en verde en la corrida de arriba. La primera línea del bloque (`if (ruta.endsWith(".test.ts")) continue`) es la que los salta: sin ella, el origen `"vitest"` caería en `fuera`. No hice esa mutación porque es una `*.ataque` y en esta ronda solo me tocaba C-2; lo deduzco del código.
+- **La regla sigue vigilando el código de producción.** Muté archivos de «Se toca» de 01b (no toqué `proveedor.ts`). Cada vez: copia en el scratchpad, una línea agregada después del ancla única `import { AppError } from "../errores.js"`, solo el caso ATQ-VIVO-30, restauración desde la copia y `cmp`.
+
+| Archivo y línea agregada | Resultado |
+|---|---|
+| `core/envivo/sesiones.ts`: `import { Client } from "minio"` | **cae** |
+| `core/envivo/sesiones.ts`: `import type { Algo } from "../../config/envivo.js"` | **cae** |
+| `core/envivo/sesiones.ts`: `import type { Algo } from "../../adapters/db/index.js"` | **cae** |
+| `core/envivo/entrada.ts`: `import { Client } from "minio"` | **cae** |
+| `core/envivo/sesiones.ts`: `import { obtenerDb } from "../../adapters/db/index.js"` (de valor) | **no se pudo observar**: el `seed:admin` de `global-setup` importa `adapters/db`, el import de valor forma un ciclo y la corrida cae antes de las pruebas («seed:admin falló contra la base de pruebas»). Lo cubre el caso de `import type` desde `adapters/db`, que la regla detecta igual |
+
+Todas quedaron restauradas e idénticas (`filecmp` y `cmp`). Los SHA-256 después de las mutaciones son iguales a los de antes: `sesiones.ts` `c1ed189e…eb2f` y `entrada.ts` `0fb6623a…ad24`.
+
+### Incidente de herramienta (sin efecto)
+Mi guion de mutaciones de rondas anteriores (`scratchpad/mutar.py`) lo había reemplazado otro agente con un guion de otra firma. La primera corrida de G-01 falló al leer los argumentos, **antes** de copiar o escribir nada. Pasé a un guion propio (`scratchpad/r0bis-01b/mutar-tester.py`), y el `sha256sum` de `sesiones.ts` antes y después de todas las corridas es el mismo.
+
+### Archivos tocados en esta ronda
+Solo `backend/test/lecturas-fx-r1.ataque.test.ts` (C-2). Ningún código de producción ni prueba normal: las mutaciones quedaron restauradas e idénticas.
+
+## Ronda 1 — 01b
+
+Fecha: 2026-11-18. Árbol del programador con los C-n del tester (C-1 a C-4 y C-20), después del resumen ACEPTADO del manager.
+
+Condiciones:
+- Docker encendido y red de casa, con la autorización de hoy; nadie más corría pruebas y nunca hubo dos suites a la vez.
+- Nada contra el proveedor (el doble en memoria) ni contra la base local: solo la desechable de Testcontainers.
+- Búsquedas con exclusión de `**/.env*`.
+
+Veredicto: **ROTO** (2 hallazgos: 1 media y 1 baja; ninguno crítico ni alto). **M-01 se confirma (T-08). M-02 no es hallazgo:** el candado no es redundante, y ahora hay dos pruebas que lo vigilan.
+Verificación propia: lint del backend con salida 0. Corrí la suite de los módulos tocados y las vigiladas más mi archivo: 89 archivos y 1408 casos; los 4 rojos son todos de mi archivo y son T-08 y T-09.
+
+Archivo nuevo: `backend/test/envivo-01b-r1.ataque.test.ts` (22 casos `ATQ-VIVO-B…`, los ids que no chocan con los de 01a).
+
+### Hallazgos
+
+#### T-08 — La fila del cursor no se comprueba contra el filtro del momento (M-01, confirmado)
+Severidad: **media**
+
+Prueba: `backend/test/envivo-01b-r1.ataque.test.ts`, 2 rojos:
+- «ATQ-VIVO-B01a: el cursor de «próximas» usado en «pasadas» ⇒ 400 «cursor: no es válido» (no una página que empieza en otro lugar)»
+- «ATQ-VIVO-B01b: la sesión del cursor terminó entre dos páginas de «próximas» ⇒ 400 «cursor: no es válido»»
+
+Pasos:
+1. **(a)** Hay dos sesiones próximas y dos pasadas. Pido la primera página de `momento=proximas&limite=1` y mando su `siguienteCursor` y su `siguienteCursorInicio` a `momento=pasadas`.
+   - Esperado: `400` «cursor: no es válido».
+   - Obtenido: `200`, con las dos sesiones pasadas cuyo `inicio` es menor que el del cursor y `siguienteCursor: null`, es decir, una página que empieza en otro lugar.
+2. **(b)** La sesión del cursor está en curso: empezó hace 20 minutos y dura 60. La primera página de próximas la trae. Antes de la segunda página termina: pasa a durar 15 minutos con el mismo `inicio`, y el `CHECK` sigue intacto.
+   - Esperado: `400`.
+   - Obtenido: `200`, con la página siguiente a una fila que ya no está en la lista.
+
+Causa: `listarSesiones` (`adapters/db/sesiones-en-vivo.ts`) lee la fila del cursor por `{ id, claseId }` y `comprobarPosicionDelCursor` solo compara su `inicio`. No mira `termina_en` contra `ahora` según el momento.
+
+Regla violada: ESSENTIALS, «Cursor con posición» («… si la fila no cumple el filtro, responde `400 VALIDACION` "cursor: no es válido"»); punto de ataque 6 del plan; decisión 8 del arbitraje del manager.
+
+#### T-09 — Editar o cancelar una sesión que un moderador abrió al mismo tiempo responde `404` «Esa clase en vivo ya no existe.», no `409 SESION_YA_INICIADA`
+Severidad: **baja** (la sesión no se pierde y nada queda mal escrito; el problema es el código y el texto)
+
+Prueba: `backend/test/envivo-01b-r1.ataque.test.ts`, 2 rojos:
+- «ATQ-VIVO-B03: el maestro abre el aula mientras otra persona va a editar: editar responde 409 SESION_YA_INICIADA (la sesión existe y ya se abrió), no 404 «ya no existe»»
+- y la misma con «cancelar».
+
+Pasos:
+1. Una transacción de la prueba retiene la fila de la sesión con `FOR UPDATE` (timeout de 30 s, sin bloqueo de tabla).
+2. Primero, el maestro pide la entrada: `abrirSala` del doble y después `marcarSesionAbierta`, que espera la fila.
+3. Detrás, el admin edita o cancela: `bloquearClase`; lee la fila, todavía con `abierta_en` nulo; pasa `decidirEdicion` o `decidirCancelacion`, y su `updateMany` o `deleteMany` espera la fila.
+4. Las dos quedan formadas (`formadasDetrasDe`). Al soltar, la entrada marca `abierta_en` y responde `200`.
+5. El `updateMany` de la edición (o el `deleteMany` de la cancelación) vuelve a evaluar `abiertaEn: null`, afecta 0 filas y lanza `errorSesionNoEncontrada()`.
+
+Esperado / Obtenido:
+- Esperado: `409 SESION_YA_INICIADA` («Esta clase en vivo ya se impartió: no se puede cambiar ni cancelar.»), el código que daría la misma petición un instante después (`decidirEdicion` y `decidirCancelacion`).
+- Obtenido: `404 SESION_NO_ENCONTRADA` aunque la sesión existe y quedó abierta.
+- La interfaz de 01f, ante un `404`, «la fila sale con el aviso «Esa clase en vivo ya no existe.»» (plan, «El foco cuando un control desaparece»): la persona vería desaparecer una clase que sí existe y está en curso.
+
+Regla violada: §D-4 y DH-06 (a) («una clase en vivo que ya se dio no se edita ni se cancela», con su `409`); N-09 reserva el `404` para la sesión que de verdad ya no existe.
+
+### M-02 — `bloquearClase` al programar y al cancelar: no es redundante (no es hallazgo)
+Escribí las dos carreras que lo exigen. Las dos pasan con el código del programador y caen sin el candado (mutaciones MR-1 y MR-2, abajo):
+- **«ATQ-VIVO-B02a: cancelar contra editar el inicio: después de las dos, la sesión no existe y no queda vivo ningún CLASE_POR_COMENZAR suyo (regla 8)».** Con la fila de la sesión retenida, primero editar el inicio (crea un trabajo nuevo y cancela el viejo) y detrás cancelar.
+  - Con el candado, la cancelación espera a la clase, lee el `trabajo_id` nuevo y lo cancela.
+  - **Sin él**, lee el `trabajo_id` viejo antes de que la edición confirme, borra la sesión y cancela el trabajo viejo: queda **vivo un `CLASE_POR_COMENZAR` de una sesión que ya no existe** (regla 8).
+- **«ATQ-VIVO-B02b: programar contra borrar la clase (después del sexto paso) ⇒ 403 SIN_ACCESO_A_LA_CLASE, nunca 500, sin sesión ni trabajo».** Con la fila de la clase retenida, programar pasa el sexto paso y espera; antes de soltar, la retenedora borra la clase.
+  - Con el candado, el `updateMany` de `bloquearClase` afecta 0 filas: `403 SIN_ACCESO_A_LA_CLASE`.
+  - **Sin él**, el `INSERT` choca con la llave foránea: **`500 ERROR_INTERNO`**.
+- **Programar contra archivar:** con candado o sin él, la sesión entra en la clase recién archivada. Es el riesgo R-03 que ADMIN-01 ya aceptó y fija ADM-T1A04 («una escritura que pasó el sexto paso antes del archivado confirma después»), así que no lo levanto.
+
+### Atacado sin hallazgos
+- **ATQ-VIVO-B01c:** `momento` ausente, repetido (`momento=proximas&momento=pasadas`), en mayúsculas o vacío da `400 VALIDACION` en español, nunca `500`.
+- **ATQ-VIVO-B01d:** el cursor en mayúsculas da la misma página que en minúsculas.
+- **ATQ-VIVO-B04a:** editar, cancelar y entrar con el id de una sesión **de la clase ajena** por la ruta de la propia dan `404`, con estado y cuerpo idénticos a los de un id inexistente. La ajena no cambia y el doble no recibe `abrirSala` con su `meetingID`.
+- **ATQ-VIVO-B04b:** el id de la sesión (y el de la clase) en mayúsculas funciona igual: editar `200` y entrar `200`.
+- **ATQ-VIVO-B04c:** la lista del alumno y la del maestro, y la entrada del maestro y la del alumno, no llevan ninguna palabra prohibida. Ni el cuerpo (fuera del valor de `url`) ni ninguna cabecera llevan el `meetingID`.
+- **ATQ-VIVO-B05a:** si `enlaceDeEntrada` falla, el maestro y el alumno reciben `503 ENVIVO_NO_DISPONIBLE`, sin `url` ni palabras prohibidas.
+- **ATQ-VIVO-B05b:** el borde del cupo con moderadores dentro: 51 participantes con 2 moderadores (49 asistentes) entra; 52 con 2 (50) da `409 SALA_LLENA`; 2 con 5 (más moderadores que participantes) entra.
+- **ATQ-VIVO-B06:** un título con salto de línea o de solo espacios, la duración como texto, 14 o 60.5, un inicio sin zona o de solo fecha, y la clave `inicio` ausente dan `400 VALIDACION` en español, sin sesión. Un inicio con zona `-06:00` se guarda como el mismo instante en UTC y `termina_en` es inicio + 60 min.
+- Las 60 de la plantilla de autorización (VIVO-1B18) y la lista cerrada `clases-archivadas-matriz` siguen en verde dentro de la corrida, con `ADM-T1A09` de `clases-archivadas-r1`, que recorre toda ruta con `:claseId`.
+
+### Mutaciones (ronda 1)
+El archivo es `backend/src/adapters/db/sesiones-en-vivo.ts`, de «Se toca» de 01b. Hice copia previa en mi subcarpeta del scratchpad (`r1-01b/`), un cambio en un ancla única de varias líneas (cada `bloquearClase` con las líneas que lo siguen), restauración desde la copia y `cmp`. El SHA-256 es `c436b708…afde` antes y después de las cuatro corridas.
+
+| Id | Cambio | Qué cayó, y con qué |
+|---|---|---|
+| MR-1 | quitar `await bloquearClase(tx, claseId)` de `programarSesion` | «ATQ-VIVO-B02b…»: `500 ERROR_INTERNO` en lugar de `403` |
+| MR-2 | quitar `await bloquearClase(tx, claseId)` de `cancelarSesion` | «ATQ-VIVO-B02a…»: «un trabajo vivo de una sesión que ya no existe» (queda un `CLASE_POR_COMENZAR` vivo) |
+
+Las dos se corrieron dos veces: una para ver la caída y otra para ver el motivo. Las cuatro restauraciones quedaron idénticas.
+
+### Conteos (ronda 1)
+- `npx vitest list test/envivo-01b-r1.ataque.test.ts` (`backend/`), contado con `grep -ac "ATQ-VIVO-B"`, da **22** casos: 18 verdes y 4 rojos (T-08 ×2 y T-09 ×2).
+- Corrida (`backend/`): `npx vitest run src/core/envivo src/core/eventos src/config src/adapters/live src/scripts test/<los 62 de la ronda 0 bis> test/envivo-01b-r1.ataque.test.ts` da `Test Files  1 failed | 88 passed (89)` · `Tests  4 failed | 1404 passed (1408)`.
+  - Los 1386 de la ronda 0 bis siguen en verde.
+  - PA-07: los seis términos en 0.
+- `npm run lint` (`backend/`) con salida 0; última línea `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`. Prettier solo sobre mi archivo.
+- `*.ataque`: hay 324, las 323 de V-01 y la mía. Las únicas cambiadas siguen siendo las cinco de los C-n (rondas 0 y 0 bis).
+
+### Observaciones (no son hallazgos)
+**De 01b:**
+- **O-22.** Los bordes exactos de `termina_en` (igual a `ahora`) no los puedo fijar: `construirApp` no recibe reloj (decisión 9). El paso de en curso a pasada sí queda probado en ATQ-VIVO-B01b.
+- **O-23.** Se puede editar o cancelar una sesión ya terminada que **nunca se abrió**: `decidirEdicion` y `decidirCancelacion` solo miran `abierta_en`. Es coherente con DH-06 («una clase en vivo que ya se dio»), pero al editarla el inicio tiene que ser futuro. Lo dejo como dato.
+- **O-24.** Dos «Programar» seguidos crean dos sesiones (no hay idempotencia por cuerpo): la guarda del doble clic es del frontend (01f).
+
+**De 01c en adelante:**
+- La causa de T-09 (un `updateMany` o `deleteMany` que vuelve a evaluar `abiertaEn: null` y se traduce siempre a `404`) es la misma que tendrán las salas de 01c («borrar una sala ya abierta responde `409 SESION_YA_INICIADA`», N-10).
+- La carrera de ATQ-VIVO-B02a (cancelar con un `trabajo_id` leído antes del candado) aplica igual a las salas.
+
+### Veredicto (ronda 1)
+**ROTO**: T-08 (media; M-01 confirmado) y T-09 (baja). M-02 no es hallazgo: el candado es necesario y ahora lo vigilan ATQ-VIVO-B02a y B02b.
+
+## Ronda 2 — 01b
+
+Fecha: 2026-11-18. Ataca la "Corrección de la ronda 1 — 01b" del programador. Verifiqué contra el código: `core/envivo/sesiones.ts` (`esDelMomento`, `comprobarPosicionDelCursor`, `motivoSinFilasAfectadas`) y `adapters/db/sesiones-en-vivo.ts` (la fila del cursor con `terminaEn` y `errorSinFilasAfectadas`).
+
+Condiciones:
+- Docker encendido y red de casa, con la autorización de hoy; nadie más corría pruebas y nunca hubo dos suites a la vez (las tres corridas, una después de otra).
+- Nada contra el proveedor (el doble) ni contra la base local: solo la desechable.
+- Búsquedas con exclusión de `**/.env*`.
+
+Veredicto: **RESISTE.** T-08 y T-09 quedan cerrados; corregí ATQ-VIVO-B02b, que era intermitente; no hay hallazgos nuevos.
+Verificación propia: lint del backend con salida 0. Corrí tres veces la selección completa (módulos tocados, los 62 vigilados y mis dos archivos de 01b): las tres dieron `Test Files  90 passed (90)` · `Tests  1421 passed (1421)`, sin ningún rojo.
+
+### Estado de T-08 y T-09
+| Hallazgo | Estado | Con qué se comprobó |
+|---|---|---|
+| T-08 (la fila del cursor contra el filtro del momento) | **CERRADO** | ATQ-VIVO-B01a y B01b (r1) en verde. Con `if (!esDelMomento(…)) throw errorCursorInvalido()` quitado, los dos caen (MS-2). También ATQ-VIVO-B11a a B11e de la r2 |
+| T-09 (`404` en vez de `409` cuando el moderador abre a la vez) | **CERRADO** | Los dos ATQ-VIVO-B03 (r1) en verde. Con la rama `abiertaEn !== null` de `motivoSinFilasAfectadas` quitada, los dos caen con `SESION_MODIFICADA` (MS-3). También ATQ-VIVO-B12a a B12d de la r2 |
+
+### ATQ-VIVO-B02b: la intermitencia era real y la corregí
+- **Diagnóstico:** el reporte del programador es cierto. El caso contaba los `CLASE_POR_COMENZAR` de **toda** la base antes y después, y Vitest corre los archivos en paralelo: cualquier otro archivo que programe sesiones en medio sube la cuenta («expected 9 to be 8»). Solo, pasaba siempre.
+- **Corrección** (mi archivo `backend/test/envivo-01b-r1.ataque.test.ts`; copia previa en `scratchpad/r2-01b/r1.antes`):
+  - el `inicio` de la petición lleva milisegundos propios (un desfase aleatorio de hasta una hora);
+  - el caso cuenta solo los trabajos con `start_after` exacto igual a `inicio − 15 min`, es decir, los que dejaría esa petición y ningún otro;
+  - el motivo va en un comentario en el caso;
+  - el título, el resto de las aserciones (`403 SIN_ACCESO_A_LA_CLASE`, sin sesión) y el mecanismo de la carrera no cambian.
+  
+  SHA-256 del archivo: `df348f29…d672` → `57b663df…dd11`.
+- **Control positivo** (para que la consulta nueva no pase en vacío): «ATQ-VIVO-B10: un programar normal deja exactamente un trabajo con start_after = inicio − 15 min», en el archivo de la r2. En verde.
+- **Sigue vigilando el candado:** con `await bloquearClase(tx, claseId)` quitado de `programarSesion` (MS-1, restaurada), B02b cae con `500 ERROR_INTERNO` en lugar de `403`.
+- **Ningún otro caso mío de 01b cuenta datos de toda la base o de la cola:**
+  - ATQ-VIVO-B02a, B12b, B12c y B12d usan `trabajosDeSesion(<su sesión>)`;
+  - ATQ-VIVO-B04a busca el `meetingID` de su sesión en las llamadas del doble;
+  - los demás miran sus propias filas.
+  - El doble de mi archivo de la r1 es de su propia app (`construirAppDeEnVivo()` en `beforeAll`): ningún otro archivo escribe en él.
+
+### Hallazgos nuevos
+Ninguno.
+
+### Atacado sin hallazgos (ronda 2)
+Archivo nuevo: `backend/test/envivo-01b-r2.ataque.test.ts`, con 10 casos.
+
+**T-08:**
+- **ATQ-VIVO-B11a:** un cursor con el id de una sesión de **otra clase** responde `400 «cursor: no es válido»`, con el **mismo cuerpo** que un id inexistente: no revela que la sesión existe en otra clase.
+- **ATQ-VIVO-B11b:** si la sesión del cursor se edita entre dos páginas (otro `inicio`) responde `400`; si se cancela después, también `400`.
+- **ATQ-VIVO-B11c:** el `inicio` correcto con el id de otra fila de la clase, y el id correcto con el `inicio` de otra fila, responden `400`.
+- **ATQ-VIVO-B11d:** `esDelMomento` usa el mismo corte que la página (`>=` en próximas, `<` en pasadas). Una sesión con `termina_en == ahora` es de próximas y no de pasadas; un milisegundo antes, al revés. Nunca queda en las dos listas ni en ninguna.
+  - Además, la página y la comprobación del cursor reciben el mismo `ahora` del handler (lo vi en el código: un solo `new Date()` por petición, pasado a `listarSesiones`).
+- **ATQ-VIVO-B11e:** recorro las dos listas completas, próximas en páginas de 2 y pasadas en páginas de 3, con 8 próximas (6 con el mismo `inicio`) y 6 pasadas (4 con el mismo `inicio`).
+  - Cada sesión sale una sola vez y en su lista.
+  - Próximas va en orden `(inicio, id)` ascendente y pasadas, descendente.
+- **Sin N+1:** la comprobación del cursor es un solo `findFirst` por `{ id, claseId }` (llave primaria) antes de la página y dentro de la misma instantánea; no hay consultas por fila.
+
+**T-09:**
+- **ATQ-VIVO-B12a:** con versión vieja **y** sesión abierta a la vez responde `409 SESION_YA_INICIADA`: «abierta antes que versión» se respeta.
+- **ATQ-VIVO-B12b:** dos cancelaciones a la vez dan `204` y `404 SESION_NO_ENCONTRADA`. La sesión no existe y no queda ningún trabajo vivo.
+- **ATQ-VIVO-B12c:** cancelar y después editar a la vez da `204` y `404`, sin trabajos vivos.
+- **ATQ-VIVO-B12d:** el maestro abre el aula mientras se edita la hora, con la edición primero: `200` y `200`.
+  - La sesión queda abierta con la **hora nueva**.
+  - Queda un solo trabajo vivo, el de la hora nueva (`start_after = inicio nuevo − 15 min`, igual al `trabajo_id` de la fila); el viejo quedó cancelado.
+- **La relectura no puede devolver un estado ajeno:** `leerFilaDeLaClase` filtra por `{ id, claseId }`, el id es llave primaria y una sesión borrada no se vuelve a crear con el mismo id (`randomUUID` en el handler). La relectura es otra sentencia en `READ COMMITTED`, así que ve lo confirmado.
+- **El dato del programador** (una cancelación le gana al maestro que abre: el aula queda creada en el proveedor y el maestro recibe `404`):
+  - Nada observable es peor que un aula vacía.
+  - Una sesión cancelable nunca tuvo `abierta_en` (una abierta no se cancela: `409`), así que ningún alumno recibió nunca un enlace a esa aula.
+  - El maestro no recibe enlace (404 sin firmar, N-09).
+  - El `meetingID` es aleatorio, de 128 bits, y no se reutiliza.
+
+**Regresión:** mis 22 casos de la r1, la plantilla de autorización (VIVO-1B18, 60 casos), la entrada (VIVO-1B11 a 1B13 y 1B20), la lista cerrada y las cinco `*.ataque` de los C-n (C-1, C-2, C-3, C-4 y C-20) siguen en verde dentro de las tres corridas.
+
+### Mutaciones (ronda 2)
+Todas en archivos de «Se toca» de 01b, con copia en `scratchpad/r2-01b/`, ancla única, restauración desde la copia y `cmp`. Los SHA-256 son iguales antes y después: `adapters/db/sesiones-en-vivo.ts` `0cdf38ca…abb5` y `core/envivo/sesiones.ts` `7aa413ba…451d`.
+
+| Id | Archivo: cambio | Qué cayó |
+|---|---|---|
+| MS-1 | `sesiones-en-vivo.ts`: quitar `await bloquearClase(tx, claseId)` de `programarSesion` | «ATQ-VIVO-B02b…» (ya corregida): `500 ERROR_INTERNO` en lugar de `403` |
+| MS-2 | `sesiones.ts`: quitar `if (!esDelMomento(fila, momento, ahora)) throw errorCursorInvalido()` | ATQ-VIVO-B01a y B01b (`200` en lugar de `400`) |
+| MS-3 | `sesiones.ts`: quitar `if (fila.abiertaEn !== null) return errorSesionYaIniciada()` | los dos ATQ-VIVO-B03 (`SESION_MODIFICADA` en lugar de `SESION_YA_INICIADA`) |
+
+### Conteos (ronda 2)
+- `npx vitest list test/envivo-01b-r2.ataque.test.ts` da **10** casos `ATQ-VIVO-B…`, todos en verde. Mi archivo de la r1 sigue con 22, todos en verde.
+- **Tres corridas** (`backend/`), una tras otra: `npx vitest run src/core/envivo src/core/eventos src/config src/adapters/live src/scripts test/<los 62 vigilados> test/envivo-01b-r1.ataque.test.ts test/envivo-01b-r2.ataque.test.ts`:
+  | Corrida | Salida | Última línea |
+  |---|---|---|
+  | 1 | 0 | `Test Files  90 passed (90)` · `Tests  1421 passed (1421)` |
+  | 2 | 0 | `Test Files  90 passed (90)` · `Tests  1421 passed (1421)` |
+  | 3 | 0 | `Test Files  90 passed (90)` · `Tests  1421 passed (1421)` |
+  
+  Son los 1411 que declaró el programador más mis 10 de la r2.
+- Ninguna intermitencia en las tres corridas.
+- PA-07, en cada una: los seis términos en 0.
+- `npm run lint` (`backend/`) con salida 0; última línea `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`. Prettier solo sobre mis dos archivos.
+- `*.ataque`: hay 325, las 324 de V-01 más la mía de la r2. De las existentes solo cambió mi `envivo-01b-r1.ataque.test.ts` (B02b, arriba).
+
+### Observaciones (no son hallazgos)
+- **O-25 (para NOTIFICACIONES).** Una sesión abierta antes de su hora conserva vivo su `CLASE_POR_COMENZAR` (ATQ-VIVO-B12d: abierta con la hora nueva y su trabajo de las `inicio − 15 min` vivo). Según §D-7, el consumidor «termina sin avisar si la sesión ya no existe, cambió su `trabajo_id` o la clase está archivada», pero no si ya se abrió. Sin consumidor en 01b, no tiene efecto hoy.
+- **O-22, O-23 y O-24** siguen como en la r1.
+
+### Veredicto (ronda 2)
+**RESISTE.** T-08 y T-09 quedan **CERRADOS**. ATQ-VIVO-B02b corregida y estable en tres corridas. Sin hallazgos nuevos.

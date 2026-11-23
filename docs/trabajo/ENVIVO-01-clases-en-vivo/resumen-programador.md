@@ -767,3 +767,294 @@ Guion `scratchpad/envivo01/mutaciones_r3.py` (con `mutar.py`): copia previa, anc
 - Quité 4 casos míos de la ronda 2, que fijaban la equivalencia de la barra final y de «?» (§3). Las variantes las cubren ahora casos de T-07, con la conducta correcta.
 - Igualo `%2f` con `%2F`: es una equivalencia explícita de RFC 3986, §6.2.2.1, no una duda.
 - No traté O-16 a O-19: fuera del alcance acotado de esta ronda.
+
+## ENVIVO-01b — implementación
+
+Programador nuevo (01a la implementó otro). Base: `fff958a`. Plan: `plan.md`, SHA-256 `5b76bcdd…7f6`.
+
+### Fase 1 (hasta la PARADA de la migración), 2026-11-18
+- `shared/src/envivo.ts` (nuevo) y `shared/src/index.ts`: esquemas de las rutas 1 a 5, con `sesionEnVivoIdSchema` (N-23) como único prefijo «palabra:», y `CODIGOS_ENVIVO`.
+- `core/envivo/sesiones.ts` y `entrada.ts` y `core/eventos/envivo.ts`, con sus pruebas (VIVO-1B02 a 1B05, la parte pura de VIVO-1B10 y los datos de `CLASE_POR_COMENZAR`). `core/envivo/` solo importa `@campus/shared` y rutas relativas de `core/` (C-20 en verde).
+- `schema.prisma`: el enum y los cinco modelos de §E1.5, con sus comentarios de lo escrito a mano.
+- Migración `backend/prisma/migrations/20261118190710_envivo_01_clases_en_vivo/migration.sql`, creada con `--create-only` y **sin aplicar** (`prisma migrate status`: «Following migration have not yet been applied»). SHA-256 `e73dd7cd7eaadb907d67d386fe28e55590b0ef5efab302f4f5a9287058467eef`, 173 líneas.
+- La fase 2 esperó la confirmación escrita del humano (2026-11-18): «Confirmo la migración envivo_01_clases_en_vivo: aplícala en campus_dev con prisma migrate dev y reanuda al programador con la segunda fase.»
+
+### Fase 2, 2026-11-18
+
+Plan: `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md` (SHA-256 `5b76bcdd…7f6`), subentrega 01b. Hecho el paso 4 del plan completo (shared → core → migración → adapters, cola, handler, `app.ts`, pruebas, lista cerrada y README). C-2 queda para el tester (ronda 0 bis).
+
+**Migración** (antes de aplicarla comprobé el SHA-256 `e73dd7cd…7eef`: igual al confirmado):
+- `npx prisma migrate dev` (desde `backend/`, solo la base local; sin drift, sin reinicio ni migración nueva) → «Your database is now in sync with your schema.» (aplicó solo `20261118190710_envivo_01_clases_en_vivo`).
+- `npx prisma migrate status` → «Database schema is up to date!»
+- `npx prisma generate` → «✔ Generated Prisma Client (7.10.0) to .\src\adapters\db\generated in 188ms»
+- Las salidas se filtraron sin copiar la línea del datasource.
+
+**Archivos (`git status --short`, sin `docs/trabajo/`): 29 entradas, 29 archivos** de los 30 de "Se toca" (§E3.2). Falta `backend/test/lecturas-fx-r1.ataque.test.ts` (C-2, ronda 0 bis del tester). De los 29, cuatro `*.ataque` las cambió el tester en su ronda 0 (C-1, C-3, C-4 y C-20); yo no las abrí para escribir.
+- Creados (15): `shared/src/envivo.ts`; `backend/src/core/envivo/sesiones.ts` y `.test.ts`; `backend/src/core/envivo/entrada.ts` y `.test.ts`; `backend/src/core/eventos/envivo.ts` y `.test.ts`; `backend/prisma/migrations/20261118190710_envivo_01_clases_en_vivo/migration.sql`; `backend/src/adapters/db/sesiones-en-vivo.ts`; `backend/src/handlers/envivo/sesiones.ts`; `backend/test/ayudas-envivo.ts`; `backend/test/migracion-envivo-01.integracion.test.ts`; `backend/test/envivo-sesiones.integracion.test.ts`; `backend/test/envivo-sesiones-autorizacion.integracion.test.ts`; `backend/test/envivo-entrada.integracion.test.ts`.
+- Modificados por mí (10): `shared/src/index.ts`; `backend/prisma/schema.prisma`; `backend/src/adapters/db/index.ts`; `backend/src/adapters/queue/colas.ts`; `backend/src/app.ts` (la línea de `forosHandler` intacta; el registro nuevo va después); `backend/src/config/envivo.ts` (solo `export`); `backend/test/proveedor-de-aula-en-memoria.ts`; `backend/test/clases-archivadas-matriz.integracion.test.ts` (lista cerrada: solo `POLITICAS`); `backend/src/handlers/README.md`; `backend/src/adapters/README.md`.
+- "No se toca": `git diff --quiet fff958a -- backend/src/core/envivo/proveedor.ts backend/src/adapters/live backend/src/scripts backend/test/setup.ts backend/src/middleware backend/src/adapters/auth backend/src/adapters/db/borrado-de-clase.ts infra` → sin cambios. En `frontend/` solo cambió la línea de C-4 del tester.
+
+**Verificación (comando y última línea):**
+- `shared`: `npm run build` → `> tsc -p tsconfig.json` (código 0); `npm run lint` → «All matched files use Prettier code style!».
+- backend: `npm run lint` → `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (código 0); `npm run build` → `> tsc -p tsconfig.json` (código 0).
+- backend, suite de los módulos tocados y las vigiladas: `npx vitest run src/core/envivo src/core/eventos src/config src/adapters/live src/scripts` más 63 archivos de `test/`:
+  - los `envivo-*`, `migracion-envivo-01`, `clases-archivadas-matriz` y `clases-archivadas-r1`, `sesiones-y-cadena` y `lecturas-fx-r1/r2`;
+  - las migraciones anteriores, `higiene-de-pruebas`, `arquitectura-cuentas-r1`, `temas-01a-r1/r3`, `hilo-01c-r1`, `muro-c-r1/r2`, `tareas-01b-r1` y `bloqueo-usuario`;
+  - `calificaciones-estatico*`, `calificaciones-lecturas-estatico`, `exportacion-calificaciones-estatico`, `foros-estatico`, `foros-01a-r1-archivada` y `entregas-01b-r1`;
+  - los `logs-*`, `arranque-r1`, `api-real`, `guarda-clase-r1/r2`, `guarda-todas-las-rutas` y `middleware-orden`;
+  - `gestion-clases-autorizacion`, `movimientos-inscripcion` y `recursos-autorizacion`.
+  - Resultado: `Test Files  1 failed | 87 passed (88)` y `Tests  1 failed | 1385 passed (1386)`. **El único rojo es C-2** (`lecturas-fx-r1.ataque.test.ts`, «…veintinueve lecturas…»): la única diferencia es `+ "adapters/db/sesiones-en-vivo.ts:1"`. C-1, C-3, C-4 y C-20, en verde.
+- frontend: `npm run lint` → `> tsc -b` (código 0); `npm run build` → «✓ built in 1.28s»; `npx vitest run src/lib` → `Tests  296 passed (296)` (23 archivos).
+- `npx prisma validate` → «The schema at prisma\schema.prisma is valid 🚀».
+
+**El dato para C-2 (lo escribe el tester en la ronda 0 bis):** la prueba cuenta cuántas veces aparece el texto `instantaneaUnica: true` en el archivo; no es un número de línea. El valor es **`"adapters/db/sesiones-en-vivo.ts:1"`**: una sola aparición, en la línea 309, dentro de `listarSesiones`, y ninguna en un comentario.
+- La entrada va en su lugar alfabético, entre `"adapters/db/recursos.ts:2",` y `"adapters/db/tareas.ts:2",`, con el comentario del plan: «// ENVIVO-01b, C-2 (§"Acceso a datos"): listarSesiones corre en la instantánea única (lee la fila del cursor). El conteo es del texto del archivo; el número lo declara el programador.».
+- El título del `it` cambia «veintinueve lecturas» por «treinta lecturas» y suma «, una de sesiones en vivo» a la enumeración.
+
+**Pruebas requeridas de 01b → archivo y título exacto.** Conteo: `npx vitest list src/core/envivo src/core/eventos/envivo.test.ts test/migracion-envivo-01.integracion.test.ts test/envivo-sesiones.integracion.test.ts test/envivo-entrada.integracion.test.ts test/envivo-sesiones-autorizacion.integracion.test.ts | grep -ac "VIVO-1B"` → **135**. Por archivo: `sesiones.test.ts` 19, `entrada.test.ts` 10, `eventos/envivo.test.ts` 2, `migracion-envivo-01` 8, `envivo-sesiones` 22, `envivo-entrada` 14 y `envivo-sesiones-autorizacion` 60.
+- VIVO-1B01 → `test/migracion-envivo-01.integracion.test.ts`:
+  - «VIVO-1B01a: los datos de FORO-01 no cambian, y las cinco tablas y el tipo quedan en el esquema»
+  - «VIVO-1B01b: la duración 14 y 301 falla por el CHECK; 15 y 300 pasan»
+  - «VIVO-1B01c: un termina_en distinto de inicio + duración falla por el CHECK»
+  - «VIVO-1B01d: una invitación con clase y persona, o con ninguna, falla por el CHECK»
+  - «VIVO-1B01e: una grabación 'lista' sin tamaño falla por el CHECK; con tamaño pasa»
+  - «VIVO-1B01f: una clase vinculada a sí misma falla por el CHECK; a otra pasa»
+  - «VIVO-1B01g: los índices parciales, el de INCLUDE y los de termina_en existen (pg_indexes)»
+  - «VIVO-1B01h: borrar una clase borra sus sesiones y sus referencias; borrar una sesión deja la grabación con sesion_id nulo»
+- VIVO-1B02 → `src/core/envivo/sesiones.test.ts`, «VIVO-1B02a» a «VIVO-1B02g»:
+  - título vacío, invisibles y 121: «VIVO-1B02b: título vacío, de solo invisibles o de 121 caracteres ⇒ 400 VALIDACION»
+  - inicio pasado: «VIVO-1B02c: inicio pasado ⇒ 400 «La fecha y hora deben ser futuras.»; justo ahora pasa»
+  - `null`: «VIVO-1B02d: inicio null es «ahora» (Iniciar ahora)»
+  - 367 días: «VIVO-1B02e: hasta 366 días adelante; a 367 días ⇒ 400»
+  - duraciones: «VIVO-1B02f: duración 14 y 301 ⇒ 400; 15 y 300 pasan; un decimal ⇒ 400»
+  - por la API, en `test/envivo-sesiones.integracion.test.ts`: «VIVO-1B02 por la API: un inicio en el pasado responde 400 «La fecha y hora deben ser futuras.» sin escribir»
+- VIVO-1B03 → `sesiones.test.ts`: «VIVO-1B03a: a 2 horas, inicio − 15 min»; «VIVO-1B03b: a 10 minutos (o ya empezada), ahora; nunca antes de ahora».
+- VIVO-1B04:
+  - `sesiones.test.ts`: «VIVO-1B04a: versión distinta ⇒ 409 SESION_MODIFICADA»; «VIVO-1B04b: abierta ⇒ 409 SESION_YA_INICIADA (también con la versión distinta)»; «VIVO-1B04c: sin abrir y con la misma versión, no lanza»; «VIVO-1B04d: cancelar una abierta ⇒ 409 SESION_YA_INICIADA; sin abrir, no lanza».
+  - `envivo-sesiones.integracion.test.ts`: «VIVO-1B04 por la API: otra versión ⇒ 409 SESION_MODIFICADA; una abierta ⇒ 409 SESION_YA_INICIADA; sin escribir».
+- VIVO-1B05 (§E3.1, casos (a) a (g)) → `src/core/envivo/entrada.test.ts`:
+  - «VIVO-1B05 rol: maestro de la clase y admin moderan; el alumno asiste»
+  - «VIVO-1B05 nombre: el admin entra como «Administración»; los demás, con su nombre»
+  - «VIVO-1B05 (a): abiertaEn nulo ⇒ 409 no iniciada, también con el aula existente»
+  - «VIVO-1B05 (b): createTime nulo (el proveedor no conoce el aula) ⇒ 409 no iniciada»
+  - «VIVO-1B05 (c): aula creada sin nadie dentro ⇒ entra con ese createTime»
+  - «VIVO-1B05 (d): 51 participantes con 1 moderador y cupo 50 ⇒ 409 SALA_LLENA»
+  - «VIVO-1B05 (e): 50 participantes con 1 moderador ⇒ entra»
+  - «VIVO-1B05 (f): 2 participantes con 5 moderadores cuenta cero asistentes ⇒ entra»
+  - «VIVO-1B05 (g): con tipo «sala», los textos de la sala en (a), (b) y la sala llena»
+  - «VIVO-1B05 (h): exigirSesionAbierta, el paso 1 aparte, con el texto de la clase o de la sala»
+- VIVO-1B06:
+  - `envivo-sesiones.integracion.test.ts`:
+    - «VIVO-1B06: 201; la fila con termina_en y un meetingID de 128 bits; un CLASE_POR_COMENZAR con start_after = inicio − 15 min y su id en trabajo_id»
+    - «VIVO-1B06: dos sesiones nunca comparten meetingID»
+    - «VIVO-1B06: si la transacción falla después de encolar, no queda sesión ni trabajo (misma transacción)»
+    - «VIVO-1B06: con el INSERT forzado a fallar (autor inexistente, FK), no queda sesión ni trabajo»
+    - «VIVO-1B06: cada encolar y cancelar de handlers/envivo/sesiones.ts lleva el sql de la transacción»
+  - `src/core/eventos/envivo.test.ts`: «VIVO-1B06e: la cola se llama CLASE_POR_COMENZAR»; «VIVO-1B06f: los datos llevan solo el id de la sesión; nada de texto, correos ni llaves de más».
+- VIVO-1B07 → `envivo-sesiones.integracion.test.ts`: «VIVO-1B07: «Iniciar ahora» (inicio null): el inicio es la hora del servidor y el trabajo es inmediato».
+- VIVO-1B08 → `envivo-sesiones.integracion.test.ts`: «VIVO-1B08: editar el inicio cancela el trabajo viejo y crea otro con id nuevo; la versión sube»; «VIVO-1B08: editar solo el título no toca el trabajo; la versión sube».
+- VIVO-1B09 → `envivo-sesiones.integracion.test.ts`: «VIVO-1B09: borra la fila y cancela su trabajo»; «VIVO-1B09: una abierta ⇒ 409 SESION_YA_INICIADA sin borrar ni cancelar».
+- VIVO-1B10:
+  - `envivo-sesiones.integracion.test.ts`:
+    - «VIVO-1B10: próximas ascendentes y pasadas descendentes, de 20 en 20, con cursor y cursorInicio»
+    - «VIVO-1B10: cursor sin posición, posición distinta, otro formato ISO o cursor de otra clase ⇒ 400 «cursor: no es válido»»
+    - «VIVO-1B10: el alumno no recibe la versión y sus permisos son falsos; el maestro y el admin sí»
+  - la parte pura, en `sesiones.test.ts`: «VIVO-1B10a» a «VIVO-1B10f».
+- VIVO-1B11 → `test/envivo-entrada.integracion.test.ts`:
+  - «VIVO-1B11: el maestro abre el aula con el meetingID de la fila y el cupo 50, marca abierta_en y entra como moderador con su nombre y el createTime de abrirSala; no-store»
+  - «VIVO-1B11: el admin entra como moderador «Administración»»
+  - «VIVO-1B11: el nombre y el rol no los cambia el cuerpo ni la consulta»
+- VIVO-1B12 → `envivo-entrada.integracion.test.ts`:
+  - «VIVO-1B12: sin abierta_en ⇒ 409 CLASE_EN_VIVO_NO_INICIADA sin llamar al proveedor»
+  - «VIVO-1B12: con abierta_en y el aula desconocida para el proveedor ⇒ 409, sin abrirla»
+  - «VIVO-1B12: con el doble «creada, sin nadie dentro», después de que el maestro la abrió, el alumno entra como asistente»
+  - «VIVO-1B12: llena ⇒ 409 SALA_LLENA; con lugar ⇒ 200 asistente con el createTime de estadoDeLaSala; nunca llama a abrirSala»
+  - «VIVO-1B12: con la sala llena, el moderador entra igual»
+- VIVO-1B13 → `envivo-entrada.integracion.test.ts`: «VIVO-1B13: abrirSala falla ⇒ 503 ENVIVO_NO_DISPONIBLE sin marcar abierta_en; estadoDeLaSala falla ⇒ 503 al alumno»; «VIVO-1B13: sin la cuenta del proveedor (la app de la configuración, sin BBB_*), 503 sin marcar abierta_en».
+- VIVO-1B14:
+  - `envivo-sesiones.integracion.test.ts`: «VIVO-1B14: editar, cancelar y entrar responden 404 SESION_NO_ENCONTRADA, sin escribir ni encolar».
+  - N-09, en `envivo-entrada.integracion.test.ts`: «VIVO-1B14: con abrirSala retenido, cancelar la sesión ⇒ la entrada responde 404 SESION_NO_ENCONTRADA sin firmar».
+- VIVO-1B15 → `envivo-sesiones.integracion.test.ts` (el segundo, con `formadasDetrasDe` y `timeout` de 30 s):
+  - «VIVO-1B15: dos ediciones a la vez con la misma versión: una 200 y la otra 409 SESION_MODIFICADA»
+  - «VIVO-1B15: con la fila de la clase retenida por otra transacción que cambia la sesión, la edición espera a la clase y responde 409 SESION_MODIFICADA (no 404 ni 200)»
+- VIVO-1B16 → `envivo-entrada.integracion.test.ts`: «VIVO-1B16: ninguna línea de programar, editar o entrar contiene el secreto, checksum= ni la URL de entrada».
+- VIVO-1B17 → `envivo-sesiones.integracion.test.ts`: «VIVO-1B17: cuerpo ausente, tipos equivocados y consultas mal formadas responden 400 en español, sin escribir»; «VIVO-1B17: los campos de más se ignoran (ni el meetingID ni abierta_en se pueden escribir desde el cuerpo)».
+- VIVO-1B18 (plantilla de autorización, rutas 1 a 5, con el HEAD de la 1) → `test/envivo-sesiones-autorizacion.integracion.test.ts`. Son 60 casos «VIVO-1B18 ruta <n> (<nombre>): …», uno por ruta y actor:
+  - «sin token, 401 NO_AUTENTICADO»
+  - «maestro de la clase con el cambio de contraseña pendiente, 403 CAMBIO_DE_CONTRASENA_REQUERIDO»
+  - «alumno inscrito con acceso restringido, 403 ACCESO_RESTRINGIDO»
+  - «el alumno inscrito, rol no admitido, 403 ROL_NO_PERMITIDO» (rutas 2 a 4)
+  - «clase ajena e inexistente, 403 SIN_ACCESO_A_LA_CLASE con el mismo cuerpo»
+  - «clase archivada, estudiante|maestro|admin»: en la ruta 1, maestro y admin 200 y alumno 409; en las rutas 2 a 5, 409 `CLASE_ARCHIVADA` (o `ROL_NO_PERMITIDO` al alumno en las rutas 2 a 4)
+  - «<actor> con acceso responde con éxito y sin campos prohibidos»
+  - Cada caso afirma además que el cuerpo no lleva `estadoPago`, `accesoRestringido`, `meetingId`, `recordId`, `clave`, `checksum`, `BBB_SECRET`, `trabajoId` ni `terminaEn`. La única excepción es el valor de `url` de una entrada, que es el enlace firmado.
+- VIVO-1B19 → `envivo-sesiones.integracion.test.ts`: «VIVO-1B19: editar solo la duración recalcula termina_en y no toca el trabajo; editar el inicio lo recalcula y recrea el trabajo»; «VIVO-1B19: una sesión en curso (empezó hace 10 min, dura 60) sale en próximas; una que terminó hace un minuto, en pasadas».
+- VIVO-1B20 → `envivo-entrada.integracion.test.ts`: «VIVO-1B20: abrirSala deja el aula sin nadie dentro y con createTime; la segunda devuelve el mismo; estadoDeLaSala lo informa»; «VIVO-1B20: en el modo por omisión, abrirSala deja el aula abierta como en 01a». VIVO-1A12 y los ATQ-VIVO-07 siguen verdes en la corrida de arriba.
+- Lista cerrada → `clases-archivadas-matriz.integracion.test.ts`: ADM-1A09 (a) suma las 6 entradas y queda en verde.
+
+**Mutaciones.** Método: copia en el scratchpad, un solo cambio en un ancla única, restauración desde la copia y `cmp`. Los archivos mutados quedaron idénticos. Nunca muté `schema.prisma`, la migración ni el cliente generado.
+
+| Id | Guarda | Archivo | Rojo con la mutación |
+|---|---|---|---|
+| M01 | paso 1, sin `abierta_en` | `core/envivo/entrada.ts` | VIVO-1B05 (a), (g) y (h); VIVO-1B12 «sin abierta_en…» |
+| M02 | paso 2, `createTime` nulo | `entrada.ts` | VIVO-1B05 (b) y (g); VIVO-1B12 «aula desconocida…» |
+| M03 | cupo (`>=` → `>`) | `entrada.ts` | VIVO-1B05 (d) y (g); VIVO-1B12 «llena…» |
+| M04 | asistentes sin restar moderadores | `entrada.ts` | VIVO-1B05 (e) y (f); VIVO-1B12 «llena…» |
+| M05 | `bloquearClase` al editar | `adapters/db/sesiones-en-vivo.ts` | VIVO-1B15 «con la fila de la clase retenida…». En la primera pasada sobrevivió: la carrera de las dos ediciones no la vigilaba, y por eso sumé ese caso |
+| M06 | la versión al editar | `core/envivo/sesiones.ts` | VIVO-1B04a; VIVO-1B04 por la API; VIVO-1B15 |
+| M07 | abierta antes que versión | `sesiones.ts` | VIVO-1B04b |
+| M08 | editar el inicio reprograma el trabajo | `sesiones-en-vivo.ts` | VIVO-1B08 (inicio); VIVO-1B19 |
+| M09 | editar cancela el trabajo viejo | `sesiones-en-vivo.ts` | VIVO-1B08 (inicio); VIVO-1B19 |
+| M10 | cancelar cancela el trabajo | `handlers/envivo/sesiones.ts` | VIVO-1B09; VIVO-1B14 (N-09); VIVO-1B06 (la estática) |
+| M11 | el evento con el `sql` de la transacción | `handlers/envivo/sesiones.ts` | VIVO-1B06 «cada encolar y cancelar … lleva el sql» |
+| M12 | la lista con `accesoRestringido` y sin el esquema | `handlers/envivo/sesiones.ts` | VIVO-1B18 ruta 1, 5 casos |
+| M13 | la entrada con `meetingId` y sin el esquema | `handlers/envivo/sesiones.ts` | 10 casos rojos de 74: VIVO-1B11 (3), VIVO-1B12 (3) y los de la ruta 5 de VIVO-1B18 |
+| M14 | `Cache-Control: no-store` | `handlers/envivo/sesiones.ts` | VIVO-1B11 (maestro); VIVO-1B12 «llena…» |
+| M15 | `404` sin firmar si la sesión ya no existe | `handlers/envivo/sesiones.ts` | VIVO-1B14 (N-09) |
+| M16 | sin `abierta_en`, no preguntar al proveedor | `handlers/envivo/sesiones.ts` | VIVO-1B12 «sin abierta_en…» |
+| M17 | el alumno sin versión ni permisos | `sesiones.ts` | VIVO-1B10f; VIVO-1B10 por la API |
+
+- **No mutado (lo declaro):** el `bloquearClase` de programar y el de cancelar.
+  - Al cancelar, el `deleteMany` exige `abiertaEn: null` y la sesión se lee dentro de la clase. Sin el candado, el resultado visible solo cambia en una carrera con la apertura del aula.
+  - Esa apertura no toma el candado de la clase (§D-4, «fuera de transacción»).
+  - Queda como punto de ataque para el tester.
+
+**Matriz de avisos y recargas:** no aplica (01b no tiene interfaz).
+
+**Decisiones que el plan no fijaba:**
+1. Los datos de `CLASE_POR_COMENZAR` son `{ sesionEnVivoId }`: apliqué N-23 también al evento, donde «Cambios por capa» decía `{ sesionId }`.
+2. El título es de una sola línea (`textoDeUnaLineaSchema(120)`) y `core/` lo recorta.
+3. `momento` es obligatorio en la consulta; el cursor pasa a minúsculas en `shared/`, como los ids de ruta.
+4. `sesionEnVivoRespuestaSchema` (`{ sesion }`) para programar (201) y editar (200). Cancelar responde 204 sin cuerpo.
+5. `puedeIniciar` es verdadero para el moderador aunque la sesión ya se haya abierto; `puedeGestionar`, solo si no se ha abierto. Ninguno de los dos mira si la clase está archivada: en una archivada las escrituras ya dan 409 y el frontend pinta su solo lectura.
+6. La entrada del moderador escribe `abierta_en` en cada apertura (queda la hora de la última), como dice §D-4 («SET abierta_en = now()»). Así el sondeo de 01d (sesiones abiertas en los últimos 30 días) cuenta la última apertura.
+7. `exigirSesionAbierta` es una función nueva de `core/envivo/entrada.ts`: el paso 1 de §E3.1 aparte, para que el handler responda 409 sin llamar al proveedor (VIVO-1B12). `decidirEntradaDeAsistente` la sigue aplicando.
+8. `comprobarPosicionDelCursor` devuelve la fila comprobada, para no repetir la comprobación con un `??`.
+9. VIVO-1B07 comprueba «≈ ahora» con las horas de antes y de después de la petición, no con un reloj fijo: `construirApp` no recibe reloj y el plan solo le suma `envivo`.
+10. VIVO-1B06 suma una prueba que lee el código (`handlers/envivo/sesiones.ts`, por su ruta explícita). Es la única forma de vigilar que el handler pasa `sql` (M11). Entra en el inventario (1) de las subentregas siguientes.
+11. Las palabras prohibidas se buscan en todo el cuerpo salvo en el valor de `url` de la entrada, que por fuerza lleva el `meetingID` y la firma del proveedor (§D-6).
+
+**Dudas y avisos:**
+- La cola nueva entra en `OPCIONES_DE_COLAS` (`colas.ts`) y no puso en rojo ninguna prueba fuera del inventario.
+- `migracion-envivo-01` deja en la base desechable dos grabaciones de prueba sin clase, en estado `borrada`. La base es de cada corrida.
+- No hubo ningún incidente con archivos de entorno ni con el proveedor.
+
+## Corrección de la ronda 1 — 01b
+
+Fecha: 2026-11-18. Base: el árbol de la ronda 1 del tester (`reporte-tester.md`, «## Ronda 1 — 01b») y la verificación del manager (`revision.md`, M-01, M-02 y la nota de la decisión 8). No toqué ninguna `*.ataque`, ni `schema.prisma`, ni la migración. Contra la base local no corrí nada, y solo usé archivos de "Se toca" de 01b. Las copias de las mutaciones viven en `scratchpad\programador-01b\`.
+
+### T-08 — corregido
+- **Causa:** `listarSesiones` leía la fila del cursor por `{ id, claseId }`, y `comprobarPosicionDelCursor` solo comparaba su `inicio`. Nunca miraba si la fila seguía en la lista que se pide (`termina_en` contra `ahora`).
+- **Remedio:** la comprobación de la posición revisa también el filtro del momento (la nota del manager sobre la decisión 8).
+  - `backend/src/core/envivo/sesiones.ts`:
+    - `esDelMomento` (línea 154) es el mismo corte que el filtro de la página: en próximas, `termina_en >= ahora`; en pasadas, `termina_en < ahora`.
+    - `comprobarPosicionDelCursor(fila, { cursorInicio, momento, ahora })` (línea 168) responde 400 «cursor: no es válido» en tres casos: la fila no existe en la clase, no es del momento o su `inicio` es otro.
+  - `backend/src/adapters/db/sesiones-en-vivo.ts` (líneas 289-301): la fila del cursor se lee con `terminaEn`, y a la comprobación se le pasan `momento` y `ahora`. El `ahora` es el mismo que filtra la página, dentro de la misma instantánea.
+- Con esto, ATQ-VIVO-B01a y B01b pasan a verde.
+
+### T-09 — corregido
+- **Causa:** al editar, el `updateMany` lleva `version` y `abiertaEn: null`; al cancelar, el `deleteMany` lleva `abiertaEn: null`. Si otra transacción cambió la fila entre la lectura y la escritura, afectan 0 filas, y ese caso siempre se traducía a `404`. La entrada del moderador marca `abierta_en` sin tomar la clase (§D-4).
+- **Remedio:** cuando la escritura no toca ninguna fila, se relee la sesión. Es otra sentencia de la misma transacción en READ COMMITTED, así que ve lo confirmado. Después `core/` dice por qué no se escribió.
+  - `backend/src/core/envivo/sesiones.ts`, `motivoSinFilasAfectadas` (línea 129), en el mismo orden que `decidirEdicion`:
+    - la fila no existe: 404 `SESION_NO_ENCONTRADA`;
+    - está abierta: 409 `SESION_YA_INICIADA`;
+    - sigue sin abrir: 409 `SESION_MODIFICADA`, porque otra persona la cambió en medio.
+  - `backend/src/adapters/db/sesiones-en-vivo.ts`: `errorSinFilasAfectadas` (línea 132), que usan editar (línea 188) y cancelar (línea 223).
+- Con esto, los dos ATQ-VIVO-B03 pasan a verde.
+
+### M-02 — sin cambio
+El candado de programar y el de cancelar se quedan. Los vigilan ATQ-VIVO-B02a (cancelar contra editar el inicio) y ATQ-VIVO-B02b (programar contra borrar la clase), las dos pruebas del tester, con sus mutaciones MR-1 y MR-2.
+
+### Hermanos de T-08: lo que la fila del cursor debe cumplir para pertenecer a la lista
+| Hermano o estado vecino | Qué responde | ¿Aplica el remedio? | Prueba |
+|---|---|---|---|
+| Cursor de otra clase (el id de una sesión ajena) | 400 «cursor: no es válido»: la fila se lee con `claseId` de la ruta y no se encuentra | Ya cubierto antes | VIVO-1B10 («…cursor de otra clase…») |
+| Cursor de próximas usado en pasadas | 400, el mismo mensaje | Sí, aplicado (`esDelMomento`) | VIVO-1B10g, VIVO-1B10h, ATQ-VIVO-B01a |
+| Cursor de pasadas usado en próximas | 400 | Sí, aplicado | VIVO-1B10g, VIVO-1B10h |
+| La fila del cursor terminó entre dos páginas de próximas | 400 (en pasadas sí sirve: 200) | Sí, aplicado | VIVO-1B10h, ATQ-VIVO-B01b |
+| `termina_en` exactamente igual a `ahora` | Es de próximas; en pasadas, 400 | Sí; el corte es el mismo que el de la página | VIVO-1B10g (borde, con reloj fijo en `core/`) |
+| La fila del cursor se canceló (se borró) entre dos páginas | 400 (no se encuentra) | Ya cubierto; ahora con caso | VIVO-1B10h («cancelada entre páginas») |
+| La fila del cursor se editó entre dos páginas (cambió su `inicio`) | 400 (la posición no coincide como texto) | Ya cubierto | VIVO-1B10 («posición distinta») y VIVO-1B10c |
+| `inicio` correcto con otro `id` | Si ese id es otra sesión de la clase, del momento y con ese mismo `inicio`, es una posición válida de la lista y responde 200 desde ella; en cualquier otro caso, 400 | Ya cubierto: la fila del cursor se busca por su id, y el `inicio` se compara con el de esa fila | VIVO-1B10 («posición distinta») |
+| Un id de otra lista o tabla del sistema (una clase, una tarea) | 400 (no es una sesión de la clase) | Ya cubierto; ahora con caso | VIVO-1B10h («un id de otra tabla») |
+| Posición en otro formato ISO (`+00:00`) | 400 | Ya cubierto | VIVO-1B10 y VIVO-1B10c |
+| Cursor sin posición, o posición sin cursor | 400 | Ya cubierto (`cursorDeSesiones`) | VIVO-1B10, VIVO-1B10b |
+| El orden de cada lista | Próximas va ascendente por `(inicio, id)` y pasadas descendente: el keyset de una no sirve en la otra. Con el filtro del momento, el cursor de una lista nunca entra a la otra | Sí, por el filtro del momento | VIVO-1B10 (orden), VIVO-1B10h |
+| Las salas del admin (01c) | Se listan igual, por momento | No aplica en 01b; queda escrito para 01c | — |
+
+### Hermanos de T-09: cada escritura que traduce «0 filas» a un código y cada causa
+| Escritura | Causa de 0 filas | Código | ¿Aplica el remedio? |
+|---|---|---|---|
+| Editar (`updateMany` con `version` y `abiertaEn: null`) | No existe, o es de otra clase (no se encuentra al leerla, antes de escribir) | 404 `SESION_NO_ENCONTRADA` | Ya era así: 404 en la primera lectura (VIVO-1B14) |
+| Editar | Ya estaba abierta al leerla | 409 `SESION_YA_INICIADA` | Ya era así, por `decidirEdicion` (VIVO-1B04 por la API) |
+| Editar | Otra `version` al leerla | 409 `SESION_MODIFICADA` | Ya era así (VIVO-1B04, VIVO-1B15) |
+| Editar | El moderador la abrió entre la lectura y el `updateMany` | 409 `SESION_YA_INICIADA` | **Sí, aplicado** (relectura; ATQ-VIVO-B03 editar, VIVO-1B04e) |
+| Editar | La borraron en medio | 404 | Sí, por la relectura; en la práctica no ocurre: cancelar toma la clase y edita en serie (VIVO-1B04e lo fija en `core/`) |
+| Editar | Otra edición cambió la `version` en medio | 409 `SESION_MODIFICADA` | Sí, por la relectura; tampoco ocurre en la práctica, por el candado de la clase (VIVO-1B15 con la clase retenida) |
+| Orden entre causas | Abierta antes que versión | — | Igual en `decidirEdicion` y en `motivoSinFilasAfectadas` (VIVO-1B04b, VIVO-1B04e) |
+| Cancelar (`deleteMany` con `abiertaEn: null`) | No existe u otra clase | 404 | Ya era así (VIVO-1B14) |
+| Cancelar | Ya estaba abierta al leerla | 409 `SESION_YA_INICIADA` | Ya era así (VIVO-1B09) |
+| Cancelar | El moderador la abrió entre la lectura y el `deleteMany` | 409 `SESION_YA_INICIADA` | **Sí, aplicado** (ATQ-VIVO-B03 cancelar, VIVO-1B04e) |
+| Cancelar | La borraron o la cambiaron en medio | 404, o 409 `SESION_MODIFICADA` si sigue sin abrir | Sí, por la relectura (VIVO-1B04e) |
+| Marcar `abierta_en` (`updateMany` sin otra condición que `id` y `claseId`) | La única causa de 0 filas es que ya no existe | 404 sin firmar (N-09) | No necesita relectura: no hay otra causa (VIVO-1B14 con `abrirSala` retenido) |
+| Carrera inversa: el maestro abre el aula de una sesión que se está cancelando | Si la cancelación confirma antes del `updateMany`, el maestro recibe 404 sin firmar; si el `updateMany` gana, la cancelación recibe 409 | 404 / 409 | Se aplica en los dos sentidos (VIVO-1B14 N-09 y ATQ-VIVO-B03) |
+| Carrera inversa: el maestro abre el aula de una sesión que se está editando | La marca espera la fila editada y después pone `abierta_en`: el maestro recibe 200 con la sesión ya editada. Si la marca gana, la edición recibe 409 | 200 / 409 | Sí (ATQ-VIVO-B03 editar) |
+
+En la carrera inversa con cancelar queda un aula creada en el proveedor para una sesión que ya no existe, porque `abrirSala` corrió antes del 404.
+- Nadie entra: no se firmó ninguna entrada.
+- El proveedor la cierra sola cuando sigue vacía (en BigBlueButton, unos minutos sin nadie dentro: el estado límite 2 de §E3.1).
+- Al no tener sesión, el sondeo de 01d nunca la registra.
+- Lo dejo como dato para el manager. No lo cambio: el plan (§D-4) pone `abrirSala` fuera de la transacción.
+
+### O-22, O-23 y O-24
+- **O-22:** no lo cambio. `construirApp` no recibe reloj (decisión 9 aceptada). El borde exacto de `termina_en` queda fijado en `core/` con reloj fijo (VIVO-1B10g).
+- **O-23:** el plan lo fija. DH-06 (a) y §D-4 solo prohíben editar o cancelar una sesión ya abierta (`abierta_en`). Una sesión que terminó sin abrirse se puede cancelar, y también editar si el inicio nuevo es futuro. Lo dejo como observación para el manager.
+- **O-24:** el plan no pide idempotencia al programar. La guarda del doble clic es del frontend (01f, `CLAUDE.md` › Componentes). Queda como observación.
+
+### Lo que queda (para 01c)
+- La causa de T-09 aplica igual a las salas de 01c: borrar o editar una sala que se abre al mismo tiempo debe dar 409 `SESION_YA_INICIADA` (N-10), no 404. `motivoSinFilasAfectadas` sirve tal cual; solo cambia el texto de la sala.
+- La carrera de ATQ-VIVO-B02a (cancelar con un `trabajo_id` leído antes del candado) también aplica a las salas: el borrado de una sala debe tomar el mismo candado antes de leer el trabajo.
+- El filtro del momento en el cursor (T-08) aplica igual a `GET /admin/salas?momento=`.
+
+### Casos nuevos (primero en rojo, después el código)
+- `backend/src/core/envivo/sesiones.test.ts`:
+  - «VIVO-1B10g: la fila del cursor debe cumplir el filtro del momento (T-08): una próxima no sirve en pasadas ni una pasada en próximas; termina_en igual a ahora es próxima»
+  - «VIVO-1B04e: una escritura que no tocó filas se explica con la fila releída: no existe ⇒ 404; abierta ⇒ 409 SESION_YA_INICIADA (antes que la versión); sin abrir ⇒ 409 SESION_MODIFICADA»
+- `backend/test/envivo-sesiones.integracion.test.ts`: «VIVO-1B10h: la fila del cursor debe seguir en la lista que se pide (T-08): cursor de pasadas en próximas, de próximas en pasadas, cancelada, terminada entre páginas o un id de otra tabla ⇒ 400 «cursor: no es válido»».
+- Caso cambiado, normal y mío (la firma de `comprobarPosicionDelCursor` cambió): «VIVO-1B10c: fila ajena (null), posición distinta u otro formato ISO ⇒ 400; la misma pasa». Mismo título y mismas afirmaciones; ahora pasa también `momento` y `ahora`, y comprueba que devuelve la fila.
+- Las vi en rojo antes del código: `npx vitest run src/core/envivo/sesiones.test.ts test/envivo-sesiones.integracion.test.ts -t "VIVO-1B10g|VIVO-1B10h|VIVO-1B04e|VIVO-1B10c"` dio 4 rojos («de pasadas en próximas: expected 200 to be 400» en VIVO-1B10h).
+
+### Conteos
+- `npx vitest list src/core/envivo src/core/eventos/envivo.test.ts test/migracion-envivo-01.integracion.test.ts test/envivo-sesiones.integracion.test.ts test/envivo-entrada.integracion.test.ts test/envivo-sesiones-autorizacion.integracion.test.ts | grep -ac "VIVO-1B"` da **138** (antes 135, más los 3 nuevos).
+- `npx vitest list test/envivo-01b-r1.ataque.test.ts | grep -ac "ATQ-VIVO-B"` da **22**.
+
+### Verificación (comando y última línea)
+- Backend:
+  - `npm run lint` → `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (código 0).
+  - `npm run build` → `> tsc -p tsconfig.json` (código 0).
+- Backend, la selección de la ronda: `npx vitest run src/core/envivo src/core/eventos src/config src/adapters/live src/scripts <los 63 archivos de test/ de la ronda> test/envivo-01b-r1.ataque.test.ts` da `Test Files  89 passed (89)` y `Tests  1411 passed (1411)`. Son los 1408 de antes más los 3 nuevos, cero rojos.
+- No cambié `shared/` en esta corrección, así que no corrí `build` de `shared/` ni el frontend.
+
+### Mutaciones (copia en `scratchpad\programador-01b\`, un ancla única, restauración y `cmp`: todas idénticas)
+| Id | Guarda | Archivo | Rojo con la mutación |
+|---|---|---|---|
+| N1 | sin el filtro del momento en el cursor | `core/envivo/sesiones.ts` | VIVO-1B10g, VIVO-1B10h, ATQ-VIVO-B01a, ATQ-VIVO-B01b (y ATQ-VIVO-B02b; ver «Dudas») |
+| N2 | el borde (`>=` → `>`) | `sesiones.ts` | VIVO-1B10g |
+| N3 | editar sin releer (404 directo) | `adapters/db/sesiones-en-vivo.ts` | ATQ-VIVO-B03 editar |
+| N4 | cancelar sin releer | `sesiones-en-vivo.ts` | ATQ-VIVO-B03 cancelar |
+| N5 | el motivo sin «abierta» | `sesiones.ts` | VIVO-1B04e, ATQ-VIVO-B03 editar y cancelar |
+| N6 | el motivo sin el 404 | `sesiones.ts` | VIVO-1B04e |
+
+### `git status --short` contra "Se toca"
+- Salen 31 entradas, sin contar `docs/trabajo/`: los 30 archivos de "Se toca" de 01b más `backend/test/envivo-01b-r1.ataque.test.ts`, que es nuevo y del tester.
+- Esta corrección cambió solo tres archivos de la lista: `backend/src/core/envivo/sesiones.ts`, `sesiones.test.ts` y `backend/src/adapters/db/sesiones-en-vivo.ts`. Además sumé un caso en `backend/test/envivo-sesiones.integracion.test.ts`.
+- C-2 sigue en `1`: el único `instantaneaUnica: true` de `sesiones-en-vivo.ts` se movió a la línea 324, y la cuenta no cambia.
+
+### Desviaciones y dudas
+- **Desviaciones:** ninguna.
+- **Duda para el manager: ATQ-VIVO-B02b es intermitente cuando corre en paralelo con otros archivos.** No es un rojo de mi código.
+  - Compara el total global de `pgboss.job` con `name = 'CLASE_POR_COMENZAR'` antes y después de su carrera.
+  - Si otro archivo programa una sesión en ese momento (por ejemplo, `envivo-sesiones.integracion.test.ts`), el total sube y la prueba falla con «expected 9 to be 8» (`envivo-01b-r1.ataque.test.ts:304`).
+  - Me pasó dos veces seguidas al correr juntos `sesiones.test.ts`, `envivo-sesiones` y `envivo-01b-r1`. También en la mutación N1, por la misma razón y no por la mutación.
+  - Corrido solo, salió verde tres veces, y en la selección completa salió verde.
+  - Propuesta (decide el manager; no toco la `*.ataque`): que la cuente solo por los trabajos de la clase de la prueba (`data ->> 'sesionEnVivoId'` de las sesiones de esa clase) o por la sesión que habría creado.

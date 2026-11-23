@@ -13,7 +13,8 @@ export interface OpcionesDeEnVivo {
 // Valores por omisión (ENVIVO-01a, DH-04 y §D-6): viven aquí y no en el esquema de env.ts, para que
 // el entorno validado no cambie de forma cuando no hay cuenta de BigBlueButton.
 const ALGORITMO_POR_OMISION: AlgoritmoDeFirma = "sha256"
-const CUPO_POR_SALA_POR_OMISION = 50
+// ENVIVO-01b (§E3.1): exportado para que construirApp tenga el cupo aunque no haya cuenta.
+export const CUPO_POR_SALA_POR_OMISION = 50
 const TAMANO_MAXIMO_MB_POR_OMISION = 4096
 
 // Único puente entre las variables BBB_* y adapters/live: adapters/ no lee process.env. Sin la cuenta

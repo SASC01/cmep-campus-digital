@@ -8,6 +8,7 @@ import {
   COLA_RECORDATORIO_24H,
   COLA_TAREA_CREADA,
 } from "../../core/eventos/avisos-de-clase.js"
+import { COLA_CLASE_POR_COMENZAR } from "../../core/eventos/envivo.js"
 import {
   COLA_BORRAR_OBJETOS,
   COLA_BORRAR_OBJETOS_FALLIDO,
@@ -67,7 +68,8 @@ export const OPCIONES_DE_COLAS: readonly OpcionDeCola[] = [
   // deadLetter, sin reintentos. TAREAS-01b suma TAREA_CREADA y RECORDATORIO_24H con la misma política
   // (la retención de un trabajo diferido cuenta desde su start_after). ENTREGAS-01b suma
   // ENTREGA_REALIZADA con la misma política, y CALIFICACIONES-01a, CALIFICACION_PUBLICADA. Se crean al
-  // arrancar (API y worker) y esperan sin consumidor.
+  // arrancar (API y worker) y esperan sin consumidor. ENVIVO-01b (§D-7) suma CLASE_POR_COMENZAR, el
+  // trabajo diferido de una clase en vivo, con la misma política.
   {
     nombre: COLA_AVISO_FALLIDO,
     opciones: {
@@ -83,6 +85,7 @@ export const OPCIONES_DE_COLAS: readonly OpcionDeCola[] = [
     COLA_RECORDATORIO_24H,
     COLA_ENTREGA_REALIZADA,
     COLA_CALIFICACION_PUBLICADA,
+    COLA_CLASE_POR_COMENZAR,
   ].map((nombre): OpcionDeCola => ({
     nombre,
     opciones: {

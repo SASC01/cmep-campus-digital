@@ -12,6 +12,12 @@ import type {
 
 export type OperacionDelAula = keyof ProveedorDeAula
 
+// ENVIVO-01b (§E3.3, O-01): cómo deja el aula abrirSala. "con-alguien-dentro" (por omisión) es la
+// conducta de 01a: el aula queda abierta. "sin-nadie-dentro" imita a BigBlueButton entre el create
+// del maestro y su entrada: el aula existe (con createTime) pero nadie está dentro (abierta: false,
+// 0 y 0). Las pruebas que necesitan gente dentro editan `salas`.
+export type ModoDeApertura = "con-alguien-dentro" | "sin-nadie-dentro"
+
 export type LlamadaAlAula =
   | { operacion: "abrirSala"; datos: { meetingId: string; nombre: string; cupo: number } }
   | {
@@ -35,6 +41,7 @@ export interface ProveedorDeAulaEnMemoria {
   fallas: Set<OperacionDelAula>
   // Si no es null, abrirSala la espera antes de abrir (para carreras como cancelar mientras se abre).
   antesDeAbrirSala: (() => Promise<void>) | null
+  modoDeApertura: ModoDeApertura
 }
 
 const CREATE_TIME_INICIAL = 1_700_000_000_000
@@ -50,12 +57,28 @@ export const crearProveedorDeAulaEnMemoria = (): ProveedorDeAulaEnMemoria => {
     salas,
     fallas,
     antesDeAbrirSala: null,
+    modoDeApertura: "con-alguien-dentro",
     proveedor: {
       abrirSala: async (datos): Promise<AperturaDeSala> => {
         llamadas.push({ operacion: "abrirSala", datos: { ...datos } })
         if (fallas.has("abrirSala")) throw envivoNoDisponible()
         if (doble.antesDeAbrirSala !== null) await doble.antesDeAbrirSala()
         const actual = salas.get(datos.meetingId)
+        if (doble.modoDeApertura === "sin-nadie-dentro") {
+          // Como el duplicateWarning del proveedor: un aula que existe devuelve su mismo createTime.
+          if (actual !== undefined && actual.createTime !== null) {
+            return { createTime: actual.createTime }
+          }
+          aperturas += 1
+          const creada = String(CREATE_TIME_INICIAL + aperturas)
+          salas.set(datos.meetingId, {
+            abierta: false,
+            participantes: 0,
+            moderadores: 0,
+            createTime: creada,
+          })
+          return { createTime: creada }
+        }
         if (actual?.abierta && actual.createTime !== null) return { createTime: actual.createTime }
         aperturas += 1
         const createTime = String(CREATE_TIME_INICIAL + aperturas)

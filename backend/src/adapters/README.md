@@ -796,3 +796,29 @@ siempre).
 
 **Gradebook (FORO-01b, §D-6):** `SELECT_TAREA` lee también `publicaciones.tipo` y `ColumnaDelGradebookDb`
 gana `tipo` (`"tarea"` o `"foro"`); ninguna consulta cambia.
+
+## Las clases en vivo de una clase en `db/sesiones-en-vivo.ts` y `CLASE_POR_COMENZAR` en `queue` (ENVIVO-01b, §D-4 y §E2.2)
+
+- **Sin SQL propio** (E6 no cambia): programar, editar y cancelar toman la fila de la clase con
+  `bloquearClase` (`db/bloqueo-clase.ts`) y después leen la sesión con Prisma dentro de la clase de la
+  ruta; una sesión de otra clase es `404 SESION_NO_ENCONTRADA`, sin escribir ni encolar. Con la clase
+  bloqueada, dos ediciones con la misma versión quedan en serie: una 200 y otra `409 SESION_MODIFICADA`.
+- **`meeting_id`:** lo genera el adaptador al insertar, `randomBytes(16).toString("base64url")` (128
+  bits, S-05); nunca sale en una respuesta.
+- **`termina_en`:** `core/envivo/sesiones.ts` la calcula (`terminaEn`) y el adaptador la escribe al
+  programar y la recalcula al editar, en la misma transacción; la ata el `CHECK`
+  `sesiones_en_vivo_termina_en`. Próximas es `termina_en >= ahora` (por inicio e id ascendentes) y
+  pasadas, `termina_en < ahora` (descendentes).
+- **El trabajo diferido (regla 8):** el adaptador no importa `queue`; el handler pasa callbacks que
+  reciben el `sql` de la transacción. Programar encola `CLASE_POR_COMENZAR` (15 minutos antes, o ya si
+  ese momento pasó) con su id en `trabajo_id`. Editar el inicio lo cancela y encola otro con un id
+  nuevo; editar solo el título o la duración no lo toca. Cancelar borra la fila con `deleteMany` y
+  cancela el trabajo vigente. Una sesión abierta no se edita ni se cancela (`409 SESION_YA_INICIADA`).
+- **La entrada:** `leerSesionParaEntrar` (lectura simple dentro de la clase) y, después de que el
+  proveedor abrió el aula, `marcarSesionAbierta` (un `updateMany` de `abierta_en`; `false` si la sesión
+  ya no existe, y el handler responde `404` sin firmar, N-09).
+- **La lista** (`listarSesiones`) corre en la instantánea única: la fila del cursor (con su posición,
+  `cursorInicio`, comparada como texto) y la página.
+- **`queue/colas.ts`:** `CLASE_POR_COMENZAR` (`core/eventos/envivo.ts`, datos `{ sesionEnVivoId }`)
+  con la política de los avisos: 3 reintentos, 7 días y la cola de fallidos de los avisos. Sin
+  consumidor hasta NOTIFICACIONES.

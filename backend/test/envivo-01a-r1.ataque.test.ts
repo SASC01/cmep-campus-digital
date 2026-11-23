@@ -46,7 +46,23 @@ describe("ATQ-VIVO-30: capas de 01a", () => {
     expect(deCore.length, "ATQ: core/envivo no tiene archivos").toBeGreaterThan(0)
     for (const ruta of deCore) {
       const codigo = sinComentarios(readFileSync(ruta, "utf8"))
-      expect(codigo, ruta).not.toMatch(/\bimport\b|require\(|process\.env|fetch\(/u)
+      if (ruta.endsWith(".test.ts")) continue // las pruebas de core/envivo/ importan vitest; la regla vigila el código de producción
+      // ENVIVO-01b, C-20 (§E3.2): core/envivo/ suma la lógica de 01b, que importa AppError de
+      // core/errores.ts y la cuenta de caracteres visibles de @campus/shared, como el resto de core/.
+      // La regla protege lo mismo: nada de adapters/, de librerías de infraestructura, de process.env
+      // ni de fetch; solo importa de core/ (rutas relativas que no salen de core/) y de @campus/shared.
+      expect(codigo, ruta).not.toMatch(/require\(|process\.env|fetch\(|import\(|\bimport\s+["']/u)
+      const origenes = [...codigo.matchAll(/\bfrom\s+["']([^"']+)["']/gu)].map((m) => m[1] ?? "")
+      const fuera = origenes.filter(
+        (origen) =>
+          origen !== "@campus/shared" &&
+          !(
+            /^\.\.?\//u.test(origen) &&
+            !/^\.\.\/\.\.\//u.test(origen) &&
+            !/adapters\//u.test(origen)
+          ),
+      )
+      expect(fuera, ruta).toEqual([])
     }
   })
 

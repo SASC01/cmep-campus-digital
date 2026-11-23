@@ -119,6 +119,13 @@ const POLITICAS: Readonly<Record<string, Politica>> = {
   [`PUT ${C}/foros/:foroId/participantes/:alumnoId/calificacion`]: "cerrada",
   // FORO-01b (§D-11, S-E3-1): borrar una participación o una réplica (solo el admin) queda cerrado en una archivada.
   [`DELETE ${C}/foros/:foroId/participaciones/:participacionId`]: "cerrada",
+  // ENVIVO-01b (§D-3, rutas 1 a 5; lista cerrada): la lista de sesiones en vivo se lee en una
+  // archivada (GET y su HEAD); programar, editar, cancelar y entrar quedan cerradas.
+  [`GET ${C}/sesiones-en-vivo`]: "lectura",
+  [`POST ${C}/sesiones-en-vivo`]: "cerrada",
+  [`PUT ${C}/sesiones-en-vivo/:sesionEnVivoId`]: "cerrada",
+  [`DELETE ${C}/sesiones-en-vivo/:sesionEnVivoId`]: "cerrada",
+  [`POST ${C}/sesiones-en-vivo/:sesionEnVivoId/entrada`]: "cerrada",
 }
 
 // Con los HEAD que Fastify agrega a cada GET (heredan su cadena y su política).

@@ -121,17 +121,17 @@ const RESPUESTA_CREATE = `<meetingID>campus-prueba-abc</meetingID><internalMeeti
 describe("adapters/live/bbb: firma (VIVO-1A03)", () => {
   // Vectores calculados aparte (node:crypto y sha256sum sobre el texto literal), no con bbb.ts.
   const CONSULTA_CREATE =
-    "meetingID=campus-prueba-abc&name=Matem%C3%A1ticas%20%26%20F%C3%ADsica%20%3D%201%20%28O%27Brien%29&record=true&autoStartRecording=true&allowStartStopRecording=false&muteOnStart=true&webcamsOnlyForModerator=true&maxParticipants=53"
+    "meetingID=campus-prueba-abc&name=Matem%C3%A1ticas+%26+F%C3%ADsica+%3D+1+%28O%27Brien%29&record=true&autoStartRecording=true&allowStartStopRecording=false&muteOnStart=true&webcamsOnlyForModerator=true&maxParticipants=53"
   const CONSULTA_JOIN =
-    "meetingID=campus-prueba-abc&fullName=Jos%C3%A9%20P%C3%A9rez&role=MODERATOR&userID=usuario-1&createTime=1700000000000"
+    "meetingID=campus-prueba-abc&fullName=Jos%C3%A9+P%C3%A9rez&role=MODERATOR&userID=usuario-1&createTime=1700000000000"
   const VECTORES = {
     sha1: {
-      create: "57f33d8bff1803fb5693613276a215226fd7b8ab",
-      join: "3db010d2e460dba34d1c14dce6a3eeec4bbabaf9",
+      create: "2ffc26f59c0925d26d60d05ddd319b8500620bc7",
+      join: "d61a21c74309e8c741deed04a707e09a070ec054",
     },
     sha256: {
-      create: "881f39a60bd3ba8a7d6b2c530fb88ba7c0272d95f20d7e5ca7501c97d12d315c",
-      join: "4066f4c60908431df32bffe1e66689ce0ad0c669bc0114edbb7099ec43d5df5b",
+      create: "27f43b5bfdef659a830cd65c081a95402f5e8573fa783557bbf1494c09b5d1e0",
+      join: "8cdc878169e37fc7aeb61697aee821161fe52d778c8f62478e86f8b748753a30",
     },
   } as const
 
@@ -222,7 +222,7 @@ describe("adapters/live/bbb: la URL de cada llamada (VIVO-1A04)", () => {
     for (const url of [primeraLlamada(llamadas).url, enlace]) {
       const { sinFirma, checksum } = separarFirma(url)
       // Ningún carácter que fetch o el navegador volverían a codificar: el texto firmado es el enviado.
-      expect(sinFirma).toMatch(/^[A-Za-z0-9\-_.~%&=]+$/)
+      expect(sinFirma).toMatch(/^[A-Za-z0-9\-_.~%&=+]+$/)
       expect(new URL(url).search.slice(1)).toBe(consultaDe(url))
       const esperado = createHash("sha256")
         .update(llamadaDe(url) + sinFirma + SECRETO)
@@ -977,6 +977,261 @@ describe("adapters/live/bbb: la causa solo lleva claves conocidas, nunca una fir
       const error = await capturar(proveedor.abrirSala({ meetingId: "m", nombre: "n", cupo: 2 }))
 
       expect((error.cause as Error).message).toBe("BigBlueButton create: FAILED")
+    }
+  })
+})
+
+// ENVIVO-01c2 (§E5): el proveedor de desarrollo rechaza la firma con %20 y acepta el espacio como +;
+// además responde getRecordings con la raíz <root>. Los vectores se calcularon aparte (node:crypto
+// sobre el texto literal), no con bbb.ts.
+const valorCrudo = (url: string, nombre: string): string => {
+  const { sinFirma } = separarFirma(url)
+  const par = sinFirma.split("&").find((trozo) => trozo.startsWith(`${nombre}=`))
+  if (par === undefined) throw new Error(`La consulta no lleva ${nombre}.`)
+  return par.slice(nombre.length + 1)
+}
+
+const expectFirmaDeLoEnviado = (url: string) => {
+  const { sinFirma, checksum } = separarFirma(url)
+  expect(new URL(url).href).toBe(url)
+  expect(new URL(url).search.slice(1)).toBe(consultaDe(url))
+  expect(checksum).toBe(
+    createHash("sha256")
+      .update(llamadaDe(url) + sinFirma + SECRETO)
+      .digest("hex"),
+  )
+}
+
+const entradaCon = (nombreVisible: string) => {
+  const { fetch } = crearFetchFalso()
+  return crearProveedorBbb(opciones(), { fetch }).enlaceDeEntrada({
+    meetingId: "m-1",
+    nombreVisible,
+    usuarioId: "u-1",
+    rol: "asistente",
+    createTime: "1",
+  })
+}
+
+describe("adapters/live/bbb: el espacio viaja como + (ENVIVO-01c2, §E5.2)", () => {
+  it("VIVO-1A30: el espacio sale como +, también al principio, al final y doble, y la consulta enviada es la firmada", async () => {
+    const { llamadas, fetch } = crearFetchFalso([exito(RESPUESTA_CREATE)])
+    const proveedor = crearProveedorBbb(opciones(), { fetch })
+
+    await proveedor.abrirSala({ meetingId: "m-1", nombre: " a  b ", cupo: 10 })
+    const enlace = entradaCon(" a  b ")
+
+    const { url } = primeraLlamada(llamadas)
+    expect(valorCrudo(url, "name")).toBe("+a++b+")
+    expect(valorCrudo(enlace, "fullName")).toBe("+a++b+")
+    expect(url).not.toContain("%20")
+    expect(enlace).not.toContain("%20")
+    expect(parametro(url, "name")).toBe(" a  b ")
+    expect(parametro(enlace, "fullName")).toBe(" a  b ")
+    expectFirmaDeLoEnviado(url)
+    expectFirmaDeLoEnviado(enlace)
+  })
+
+  it("VIVO-1A31: un + escrito por la persona sale como %2B y un «%20» escrito por ella como %2520", async () => {
+    const { llamadas, fetch } = crearFetchFalso([exito(RESPUESTA_CREATE)])
+    const proveedor = crearProveedorBbb(opciones(), { fetch })
+
+    await proveedor.abrirSala({ meetingId: "m-1", nombre: "a+b%20c", cupo: 10 })
+    const enlace = entradaCon("a+b%20c")
+
+    const { url } = primeraLlamada(llamadas)
+    expect(valorCrudo(url, "name")).toBe("a%2Bb%2520c")
+    expect(valorCrudo(enlace, "fullName")).toBe("a%2Bb%2520c")
+    expect(parametro(url, "name")).toBe("a+b%20c")
+    expect(parametro(enlace, "fullName")).toBe("a+b%20c")
+    expectFirmaDeLoEnviado(url)
+    expectFirmaDeLoEnviado(enlace)
+  })
+
+  it("VIVO-1A32: «José Peña (O'Neil) 3°B» en name de create y en fullName de join da la consulta literal y el checksum del vector", async () => {
+    const nombre = "José Peña (O'Neil) 3°B"
+    const { llamadas, fetch } = crearFetchFalso([exito(RESPUESTA_CREATE)])
+    const proveedor = crearProveedorBbb(opciones(), { fetch })
+
+    await proveedor.abrirSala({ meetingId: "m-1", nombre, cupo: 10 })
+    const enlace = entradaCon(nombre)
+
+    expect(primeraLlamada(llamadas).url).toBe(
+      `https://${HOST}/bigbluebutton/api/create?meetingID=m-1&name=Jos%C3%A9+Pe%C3%B1a+%28O%27Neil%29+3%C2%B0B&record=true&autoStartRecording=true&allowStartStopRecording=false&muteOnStart=true&webcamsOnlyForModerator=true&maxParticipants=13&checksum=0add272f6219c31b609da77689f7592d348816b0cff3a14a0a79377d8bb8bb7a`,
+    )
+    expect(enlace).toBe(
+      `https://${HOST}/bigbluebutton/api/join?meetingID=m-1&fullName=Jos%C3%A9+Pe%C3%B1a+%28O%27Neil%29+3%C2%B0B&role=VIEWER&userID=u-1&createTime=1&checksum=1b73ac1532a451d9dc597200f6302f13610c0cd0d28cde0fe4ba6896dfc7799c`,
+    )
+  })
+
+  it("VIVO-1A33: con todo el ASCII imprimible, acentos y un emoji, la salida solo tiene A-Za-z0-9-_.~, %XX en mayúsculas y +", () => {
+    const ascii = Array.from({ length: 0x7e - 0x20 + 1 }, (_, i) => String.fromCharCode(0x20 + i))
+    const valores = [ascii.join(""), ...ascii, "áéíóúüñÁÉÍÓÚÜÑ°¿¡", "😀", "  ", "%2B%20+"]
+    for (const valor of valores) {
+      const enlace = entradaCon(valor)
+      const crudo = valorCrudo(enlace, "fullName")
+
+      expect(crudo).toMatch(/^(?:[A-Za-z0-9\-_.~+]|%[0-9A-F]{2})+$/)
+      expect(crudo).not.toContain("%20")
+      expect(parametro(enlace, "fullName")).toBe(valor)
+      expectFirmaDeLoEnviado(enlace)
+    }
+  })
+
+  it("VIVO-1A37: abrirSala con el nombre del crear del script firma con +: name=Campus+Digital%3A+sala+de+prueba", async () => {
+    const { llamadas, fetch } = crearFetchFalso([exito(RESPUESTA_CREATE)])
+    const proveedor = crearProveedorBbb(opciones(), { fetch })
+
+    await proveedor.abrirSala({
+      meetingId: "campus-prueba-abc",
+      nombre: "Campus Digital: sala de prueba",
+      cupo: 50,
+    })
+
+    const { url } = primeraLlamada(llamadas)
+    expect(url).toContain("&name=Campus+Digital%3A+sala+de+prueba&")
+    expectFirmaDeLoEnviado(url)
+  })
+})
+
+describe("adapters/live/bbb: la raíz response o root (ENVIVO-01c2, §E5.3)", () => {
+  const conRaiz = (raiz: string, cuerpo: string) =>
+    new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<${raiz}>${cuerpo}</${raiz}>`, {
+      status: 200,
+      headers: { "content-type": "text/xml" },
+    })
+  const crudo = (texto: string) =>
+    new Response(`<?xml version="1.0" encoding="UTF-8"?>\n${texto}`, {
+      status: 200,
+      headers: { "content-type": "text/xml" },
+    })
+
+  const SIN_GRABACIONES =
+    "<returncode>SUCCESS</returncode><recordings></recordings><messageKey>noRecordings</messageKey><message>There are no recordings for the meeting(s).</message>"
+  const UNA_GRABACION =
+    "<returncode>SUCCESS</returncode><recordings><recording><recordID>r-1</recordID><meetingID>m-1</meetingID><state>published</state><startTime>1700000000000</startTime><endTime>1700000600000</endTime><playback><format><type>video</type><url>https://aula.prueba/v/1.mp4</url></format></playback></recording></recordings>"
+  const SALA_ABIERTA =
+    "<returncode>SUCCESS</returncode><meetingID>m-1</meetingID><createTime>1700000000000</createTime><running>true</running><participantCount>4</participantCount><moderatorCount>1</moderatorCount>"
+
+  it("VIVO-1A34: getRecordings y getMeetingInfo con raíz <root> se leen igual que con <response>", async () => {
+    const leer = async (raiz: string) => {
+      const { fetch } = crearFetchFalso([
+        conRaiz(raiz, SIN_GRABACIONES),
+        conRaiz(raiz, UNA_GRABACION),
+        conRaiz(raiz, SALA_ABIERTA),
+        conRaiz(raiz, "<returncode>FAILED</returncode><messageKey>notFound</messageKey>"),
+      ])
+      const comprobaciones = crearComprobacionesBbb(opciones(), { fetch })
+      const proveedor = crearProveedorBbb(opciones(), { fetch })
+      return [
+        await comprobaciones.listarGrabaciones({ meetingIds: ["m-1"] }),
+        await comprobaciones.listarGrabaciones({ meetingIds: ["m-1"] }),
+        await proveedor.estadoDeLaSala("m-1"),
+        await proveedor.estadoDeLaSala("m-1"),
+      ]
+    }
+
+    const conRoot = await leer("root")
+
+    expect(conRoot).toEqual(await leer("response"))
+    expect(conRoot).toEqual([
+      [],
+      [
+        {
+          recordId: "r-1",
+          meetingId: "m-1",
+          estado: "published",
+          inicio: new Date(1700000000000),
+          fin: new Date(1700000600000),
+          formatos: [{ tipo: "video", url: "https://aula.prueba/v/1.mp4" }],
+        },
+      ],
+      { abierta: true, participantes: 4, moderadores: 1, createTime: "1700000000000" },
+      { abierta: false, participantes: 0, moderadores: 0, createTime: null },
+    ])
+  })
+
+  const hostiles: Array<[string, string]> = [
+    ["sin response ni root", "<otra><returncode>SUCCESS</returncode></otra>"],
+    ["con response y root", `<response>${SALA_ABIERTA}</response><root>${SALA_ABIERTA}</root>`],
+    ["con dos root", `<root>${SALA_ABIERTA}</root><root>${SALA_ABIERTA}</root>`],
+    [
+      "con dos response",
+      `<response>${SALA_ABIERTA}</response><response>${SALA_ABIERTA}</response>`,
+    ],
+    ["con <root> de texto", `<root>SUCCESS https://${HOST}/x?checksum=1 ${SECRETO}</root>`],
+    ["con <root/> vacía", "<root/>"],
+  ]
+
+  for (const [nombre, texto] of hostiles) {
+    it(`VIVO-1A35: un XML ${nombre} ⇒ 503 «XML sin returncode», sin URL, secreto ni firma`, async () => {
+      const { fetch } = crearFetchFalso([crudo(texto), crudo(texto)])
+      const proveedor = crearProveedorBbb(opciones(), { fetch })
+      const comprobaciones = crearComprobacionesBbb(opciones(), { fetch })
+
+      const alConsultar = await capturar(proveedor.estadoDeLaSala("m-1"))
+      const alListar = await capturar(comprobaciones.listarGrabaciones({ meetingIds: ["m-1"] }))
+
+      expectErrorLimpio(alConsultar)
+      expectErrorLimpio(alListar)
+      expect((alConsultar.cause as Error).message).toBe(
+        "BigBlueButton getMeetingInfo: XML sin returncode",
+      )
+      expect((alListar.cause as Error).message).toBe(
+        "BigBlueButton getRecordings: XML sin returncode",
+      )
+    })
+  }
+
+  it("VIVO-1A36: con raíz <root>, un messageKey fuera de la lista, uno que repite el secreto o el host y la firma enviada no pasan a la causa", async () => {
+    const secreto = "8cd8ef52e8e101574e400365b55e11a6"
+    for (const messageKey of [
+      "otraCosa",
+      `X${secreto.toUpperCase()}`,
+      secreto.slice(3, 13),
+      HOST,
+      `https://${HOST}/x?checksum=1`,
+    ]) {
+      const { fetch } = crearFetchFalso([
+        conRaiz("root", `<returncode>FAILED</returncode><messageKey>${messageKey}</messageKey>`),
+      ])
+      const proveedor = crearProveedorBbb(opciones({ secreto }), { fetch })
+
+      const error = await capturar(proveedor.abrirSala({ meetingId: "m", nombre: "n", cupo: 2 }))
+
+      expectErrorLimpio(error)
+      expect((error.cause as Error).message).toBe("BigBlueButton create: FAILED")
+    }
+
+    const { fetch: fetchConClave } = crearFetchFalso([
+      conRaiz("root", "<returncode>FAILED</returncode><messageKey>notFound</messageKey>"),
+    ])
+    const conSecretoQueLaContiene = crearProveedorBbb(
+      opciones({ secreto: "SecretoConNotFoundDentro0123" }),
+      { fetch: fetchConClave },
+    )
+    const trozoDelSecreto = await capturar(
+      conSecretoQueLaContiene.abrirSala({ meetingId: "m", nombre: "n", cupo: 2 }),
+    )
+    expect((trozoDelSecreto.cause as Error).message).toBe("BigBlueButton create: FAILED")
+
+    for (const algoritmo of ["sha1", "sha512"] as const) {
+      let enviada = ""
+      const fetchQueDevuelveLaFirma = (async (entrada: string | URL | Request) => {
+        enviada = new URL(String(entrada)).searchParams.get("checksum") ?? ""
+        return conRaiz(
+          "root",
+          `<returncode>FAILED</returncode><messageKey>${enviada.toUpperCase()}</messageKey>`,
+        )
+      }) as typeof globalThis.fetch
+      const proveedor = crearProveedorBbb(opciones({ algoritmo }), {
+        fetch: fetchQueDevuelveLaFirma,
+      })
+
+      const conFirma = await capturar(proveedor.estadoDeLaSala("m-1"))
+
+      expect(enviada).not.toBe("")
+      expect((conFirma.cause as Error).message).toBe("BigBlueButton getMeetingInfo: FAILED")
     }
   })
 })

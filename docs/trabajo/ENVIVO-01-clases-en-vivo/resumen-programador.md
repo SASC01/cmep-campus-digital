@@ -1508,3 +1508,193 @@ Salen 31 entradas, sin contar `docs/trabajo/`:
 - `docs/ARCHITECTURE-ESSENTIALS.md`, que transcribió el orquestador.
 
 Esta corrección solo cambió `backend/src/adapters/README.md` y un comentario de `backend/src/adapters/db/salas.ts`.
+
+## ENVIVO-01c2 — corrección del adaptador
+
+**Plan:** `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md`, §E5 (1625 líneas, SHA-256 `3f61fe34…0ca5`, verificado antes de empezar). Base: `3b70f0f`.
+
+**Avance:**
+- Pasos completados: 4 de 4.
+  1. Casos nuevos y lista cerrada, vistos en rojo.
+  2. `codificar` y `pedir`.
+  3. `adapters/README.md`.
+  4. Las mutaciones.
+- Además: la nota en `comprobaciones.md`.
+
+### Archivos
+**Modificados por mí:**
+- `backend/src/adapters/live/bbb.ts`:
+  - el comentario de cabecera, con el texto literal de §E5.2;
+  - `codificar`: `.replace(/%20/gu, "+")` al final;
+  - `raizDe`, usada por `pedir`.
+- `backend/src/adapters/live/bbb.test.ts`: VIVO-1A03, VIVO-1A04 y los casos nuevos VIVO-1A30 a 1A37, al final del archivo.
+- `backend/src/adapters/README.md`: la frase de la codificación y la línea de la raíz (§E5.7).
+- `docs/trabajo/ENVIVO-01-clases-en-vivo/comprobaciones.md`: la nota bajo "Comprobación 2". No cuenta para "Se toca".
+
+**No tocado:**
+- `backend/src/adapters/live/bbb-01a-r1.ataque.test.ts` (C-21, del tester), que ya estaba aplicado.
+- Ningún otro archivo.
+
+`git status --short` contra "Se toca" (4 archivos):
+```
+ M backend/src/adapters/README.md
+ M backend/src/adapters/live/bbb-01a-r1.ataque.test.ts
+ M backend/src/adapters/live/bbb.test.ts
+ M backend/src/adapters/live/bbb.ts
+ M docs/trabajo/ENVIVO-01-clases-en-vivo/aprobacion.md
+ M docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md
+ M docs/trabajo/ENVIVO-01-clases-en-vivo/reporte-tester.md
+ M docs/trabajo/ENVIVO-01-clases-en-vivo/revision.md
+?? docs/trabajo/DEPLOY-investigacion-vps.md
+```
+- `git status --short -- backend frontend shared | wc -l` da **4**: los cuatro de "Se toca".
+- Lo de `docs/trabajo/` es del orquestador, del tester y del humano, más este resumen y `comprobaciones.md`.
+
+### Verificación
+Desde `backend/`, con Docker encendido y sin otra suite corriendo:
+- **lint:** `npm run lint`, código de salida 0. Última línea: `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`, sin errores.
+  - La primera corrida avisó un problema de formato en `bbb.test.ts`.
+  - Lo corregí con `npx prettier --write src/adapters/live/bbb.test.ts --ignore-path ../.prettierignore`, acotado al archivo.
+- **build:** `npm run build`. Última línea: `> tsc -p tsconfig.json`, código de salida 0.
+- **test:** `npx vitest run src/adapters/live src/scripts src/config src/core/envivo test/envivo-sin-livekit.test.ts test/envivo-01a-r1.ataque.test.ts test/envivo-01a-r2.ataque.test.ts test/lecturas-fx-r1.ataque.test.ts test/lecturas-fx-r2.ataque.test.ts test/arquitectura-cuentas-r1.ataque.test.ts test/higiene-de-pruebas.integracion.test.ts test/temas-01a-r3.ataque.test.ts test/guarda-clase-r1.ataque.test.ts test/guarda-clase-r2.ataque.test.ts`
+  - Resultado: `Test Files  32 passed (32)` y `Tests  747 passed (747)`.
+  - Última línea: `Duration  25.81s (…)`.
+- **prisma validate:** n/a.
+- **Suite completa:** no la corrí; la corre el manager al cerrar.
+
+**Rojo antes del código** (casos nuevos y lista cerrada ya escritos, `codificar` y `pedir` todavía sin cambiar), con `npx vitest run src/adapters/live`: `Tests  16 failed | 167 passed (183)`. Cayeron:
+- ATQ-VIVO-03: los 5 casos;
+- VIVO-1A03: los 4 casos;
+- VIVO-1A30, 1A32, 1A33, 1A37, 1A34 y 1A36;
+- VIVO-1A35, el caso «con response y root».
+
+Lo que no cayó, y por qué:
+- **VIVO-1A31** ya pasaba: `%2B` y `%2520` salían igual antes del cambio. Vigila otro error (ver la mutación M1b).
+- **Las otras cinco variantes de VIVO-1A35** ya daban 503 con el código anterior. Fijan que la regla nueva no las abre.
+
+Después del código: `Tests  183 passed (183)`.
+
+### Pruebas requeridas (§E5.4), todas en `backend/src/adapters/live/bbb.test.ts`
+**VIVO-1A03**, con `CONSULTA_CREATE` y `CONSULTA_JOIN` con `+` y los vectores recalculados aparte:
+- «VIVO-1A03: el checksum de create coincide con el vector en sha1»
+- «VIVO-1A03: el checksum de join coincide con el vector en sha1»
+- «VIVO-1A03: el checksum de create coincide con el vector en sha256»
+- «VIVO-1A03: el checksum de join coincide con el vector en sha256»
+
+Los vectores los calculé con `node -e` y `require("node:crypto").createHash(a).update(llamada + consulta + "secreto-de-prueba-0123456789").digest("hex")`, sobre el texto literal nuevo y sin `bbb.ts`:
+- `create`: sha1 `2ffc26f5…0bc7` y sha256 `27f43b5b…d1e0`;
+- `join`: sha1 `d61a21c7…c054` y sha256 `8cdc8781…3a30`.
+
+**VIVO-1A04**, con el alfabeto `/^[A-Za-z0-9\-_.~%&=+]+$/`:
+- «VIVO-1A04: espacios, acentos, &, = y ' se codifican igual en la consulta y en el checksum»
+
+**Casos nuevos:**
+- **VIVO-1A30:** «VIVO-1A30: el espacio sale como +, también al principio, al final y doble, y la consulta enviada es la firmada»
+- **VIVO-1A31:** «VIVO-1A31: un + escrito por la persona sale como %2B y un «%20» escrito por ella como %2520»
+- **VIVO-1A32:** «VIVO-1A32: «José Peña (O'Neil) 3°B» en name de create y en fullName de join da la consulta literal y el checksum del vector»
+  - Vectores sha256, calculados aparte de la misma forma: `create` `0add272f…bb7a` y `join` `1b73ac15…799c`.
+- **VIVO-1A33:** «VIVO-1A33: con todo el ASCII imprimible, acentos y un emoji, la salida solo tiene A-Za-z0-9-_.~, %XX en mayúsculas y +»
+- **VIVO-1A34:** «VIVO-1A34: getRecordings y getMeetingInfo con raíz <root> se leen igual que con <response>»
+- **VIVO-1A35:** seis casos:
+  - «VIVO-1A35: un XML sin response ni root ⇒ 503 «XML sin returncode», sin URL, secreto ni firma»
+  - «… con response y root …»
+  - «… con dos root …»
+  - «… con dos response …»
+  - «… con <root> de texto …»
+  - «… con <root/> vacía …»
+
+  El título completo es «VIVO-1A35: un XML <variante> ⇒ 503 «XML sin returncode», sin URL, secreto ni firma».
+- **VIVO-1A36:** «VIVO-1A36: con raíz <root>, un messageKey fuera de la lista, uno que repite el secreto o el host y la firma enviada no pasan a la causa»
+- **VIVO-1A37:** «VIVO-1A37: abrirSala con el nombre del crear del script firma con +: name=Campus+Digital%3A+sala+de+prueba»
+- **C-21 (ATQ-VIVO-03)**, aplicado por el tester: los 5 casos que estaban en rojo pasan a verde.
+
+### Conteos
+- `npx vitest list src/adapters/live/bbb.test.ts`, contado con `grep -ac 'bbb.test.ts'`: **71** casos. Por prefijo, con `grep -ac '<id>:'`:
+
+| Id | Casos |
+|---|---|
+| VIVO-1A03 | 4 |
+| VIVO-1A04 | 2 |
+| VIVO-1A30 | 1 |
+| VIVO-1A31 | 1 |
+| VIVO-1A32 | 1 |
+| VIVO-1A33 | 1 |
+| VIVO-1A34 | 1 |
+| VIVO-1A35 | 6 |
+| VIVO-1A36 | 1 |
+| VIVO-1A37 | 1 |
+
+  `VIVO-1A04:` cuenta 2: el de la base y el del alfabeto. «VIVO-1A04 (T-03)» no entra en ese grep.
+- `npx vitest list src/adapters/live`, contado con `grep -ac '>'`: **183** casos. `grep -ac 'ATQ-VIVO-03:'` da **7**.
+- La corrida de los módulos y las vigiladas: 32 archivos y 747 pruebas (arriba).
+
+### Mutaciones
+Reales, cada una con su restauración:
+- **Copia previa:** `…\scratchpad\programador-01c2\bbb.ts.copia`.
+- **Ancla única:** comprobada con `split(ancla).length - 1 === 1` antes de cada cambio.
+- **Restauración:** con `cp` y comprobada con `cmp`, que dio «restaurado idéntico» las cuatro veces.
+- **Comando de cada corrida:** `npx vitest run src/adapters/live src/scripts`.
+
+| Mutación | Cambio | Resultado | Qué cayó |
+|---|---|---|---|
+| **M1** | Quitar la línea `    .replace(/%20/gu, "+")` | `Tests  13 failed \| 400 passed (413)` | ATQ-VIVO-03 (create en sha1, sha256, sha384 y sha512, y join en sha512); VIVO-1A03 (los 4); VIVO-1A30, 1A32, 1A33 y 1A37 |
+| **M1b** (extra) | Un remedio que también se come el «%20» que escribe la persona: `/%20/gu` → `/%(?:25)?20/gu` | `Tests  2 failed \| 411 passed (413)` | VIVO-1A31 y VIVO-1A33 |
+| **M2** | Aceptar solo `response`: `const RAICES = ["response", "root"] as const` → `["response"]` | `Tests  3 failed \| 410 passed (413)` | VIVO-1A34; VIVO-1A35 «con response y root»; VIVO-1A36 |
+| **M3** | Quitar la regla de «exactamente una»: `if (presentes.length !== 1 \|\| unica === undefined) return null` → `if (unica === undefined) return null` | `Tests  1 failed \| 412 passed (413)` | VIVO-1A35 «con response y root» |
+
+**Diferencia con lo que pidió el manager:** en M1, **VIVO-1A31 no cae**, y no puede caer. Con o sin el reemplazo, «a+b%20c» sale como `a%2Bb%2520c`. VIVO-1A31 no vigila que el reemplazo exista. Vigila que el reemplazo no toque el `+` ni el `%` de la persona, y por eso cae en M1b. Lo que pide el manager para M1 lo cubren VIVO-1A30, 1A32 y 1A37 y ATQ-VIVO-03.
+
+**Sobre M3:**
+- Solo cae «con response y root».
+- «Con dos root» y «con dos response» siguen en 503 sin la regla, porque el lector convierte las repetidas en una lista y `nodo` la rechaza: esa barrera no depende de `raizDe`.
+- «Sin ninguna», «de texto» y «vacía» también siguen en 503 sin la regla, por `nodo` o porque no hay raíz.
+
+### Hermanos y estados vecinos
+**¿Algún otro punto arma una consulta firmada o lee la raíz sin pasar por `codificar` o `pedir`?** No.
+- **`enlaceDeEntrada` (`join`):** usa `cliente.firmar`, el mismo `codificar`. El remedio le aplica sin cambio, y lo prueban VIVO-1A30 a 1A33 en `fullName`.
+- **`version`:** usa `cliente.pedir` sobre la base, sin firma. La regla de la raíz le aplica sin cambio.
+- **`firma` (`getMeetings`):** sin parámetros. Pasa por `codificar` y `pedir`, sin cambios de conducta.
+- **`listarGrabaciones` y `borrarGrabacion`:** pasan por `llamar`, o sea, por `codificar` y `pedir`. La raíz `<root>` les aplica, y VIVO-1A34 y VIVO-1A35 lo prueban en `getRecordings`.
+  - Los ids pasan por `ID_SIN_SEPARADORES` y nunca llevan espacio.
+  - `deleteRecordings` hereda la raíz `<root>`, si el proveedor la usa ahí; no está probado contra el proveedor (§E5.3).
+- **`scripts/comprobar-bbb.ts`:** no codifica ni lee XML. Usa `crearProveedorBbb` y `crearComprobacionesBbb`, y hereda la corrección sin cambio (No se toca).
+  - `fetchConRegistro` lee `checksum` con `searchParams`; no le afecta.
+  - El subcomando `video` pide la URL que devuelve el proveedor, sin firma ni consulta propia, con `redirect: "manual"`. No es un hermano: no firma.
+- **`core/archivos/politica.ts:94-96`:** usa `encodeURIComponent` más `'()*` para `Content-Disposition` (RFC 5987). No es un hermano: ese formato no admite `+` como espacio. El remedio no le aplica y no lo toqué.
+- **Frontend:** no arma URL de BigBlueButton; solo abre el enlace firmado que da la API.
+- **El doble en memoria:** no firma (No se toca).
+
+**Estados vecinos del mecanismo de la raíz:**
+- con declaración `<?xml …?>`;
+- sin declaración (VIVO-1A08 «texto que no es XML» y las respuestas de `bbb-01a-r2`);
+- una sola raíz `response` o `root`;
+- las dos;
+- una repetida;
+- de texto;
+- vacía (`<root/>`);
+- otra raíz;
+- XML ilegible (sigue siendo «XML ilegible»).
+
+Todos están cubiertos por VIVO-1A34 y 1A35, VIVO-1A08 y `bbb-01a-r1.ataque:162`.
+
+**Estados vecinos de la codificación:**
+- espacio al principio, al final y doble;
+- `+` y `%` literales;
+- `%20` literal;
+- todo el ASCII imprimible;
+- acentos;
+- emoji;
+- un sustituto suelto: sigue en 503 «parámetro no codificable», porque `encodeURIComponent` lanza antes de los reemplazos (VIVO-1A08 O-05, verde).
+
+### Decisiones que el plan no fijaba
+- **`raizDe`:** cuenta las claves propias (`Object.hasOwn`) del documento leído que sean `response` o `root`. La declaración `<?xml …?>` aparece como la clave `?xml` y no cuenta. Otras claves de primer nivel junto a una sola raíz válida se ignoran, como antes con `response`.
+- **El comentario junto a `codificar`:** «el + de la salida solo puede ser un espacio». Explica el porqué; no repite la cabecera.
+- **Casos adicionales dentro de los ids del plan:**
+  - VIVO-1A35 suma «con dos response» y «con <root/> vacía».
+  - VIVO-1A36 suma el centinela «clave conocida que es un trozo del secreto» y la firma enviada en sha1 y sha512.
+
+### Dudas y pendientes
+- **VIVO-1A31 frente a M1:** explicado arriba. Que decida el manager si su lista de M1 se corrige o se acepta M1b como la mutación de VIVO-1A31.
+- **El resto queda como pendiente de §E5.5 y §E5.3:**
+  - la inferencia de que `name` y `fullName` se comportan como `meetingID` frente a la firma la confirma el `crear` del humano y su entrada a la sala (J-01);
+  - la forma de la lista de grabaciones dentro de `<root>`, con una grabación real.

@@ -20,9 +20,11 @@ solo se acepta como número. `index.ts` (`crearProveedorDeAula`) devuelve, sin l
 - **Firma:** `${base}/api/${llamada}?${consulta}&checksum=${hash(llamada + consulta + secreto)}`,
   con el algoritmo de `BBB_CHECKSUM`. La consulta se firma tal como se envía: los valores se
   codifican también con `!'()*`, que `encodeURIComponent` deja pasar y que `fetch` o el navegador
-  volverían a codificar. `BBB_URL` puede terminar en `/bigbluebutton` o `/bigbluebutton/api`, con o
+  volverían a codificar, y el espacio como `+` (ENVIVO-01c2). `BBB_URL` puede terminar en `/bigbluebutton` o `/bigbluebutton/api`, con o
   sin barra.
 - **La entrada (`join`) se firma en local**, sin red, con `createTime` (N-22).
+- `pedir` acepta como raíz `response` o `root` (el proveedor de desarrollo responde `getRecordings`
+  con `<root>`); cualquier otra forma es 503.
 - **Fallas:** red, tiempo agotado (5 s por llamada), HTTP, XML ilegible y `returncode=FAILED` se
   traducen a 503 `ENVIVO_NO_DISPONIBLE`; ni el mensaje ni la causa llevan la URL, el secreto o el
   `checksum`: la causa dice solo la llamada y el `messageKey`. Las llamadas a la API no siguen

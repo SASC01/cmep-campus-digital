@@ -1770,3 +1770,309 @@ Veredicto final: **APROBADO.** M-01 queda corregido. No hay nada más que bloque
 **Los textos de cierre del punto 7 sirven tal cual:** las filas de `ESTADO.md` §3, el mensaje de commit, el resumen para el humano y la medición. Al resumen, que ya decía «APROBADO tras una corrección de una línea en un README», solo le añado un dato para la medición:
 - **Resúmenes devueltos:** sigue siendo 0. M-01 salió de la revisión final, no de la verificación de un resumen.
 - **La corrección de M-01** cuenta como una vuelta al programador, de documentación, sin ronda del tester.
+
+## Verificación de la Enmienda 5 — ENVIVO-01 (2026-11-23)
+Veredicto: **APROBADO PARA EL HUMANO.**
+- Nada bloquea. El remedio es correcto contra el código real; los inventarios están completos y sus líneas son exactas; C-21 es exacto y basta.
+- Dejo una mejora recomendada para el paso cero (J-01) y dos detalles.
+- No corrí suites ni nada contra el proveedor. Solo lectura, con la exclusión de §E1.4.
+
+### 1. El diff contra la copia previa
+- `plan.md` mide 1625 líneas, SHA-256 `3f61fe34…0ca5`.
+- `git diff --no-index` contra `envivo01/plan-antes-enmienda-5.md` (`fd126ba2…4502`, 1544 líneas) da 85 inserciones y 4 eliminaciones en 4 hunks:
+  - la línea de estado (antepone «LISTO, Enmienda 5…» y conserva el historial);
+  - la sección §E5 entera (81 líneas, de la 14 a la 94);
+  - la marca en la fila 1 de la tabla de comprobaciones de §D-1;
+  - las marcas en VIVO-1A03 y VIVO-1A04.
+- Nada más cambia: **solo la enmienda y sus marcas.**
+
+### 2. El remedio, contra `backend/src/adapters/live/bbb.ts` (en `3b70f0f`)
+**`codificar` (línea 125): `%20` → `+` al final.**
+- **Sin ambigüedad.** La salida de `encodeURIComponent` solo tiene caracteres no reservados o tripletes `%XX`. Un `%` siempre abre un triplete, así que la subcadena `%20` solo puede ser un espacio.
+  - Un `+` de la persona sale como `%2B` y un `%` como `%25`: un «%20» escrito por ella sale como `%2520`, que no contiene `%20`.
+  - El reemplazo de `!'()*` produce `%21`, `%27`, `%28`, `%29` y `%2A`, nunca `%20`.
+  - El orden de los dos reemplazos no importa.
+- **Sin inyección:** `&` y `=` siguen como `%26` y `%3D`.
+- **`new URL` y `fetch` dejan intacto el `+`:** el conjunto de codificación de la consulta del estándar WHATWG no incluye `+`. Las aserciones existentes `new URL(url).href === url` (ATQ-VIVO-03) y `new URL(url).search.slice(1) === consulta` (VIVO-1A04) lo seguirán comprobando con el `+`.
+- **El `join`:**
+  - `URLSearchParams` y BigBlueButton (que decodifica la consulta como un formulario) leen `+` como espacio, así que el `fullName` se ve bien en la sala.
+  - El navegador envía el enlace tal cual.
+  - En un BigBlueButton estándar, el `checksum` se calcula sobre la consulta cruda recibida, y la forma `+` es la de los ejemplos oficiales.
+- **La segunda pasada ya probó `~`** (en sus dos formas) y el resto de los caracteres: el único rechazo es `%20`.
+
+**`pedir` (líneas 263 a 272): una raíz `response` o `root`.**
+- **En toda llamada es correcto, y mejor que limitarlo a `getRecordings`.** `deleteRecordings`, de la misma familia de la API de grabaciones, que usan el subcomando `borrar` y 01d, probablemente responde también con `<root>`, y nadie lo probó. Limitarlo obligaría a declarar la raíz por llamada sin ganar seguridad, porque el nodo elegido pasa por las mismas validaciones.
+- **No debilita nada:**
+  - **T-01** (la lista cerrada de `messageKey`) y **T-05** (`repiteUnDatoSensible`) se aplican al nodo elegido, sea cual sea su nombre: VIVO-1A36 lo fija con `<root>`;
+  - **T-02** (`redirect: "error"`) y los límites de entidades del lector no cambian.
+- **Las pruebas que fijan raíces hostiles siguen en 503:**
+  - «XML con dos response» (`bbb-01a-r1:162`): el lector convierte dos hermanos iguales en una lista, que no es un nodo;
+  - `<otra>cosa</otra>` (`bbb.test.ts:374`);
+  - las variantes nuevas de VIVO-1A35 (las dos, dos `root`, `<root>` de texto).
+
+### 3. Los inventarios
+- **"Se toca" (4) es completo:**
+  - `comprobar-bbb.ts` no codifica ni lee XML: llama a `crearProveedorBbb` y a `crearComprobacionesBbb` del adaptador, así que hereda la corrección;
+  - sus pruebas no fijan `%20` (`comprobar-bbb-01a-r3:313` recalcula el checksum del `join` sobre la consulta enviada);
+  - el doble no firma;
+  - `comprobaciones.md` es de `docs/trabajo/` y no cuenta;
+  - el frontend no arma URL de BigBlueButton.
+- **La lista cerrada, con las líneas comprobadas:**
+  - `bbb.test.ts:123-136` (VIVO-1A03): `CONSULTA_CREATE` en las líneas 123 y 124, con cinco `%20`; `CONSULTA_JOIN` en las 125 y 126, con uno; `VECTORES` de la 127 a la 136.
+  - `bbb.test.ts:225` (VIVO-1A04): la expresión regular sin `+`.
+  - Nada más.
+- **Mi grep de `%20` en el backend:** fuera de los tres archivos del adaptador y del script, todas las coincidencias son de archivos y entregas (nombres de objetos), ajenas a `codificar`. En `adapters/live` y `scripts` aparecen solo:
+  - `bbb.test.ts:124` y `:126`;
+  - `bbb-01a-r1:230` y `:270`;
+  - `comprobar-bbb-01a-r4:111`, que es ATQ-VIVO-101: compara dos URL de video para la redirección, no `codificar`.
+- **Mi grep de la raíz:** en ninguna prueba aparecen `<root` ni `root` como raíz, y las respuestas con `<response>` de `bbb-01a-r2` y `-r3`, de `comprobar-bbb-*` y de las pruebas normales siguen leyéndose igual.
+- **Las demás:** de las trece `*.ataque` de ENVIVO más las dos de 01c, ninguna otra se pondría roja. `envivo-01a-r1` solo vigila quién importa `fast-xml-parser` y quién lee `process.env`.
+- **C-21 es exacto y basta:**
+  - el comentario está en las líneas 226 y 227;
+  - `CONSULTA_ESPERADA` en la 230 y la consulta del `join` en la 270, con los tres `%20` del nombre («a b», «l ñ» y el que va antes del emoji) pasados a `+` en el texto de §E5.4;
+  - los checksums los calcula la propia prueba con `createHash` sobre ese literal (líneas 246 a 248 y 271), así que no hay vectores que recalcular;
+  - los cuatro algoritmos siguen cubiertos.
+- **VIVO-1A30 a 1A37** no existen hoy. VIVO-1A37 usa el nombre real de `comprobar-bbb.ts:229`.
+
+### 4. El paso cero y R-21
+- **De acuerdo con §E5.5:**
+  - repetir `crear`;
+  - un `checksumError` es PARADA;
+  - otra clave del plan gratuito es PARADA y decisión del humano, sin cambiar nada a ciegas;
+  - si pasa, siguen las comprobaciones 2 y 3.
+- **De acuerdo con R-21:** la forma `+` vale para un BigBlueButton estándar, que firma la consulta cruda y cuyos ejemplos la usan, y aceptar `root` no cambia nada con un servidor estándar. Sin configuración nueva.
+
+### 5. Hallazgos
+- **J-01 (recomendada, no bloquea): que la comprobación 2 confirme también el `join`.**
+  - El enlace de moderador que imprime `crear` lleva `fullName` «Prueba de Campus Digital» (`comprobar-bbb.ts:239`), con espacios. Al entrar, el humano comprueba la firma del `join` con `+`, que es justo la parte que §E5.4 deja como inferencia.
+  - Basta con sumar a §E5.5, punto 4, que el humano anote si su nombre en la sala se ve «Prueba de Campus Digital», con espacios y sin `+`, y si el título del aula es «Campus Digital: sala de prueba».
+  - Lo puede agregar el arquitecto, o el orquestador en `comprobaciones.md`, sin nueva verificación.
+- **J-02 (detalle):** §E5.7 dice «línea 22» de `adapters/README.md`. La frase de la codificación ocupa las líneas 20 a 23. Sin efecto.
+- **J-03 (detalle):** las tres preguntas para el proveedor que §E5.5 no encontró están en `aprobacion.md`, sección "Enmienda 5…", con el texto del programador del diagnóstico. Coinciden con las dos que suma §E5.5, más la del plan gratuito. Se mandan esas tres.
+
+### 6. ¿Decide algo el humano?
+Solo aprobar la enmienda. No hay decisiones de producto. **Mi versión del párrafo en llano:**
+> El proveedor de prueba rechaza la firma de una llamada cuando un nombre lleva espacios escritos como `%20`, y la acepta cuando van como `+`, que es la forma de los ejemplos oficiales de BigBlueButton. Además, responde la lista de grabaciones con otra etiqueta raíz. Por eso hoy no se podría abrir ni entrar a ninguna clase en vivo con el proveedor real; las pruebas no lo veían porque usan un simulador. La corrección cambia solo esas dos cosas del adaptador, en un commit propio de 4 archivos, sin decisiones nuevas. Después repites `crear` en tu terminal y, al entrar a la sala, revisas que tu nombre se vea con espacios.
+
+### 7. El recorrido de 01c2
+- **De acuerdo con el recorrido completo y corto:**
+  1. ronda 0 del tester (C-21, texto fijo; no hace falta ronda 0 bis);
+  2. el programador;
+  3. mi verificación del resumen;
+  4. una ronda de ataque acotada a los dos remedios: la codificación, con sus bordes, y la raíz, con sus formas hostiles;
+  5. mi revisión final;
+  6. el commit;
+  7. el humano repite `crear`.
+- **Basta la suite completa del backend,** con PA-07: 01c2 no toca `shared/` ni el frontend.
+- **Un ajuste:** que el programador traiga en su resumen las mutaciones de las dos guardas, y que yo las repita en la verificación:
+  - `codificar` sin el reemplazo debe tumbar VIVO-1A30 a 1A32, 1A37 y ATQ-VIVO-03;
+  - `pedir` solo con `response` debe tumbar VIVO-1A34;
+  - `pedir` sin la regla de «exactamente una» debe tumbar VIVO-1A35.
+
+## Verificación del resumen del programador — ENVIVO-01c2 (2026-11-23)
+Veredicto: **resumen ACEPTADO; el tester puede atacar.**
+- Cada cifra coincide con mi corrida, y los vectores de firma los recalculé por mi cuenta.
+- El código cumple §E5.2 y §E5.3, y cada prueba requerida de §E5.4 tiene su caso.
+- Mis cuatro mutaciones reproducen las del programador.
+- Sobre VIVO-1A31, tiene razón el programador: mi lista estaba mal (abajo).
+
+**Verificación propia:**
+- Docker encendido y red de casa, con la respuesta del humano de hoy; nadie más corría pruebas (sin procesos de `vitest`).
+- Nada contra el proveedor. Búsquedas con la exclusión de §E1.4.
+- `resumen-programador.md` tiene 1700 líneas; la sección de 01c2 empieza en la 1512.
+
+### Comandos y últimas líneas (`backend/`)
+| Qué | Comando | Salida | Última línea |
+|---|---|---|---|
+| lint | `npm run lint` | 0 | `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` |
+| build | `npm run build` | 0 | `> tsc -p tsconfig.json` |
+| la selección del resumen | `npx vitest run src/adapters/live src/scripts src/config src/core/envivo test/envivo-sin-livekit.test.ts test/envivo-01a-r1.ataque.test.ts test/envivo-01a-r2.ataque.test.ts test/lecturas-fx-r1.ataque.test.ts test/lecturas-fx-r2.ataque.test.ts test/arquitectura-cuentas-r1.ataque.test.ts test/higiene-de-pruebas.integracion.test.ts test/temas-01a-r3.ataque.test.ts test/guarda-clase-r1.ataque.test.ts test/guarda-clase-r2.ataque.test.ts` | 0 | `Test Files  32 passed (32)` · `Tests  747 passed (747)` |
+| conteo | `npx vitest list src/adapters/live` | 0 | 183 casos; `bbb.test.ts` 71 |
+
+### Cifras: resumen contra mi corrida
+| Cifra | Resumen | Mi corrida |
+|---|---|---|
+| Selección | 32 / 747 | 32 / 747 |
+| `src/adapters/live` | 183 | 183 |
+| `bbb.test.ts` | 71 | 71 |
+| Por id | VIVO-1A03 4, VIVO-1A04 2, VIVO-1A30 a 1A34 1 cada uno, VIVO-1A35 6, VIVO-1A36 1, VIVO-1A37 1; ATQ-VIVO-03 7 | iguales |
+| Vectores de VIVO-1A03 | `2ffc26f5…`, `27f43b5b…`, `d61a21c7…`, `8cdc8781…` | iguales: recalculados con `sha1sum` y `sha256sum` de coreutils sobre el literal de la prueba |
+| Vectores de VIVO-1A32 | `0add272f…`, `1b73ac15…` | iguales: recalculados con `hashlib` sobre la consulta literal de la prueba |
+| Archivos | 4 de "Se toca" | 4: `bbb.ts`, `bbb.test.ts`, `bbb-01a-r1.ataque.test.ts` (C-21) y `adapters/README.md` |
+| V-01 | 327; frente a `3b70f0f` cambia solo C-21 | mi lista es idéntica a `envivo01/v01-envivo-01c2-r0.txt`; frente a `3b70f0f` cambia solo `bbb-01a-r1` |
+
+### Contraste con el código
+- **Comentario de cabecera:** es el texto literal de §E5.2.
+- **`codificar`:** primero `encodeURIComponent`, después `!'()*` como `%XX` y al final `.replace(/%20/gu, "+")`. El comentario corto explica el porqué.
+- **`raizDe`:**
+  - cuenta, con `Object.hasOwn`, las claves `response` y `root` del documento;
+  - si hay exactamente una y es un nodo, la usa;
+  - si no, devuelve `null`, que es el 503 «XML sin returncode»;
+  - la declaración `?xml` no cuenta.
+- **Lo que sigue igual:**
+  - el nodo elegido pasa por el mismo `returncode`, `messageKey` y `claveRegistrable` (T-01 y T-05);
+  - `fetch` no cambia (`redirect: "error"`, T-02);
+  - los límites del lector no cambian.
+- **Las seis variantes de VIVO-1A35 dan 503 con la causa exacta:** ninguna raíz, las dos, dos `root`, dos `response`, `<root>` de texto con URL y secreto, y `<root/>` vacía.
+- **VIVO-1A36** fija con `<root>` los centinelas de T-01 y T-05: una clave desconocida, el secreto o un trozo, el host, una URL con `checksum` y la firma enviada en sha1 y sha512.
+- **C-21:** el texto es el de §E5.4. El comentario, envuelto en dos líneas, dice lo mismo; en las líneas 230 y 270 los tres `%20` pasan a `+`.
+- **"No se toca"** frente a `3b70f0f`: fuera de esos 4 archivos, nada cambia en `backend/`, `shared/`, `frontend/`, `infra/` ni `.claude/`.
+- **Las pruebas requeridas de §E5.4:** cada una tiene su caso con el título del resumen (VIVO-1A03, 1A04 y 1A30 a 1A37).
+- **`adapters/README.md`:** la frase del espacio como `+` y la línea de la raíz (§E5.7).
+- **`comprobaciones.md`:** la nota trae las dos tablas del guion, con códigos, raíces y tamaños. No hay URL, host, firma ni secreto: busqué `https?://`, `checksum=` y hexadecimales de 32 o más caracteres, y no hay ninguno.
+- **Los hermanos del resumen, contrastados:**
+  - `join`, `version`, `firma`, `listarGrabaciones` y `borrarGrabacion` pasan todos por `firmar`/`codificar` y `pedir`;
+  - el script no codifica;
+  - `core/archivos/politica.ts` (para `Content-Disposition`) no es un hermano, porque RFC 5987 no admite `+` como espacio.
+
+### Mis mutaciones (en "Se toca"; guion en `scratchpad/manager-01c2-mut/`; restauradas idénticas, `filecmp` y `cmp`; SHA-256 de `bbb.ts` `d461fad3…3282`, igual antes y después)
+Cada una se corrió con `npx vitest run src/adapters/live src/scripts`.
+
+| Id | Cambio | Resultado | Cayó |
+|---|---|---|---|
+| N1 | quitar `.replace(/%20/gu, "+")` | `13 failed` | ATQ-VIVO-03 ×5, VIVO-1A03 ×4, 1A30, 1A32, 1A33 y 1A37 |
+| N1b | el reemplazo también se come el «%20» de la persona (`/%(?:25)?20/gu`) | `2 failed` | VIVO-1A31 y 1A33 |
+| N2 | `RAICES` solo con `response` | `3 failed` | VIVO-1A34, 1A35 «con response y root» y 1A36 |
+| N3 | sin «exactamente una» | `1 failed` | VIVO-1A35 «con response y root» |
+
+Son las mismas cifras que en el resumen.
+
+**Arbitraje de VIVO-1A31: el programador tiene razón y se corrige mi lista de la verificación de la Enmienda 5.**
+- Con o sin el reemplazo, «a+b%20c» sale como `a%2Bb%2520c`, así que VIVO-1A31 no puede caer con N1.
+- Su guarda es otra: que el reemplazo no toque el `+` ni el «%20» que escribe la persona. Esa guarda la vigila N1b, que es su mutación.
+- Lo que yo esperaba de N1 lo cubren VIVO-1A30, 1A32 y 1A37 y ATQ-VIVO-03.
+- Sobre N3: que solo caiga «con response y root» es correcto. Las repetidas ya las rechaza el lector, que las vuelve lista y no nodo, y lo declara.
+
+### Hallazgos
+Ninguno que devuelva el resumen.
+- **Detalle:** en `adapters/README.md`, la línea de la frase de la codificación pasa de 100 columnas. Prettier no la marca, porque conserva los saltos de línea del texto (`proseWrap` en modo `preserve`). Se puede ajustar al cerrar, si el programador vuelve a tocar el archivo.
+- **El `npx prettier --write` del programador** fue acotado a un solo archivo del paquete, como pide `AGENTS.md`.
+
+### Puntos de ataque, acotados a los dos remedios
+1. **`codificar`:**
+   - valores donde un `%XX` del reemplazo de `!'()*` queda junto a «20» (`(20`, `*20`, `!20`);
+   - `+20`, `%2520`;
+   - solo espacios y cadenas vacías;
+   - un nombre de 256 o más caracteres con espacios;
+   - en todos, que lo firmado sea lo enviado y que `searchParams` devuelva el valor original.
+2. **Otros blancos de Unicode:** tabulador, salto de línea, NBSP (U+00A0, que llega al pegar un nombre) y espacios anchos. Deben seguir como `%XX` y nunca como `+`. No sabemos si el proveedor los acepta, porque el diagnóstico solo probó el espacio. Si el tester lo confirma en el adaptador, va como pregunta al proveedor y como nota para §E5.5, no como hallazgo del código.
+3. **`raizDe`, formas hostiles:**
+   - `<ROOT>` o `<Response>` en otra caja;
+   - `<root>` con atributos, con espacio de nombres (`<bbb:root>`), con BOM o comentarios antes;
+   - `<root>` que envuelve un `<response>`;
+   - `<root>` con un hermano `<otra>`;
+   - `returncode` repetido o como lista dentro de `<root>`;
+   - una bomba de entidades dentro de `<root>`.
+
+   En cada caso: un 503 limpio, o una lectura igual a la de `<response>`, sin ninguna lectura a medias.
+4. **El script con `<root>`:** `grabaciones` y `borrar` (`deleteRecordings`) con respuestas `<root>` del `fetch` falso. Sus salidas deben seguir sin URL, firma ni secreto.
+
+Al cerrar 01c2, en mi revisión final, corro la suite completa del backend con PA-07.
+
+## Revisión final — ENVIVO-01c2 (2026-11-23)
+Veredicto: **APROBADO.** Nada bloquea el commit de 01c2.
+- **Suite:** como acordamos, basta la del backend completa. 01c2 no toca `shared/` ni el frontend, así que no corrí la suite del frontend; la última, del cierre de 01c, dio 382 / 9008 en verde.
+- **Lo que no se probó:** la corrección no se probó contra el proveedor. Lo confirma el humano con `crear` (§E5.5).
+
+**Verificación propia:**
+- Docker encendido y red de casa, con la respuesta del humano de hoy; nadie más corría pruebas (sin procesos de `vitest`).
+- Nada contra el proveedor. Búsquedas con la exclusión de §E1.4.
+
+### 1. La suite completa del backend
+| Qué | Comando (`backend/`) | Salida | Última línea |
+|---|---|---|---|
+| lint | `npm run lint` | 0 | `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` |
+| build | `npm run build` | 0 | `> tsc -p tsconfig.json` |
+| test | `npm run test` | 0 | `Test Files  332 passed (332)` · `Tests  4139 passed (4139)` · `Duration  235.93s` |
+
+**La diferencia con el cierre de 01c** (330 / 4072): **+2 archivos y +67 casos.**
+- Los dos archivos son las `*.ataque` del tester (`bbb-01c2-r1` con 50 casos y `comprobar-bbb-01c2-r1` con 4).
+- Los otros 13 casos son los nuevos del programador en `bbb.test.ts`, de VIVO-1A30 a 1A37 (`vitest list`: 13).
+- 54 + 13 = 67. C-21 y la lista cerrada cambian líneas, no cuántos casos hay.
+
+**PA-07:**
+- **Conteo:** `40P01` 0 · `deadlock detected` 0 · `could not serialize` 0 · `too many clients` 0 · `"Error no controlado"` 10 · `"code":"P2028"` 5.
+- **Atribución por proceso y `requestId`:** es el mismo reparto que al cierre de 01c.
+  - El control positivo son los tres `P2028` de `servicio-ocupado`: cambiar contraseña, refrescar y comentar en una publicación.
+  - Los otros dos `P2028` son los permitidos de `cuentas-r3` (login y restablecer).
+  - Los 10 «Error no controlado» son el inventario: `login` ×6, `archivos` ×2, `publicaciones` ×1 y «boom».
+- **PA-07 limpia.**
+
+### 2. Verificación final
+- **"Se toca":** fuera de `docs/trabajo/` cambian exactamente los 4 archivos y se suman las dos `*.ataque` nuevas del tester.
+  - `bbb.ts` sigue en `d461fad3…3282`, el mismo de mi verificación del resumen. El programador no entregó nada después.
+- **"No se toca":** `git diff --stat 3b70f0f` sobre `backend/`, `shared/`, `frontend/`, `infra/`, `.claude/`, `CLAUDE.md`, ESSENTIALS, `DESIGN.md`, PRD, ARCHITECTURE y `ESTADO.md` da solo los 4 archivos de "Se toca".
+- **El plan:** 1625 líneas, `3f61fe34…0ca5`, sin cambio desde la Enmienda 5.
+- **`AGENTS.md`:** `78da2a32…f03a`.
+- **V-01:** 329 `*.ataque`. Mi lista es idéntica a `envivo01/v01-envivo-01c2-r1.txt`. Frente a `3b70f0f` cambia solo `bbb-01a-r1` (C-21), y frente a la ronda 0 de 01c2 solo se suman las dos nuevas.
+- **`comprobaciones.md`:** 139 líneas. Busqué `https?://`, `checksum=` y hexadecimales de 32 o más caracteres: 0 coincidencias.
+- **La definición de terminado:**
+  - cumple §E5;
+  - capas: solo `adapters/live` y el comentario de la cabecera;
+  - `lint`, `build` y `test` en verde;
+  - sin endpoint nuevo, sin migración y sin cambio de infraestructura;
+  - documentos: `adapters/README.md` está al día.
+- **Ninguna `*.ataque` modificada por el programador.**
+
+### 3. Arbitraje
+| Punto | Arbitraje |
+|---|---|
+| **O-30** (`raizDe` responde 503 ante `<Response>` o `<ns:root>`) | **Aceptada.** Falla cerrado, que es lo correcto. Si otro proveedor responde así, se ve en el paso cero (R-21) y se corrige con su enmienda |
+| **Otros blancos** (NBSP, tabulador, salto de línea, espacio ideográfico, U+2028) | **Pregunta al proveedor**, con las demás, a cargo del humano antes de DEPLOY. En el adaptador salen como `%XX` y la firma corresponde a lo enviado (ATQ-VIVO-E02): no es un defecto nuestro. Si el proveedor los rechaza, el remedio sería normalizar esos blancos a espacio en los nombres que se firman, y lo decide la enmienda que lo atienda. El riesgo es real, porque una NBSP llega al copiar y pegar un nombre, pero no se puede medir sin llamar al proveedor |
+| **Cómo se ve un `fullName` firmado con `+`** | **Lo confirma el humano en la comprobación 2** (J-01): al entrar con el enlace de moderador, su nombre debe verse «Prueba de Campus Digital», con espacios y sin `+`. Si se viera con `+`, es PARADA y vuelve el diagnóstico |
+| **La línea larga del README** | **Se queda.** Prettier no la marca (`proseWrap` en modo `preserve`) y el texto es correcto. Se ajusta la próxima vez que alguien toque esa sección |
+| **El alcance del guion de diagnóstico** | Se preguntó al humano por «cinco llamadas de solo lectura». La primera pasada hizo 11 y la segunda, 38, al amparo de esa misma autorización y avisándole. Todas fueron de solo lectura, sin sala creada, sin datos sensibles impresos y con el guion borrado. Sin efecto, pero lo registro en la medición. **Sugerencia para el humano:** que una autorización de llamadas a un proveedor diga cuántas y de qué tipo, y que una segunda pasada se pida aparte |
+
+### 4. Para el cierre: textos listos para copiar
+
+#### (a) `docs/ESTADO.md` §3
+**Antes que estas filas:** las del cierre de 01c ("Revisión final — ENVIVO-01c", punto 7 (a)), si todavía no se aplicaron. Hoy la fila de «ENVIVO-01b: notas para la enmienda de arranque de 01c» conserva su destino viejo. M-02 (ATQ-VIVO-C01) ya viaja en la fila «ENVIVO-01c: notas para la enmienda de arranque de 01d» de ese cierre, así que no se repite aquí.
+
+**Filas nuevas** (al final de la tabla):
+> | ENVIVO-01c2 (R-21): el proveedor de desarrollo se aparta de BigBlueButton estándar en dos puntos (rechaza la firma con el espacio como `%20`; responde `getRecordings` con la raíz `<root>`). El adaptador usa la forma `+` y acepta `response` o `root`, que valen también para un servidor estándar. Al contratar el proveedor de producción, o al cambiar de proveedor, se repite el paso cero (comprobaciones 1 a 3) contra esa cuenta | DEPLOY | `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md`, §E5.6; `revision.md`, "Revisión final — ENVIVO-01c2" |
+> | ENVIVO-01c2: preguntas al proveedor (sin bloquear): si su servicio vuelve a codificar la consulta antes de revisar la firma y qué forma espera para el espacio y para otros blancos (tabulador, salto de línea, NBSP, espacio ideográfico, U+2028: un nombre con NBSP pegado podría dar `checksumError`); si `getRecordings` responde siempre con `<root>` y la lista en `recordings/recording`; y, en el plan gratuito, si `create` acepta `record=true`, `autoStartRecording=true`, `allowStartStopRecording=false` y `maxParticipants`, y qué responde cuando una opción no está disponible | El humano, antes de DEPLOY (las que respondan antes ayudan a la enmienda de arranque de 01d) | `aprobacion.md`, "Enmienda 5…"; `reporte-tester.md`, "Ronda 1 — 01c2" |
+> | ENVIVO-01c2: la forma de la lista de grabaciones dentro de `<root>` (si va en `recordings/recording`, como en BigBlueButton estándar). Hoy `listarGrabaciones` lee `recordings/recording` del nodo elegido; se confirma con una grabación real (comprobaciones 2 y 3) | La enmienda de arranque de 01d | `plan.md`, §E5.3 |
+
+#### (b) Mensaje de commit propuesto
+```
+fix(envivo): ENVIVO-01c2, espacio como + en la firma y raíz <root> de BigBlueButton
+
+El proveedor de desarrollo rechaza la firma cuando un valor lleva el espacio como %20 y la acepta
+con +, la forma de los ejemplos de BigBlueButton; además responde getRecordings con la raíz <root>.
+codificar manda el espacio como + (un + o un % de la persona siguen como %2B y %25) y pedir acepta
+como raíz exactamente una de response o root; las dos, una repetida, de texto o ninguna siguen en
+503. Lo encontró el paso cero (crear) y lo confirmó un guion temporal de solo lectura autorizado
+por el humano. Sin cambios en el puerto, el script ni otra capa. Tester: r1 RESISTE.
+```
+
+#### (c) Resumen para el humano (máximo 15 líneas)
+> **ENVIVO-01c2, cerrada (manager: APROBADO).**
+> 1. El error de `crear` era nuestro adaptador frente a este proveedor: firmaba los espacios como `%20` y el proveedor solo acepta `+`. Además, la lista de grabaciones del proveedor viene con otra etiqueta raíz. Se corrigieron las dos cosas, sin tocar nada más.
+> 2. Suite completa del backend en verde: 332 archivos y 4139 casos. El frontend no cambió.
+> 3. Nada se probó todavía contra el proveedor después de la corrección: eso lo haces tú, después del commit.
+> 4. **Qué hacer:** en `backend/`, corre `npm run envivo:comprobar -- crear`.
+>    - **Si funciona,** imprime un enlace de moderador. Entra con él unos 7 minutos y anota dos cosas: que tu nombre se vea «Prueba de Campus Digital», con espacios y sin `+`, y que la sala se llame «Campus Digital: sala de prueba». Después siguen las comprobaciones de la grabación y del video.
+>    - **Si vuelve a decir `checksumError`:** paramos. Haría falta otro diagnóstico de solo lectura, con tu permiso.
+>    - **Si dice otro error** (por ejemplo, del plan gratuito: grabación o cupo): paramos y te traemos opciones para que decidas.
+>    - **Si tu nombre se ve con `+`:** paramos y se diagnostica.
+> 5. Para el proveedor quedan unas preguntas, sin urgencia: cómo trata otros espacios (por ejemplo, el que se cuela al copiar y pegar un nombre), la etiqueta de las grabaciones y los límites del plan gratuito.
+> 6. Sugerencia: cuando autorices llamadas a un proveedor, di cuántas y de qué tipo. La segunda pasada del diagnóstico (38 llamadas) se hizo con tu primera autorización y se te avisó.
+
+#### (d) La medición de la subentrega (para `docs/ESTADO.md` §6)
+| Concepto | Valor |
+|---|---|
+| Cómo se encontró | **El paso cero, no las pruebas:** el `crear` del humano. Las pruebas usan un doble o un `fetch` falso por diseño y no pueden ver lo que hace el proveedor. El diagnóstico se hizo con un guion temporal de solo lectura autorizado por el humano, en dos pasadas (11 y 38 llamadas), borrado al terminar y sin imprimir nada sensible |
+| Rondas del tester | r0 (C-21, texto fijo) y r1 **RESISTE**, sin hallazgos: 1 ronda de ataque |
+| Rondas extra por hermanos o estados vecinos | 0 |
+| Resúmenes devueltos | 0 de 1 |
+| PARADAS | 1, la del paso cero: la comprobación 2 falló con `checksumError` antes de la subentrega, y por eso existe 01c2 |
+| Decisiones llevadas al humano | corregir antes de avanzar («tratemos de corregir este error antes de avanzar»); autorizar el guion temporal; aprobar la Enmienda 5; Docker y red del día |
+| Enmiendas del plan | 1, la Enmienda 5, antes de la subentrega; ninguna durante |
+| Interrupciones | ninguna |
+| Desviaciones de proceso | **Del orquestador:** la segunda pasada del guion (38 llamadas) se lanzó con la autorización de la primera, que se había pedido para «cinco llamadas», y se le avisó al humano. Sin efecto: solo lectura y nada impreso que sea sensible. **Mía, ya corregida:** mi lista de mutaciones de la Enmienda 5 esperaba que VIVO-1A31 cayera sin el reemplazo; el programador mostró por qué no puede caer |
+| Incidentes | ninguno. La primera corrida de MT-1 del tester no se aplicó por el filtro `-t`; la repitió sin efecto en el archivo |
+
+### Lo que no pude verificar
+- **La corrección contra el proveedor:** nada se probó contra él después de la corrección. Lo confirman el `crear` del humano y su entrada a la sala (§E5.5 y J-01).
+- **La inferencia de que `name` (en `create`) y `fullName` (en `join`) se comportan como el `meetingID` del diagnóstico,** y si el proveedor acepta otros blancos de Unicode: quedan para ese `crear` y para las preguntas al proveedor.
+- **La forma de la lista de grabaciones dentro de `<root>`:** solo se verá con una grabación real.

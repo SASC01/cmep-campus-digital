@@ -13,8 +13,10 @@ import { AppError } from "../../core/errores.js"
 // BigBlueButton por su API (ENVIVO-01a, D-33). Único importador de fast-xml-parser (DH-15 a).
 //
 // Cada llamada es `${base}/api/${llamada}?${consulta}&checksum=${hash(llamada + consulta + secreto)}`.
-// La consulta se firma exactamente como se envía; por eso los valores se codifican también con los
-// caracteres que encodeURIComponent deja pasar y que fetch o el navegador volverían a codificar.
+// La consulta se firma exactamente como se envía: los valores se codifican con encodeURIComponent,
+// más los caracteres que deja pasar y que fetch o el navegador volverían a codificar (!'()*), y el
+// espacio como + (ENVIVO-01c2: el proveedor rechaza la firma con %20; la forma + es la de los
+// ejemplos de BigBlueButton y vale también para un servidor estándar).
 //
 // Nada que salga de aquí lleva la URL, el secreto ni el checksum (§D-6): un fallo de red, de HTTP,
 // de XML o un returncode=FAILED se traduce a 503 ENVIVO_NO_DISPONIBLE, y su causa registrable dice
@@ -122,11 +124,11 @@ const lector = new XMLParser({
   isArray: (nombre) => nombre === "recording" || nombre === "format" || nombre === "meeting",
 })
 
+// Un + o un % de la persona ya salen como %2B y %25: el + de la salida solo puede ser un espacio.
 const codificar = (valor: string): string =>
-  encodeURIComponent(valor).replace(
-    /[!'()*]/gu,
-    (caracter) => `%${caracter.charCodeAt(0).toString(16).toUpperCase()}`,
-  )
+  encodeURIComponent(valor)
+    .replace(/[!'()*]/gu, (caracter) => `%${caracter.charCodeAt(0).toString(16).toUpperCase()}`)
+    .replace(/%20/gu, "+")
 
 const armarConsulta = (parametros: Parametros): string =>
   parametros.map(([nombre, valor]) => `${nombre}=${codificar(valor)}`).join("&")
@@ -170,6 +172,19 @@ const nodo = (valor: unknown): NodoXml | null =>
 const lista = (valor: unknown): NodoXml[] => {
   if (!Array.isArray(valor)) return []
   return valor.map(nodo).filter((elemento): elemento is NodoXml => elemento !== null)
+}
+
+// ENVIVO-01c2 (§E5.3): el proveedor de desarrollo responde getRecordings con <root> en lugar de
+// <response>. Vale exactamente una de las dos y que sea un nodo; ninguna, las dos o una repetida (el
+// lector la vuelve lista) no se leen. La declaración <?xml …?> no cuenta.
+const RAICES = ["response", "root"] as const
+const raizDe = (leido: unknown): NodoXml | null => {
+  const documento = nodo(leido)
+  if (documento === null) return null
+  const presentes = RAICES.filter((raiz) => Object.hasOwn(documento, raiz))
+  const [unica] = presentes
+  if (presentes.length !== 1 || unica === undefined) return null
+  return nodo(documento[unica])
 }
 
 const exigirIds = (ids: readonly string[]): string => {
@@ -266,7 +281,7 @@ const crearCliente = (opciones: OpcionesDeEnVivo, dependencias: DependenciasDeBb
     } catch {
       throw fallo(llamada, "XML ilegible")
     }
-    const respuesta = nodo(nodo(leido)?.response)
+    const respuesta = raizDe(leido)
     const returncode = texto(respuesta?.returncode)
     if (respuesta === null || returncode === null) throw fallo(llamada, "XML sin returncode")
     return { returncode, messageKey: texto(respuesta.messageKey), datos: respuesta }

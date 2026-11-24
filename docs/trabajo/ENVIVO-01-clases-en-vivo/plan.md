@@ -1,5 +1,5 @@
 # Plan — ENVIVO-01 · clases en vivo con BigBlueButton
-Estado: **LISTO, Enmienda 4 (2026-11-23)**: 01b cerrada (`601332e`); 01c lista con §E4, que manda sobre §E3, §E2 y §E1 en lo de 01c. Antes: **LISTO, Enmienda 3 (2026-11-18)**: aprobado por escrito por el humano el 2026-11-17 (PB-1 a, PB-2 a y las DH en a); 01a cerrada (`fff958a`); 01b lista con §E3, que manda sobre §E2 y §E1; 01d condicionada a las comprobaciones 2 y 3 (PARADA si fallan). Antes: **BLOQUEADO (parcial), Enmienda 2 (2026-11-17)** (§E2 manda sobre §E1); antes, Enmienda 1 (2026-11-17) sobre la revisión del manager; lo vigente para la aprobación está en §E1.1 a §E1.3. Antes (versión original): ENVIVO-01a, 01b y 01c están **LISTOS** y pueden aprobarse y arrancar ya. ENVIVO-01d espera **PB-1** y el resultado de las tres comprobaciones (§D-1); ENVIVO-01e espera **PB-2**. Las subentregas de frontend (01f a 01i) dependen de las de backend y llevan una enmienda corta de arranque (§D-R0). Las DH-01 a DH-18 traen una opción por omisión y no bloquean: el plan está escrito con la recomendada.
+Estado: **LISTO, Enmienda 5 (2026-11-23)**: 01c cerrada (`3b70f0f`); la corrección ENVIVO-01c2 (§E5) va antes de 01d; §E5 manda en lo que toca. Antes: **LISTO, Enmienda 4 (2026-11-23)**: 01b cerrada (`601332e`); 01c lista con §E4, que manda sobre §E3, §E2 y §E1 en lo de 01c. Antes: **LISTO, Enmienda 3 (2026-11-18)**: aprobado por escrito por el humano el 2026-11-17 (PB-1 a, PB-2 a y las DH en a); 01a cerrada (`fff958a`); 01b lista con §E3, que manda sobre §E2 y §E1; 01d condicionada a las comprobaciones 2 y 3 (PARADA si fallan). Antes: **BLOQUEADO (parcial), Enmienda 2 (2026-11-17)** (§E2 manda sobre §E1); antes, Enmienda 1 (2026-11-17) sobre la revisión del manager; lo vigente para la aprobación está en §E1.1 a §E1.3. Antes (versión original): ENVIVO-01a, 01b y 01c están **LISTOS** y pueden aprobarse y arrancar ya. ENVIVO-01d espera **PB-1** y el resultado de las tres comprobaciones (§D-1); ENVIVO-01e espera **PB-2**. Las subentregas de frontend (01f a 01i) dependen de las de backend y llevan una enmienda corta de arranque (§D-R0). Las DH-01 a DH-18 traen una opción por omisión y no bloquean: el plan está escrito con la recomendada.
 Carril: **sensible** (migración de Prisma en 01b; `middleware/` en 01c, por el sexto paso de las salas; `infra/` en 01a, por el retiro de LiveKit; restricción de acceso: el alumno restringido no obtiene entrada ni grabaciones). Aprobación **explícita y por escrito** del humano.
 Requisitos: RF-20 y RF-22 (en parte, abajo), RF-23, RF-40, RF-41, RF-42 (en parte), RF-63 (el bloque de grabaciones), RF-75, RF-76, RF-77; RN-03 (alumno restringido), RN-10 (clase archivada y borrado definitivo), RN-12; RNF-06, RNF-09, RNF-10; PRD §6 (vistas "Desde DOCS-05"); PRD §11, preguntas 7, 9 y 18 a 22 (las que cierra este plan, en "Preguntas bloqueantes" y "Decisiones para el humano").
 
@@ -10,6 +10,87 @@ Rama: `feat/envivo-01-clases-en-vivo`, creada desde `main` = **`21de3c3`** (merg
 Prefijo de los ids de las pruebas: **`VIVO-`** (las del programador, `VIVO-1A01`…; las del tester, `ATQ-VIVO-…`). `rg "\b(ENV|VIVO|EV1)-[0-9A-Z]" backend frontend shared` no da ninguna coincidencia hoy.
 
 Entrada de diseño aprobada: `docs/trabajo/ENVIVO-investigacion-bigbluebutton.md` (citada como "inv. §n"). Decisiones que este plan no reabre: BigBlueButton por su API con un proveedor alojado detrás de `adapters/live` (D-33); LiveKit descartado y retirado en la primera subentrega (DH-03 a de DOCS-05); las grabaciones se copian a nuestro almacenamiento y quedan ligadas a su clase; nada se borra automáticamente y solo el administrador borra grabaciones; la clase vinculada recibe las grabaciones en cuanto están listas; en `dev` no hay URL pública y las grabaciones se recuperan por sondeo; la plataforma sale sin NOTIFICACIONES; fuera de `prod` no sale un correo real y las pruebas nunca llaman al proveedor.
+
+## §E5. Enmienda 5 (2026-11-23)
+
+Enmienda corta: **ENVIVO-01c2 · corrección del adaptador de BigBlueButton tras la comprobación 2**, sobre **`3b70f0f`** (01c cerrada), por el diagnóstico de `aprobacion.md` ("Comprobación 2 del paso cero…" hasta "Segunda pasada del guion de diagnóstico", 2026-11-23). Copia previa: 1544 líneas, `fd126ba2…4502`. **§E5 manda sobre lo anterior en lo que toca** (el adaptador, el paso cero y VIVO-1A03/1A04). No cambia el SQL, las rutas, los textos, los códigos, el puerto ni ninguna decisión del humano. Búsquedas con la exclusión de §E1.4.
+
+**Lo que el humano aprueba, en llano:** el proveedor rechaza la firma de una llamada cuando un nombre lleva espacios escritos como `%20`, y la acepta cuando van como `+`; además, su lista de grabaciones viene envuelta en otra etiqueta. Por eso hoy fallaría entrar a cualquier clase en vivo con el proveedor real (las pruebas usan un doble y no lo ven). Esta corrección cambia solo esas dos cosas del adaptador, en un commit propio de 4 archivos, sin decisiones nuevas. Después repites `crear` en tu terminal para confirmar.
+
+**Estado del plan:** **LISTO.** ENVIVO-01c2 arranca cuando el manager verifique esta enmienda y el humano la apruebe. 01d sigue esperando la comprobación 2 y la 3 (§E5.5). Sin decisiones para el humano en esta enmienda.
+
+| Punto | Qué cambia | Dónde |
+|---|---|---|
+| 1 | Subentrega ENVIVO-01c2, base `3b70f0f`, 4 archivos, un commit | §E5.1 |
+| 2 | `codificar`: el espacio sale como `+`; la regla exacta del alfabeto de salida | §E5.2; VIVO-1A03, VIVO-1A04 |
+| 3 | `pedir`: la raíz `response` o `root`, en toda llamada; las dos o ninguna, 503; lo de la lista de grabaciones va a 01d | §E5.3 |
+| 4 | Lista cerrada (VIVO-1A03 y VIVO-1A04), casos nuevos VIVO-1A30 a VIVO-1A37 y C-21 (ATQ-VIVO-03) | §E5.4 |
+| 5 | El paso cero después de la corrección | §E5.5; §D-1 |
+| 6 | Riesgo R-21 (un proveedor que se aparta del estándar); la forma `+` sirve también para BigBlueButton estándar | §E5.6 |
+| 7 | Documentos: `adapters/README.md` y `comprobaciones.md` | §E5.7 |
+
+### §E5.1. ENVIVO-01c2: alcance, "Se toca" y "No se toca"
+**"Se toca" (4 archivos, por grep: `rg -n --glob '!**/.env*' "%20|sin returncode|_\.~%&=|response>" backend/src/adapters/live backend/src/scripts backend/test` y lectura de `bbb.ts`):**
+1. `backend/src/adapters/live/bbb.ts` (`codificar`, `pedir` y el comentario de cabecera).
+2. `backend/src/adapters/live/bbb.test.ts` (lista cerrada de §E5.4 y los casos nuevos, al final).
+3. `backend/src/adapters/live/bbb-01a-r1.ataque.test.ts` (**C-21**, del tester).
+4. `backend/src/adapters/README.md` (la línea 22 de la codificación y una de la raíz).
+
+Más `docs/trabajo/ENVIVO-01-clases-en-vivo/comprobaciones.md`, que escribe el programador al cerrar cada comprobación (no cuenta).
+
+**No se toca:** todo lo demás; en particular `core/envivo/proveedor.ts` (el puerto no cambia), `adapters/live/index.ts`, `scripts/comprobar-bbb.ts` (el script usa `firmar` y `pedir` del adaptador: hereda la corrección sin cambiar), el doble, `config/`, `test/setup.ts`, las demás `*.ataque` de `adapters/live/` y `scripts/` (vigiladas, §E5.4) y todo lo de 01b y 01c.
+
+**Un commit propio**, `fix(envivo): ENVIVO-01c2, espacio como + en la firma y raíz <root> de BigBlueButton`. Suites: la del backend completa al cerrar (Docker y red, PA-3); no toca `shared/` ni el frontend.
+
+### §E5.2. `codificar`
+- **Regla:** `encodeURIComponent(valor)`, después `!'()*` como `%XX` en mayúsculas (como hoy) y, al final, cada `%20` como `+`. La salida solo tiene `A-Za-z0-9`, `-`, `_`, `.`, `~`, `%XX` con hexadecimales en mayúsculas y `+`.
+- **Por qué no hay ambigüedad ni inyección:** un `+` escrito por la persona sale como `%2B` y un `%` como `%25` antes del reemplazo, así que el `+` de la salida solo puede venir de un espacio, y un «%20» escrito por la persona sale como `%2520` (el reemplazo no lo toca). `&` y `=` siguen como `%26` y `%3D`.
+- **`!'()*` siguen codificados:** el proveedor los acepta de las dos formas (segunda pasada), y codificados son lo que `fetch` no reescribe; así lo firmado sigue siendo lo enviado.
+- **`join` usa el mismo `firmar`:** el enlace de entrada lleva `fullName` con `+`, y el navegador lo envía tal cual.
+- **Comentario de cabecera** (líneas 16 y 17 de `bbb.ts`), que pasa a decir: «La consulta se firma exactamente como se envía: los valores se codifican con encodeURIComponent, más los caracteres que deja pasar y que fetch o el navegador volverían a codificar (!'()*), y el espacio como + (ENVIVO-01c2: el proveedor rechaza la firma con %20; la forma + es la de los ejemplos de BigBlueButton y vale también para un servidor estándar).»
+
+### §E5.3. `pedir`: la raíz `response` o `root`
+- **Para toda llamada:** de las claves de primer nivel del XML leído, se toma la que sea `response` o `root`. **Exactamente una** de las dos y que sea un nodo (no una lista ni un texto): se usa. **Ninguna, las dos, o repetida** (dos `response`, dos `root`, una de cada): `503` «XML sin returncode», como hoy. Una declaración `<?xml …?>` no cuenta.
+- **No se debilita nada:** el `returncode`, el `messageKey` y la causa se leen igual del nodo elegido; la lista cerrada de claves (T-01) y la barrera de lo sensible (T-05) se aplican igual; `redirect: "error"` (T-02) no cambia; los límites de entidades del lector, tampoco.
+- **Pendiente para la enmienda de arranque de 01d:** la forma de la lista de grabaciones dentro de `<root>` (si va en `recordings/recording`, como en BigBlueButton estándar). Solo se verá con una grabación real (comprobación 2 y 3). Hasta entonces, `listarGrabaciones` lee `recordings/recording` del nodo elegido, como hoy.
+
+### §E5.4. Pruebas
+**Lista cerrada de pruebas normales** (grep de §E5.1; las cambia el programador):
+- `bbb.test.ts:123-136` (VIVO-1A03): `CONSULTA_CREATE` y `CONSULTA_JOIN` pasan cada `%20` a `+` (`…name=Matem%C3%A1ticas+%26+F%C3%ADsica+%3D+1+%28O%27Brien%29…` y `…fullName=Jos%C3%A9+P%C3%A9rez…`), y los cuatro valores de `VECTORES` se recalculan **aparte** con `node:crypto` sobre el texto literal nuevo (nunca con `bbb.ts`), con el comando en el resumen.
+- `bbb.test.ts:225` (VIVO-1A04): la expresión `/^[A-Za-z0-9\-_.~%&=]+$/` suma `+`: `/^[A-Za-z0-9\-_.~%&=+]+$/`.
+- Nada más: `bbb.test.ts:374` («XML sin returncode» con `<otra>cosa</otra>`) sigue dando 503 con la regla nueva.
+
+**Casos nuevos** (al final de `bbb.test.ts`; ids `VIVO-1A30` a `VIVO-1A37`, que no existen hoy):
+- **VIVO-1A30** El espacio como `+`, también al principio, al final y doble: `" a  b "` ⇒ `+a++b+`; la consulta enviada es la firmada.
+- **VIVO-1A31** Un `+` literal sale como `%2B` y un «%20» escrito por la persona como `%2520`.
+- **VIVO-1A32** El valor «José Peña (O'Neil) 3°B» en `name` de `create` y en `fullName` de `join` da la consulta literal `Jos%C3%A9+Pe%C3%B1a+%28O%27Neil%29+3%C2%B0B`, con su checksum calculado aparte.
+- **VIVO-1A33** El alfabeto de salida: para una lista de valores con todos los caracteres ASCII imprimibles, acentos y un emoji, `codificar` solo produce `A-Za-z0-9-_.~`, `%XX` en mayúsculas y `+`.
+- **VIVO-1A34** `getRecordings` con raíz `<root>` (`SUCCESS`, `noRecordings`) se lee igual que con `<response>`; `getMeetingInfo` con raíz `<root>`, también.
+- **VIVO-1A35** Un XML sin `response` ni `root`, con las dos, con dos `root` o con `<root>` de texto ⇒ `503` «XML sin returncode», sin URL, secreto ni firma.
+- **VIVO-1A36** Raíz `<root>` con contenido hostil: un `messageKey` fuera de la lista cerrada, uno que repite el secreto o el host y uno con una firma enviada (los centinelas de T-01 y T-05) no pasan a la causa, igual que con `<response>`.
+- **VIVO-1A37** `abrirSala` con el nombre que usa el `crear` del script (`comprobar-bbb.ts:229`, «Campus Digital: sala de prueba»; el script no cambia) firma con `+`: la URL que registra el `fetch` falso lleva `name=Campus+Digital%3A+sala+de+prueba`.
+
+**C-21** (lo aplica **el tester, en la ronda 0**; texto fijo): `backend/src/adapters/live/bbb-01a-r1.ataque.test.ts`, ATQ-VIVO-03:
+- Líneas 226-227, el comentario pasa a: «// Nombre con espacio, +, &, =, #, %, !'()*, ñ y un emoji. La consulta esperada se escribió a mano: encodeURIComponent más !'()* en %XX y el espacio como + (ENVIVO-01c2, C-21: el proveedor rechaza la firma con %20), y el resto de los parámetros de create en su orden.»
+- Línea 230 (`CONSULTA_ESPERADA`) y línea 270 (la consulta de `join`): los tres `%20` del nombre pasan a `+`: `name=a+b%2Bc%26d%3De%23f%25g%21h%27i%28j%29k%2Al+%C3%B1+%F0%9F%98%80` y `fullName=a+b%2Bc%26d%3De%23f%25g%21h%27i%28j%29k%2Al+%C3%B1+%F0%9F%98%80`. Los checksums los calcula la propia prueba con `createHash` sobre ese texto (líneas 246-248 y 271): no cambian de forma. Los cuatro algoritmos siguen cubiertos.
+- **No necesitan C-n** (vigiladas): `bbb-01a-r1.ataque.test.ts:162` («XML con dos response», sigue en 503), `bbb-01a-r2` y `-r3` (sus respuestas con `<response>` siguen leyéndose; ninguna fija `%20`), `comprobar-bbb-01a-r1` a `-r4` (ATQ-VIVO-93 recalcula la firma sobre la consulta enviada; ATQ-VIVO-101 «+ contra %20» es sobre la URL del video, no sobre `codificar`), `envivo-01a-r1` y `-r2` (no leen la codificación).
+- **El C-n pendiente de M-02** (ATQ-VIVO-C01 de `envivo-01c-r1.ataque.test.ts`, la precondición que se traga el fallo) **no va en esta corrección:** es de 01c y no del adaptador. Va a la enmienda de arranque de 01d, que decide si se arregla o se declara redundante con ATQ-VIVO-D02a.
+
+### §E5.5. El paso cero después de la corrección
+**(Manda sobre §D-1 en este orden.)** Con el commit de 01c2:
+1. **El humano repite** `npm run envivo:comprobar -- crear` en su terminal.
+2. **Si vuelve a fallar con `checksumError`:** PARADA. La inferencia (que `name` de `create` se comporta como `meetingID` de `getMeetingInfo`) era falsa; se diagnostica con el guion temporal de solo lectura, si el humano lo autoriza otra vez.
+3. **Si falla con otra clave** (por ejemplo, del plan gratuito: `record=true`, `autoStartRecording` o `maxParticipants=53`): PARADA y **decisión del humano** con las opciones que dé la clave (pedir al proveedor el permiso, o pasar ese parámetro por configuración). No se cambia nada a ciegas.
+4. **Si pasa:** sigue la comprobación 2 (el humano entra unos 7 minutos con el enlace de moderador; el programador anota lo de G-04 y si `getRecordings` lista la grabación en `<root>`) y la 3 (el MP4). Después, la enmienda de arranque de 01d.
+- **Preguntas al proveedor** (el orquestador por medio del humano, sin bloquear): las de la pregunta 22 del PRD y PB-1 (b) siguen; se suman dos: si su servicio exige la forma `+` del espacio en la consulta firmada, y si `getRecordings` responde siempre con raíz `<root>` y la lista en `recordings/recording`. (En la bitácora no encontré un texto propio de "tres preguntas" del programador; si existe en otro lugar, se agregan tal cual.)
+
+### §E5.6. Riesgo y compatibilidad
+- **R-21.** Este proveedor se aparta de BigBlueButton estándar en dos puntos (la firma con el espacio y la raíz de `getRecordings`); otro proveedor podría no hacerlo, o hacerlo de otra forma. **Mitigación:** la forma `+` es la de los ejemplos oficiales de BigBlueButton y un servidor estándar firma la cadena tal como la recibe, así que una sola forma vale para los dos; aceptar `response` o `root` tampoco cambia nada con un servidor estándar. **No hace falta configuración.** Al cambiar de proveedor, el paso cero (comprobaciones 1 a 3) se repite.
+
+### §E5.7. Documentos
+- `backend/src/adapters/README.md` (línea 22): la codificación dice también «y el espacio como `+` (ENVIVO-01c2)», y una línea nueva: «`pedir` acepta como raíz `response` o `root` (el proveedor de desarrollo responde `getRecordings` con `<root>`); cualquier otra forma es 503.» Entra en "Se toca".
+- `comprobaciones.md`: lo escribe el programador al cerrar cada comprobación (el resultado de `crear` y, después, de la 2 y la 3).
+- Ningún documento de `docs/` fuera de `docs/trabajo/` cambia en 01c2.
 
 ## §E4. Enmienda 4 (2026-11-23)
 
@@ -847,7 +928,7 @@ Se hacen **después del commit de 01a** y antes de arrancar 01d. 01b y 01c no de
 
 | # | Qué se comprueba | Subcomando | Quién | Pasa si | Si no pasa |
 |---|---|---|---|---|---|
-| 1 | Versión de BigBlueButton y algoritmo del `checksum` | `version` (la raíz de la API, sin firma) y `firma` (`getMeetings` firmado con `BBB_CHECKSUM`) | El programador | `bbbVersion` ≥ 2.6 y `getMeetings` responde `SUCCESS` con `sha256` | Versión menor: **PARADA** (el plan usa `role` y la paginación de 2.6). Solo `sha1`: el humano decide si se acepta `BBB_CHECKSUM=sha1` en dev (se pide al proveedor `sha256` para producción) |
+| 1 **(Enmienda 5: después de la comprobación 1, la corrección ENVIVO-01c2 y el orden de §E5.5)** | Versión de BigBlueButton y algoritmo del `checksum` | `version` (la raíz de la API, sin firma) y `firma` (`getMeetings` firmado con `BBB_CHECKSUM`) | El programador | `bbbVersion` ≥ 2.6 y `getMeetings` responde `SUCCESS` con `sha256` | Versión menor: **PARADA** (el plan usa `role` y la paginación de 2.6). Solo `sha1`: el humano decide si se acepta `BBB_CHECKSUM=sha1` en dev (se pide al proveedor `sha256` para producción) |
 | 2 | Que `getRecordings` liste la grabación (el aviso se confirma en DEPLOY) | `crear` (crea `campus-prueba-<aleatorio>` con grabación automática e imprime el enlace) → el humano entra 2 o 3 minutos con micrófono y pantalla y cierra la sala → `grabaciones <meetingID>` después de que el proveedor procese (de minutos a una hora) | El humano entra; el programador corre los demás | La grabación aparece con `state=published`, su `recordID`, `startTime`, `endTime` y sus formatos | No aparece en 24 h: **PARADA** (se pregunta al proveedor) |
 | 3 | Que el MP4 se obtenga por la API | `video <recordID>`: busca el formato de video en `getRecordings` (tipo `video` u otro que el proveedor declare) y hace un `GET` con `Range: bytes=0-1023`, sin cookies | El programador | Responde `206` o `200`, `Content-Type` de video MP4 y una URL del mismo host que `BBB_URL` | **PARADA, decisión del humano** (otro proveedor, o PB-1 (c)). Si el MP4 está en otro host del proveedor, el plan agrega la lista de hosts admitidos (Enmienda corta) |
 
@@ -1345,8 +1426,8 @@ Ninguna prueba llama al proveedor: todas usan `backend/test/proveedor-de-aula-en
 ### 01a
 - **VIVO-1A01** **(Enmienda 1; N-14: además, `BBB_URL=` y `BBB_SECRET=` vacías cuentan como ausentes y la API arranca.)** `config/env.ts`: `BBB_URL` sin `BBB_SECRET` y al revés fallan con un mensaje por variable, sin valores; las dos juntas pasan; `http://` en production falla; secreto de 15 caracteres falla; `BBB_CHECKSUM` fuera del enum falla; `ENVIVO_CUPO_POR_SALA` 1 y 301 fallan, 2 y 300 pasan; `GRABACION_TAMANO_MAXIMO_MB` 0 falla; ningún mensaje repite el valor (centinela).
 - **VIVO-1A02** `config/envivo.ts`: sin `BBB_*`, `null`; con ellas, los valores por omisión (`sha256`, 50, 4096) y los dados.
-- **VIVO-1A03** El `checksum` de `create` y de `join` contra un vector escrito en la prueba (calculado aparte, no con el código bajo prueba), en `sha1` y en `sha256`.
-- **VIVO-1A04** La URL de cada llamada es la misma con `BBB_URL` terminada en `/bigbluebutton`, `/bigbluebutton/`, `/bigbluebutton/api` y `/bigbluebutton/api/`; los valores con espacios, acentos, `&` y `=` se codifican igual en la consulta y en el `checksum`.
+- **VIVO-1A03** **(Enmienda 5: el espacio va como `+`; manda §E5.4.)** El `checksum` de `create` y de `join` contra un vector escrito en la prueba (calculado aparte, no con el código bajo prueba), en `sha1` y en `sha256`.
+- **VIVO-1A04** **(Enmienda 5: el alfabeto de la consulta suma `+`; manda §E5.4.)** La URL de cada llamada es la misma con `BBB_URL` terminada en `/bigbluebutton`, `/bigbluebutton/`, `/bigbluebutton/api` y `/bigbluebutton/api/`; los valores con espacios, acentos, `&` y `=` se codifican igual en la consulta y en el `checksum`.
 - **VIVO-1A05** `abrirSala` manda `meetingID`, `name`, `record=true`, `autoStartRecording=true`, `allowStartStopRecording=false`, `muteOnStart=true`, `webcamsOnlyForModerator=true` y `maxParticipants` (DH-02, DH-03, DH-04); es idempotente (un `duplicateWarning` es éxito).
 - **VIVO-1A06** `enlaceDeEntrada` firma en local (el `fetch` falso no se llama): `role=MODERATOR` o `VIEWER`, `fullName`, `userID`, `meetingID`.
 - **VIVO-1A07** `estadoDeLaSala`: `running` y `participantCount`; `notFound` ⇒ `{ abierta: false, participantes: 0 }`.

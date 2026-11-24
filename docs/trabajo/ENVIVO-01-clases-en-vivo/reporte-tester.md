@@ -1389,3 +1389,161 @@ El archivo es `backend/src/adapters/db/salas.ts`, de «Se toca» de 01c. Hice co
 
 ### Veredicto (ronda 2)
 **RESISTE.** T-10 y T-11 quedan **CERRADOS**. Sin hallazgos nuevos; PA-07 en 0 en las cinco corridas.
+
+## Ronda 0 — 01c2 (C-21)
+
+Fecha: 2026-11-23. Base: `3b70f0f` (01c cerrada). Plan con la Enmienda 5 (1625 líneas; §E5 manda en lo que toca: el adaptador, el paso cero y VIVO-1A03/1A04).
+
+Condiciones:
+- Docker encendido y red de casa, con la respuesta del humano de hoy; nadie más corría pruebas.
+- **Nada contra el proveedor.** Ninguna mutación.
+- Búsquedas con exclusión de `**/.env` y `**/.env.*`.
+
+Resultado: **sin PARADA.** C-21 aplicado.
+
+### Los grep (sobre `3b70f0f`)
+| Comando | Resultado | ¿Coincide con §E5? |
+|---|---|---|
+| `git log --oneline -1` | `3b70f0f feat(envivo): ENVIVO-01c, …` | sí (base) |
+| `rg -n --glob '!**/.env' --glob '!**/.env.*' "%20\|sin returncode\|_\.~%&=\|response>" backend/src/adapters/live backend/src/scripts backend/test` (el de §E5.1) | En `adapters/live` y `scripts`: `bbb.ts:84,271` («XML sin returncode»); `bbb.test.ts:46, 124, 126, 225, 374, 379` (la lista cerrada del programador); las raíces `<response>` de los dobles de XML de `comprobar-bbb.test.ts:23`, `bbb-01a-r1/-r2/-r3`, `comprobar-bbb-01a-r1/-r2/-r3/-r4`; `bbb-01a-r1:163` («dos response»); y los `%20` de **`bbb-01a-r1.ataque.test.ts:230` y `:270`**. En `backend/test`, `%20` solo en pruebas de otras rutas (archivos, clases, enlaces, entregas, gradebook, usuarios), que no pasan por `codificar` | sí: la única `*.ataque` que fija el `%20` de `codificar` es ATQ-VIVO-03 (`bbb-01a-r1`), y las demás coincidencias de ENVIVO son las vigiladas de §E5.4 |
+| `rg -n … --glob '*.ataque.test.ts' --glob 'comprobar-bbb*.test.ts' "%20" backend` | En ENVIVO, solo `bbb-01a-r1.ataque.test.ts:230` y `:270`, y `comprobar-bbb-01a-r4.ataque.test.ts:111` (ATQ-VIVO-101 «+ contra %20», que es sobre la URL del video y no sobre `codificar`: §E5.4 la deja vigilada) | sí |
+| `rg -n … --glob '*.ataque.test.ts' "root\|%2520\|a\+b" backend/src/adapters/live backend/src/scripts backend/test/envivo-0*` | Solo `comprobar-bbb-01a-r4:111` (la misma de arriba). Ninguna `*.ataque` de ENVIVO espera un `503` por una raíz `<root>`, así que la regla nueva de `pedir` no pone ninguna en rojo | sí |
+| Anclas de C-21 en `bbb-01a-r1.ataque.test.ts` | el comentario en `:226-227`, `CONSULTA_ESPERADA` en `:230` y la consulta de `join` en `:270`: una vez cada una. El archivo era igual a `3b70f0f` | sí |
+
+### C-21 aplicado
+Archivo: `backend/src/adapters/live/bbb-01a-r1.ataque.test.ts` (+4 −3). Copia previa en `scratchpad/r0-01c2/C21.antes`; usé la herramienta de edición, con un cambio por ancla.
+- El comentario lleva el texto literal de §E5.4, en tres líneas.
+- En `CONSULTA_ESPERADA` (create) y en la consulta de `join`, los tres `%20` del nombre pasan a `+`: `name=a+b%2Bc%26d%3De%23f%25g%21h%27i%28j%29k%2Al+%C3%B1+%F0%9F%98%80` y `fullName=` con lo mismo.
+- **No hay ningún hash escrito a mano:** los cinco casos calculan el checksum con `createHash` sobre esa misma cadena (`:247-249` y `:272`), así que no hay nada que recalcular.
+- El único `%20` que queda en el archivo está en el comentario (`:228`, «el proveedor rechaza la firma con %20»).
+- Prettier: `--check` lo da por bueno, sin cambios.
+- SHA-256: `1bdb2d02…5a28` → `1ebc88e3…17ff`.
+
+### Estado de partida
+`npx vitest run src/adapters/live/bbb-01a-r1.ataque.test.ts` (`backend/`): `Test Files  1 failed (1)` · `Tests  5 failed | 41 passed (46)`.
+- **Rojo a propósito**, hasta que el programador corrija `codificar` (§E5.2), los cinco de ATQ-VIVO-03:
+  - «create en sha1: la consulta enviada es la firmada y el checksum es el del vector», y los mismos en sha256, sha384 y sha512;
+  - «join en sha512 con el nombre especial: firma la misma cadena que devuelve».
+  
+  La única diferencia en la aserción es el espacio: se espera `name=a+b…` y se recibe `name=a%20b…`, con el checksum correspondiente.
+- **Verde:** los otros 41 casos. Nada más de ese archivo cambió de estado: en `3b70f0f` estaba entero en verde.
+
+### lint
+`npm run lint` (`backend/`) con salida 0; última línea `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`.
+
+### Archivos tocados en esta ronda
+Solo `backend/src/adapters/live/bbb-01a-r1.ataque.test.ts` (C-21). Ningún código de producción, ninguna prueba normal y ninguna mutación.
+
+## Ronda 1 — 01c2
+
+Fecha: 2026-11-23. Acotada a los dos remedios de §E5: `codificar` (el espacio como `+`) y `raizDe`, que usa `pedir` (raíz `response` o `root`). Verificados contra el código de `backend/src/adapters/live/bbb.ts`: `codificar` en `:128-131` y `raizDe` en `:180-188`.
+
+Condiciones:
+- Docker encendido y red de casa, con la respuesta del humano de hoy; nadie más corría pruebas.
+- **Nada contra el proveedor:** todo con `fetch` falso.
+- Búsquedas con exclusión de `**/.env*`.
+
+Veredicto: **RESISTE** (sin hallazgos).
+Verificación propia: `npm run lint` (`backend/`) con salida 0. Corrí la selección del programador más mis dos archivos nuevos: `Test Files  34 passed (34)` · `Tests  801 passed (801)`, con PA-07 en 0.
+
+### Mis casos de la ronda 0 (C-21)
+- Los cinco de ATQ-VIVO-03 (create en sha1, sha256, sha384 y sha512, y join en sha512) están en verde sin tocarlos. El SHA-256 del archivo, `1ebc88e3…17ff`, es el mismo de la ronda 0.
+- **Caen al quitar el reemplazo** (MT-1: `.replace(/%20/gu, "+")` → `.replace(/%20/gu, "%20")`): los cinco de ATQ-VIVO-03 y 17 de mis casos nuevos, 22 rojos en total.
+
+### Hallazgos
+Ninguno.
+
+### Atacado sin hallazgos
+Dos archivos nuevos: `backend/src/adapters/live/bbb-01c2-r1.ataque.test.ts` (50 casos) y `backend/src/scripts/comprobar-bbb-01c2-r1.ataque.test.ts` (4 casos), con ids `ATQ-VIVO-E…`.
+
+**`codificar` (ATQ-VIVO-E01):** cada valor viaja así, con la firma calculada aparte sobre la consulta enviada:
+
+| Valor | Viaja como |
+|---|---|
+| `(20` | `%2820` |
+| `*20` | `%2A20` |
+| `+20` | `%2B20` |
+| `%20` | `%2520` |
+| `%2520` | `%252520` |
+| `%2B20` | `%252B20` |
+| solo espacios | `+++` |
+| `" a  b "` | `+a++b+` |
+| `a+b c` | `a%2Bb+c` |
+| `a&role=MODERATOR b` | `a%26role%3DMODERATOR+b`, sin un `role` de más |
+| `#x y` | `%23x+y` |
+| `50% de 100` | `50%25+de+100` |
+
+En todos los casos:
+- `new URL(url).href === url` (lo firmado es lo enviado);
+- `searchParams.get("name")` devuelve el valor original (ida y vuelta).
+
+Además:
+- Un nombre largo (≈ 2000 caracteres con espacios, `ñ`, `()*`) y todo el ASCII imprimible, con acentos y un emoji, solo producen `A-Za-z0-9-_.~`, `%XX` en mayúsculas y `+`.
+- El número de `+` es exactamente el de espacios: un `+` no puede ser otra cosa.
+
+**Otros blancos de Unicode (ATQ-VIVO-E02):** ninguno sale como `+`, y la firma corresponde a lo enviado:
+
+| Blanco | Sale como |
+|---|---|
+| tabulador | `%09` |
+| salto de línea | `%0A` |
+| retorno de carro | `%0D` |
+| NBSP (U+00A0) | `%C2%A0` |
+| espacio ideográfico (U+3000) | `%E3%80%80` |
+| U+2028 | `%E2%80%A8` |
+
+**Vectores aparte (ATQ-VIVO-E03):**
+- `join` con `fullName` «José Peña (O'Neil) 3°B» y `create` con ese `name`, en los cuatro algoritmos: la URL exacta es `…Jos%C3%A9+Pe%C3%B1a+%28O%27Neil%29+3%C2%B0B…` y su checksum se calcula con `node:crypto` sobre la consulta escrita a mano.
+- `getMeetingInfo` con un `meetingID` con espacios: `sala+con+espacio`, firmado tal cual, ida y vuelta.
+- `getRecordings` (dos `recordID`) y `deleteRecordings` con raíz `<root>`: se leen bien.
+
+**`raizDe` (ATQ-VIVO-E04):**
+- Se lee como `<response>` un `<root>` con declaración XML, con blancos antes, con atributos o con un `DOCTYPE` interno inocuo (`estadoDeLaSala` completo).
+- Dan `503` «XML sin returncode», sin centinelas en la causa:
+  - `<Response>` y `<ROOT>` en otra caja;
+  - `<ns:root xmlns:ns=…>`;
+  - `<root>` que envuelve un `<response>`, y al revés;
+  - dos `<root>`, o `<root>` y `<response>` a la vez;
+  - `<root/>` vacío, de solo texto o con CDATA;
+  - `returncode` repetido dentro de `<root>`, o en otra caja;
+  - una entidad externa dentro de `<root>`.
+- Una bomba de entidades dentro de `<root>` termina en `503` en menos de 2 s.
+- T-02 dentro de `<root>`: un `participantCount` ilegible da `503` «respuesta no reconocida».
+
+**T-01 y T-05 con `<root>` (ATQ-VIVO-E05):**
+- Con `<root>` y un `returncode` que trae la URL, la firma y el secreto, un `messageKey` que es la firma sha1 y un `message` con el host y el secreto en mayúsculas, la causa es exactamente «BigBlueButton create: returncode no reconocido», sin el host, el secreto ni la firma.
+- Una clave conocida (`checksumError`) en un `<root>` FAILED sí llega a la causa.
+
+**El script (ATQ-VIVO-E10, `fetch` falso):**
+- `grabaciones` con `<root>` imprime `recordID` y `state` sin el host.
+- `borrar` con `<root>` borra **una sola vez**, con el `recordID` exacto, aunque la respuesta traiga otra grabación con un `recordID` que empieza igual. No borra la de una clase real, y en production no hace ninguna petición (F-01).
+- Una respuesta con `<root>` y `<response>` a la vez es 503, y `borrar` no borra.
+- `crear` firma `name=Campus+Digital%3A+sala+de+prueba` (checksum cotejado aparte) e imprime un solo enlace, de moderador, con `fullName=Prueba+de+Campus+Digital`, que `searchParams` devuelve como «Prueba de Campus Digital».
+
+**Regresión:** mis `*.ataque` de 01a (`bbb-01a-r1/r2/r3`, `comprobar-bbb-01a-r1` a `-r4`, `config/envivo-01a-r1/r2`, `envivo-01a-r1/r2`) y las vigiladas del programador siguen en verde en la selección.
+
+### Mutaciones (ronda 1)
+El archivo es `backend/src/adapters/live/bbb.ts`, de «Se toca» de 01c2. Hice copia en `scratchpad/r1-01c2/`, ancla única, restauración desde la copia y `cmp`. El SHA-256 `d461fad3…3282` es igual antes y después.
+
+| Id | Cambio | Qué cayó |
+|---|---|---|
+| MT-1 | `.replace(/%20/gu, "+")` → `.replace(/%20/gu, "%20")` | 22: los cinco de ATQ-VIVO-03 (C-21) y 17 de E01 y E03. Su primera corrida no produjo salida porque el filtro `-t` con paréntesis no se aplicó (sin efecto sobre el archivo, restaurado e idéntico); la repetí con `-t "ATQ-VIVO"` sobre `src/adapters/live` |
+| MT-2 | `RAICES = ["response", "root"]` → `["response"]` | 12: E03 (`getRecordings` y `deleteRecordings` con `<root>`), E04 (los cuatro `<root>` válidos, «`<root>` y `<response>`» y T-02), E05 ×2 y E10a, E10b y E10d |
+| MT-3 | `presentes.length !== 1 \|\| unica === undefined` → `unica === undefined` (acepta las dos raíces) | «ATQ-VIVO-E04: <root> y <response> ⇒ 503 sin centinelas» |
+
+### Conteos (ronda 1)
+- `npx vitest list src/adapters/live/bbb-01c2-r1.ataque.test.ts src/scripts/comprobar-bbb-01c2-r1.ataque.test.ts` (`backend/`), contado con `grep -ac "ATQ-VIVO-E"`, da **54** (50 y 4), todos en verde.
+- Selección (`backend/`): `npx vitest run src/adapters/live src/scripts src/config src/core/envivo test/envivo-sin-livekit.test.ts test/envivo-01a-r1.ataque.test.ts test/envivo-01a-r2.ataque.test.ts test/lecturas-fx-r1.ataque.test.ts test/lecturas-fx-r2.ataque.test.ts test/arquitectura-cuentas-r1.ataque.test.ts test/higiene-de-pruebas.integracion.test.ts test/temas-01a-r3.ataque.test.ts test/guarda-clase-r1.ataque.test.ts test/guarda-clase-r2.ataque.test.ts` da `Test Files  34 passed (34)` · `Tests  801 passed (801)`: los 747 del programador más mis 54. PA-07: los seis términos en 0.
+- `npm run lint` (`backend/`) con salida 0; última línea `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`. Prettier solo sobre mis dos archivos.
+- `*.ataque`: hay 329, las 327 de V-01 más mis dos. La única existente que cambió en 01c2 es `bbb-01a-r1` (C-21, en la ronda 0).
+
+### Preguntas para el proveedor (no se pueden probar sin llamarlo)
+- Si acepta la firma cuando un valor lleva **otros blancos** codificados como `%XX` (tabulador `%09`, salto `%0A`, NBSP `%C2%A0`, espacio ideográfico `%E3%80%80`, U+2028 `%E2%80%A8`): solo se comprobó el espacio común. Un nombre con NBSP (frecuente al copiar y pegar) podría volver a dar `checksumError`.
+- Si muestra bien en el aula un `fullName` firmado con `+` (que su servidor lo decodifique como espacio y no como `+`).
+- Las dos de §E5.5 siguen: si exige siempre la forma `+` y si `getRecordings` responde siempre con `<root>` y la lista en `recordings/recording`.
+
+### Observaciones (no son hallazgos)
+- **O-30.** `raizDe` falla cerrado ante una raíz en otra caja (`<Response>`) o con espacio de nombres (`<ns:root>`): `503`. Si otro proveedor respondiera así, se vería en el paso cero (R-21).
+
+### Veredicto (ronda 1)
+**RESISTE.** Sin hallazgos; los dos remedios de §E5 quedan vigilados por ATQ-VIVO-03 (C-21) y ATQ-VIVO-E01 a E10.

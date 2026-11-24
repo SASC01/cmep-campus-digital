@@ -224,10 +224,11 @@ describe("ATQ-VIVO-02: fallas de red, HTTP y redirección sin fugas", () => {
 
 describe("ATQ-VIVO-03: firma con vectores calculados aparte, en los cuatro algoritmos", () => {
   // Nombre con espacio, +, &, =, #, %, !'()*, ñ y un emoji. La consulta esperada se escribió a mano:
-  // encodeURIComponent más !'()* en %XX, y el resto de los parámetros de create en su orden.
+  // encodeURIComponent más !'()* en %XX y el espacio como + (ENVIVO-01c2, C-21: el proveedor rechaza
+  // la firma con %20), y el resto de los parámetros de create en su orden.
   const NOMBRE = "a b+c&d=e#f%g!h'i(j)k*l ñ 😀"
   const CONSULTA_ESPERADA =
-    "meetingID=m-1&name=a%20b%2Bc%26d%3De%23f%25g%21h%27i%28j%29k%2Al%20%C3%B1%20%F0%9F%98%80&record=true&autoStartRecording=true&allowStartStopRecording=false&muteOnStart=true&webcamsOnlyForModerator=true&maxParticipants=53"
+    "meetingID=m-1&name=a+b%2Bc%26d%3De%23f%25g%21h%27i%28j%29k%2Al+%C3%B1+%F0%9F%98%80&record=true&autoStartRecording=true&allowStartStopRecording=false&muteOnStart=true&webcamsOnlyForModerator=true&maxParticipants=53"
 
   for (const algoritmo of [
     "sha1",
@@ -267,7 +268,7 @@ describe("ATQ-VIVO-03: firma con vectores calculados aparte, en los cuatro algor
     })
 
     const consulta =
-      "meetingID=m-1&fullName=a%20b%2Bc%26d%3De%23f%25g%21h%27i%28j%29k%2Al%20%C3%B1%20%F0%9F%98%80&role=VIEWER&userID=u-1&createTime=1700000000000"
+      "meetingID=m-1&fullName=a+b%2Bc%26d%3De%23f%25g%21h%27i%28j%29k%2Al+%C3%B1+%F0%9F%98%80&role=VIEWER&userID=u-1&createTime=1700000000000"
     const esperado = createHash("sha512").update(`join${consulta}${SECRETO}`).digest("hex")
     expect(enlace).toBe(`https://${HOST}/bigbluebutton/api/join?${consulta}&checksum=${esperado}`)
     expect(new URL(enlace).href).toBe(enlace)

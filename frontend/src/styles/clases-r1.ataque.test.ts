@@ -220,14 +220,21 @@ describe("ataque (DESIGN-01a r1): foco, espera y materiales (V-05 a V-07)", () =
   // components/devoluciones.tsx (1: «Ver más comentarios»). Sigue protegiendo lo mismo: ningún
   // `disabled` en JSX, aria-busy y aria-disabled solo en Button, y que el número y el lugar de los
   // botones con espera cambien solo con el plan.
-  it("V-06: ningún control con `disabled` en JSX; aria-busy y aria-disabled solo en Button; 99 enEspera", () => {
+  // ENVIVO-01f ronda 0 bis (C-22, §E6.B.3): de 99 a 104 enEspera=. Entran
+  // features/envivo/components/formulario-sesion.tsx (2: «Programar» o «Guardar cambios», un solo
+  // botón por modo, e «Iniciar ahora»), fila-de-sesion.tsx (1: «Sí, cancelar clase»),
+  // lista-de-sesiones.tsx (1: el «Ver más» de la lista, uno por instancia) y
+  // components/en-vivo/boton-entrar.tsx (1: «Entrar» o «Iniciar»), y en-vivo-view.tsx (0). Sigue
+  // protegiendo lo mismo: ningún `disabled` en JSX, aria-busy y aria-disabled solo en Button, y que
+  // el número y el lugar de los botones con espera cambien solo con el plan.
+  it("V-06: ningún control con `disabled` en JSX; aria-busy y aria-disabled solo en Button; 104 enEspera", () => {
     expect(coincidencias(/\sdisabled(=|\s|\/?>|$)/, soloTsx)).toEqual([])
     // Atributos JSX, no la variante `aria-busy:` de las clases (button-variants.ts, §D-5).
     expect(rutasDe(coincidencias(/aria-(busy|disabled)=/, soloTsx))).toEqual([
       "/src/components/ui/button.tsx",
     ])
     const usos = coincidencias(/enEspera=/, soloTsx)
-    expect(usos).toHaveLength(99)
+    expect(usos).toHaveLength(104)
 
     const porArchivo = new Map<string, number>()
     for (const uso of usos) {
@@ -407,6 +414,12 @@ describe("ataque (DESIGN-01a r1): foco, espera y materiales (V-05 a V-07)", () =
       "/src/features/tareas/participantes-view.tsx": 1,
       "/src/features/tareas/participante-view.tsx": 1,
       "/src/features/tareas/components/devoluciones.tsx": 1,
+      // ENVIVO-01f ronda 0 bis (C-22, §E6.B.3): la página «Clases en vivo» y el botón de entrada.
+      "/src/features/envivo/components/formulario-sesion.tsx": 2,
+      "/src/features/envivo/components/fila-de-sesion.tsx": 1,
+      "/src/features/envivo/components/lista-de-sesiones.tsx": 1,
+      "/src/components/en-vivo/boton-entrar.tsx": 1,
+      "/src/features/envivo/en-vivo-view.tsx": 0,
     }
     for (const [ruta, cuantos] of Object.entries(fijos)) {
       expect(porArchivo.get(ruta) ?? 0, `enEspera= en ${ruta}`).toBe(cuantos)

@@ -134,6 +134,81 @@ compuesto José Peña (O'Neil) 3°B | consulta intacta | HTTP 200 | raíz respon
 - `pedir` acepta como raíz exactamente una de `response` o `root`.
 - Después del commit, el humano repite `crear` (§E5.5).
 
+### Nota del programador (2026-11-24): `crear` con la corrección y `grabaciones`
+
+**`crear` con la corrección de 01c2 (`c4b0c03`)**, según lo que el humano le informó al orquestador:
+- Funcionó.
+- El humano entró a la sala con el enlace de moderador unos 4 minutos. Su nombre se vio con espacios y sin `+`, así que la firma de `join` también queda confirmada (J-01).
+- Terminó la sesión para todos.
+- `meetingID`: `campus-prueba-gsqRlSai3_2EtHtlDVCLFA`.
+
+**Fecha de la sesión: hay una discrepancia.** El orquestador la ubicó el 2026-11-23 hacia las 18:00. El proveedor da `startTime` 2026-11-24T23:55:32Z y `endTime` 2026-11-24T23:59:24Z, es decir, el 2026-11-24 de 17:55 a 17:59 hora del centro de México. La marca de tiempo del `recordID` coincide con el proveedor. Aquí se registran los datos del proveedor.
+
+**Comando:** `npm run envivo:comprobar -- grabaciones campus-prueba-gsqRlSai3_2EtHtlDVCLFA`, desde `backend/`. Corrió una vez y terminó con código de salida 0. Salida literal:
+```
+> @campus/backend@0.0.0 envivo:comprobar
+> tsx --env-file-if-exists=.env src/scripts/comprobar-bbb.ts grabaciones campus-prueba-gsqRlSai3_2EtHtlDVCLFA
+
+recordID: 71ede0e589f84b8d7f291ce6e74ab1d57e2b5892-1795564532692
+meetingID: campus-prueba-gsqRlSai3_2EtHtlDVCLFA
+state: published
+startTime: 2026-11-24T23:55:32.000Z
+endTime: 2026-11-24T23:59:24.000Z
+formato presentation: ruta /(otro)/playback/presentation/2.3/71ede0e589f84b8d7f291ce6e74ab1d57e2b5892-1795564532692; mismo host que BBB_URL: no
+```
+
+**Datos:**
+- `recordID`: `71ede0e589f84b8d7f291ce6e74ab1d57e2b5892-1795564532692`.
+- Grabación de 3 min 52 s.
+- La lista vino dentro de `<root>` y el adaptador la leyó con `recordings/recording`, sin cambios (§E5.3).
+- **Tiempo de procesamiento:** como máximo unos 4 minutos. La grabación terminó a las 23:59:24Z y ya estaba publicada cuando corrió `grabaciones`, alrededor de las 00:02Z del 2026-11-25 (`date -u` dio 00:03:35Z justo después de las dos llamadas).
+- **El único formato es `presentation`** (el reproductor web 2.3), en un host distinto del de `BBB_URL`. El primer segmento de su ruta no es de los conocidos y el script lo muestra como «(otro)». No hay formato `video`.
+
+**Resultado contra el criterio de §D-1, fila 2: PASA.** La grabación aparece con `state=published`, su `recordID`, `startTime`, `endTime` y sus formatos.
+
 ## Comprobación 3 — MP4 por la API (pendiente)
+
+### Nota del programador (2026-11-24): `video` no encuentra un formato de video
+
+**Comando:** `npm run envivo:comprobar -- video 71ede0e589f84b8d7f291ce6e74ab1d57e2b5892-1795564532692`, desde `backend/`. Corrió una vez y terminó con código de salida 1. Salida literal:
+```
+> @campus/backend@0.0.0 envivo:comprobar
+> tsx --env-file-if-exists=.env src/scripts/comprobar-bbb.ts video 71ede0e589f84b8d7f291ce6e74ab1d57e2b5892-1795564532692
+
+La grabación no tiene un formato de video. Formatos: presentation.
+```
+
+**No se pidió ningún video:** el script se detiene antes del `GET` con `Range`.
+
+**Resultado contra el criterio de §D-1, fila 3: NO PASA, y es PARADA con decisión del humano.** El MP4 no se obtiene por la API. Las opciones del plan son otro proveedor o PB-1 (c), el reproductor del proveedor.
+
+Antes de decidir conviene preguntar al proveedor:
+- si su plan, o una opción de la cuenta, habilita el formato `video` (MP4) en las grabaciones;
+- si existe otra vía documentada para descargar el MP4.
+
+### Nota del programador (2026-11-24): `getRecordings` con `state=any`
+
+**Motivo:** el humano lo pidió por escrito: «repite getRecordings sobre esa grabación con state=any y dime qué formatos lista, con sus URL (sin pegar firmas completas)». En el panel del proveedor vio tres formatos del plan gratuito: Presentación, Video MP4 1280x720 y Podcast. El MP4 vive en un dominio de descargas con URL firmada (`expires` y `signature`).
+
+**Llamada:** una sola, con un guion temporal de solo lectura fuera del repositorio, borrado al terminar.
+- `getRecordings` con `recordID=71ede0e589f84b8d7f291ce6e74ab1d57e2b5892-1795564532692` y `state=any`.
+- La firma es la del adaptador corregido.
+- `GET`, `redirect: "error"`, límite de 8 s, sin reintentos.
+
+**Salida, tal como la imprimió el guion.** La cuenta va como `«cuenta»`. De la consulta de cada URL se imprimen solo los nombres de los parámetros, con la longitud de su valor; esta vez no trajo ninguno.
+```
+HTTP 200 | raíz root | returncode SUCCESS | messageKey ausente
+recordings: 1
+recording | recordID 71ede0e589f84b8d7f291ce6e74ab1d57e2b5892-1795564532692 | state published | published true
+  format | type presentation | length 208931 | processingTime 58142 | hijos type,url,processingTime,length,size,preview
+    url https://player.bmeet.net/«cuenta»/playback/presentation/2.3/71ede0e589f84b8d7f291ce6e74ab1d57e2b5892-1795564532692
+```
+
+**Lectura:**
+- Con `state=any` el proveedor sigue listando solo `presentation`, sin consulta ni firma.
+- El MP4 y el podcast que muestra el panel no aparecen en la API.
+- **La comprobación 3 sigue en NO PASA, y es PARADA:** el humano redacta la pregunta al proveedor.
+
+**`borrar` queda pendiente:** la grabación sigue en el proveedor. Se borra cuando se decida, después de la enmienda de arranque de 01d.
 
 > **Nota del orquestador (2026-11-18), sobre la comprobación 1.** El humano leyó la versión en el panel del proveedor y respondió por escrito: "Es 2.6 o mayor" (sin el número exacto). Con eso y con «firma con sha256: SUCCESS», la comprobación 1 queda cumplida (`aprobacion.md`).

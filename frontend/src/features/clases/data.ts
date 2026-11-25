@@ -434,6 +434,8 @@ export const TEXTOS_CLASE = {
   // CALIFICACIONES-01d (§D-13.6, S-10): la sección nueva, última en las tres perspectivas.
   calificaciones: "Calificaciones",
   editar: "Editar clase",
+  // ENVIVO-01f (§E6.B.2, T-06): el enlace del encabezado a «Clases en vivo» (no es una sección).
+  enVivo: "Clases en vivo",
   secciones: "Secciones de la clase",
   // TAREAS-01c (§D-9): el texto vive en components/clase/data.ts, junto a ConClaseDeLaRuta.
   sinAcceso: TEXTOS_DE_LA_CLASE.sinAcceso,

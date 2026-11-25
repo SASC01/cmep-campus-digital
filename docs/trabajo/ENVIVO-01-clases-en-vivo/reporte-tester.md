@@ -1547,3 +1547,459 @@ El archivo es `backend/src/adapters/live/bbb.ts`, de «Se toca» de 01c2. Hice c
 
 ### Veredicto (ronda 1)
 **RESISTE.** Sin hallazgos; los dos remedios de §E5 quedan vigilados por ATQ-VIVO-03 (C-21) y ATQ-VIVO-E01 a E10.
+
+
+## Ronda 0 — 01f (C-23, C-24 y C-25)
+
+**Veredicto: PARADA. No apliqué ningún C-n.** Una prueba que lee el código y que el plan no inventaría se pondría roja con el diseño de §E6.B.2. Los tres archivos de los C-n siguen idénticos a `c4b0c03`, y todo `frontend/src` también (`git diff --quiet c4b0c03 -- src`, en `frontend/`: sin diferencias).
+
+### Base y anclas
+- `git log --oneline -1`: `c4b0c03 fix(envivo): ENVIVO-01c2, espacio como + en la firma y raíz <root> de BigBlueButton`.
+- `git diff --quiet c4b0c03 --` sobre los tres archivos: iguales. SHA-256 (sin cambios, antes y después):
+  - `src/services/apiClient-ch3-r1.ataque.test.ts`: `a33ececc9261e00f0e32d243596a6d4b541a1b61b56d45d33bd54bfde4589deb`
+  - `src/features/clases/estatico-02c-r1.ataque.test.ts`: `06aa9b7c789fee384c8dd004960d99cbb6ad8752351c93a683ff2fbfd8d24b25`
+  - `src/components/ui/badge-03b-r1.ataque.test.ts`: `a1814d281dafd8243989c9f9a462a4f33a86b1fb70eeebf29e99bcb0f340d82a`
+- Anclas (`grep -cE`, una por archivo). Las tres están en las líneas que cita el plan y aparecen una sola vez:
+  - C-23: `["/src/features/clases/lib.ts", true, false],` (línea 86): 1; el título «y solo admin, tareas, calificaciones y clases importan la lista» (línea 63): 1.
+  - C-24: `"/src/features/clases/trabajo-view.tsx",` (línea 141): 1; `"/src/features/tareas/hooks.ts",` (línea 142): 1.
+  - C-25: «se leyeron las cinco variantes de badge.tsx» (línea 48): 1; `"danger",` (línea 50): 1. `"institucional",` aparece 2 veces (en la lista de la línea 51 y en el `find` de la línea 57). La inserción va entre `"danger",` y `"institucional",` de la lista, y esa pareja es única.
+- Hice copias previas en `scratchpad/r0-01f/` (`*.antes`). No las usé porque no hubo edición.
+
+### Greps de §E6.B.3 (en `frontend/`, con `--glob '!**/.env' --glob '!**/.env.*'`)
+- `rg -l "import\.meta\.glob|readFileSync|\?raw" src | wc -l` → **48** (lista en `scratchpad/r0-01f/leen-codigo.txt`). Coincide con el plan.
+- `rg -n "toHaveLength\(99\)" src` → solo `src/styles/clases-r1.ataque.test.ts:230` (V-06, C-22 de la ronda 0 bis).
+- `CODIGOS_QUE_REDIRIGE_EL_CLIENTE` en pruebas → 7 archivos: `apiClient-ch3.test.ts`, `apiClient-ch3-r1.ataque.test.ts`, `calificaciones/errores-ch3.test.ts`, `lib/estatico-ch3-r1/-r2.ataque.test.ts`, `tareas/entregas-01d-r3.ataque.test.tsx` y `clases/errores-ch3-r1.ataque.test.ts`. Solo la de C-23 tiene la lista cerrada de quién la importa. Las demás vigilan que nadie la declare ni copie sus códigos; `envivo/lib.ts` la importa, así que no la toca.
+- `perspectivaDeRuta\(` en pruebas → 5 archivos: `tareas/entregas-01e-r1.ataque`, `tareas/estatico-01c`, `calificaciones/estatico-01d` y `-02b`, y `clases/lib.test.ts`. Todos tienen alcance de su módulo. La lista cerrada de todo `src/` es la de C-24.
+- `badge\.tsx` en pruebas → 4: `styles/clases-r1.ataque` (V-13: rojo solo en `danger`; `evento` no es rojo), `ui/badge-03b-r1.ataque` (C-25), `tareas/entregas-01d-r1.ataque` y `tareas/estatico-01c-r1.ataque`. Las dos últimas leen `badge.tsx` por su ruta y no fijan la lista de variantes.
+- `fechaLocalAIso|isoAFechaLocal` → `tareas/lib.ts`, `lib.test.ts`, `editar-tarea-view.test.tsx` y `tareas-01d-r1.ataque.test.tsx`. Importan de `./lib` o `@/features/tareas/lib`, así que la reexportación las cubre.
+- `\.tab\(|toMatchSnapshot` → ninguna.
+- `features/envivo|components/en-vivo|envivoService|en-vivo-view` en `src` → ninguna; todavía no existe nada de 01f.
+- **Lista cerrada de pruebas normales: sigue vacía.** Ninguna prueba normal llama a una función que cambie de firma.
+
+### Repaso de las 48 pruebas que leen el código contra lo nuevo de 01f
+De las 48, 37 recorren todo `/src/**/*.{ts,tsx}` (o `features/**`). Comparé sus reglas de lista cerrada con las piezas de §E6.B.2: `window.open`, `_blank`, `opener`, `location.replace` y `location.assign`, `useIsMutating`/`isMutating`, `.reset()` en `finally`, guardas con `||`, `fetchNextPage`, `enEspera`, `Card`/vidrio, `Badge variant="evento"`, `buttonVariants` link, `perspectivaDeRuta(`, `CODIGOS_…`, y que nada de `components/`, `lib/` ni `services/` importe de `features/`. Estas no cambian, con su porqué:
+- `lib/estatico-ch3-r2.ataque.test.ts:123-185` y `lib/errores-de-api-estatico.test.ts:188-205`: el `entrar.reset()` en `finally` de `BotonEntrar` no está condicionado a `isError`, y la cuenta de `<m>.reset()` solo mira `features/(admin|auth)`.
+- `lib/guardas-de-doble-clic-estatico.test.ts` (CH4-01): la guarda `if (xRef.current || sigueEnVuelo()) return` ya tiene precedente aprobado (`clases/components/confirmar-archivado.tsx:33`).
+- `refactor-01c-r1.ataque.test.tsx:419`: regla sin lista. `components/en-vivo`, `lib/fecha-local.ts` y `envivoService.ts` no importan de `features/`.
+- `layout/estatico-r1.ataque`, `clases-r1.ataque` (V-02 a V-07, V-13) y `desplazamiento-posicionado-h6`: son reglas por patrón. El diseño no usa `fixed`, `animate-`, vidrio suelto, `data-material`, `overflow-auto` ni `<a href=`.
+- `calificaciones/estatico-02b.test.ts` (`toast|sonner`, correo), `estatico-01d*` y `tareas/estatico-01c*`: su alcance es su propio módulo, o los comentarios de sus archivos.
+
+**La que se pone roja (PARADA):**
+
+#### P-01 — `_blank` en todo `src/`: `entregas-01d-r1.ataque.test.tsx` no está inventariada
+- Prueba: `frontend/src/features/tareas/entregas-01d-r1.ataque.test.tsx`, caso «fetch( solo en services/apiClient.ts y services/almacenService.ts; target=_blank solo en lista-de-enlaces.tsx, en todo src/» (líneas 896-907). Recorre todo `/src/**/*.{ts,tsx}` de producción (línea 847) y exige:
+  ```ts
+  expect(deProduccion.filter(([, texto]) => /_blank/.test(texto)).map(([ruta]) => ruta)).toEqual([
+    "/src/features/tareas/components/lista-de-enlaces.tsx",
+  ])
+  ```
+- §E6.B.2 (línea 164 del plan) fija `components/en-vivo/lib.ts`: «`abrirPestanaDelAula()` (`window.open("", "_blank")` …)». Esa línea contiene `_blank` (comprobado: `/_blank/.test('window.open("", "_blank")')` → `true`). Con el diseño tal como está, la lista pasa a `[components/en-vivo/lib.ts, features/tareas/components/lista-de-enlaces.tsx]` y el caso queda **rojo**. También lo pondría rojo un comentario que escriba `_blank` en cualquier archivo nuevo de producción, porque la regla lee el texto completo, comentarios incluidos.
+- El plan no la tiene en ningún inventario. §E6.B.4 cita `entregas-01d-r1.ataque.test.tsx` solo por su línea 866, por las reglas sobre `features/clases/{lib,hooks}.ts`, y no está en "Se toca" ni entre los C-n. Hoy está en verde. Es un `*.ataque` de ENTREGAS-01: ni el programador ni yo la cambiamos sin un C-n.
+- Decide el arquitecto o el humano. Hay dos caminos: un C-n nuevo sobre esa lista, con su texto literal, o cambiar la llamada del diseño. No toco el plan ni la prueba.
+
+### Estado de partida y verificación
+- No corrí `npm run lint` porque no apliqué cambios; el árbol de `frontend/src` es el de `c4b0c03`.
+- Corrí, en `frontend/`, `npx vitest run src/features/tareas/entregas-01d-r1.ataque.test.tsx src/services/apiClient-ch3-r1.ataque.test.ts src/features/clases/estatico-02c-r1.ataque.test.ts src/components/ui/badge-03b-r1.ataque.test.ts`. Resultado: `Test Files  4 passed (4)` · `Tests  62 passed (62)`. Es la base, todo en verde: los C-n no están aplicados y el código de 01f no existe.
+- Sin mutaciones, sin backend y sin navegador. Ninguna búsqueda leyó un `.env`. Nadie más corría una suite.
+
+
+## Ronda 0 repetida — 01f (C-23 a C-26)
+
+**Veredicto: sin PARADA. Apliqué C-23, C-24, C-25 y C-26 con su texto literal.** Usé el plan vigente: 2094 líneas, SHA-256 `27e55c573ee0bad689638c99030a76db94eb78e044b0ba0f185b174eafeb39d0`, el mismo que dio el orquestador. P-01 queda resuelta con C-26, la opción (a).
+
+### Base y greps (en `frontend/`, con `--glob '!**/.env' --glob '!**/.env.*'`)
+- Antes de editar, `git diff --quiet c4b0c03 -- src` no dio diferencias: el árbol es el de `c4b0c03`.
+- `rg -l "import\.meta\.glob|readFileSync|\?raw" src | wc -l` dio **48**, como en la ronda 0. Los demás greps de §E6.B.3 dan lo mismo que reporté en la ronda 0: `toHaveLength(99)` solo en `clases-r1.ataque.test.ts:230`, la lista cerrada de pruebas normales vacía, nada de 01f en `src` y ninguna `.tab(` ni `toMatchSnapshot`.
+- Corrí el grep nuevo de §E6.B.4 (P-01), `rg -n '_blank|window\.open|opener|location\.replace|location\.assign|noreferrer|rel=|target=' src --glob '*.test.*'`. Sus apariciones coinciden una por una con lo que inventaría el plan:
+  - `clases/adjuntos-de-publicacion.test.tsx:87,145`;
+  - `tareas/entregas-01d-r1.ataque.test.tsx:720-721` y `:896,905`;
+  - `tareas/entregas-01d.test.tsx:556-557`, que renderiza `lista-de-enlaces` y no lee código;
+  - `calificaciones/estatico-02b.test.ts:134,154`, `estatico-01d.test.ts:185` y `tareas/estatico-01c.test.ts:135`, que miran sus propios archivos;
+  - `tareas/tareas-01d-r1.ataque.test.tsx:500-522`, que solo mira `features/tareas`;
+  - `clases/refactor-01c-r1.ataque.test.tsx:407,411`, que mira sus doce archivos.
+  
+  Ninguna otra regla queda sin inventariar.
+- Anclas (`grep -cE`). Todas aparecen una sola vez y en las líneas del plan:
+  - C-23: el título (línea 63) y `["/src/features/clases/lib.ts", true, false],` (línea 86).
+  - C-24: `"/src/features/clases/trabajo-view.tsx",` (línea 141) y `"/src/features/tareas/hooks.ts",` (línea 142).
+  - C-25: el título (línea 48) y `"danger",` (línea 50). La pareja `"danger",` + `"institucional",` es única.
+  - C-26: el título (línea 896) y `expect(deProduccion.filter(([, texto]) => /_blank/` (línea 905). `"/src/features/tareas/components/lista-de-enlaces.tsx",` aparece 2 veces (líneas 858 y 906), pero el bloque de las líneas 905-907 que se reemplaza es único.
+- Copias previas en `scratchpad/r0-01f/`: `apiClient-ch3-r1.antes`, `estatico-02c-r1.antes`, `badge-03b-r1.antes` y `entregas-01d-r1.antes`. Las tres primeras siguen idénticas a los archivos antes de editar (`cmp`).
+
+### C-n aplicados (con la herramienta de edición, un cambio por ancla)
+| C-n | Archivo (`frontend/src/…`) | Diff en una frase | SHA-256 antes | SHA-256 después |
+|---|---|---|---|---|
+| C-23 | `services/apiClient-ch3-r1.ataque.test.ts`, líneas 63-92 | El título dice «…, clases y envivo importan la lista…», `usan` suma `["/src/features/envivo/lib.ts", true, false],` después de `clases/lib.ts`, y se agrega el comentario literal de C-23 (+5/−1) | `a33ececc…9deb` | `83cc8136…64d8` |
+| C-24 | `features/clases/estatico-02c-r1.ataque.test.ts`, líneas 132-147 | La lista suma `"/src/features/envivo/en-vivo-view.tsx",` entre `trabajo-view.tsx` y `tareas/hooks.ts`, y se agrega el comentario literal de C-24 (+4) | `06aa9b7c…4b25` | `eb19d33a…7fac` |
+| C-25 | `components/ui/badge-03b-r1.ataque.test.ts`, líneas 44-75 | El título dice «seis variantes… evento es brand con brand-foreground…», la lista suma `"evento",` entre `"danger",` e `"institucional",`, se agrega el `expect` de `evento` = `{ nombre: "evento", fondo: "brand", texto: "brand-foreground" }` en la forma de Prettier, y se agrega el comentario literal de C-25 (+11/−1). El caso del contraste no cambia | `a1814d28…d82a` | `212ef2c1…6102` |
+| C-26 | `features/tareas/entregas-01d-r1.ataque.test.tsx`, líneas 896-922 | El título cambia al texto literal de C-26, y las líneas 905-907 se reemplazan por el bloque literal del plan: comentario, lista ordenada `[components/en-vivo/lib.ts, lista-de-enlaces.tsx]`, un solo `_blank` en `components/en-vivo/lib.ts` y `.opener = null` (+16/−2). La parte de `fetch(` no cambia | `4f486ca3…0acf` | `28b705c1…5030` |
+
+SHA-256 completos:
+- Antes: `a33ececc9261e00f0e32d243596a6d4b541a1b61b56d45d33bd54bfde4589deb` · `06aa9b7c789fee384c8dd004960d99cbb6ad8752351c93a683ff2fbfd8d24b25` · `a1814d281dafd8243989c9f9a462a4f33a86b1fb70eeebf29e99bcb0f340d82a` · `4f486ca37d2a2bb6cc26754281d2adce086a9d8d4485a069de7ae5d54e360acf`.
+- Después: `83cc8136682b9480b4aa556b9a6f232e9dc3e364903d6390620f1f9bb7a664d8` · `eb19d33a7540d710aca353f3605746e2e3423484128ceed197605aeec24a7fac` · `212ef2c1d2abf609002863cb8959813efa472b6953f8b9adfc716335cd1b6102` · `28b705c18e08ee97e9ee7af2170258a503225c03c375b628b8f35b6a6c885030`.
+
+`git diff --stat c4b0c03 -- src` muestra solo esos 4 archivos: 36 inserciones y 4 eliminaciones. `npx prettier --check` sobre los cuatro respondió «All matched files use Prettier code style!»; no hizo falta formatear.
+
+### Estado de partida (`npx vitest run` de los cuatro archivos, en `frontend/`)
+`Test Files  4 failed (4)` · `Tests  4 failed | 58 passed (62)`. Antes de aplicarlos, la base daba 62 de 62 en verde. Los cuatro rojos son **rojos a propósito**: cada uno espera un archivo que todavía no existe.
+- C-23, «…solo admin, tareas, calificaciones, clases y envivo importan la lista…»: hay 4 filas y se esperan 5. Espera `features/envivo/lib.ts`.
+- C-24, «§D-2C1: la perspectiva sale solo de perspectivaDeRuta…»: hay 10 rutas y se esperan 11. Espera `features/envivo/en-vivo-view.tsx`.
+- C-25, «se leyeron las seis variantes de badge.tsx…»: hay 5 variantes y se esperan 6. Espera la variante `evento` en `badge.tsx`.
+- C-26, «fetch( solo en … _blank solo en lista-de-enlaces.tsx y en components/en-vivo/lib.ts, que anula opener…»: hay 1 archivo y se esperan 2. Espera `components/en-vivo/lib.ts`.
+
+Los otros 58 casos de los cuatro archivos siguen en verde; entre ellos, el contraste de las insignias y la parte de `fetch(` de C-26. Nada más cambió de estado.
+
+### Lint
+`npm run lint` en `frontend/` terminó con exit 0 (ESLint, Prettier y `tsc -b`), sin errores ni advertencias.
+
+### Observación (no es PARADA)
+En §E6.B.3, la línea 231 ("No se toca") todavía dice «toda prueba existente salvo los cuatro C-n», pero "Se toca" (línea 197 y el punto 30) ya cuenta cinco, de C-22 a C-26. La lista "Se toca" manda, así que no me detuve.
+
+Sin mutaciones, sin backend, sin navegador y sin commit. Ninguna búsqueda leyó un `.env`. Nadie más corría una suite.
+
+
+## Ronda 0 bis — 01f (C-22 y comprobación de arranque)
+
+### Verificación del dato (en el código del programador, antes de escribir)
+- El total de `enEspera=` en los `.tsx` de producción (`rg -c --glob '*.tsx' --glob '!*.test.tsx' "enEspera=" src`, sumado) es **104**. Hay 5 nuevos, de 99 a 104, que coinciden con el programador y con el diseño de §E6.B.3:
+  - `src/features/envivo/components/formulario-sesion.tsx`: **2** (líneas 306 `enEspera={enEsperaDelEnvio}`, el botón único «Programar» o «Guardar cambios», y 314 `enEspera={iniciando}`, «Iniciar ahora»);
+  - `src/features/envivo/components/fila-de-sesion.tsx`: **1** (línea 193, `enEspera={cancelar.isPending}`, «Sí, cancelar clase»);
+  - `src/features/envivo/components/lista-de-sesiones.tsx`: **1** (línea 123, `enEspera={sesiones.isFetching}`, el «Ver más»);
+  - `src/components/en-vivo/boton-entrar.tsx`: **1** (línea 63, `enEspera={entrada.enVuelo}`);
+  - `src/features/envivo/en-vivo-view.tsx`: **0**.
+  
+  Los demás `.tsx` de producción que cambió 01f (`app/router.tsx`, `components/ui/badge.tsx` y `features/clases/components/encabezado-clase.tsx`) no suman ninguno: el total cuadra con 99 + 5.
+
+### C-22 aplicado
+- Archivo: `frontend/src/styles/clases-r1.ataque.test.ts`, V-06. Copia previa en `scratchpad/r0bis-01f/clases-r1.antes`; antes de editar era idéntico a `c4b0c03`. Lo edité con la herramienta, un cambio por ancla, y cada ancla aparecía una sola vez.
+- Diff en una frase: el bloque de comentario «ENVIVO-01f ronda 0 bis (C-22, §E6.B.3): de 99 a 104 enEspera=. Entran …» con cada archivo y su cifra, el título «… 104 enEspera», `toHaveLength(104)` y, en `fijos`, las 5 filas con un comentario (+15/−2; `git diff --stat c4b0c03`).
+- SHA-256 antes: `68ee77cca6b01e74e2b98dc2c315848ca23951a0706ec70b794eeb3d113ccd1c`. Después: `6281db6b279aaa7e758f7b0416bd79c04fbbb0955c8e12048d7c9043a6712c86`.
+- `npx prettier --check src/styles/clases-r1.ataque.test.ts` respondió «All matched files use Prettier code style!».
+- V-01: respecto de `c4b0c03`, las únicas `*.ataque` cambiadas en `frontend/src` son las cinco de los C-n (`git diff --name-only`), y no hay ninguna `*.ataque` nueva sin seguimiento. Las de C-23 a C-26 conservan el SHA-256 «después» de la ronda 0 repetida: el programador no las tocó.
+
+### Comprobación de arranque (§D-R0)
+- Comando, en `frontend/` (la misma selección del resumen del programador): `npx vitest run src/features/envivo src/components/en-vivo src/components/ui src/features/clases src/features/tareas src/services src/lib src/app src/styles src/components/layout/estatico-r1.ataque.test.ts src/features/admin/cuentas-r1.ataque.test.tsx src/features/admin/maestros-03b-r1.ataque.test.tsx src/features/calificaciones/estatico-01d-r1.ataque.test.ts src/features/calificaciones/estatico-01d.test.ts src/features/calificaciones/estatico-02b.test.ts`
+- Resultado: `Test Files  292 passed (292)` · `Tests  6556 passed (6556)` · `Duration  455.26s`, exit 0. No hay ningún caso rojo (`grep -cE " ×|FAIL "` dio 0). Las cifras coinciden con las del programador: 292 archivos y 6556 casos, con el único rojo que declaró, V-06, ya en verde con C-22. C-23 a C-26 también están en verde.
+- `npm run lint` en `frontend/`: exit 0; la última línea es `tsc -b`, sin errores ni advertencias.
+
+**Sin PARADA.** Ninguna prueba no inventariada quedó roja. No hice mutaciones, no corrí nada del backend, no abrí navegador ni hice commit, y ninguna búsqueda leyó un `.env`. Nadie más corría una suite.
+
+
+## Ronda 1 — 01f
+Veredicto: **ROTO**
+Hallazgos: 1 alta (T-12) y 1 baja (T-13).
+Verificación propia: lint exit 0 (ESLint, Prettier y `tsc -b`), sin errores ni advertencias · selección del programador más mi archivo, dos veces: las dos dieron `Test Files  1 failed | 292 passed (293)` · `Tests  4 failed | 6578 passed (6582)`; los únicos rojos son míos (T-12 ×2, T-13 ×2)
+
+Archivo nuevo, el único que escribí: `frontend/src/features/envivo/envivo-01f-r1.ataque.test.tsx`, con 26 casos `ATQ-VIVO-F01` a `F07`. El arnés es una copia del de `caminos-01f.test.tsx`: servidor doble de las rutas 1 a 5 de 01b, `rutas` de `app/router`, `QueryClient` con la configuración de `app/providers.tsx`, reloj fijo y `window.open` falso. No toqué código de producción, pruebas del programador ni `*.ataque` existentes.
+
+### Hallazgos
+
+#### T-12 — «Guardar cambios» manda la versión de la última recarga, no la de cuando se abrió «Editar», y pisa en silencio el cambio de otra persona
+Severidad: **alta**. Es pérdida de datos silenciosa: el bloqueo optimista por `version` existe para impedirla.
+
+Prueba: `frontend/src/features/envivo/envivo-01f-r1.ataque.test.tsx`, con dos casos:
+- «ATQ-VIVO-F01 ('programar otra clase en vivo'): el PUT lleva la versión con que se abrió la edición y el cambio de la otra persona no se pisa»
+- «ATQ-VIVO-F01 ('«Iniciar» de otra fila'): …»
+
+Pasos (maestro, `…/maestro/clases/:id/en-vivo`):
+1. Abre «Editar» en «Clase 2» (versión 0) y escribe «Mi cambio» en «Título».
+2. Otra persona cambia esa clase en vivo en el servidor: título «Cambio de otra persona», versión 1.
+3. Algo vuelve a pedir la lista mientras el formulario sigue abierto: el maestro programa otra clase en vivo desde la tarjeta de arriba, o pulsa «Iniciar» en otra fila (cada una marca vieja la lista). La fila trae la versión 1. El formulario sigue abierto con «Mi cambio» y no dice nada.
+4. Pulsa «Guardar cambios».
+
+Esperado: el `PUT` lleva `version: 0`, la versión con que se cargaron los valores. El servidor responde `409 SESION_MODIFICADA` y el formulario muestra T-34 con los datos nuevos (§E6.B.5, §E6.B.6 frase 2; DESIGN.md §7.35, «Editar»).
+
+Obtenido: el `PUT` lleva `version: 1`, la de la fila recién recargada (`expected [ 1 ] to deeply equal [ +0 ]`). El servidor acepta, sale «Cambios guardados.» y el título de la otra persona se pierde sin aviso.
+
+Confirmado en el código (no es la prueba). Mecanismo: en `features/envivo/components/formulario-sesion.tsx`, `handleGuardar` arma el cuerpo con `cuerpoDeEditar(valores, sesion.version)`. `valores` son los del montaje (`useState` con `valoresDeLaSesion(sesion)`), pero `sesion` es la prop viva que cambia con cada recarga de la lista. La detección de otra versión (`llegoOtraVersion`) solo se activa después de un `409` (`conflicto !== null`).
+
+Otros caminos con el mismo efecto: cualquier recarga de «Próximas» con el formulario abierto, por ejemplo:
+- pulsar «Clases en vivo» con la lista vieja;
+- cancelar otra fila;
+- «Iniciar ahora».
+
+Regla violada: §E6.B.5 («409 SESION_MODIFICADA al guardar»), §E6.B.2 (`PUT … { …, version }` con los valores que abrió «Editar») y §E6.B.6 frase 2.
+
+#### T-13 — Una respuesta de «Guardar cambios» que llega después de que la clase pasó a solo lectura pide «vuelve a guardar» o «Inténtalo de nuevo» en una clase donde ya no se puede
+Severidad: **baja**. Es una frase de recuperación cuya promesa no se cumple por ningún camino.
+
+Pruebas: `frontend/src/features/envivo/envivo-01f-r1.ataque.test.tsx`:
+- «ATQ-VIVO-F07 ('409 SESION_MODIFICADA'): sin controles, el foco en el h1 y a lo sumo un aviso, ninguno que pida volver a guardar»
+- «ATQ-VIVO-F07 ('red caída'): …»
+
+Pasos:
+1. El maestro abre «Editar» en «Clase 2» y pulsa «Guardar cambios». El `PUT` queda retenido.
+2. La clase pasa a archivada y el detalle de la clase se vuelve a pedir. La página entra en solo lectura, el formulario y los controles desaparecen y el foco va al `h1`, como debe.
+3. Llega la respuesta del `PUT`: `409 SESION_MODIFICADA` o la red caída.
+
+Esperado: a lo sumo un aviso, y ninguno con una acción imposible en una clase de solo lectura. `AGENTS.md`, "Reglas del equipo", frases de recuperación: «Si un camino no puede cumplir la promesa, el plan cambia el texto o el remedio».
+
+Obtenido: el formulario está desmontado, así que `mostrarErrorDelEnvio` va por `avisoConLaVistaDesmontada` y sale un `toast.error` con:
+- T-34, «Otra persona cambió esta clase en vivo. Revisa los datos y vuelve a guardar.»;
+- o T-27, «No pudimos guardar la clase en vivo. Inténtalo de nuevo.».
+
+En la clase archivada no hay ningún «Guardar cambios» que pulsar. Con `200` y con `409 CLASE_ARCHIVADA` el caso pasa: un solo aviso (T-25 o T-36), sin controles y con el foco en el `h1`. Es el punto de ataque 7 del manager: la decisión 9 del programador cubre el foco, pero no el texto del aviso tardío.
+
+Confirmado en el código: `formulario-sesion.tsx`, `mostrarErrorDelEnvio`, rama `!montado.current` → `avisoConLaVistaDesmontada(error, "guardar")`, que no sabe que la clase pasó a solo lectura. La decisión 9 del programador (sin `useGeneracionDeSoloLectura`) cuida el foco, pero no el texto.
+
+Regla violada: frases de recuperación de `AGENTS.md`, §7.32 (la clase en solo lectura no ofrece acciones de escritura) y §E6.B.5 («409 CLASE_ARCHIVADA … un efecto que llega después no mueve el foco»; aquí el foco sí se queda, pero el aviso promete lo imposible).
+
+### Qué pasó con cada prioridad del manager
+1. **La entrada:**
+   - No encontré fallas.
+   - Un enlace que no es http ni https nunca navega, ni en la pestaña nueva ni en esta página con la ventana bloqueada; la pestaña se cierra y hay un solo aviso T-29. Lo probé con `javascript:` en mayúsculas mezcladas y con espacios delante, `data:`, `vbscript:` y `//sin-protocolo`, en «Iniciar», en «Entrar» con `open → null` y en «Iniciar ahora» (ATQ-VIVO-F02, 13 casos; lo para el esquema de `shared`, `z.url({ protocol: /^https?$/ })`, y `apiClient` lo convierte en `RESPUESTA_INVALIDA`).
+   - El enlace no queda en la caché de mutaciones, en la de consultas ni en el DOM cuando la persona se va a «Avisos» con la entrada en vuelo, ni en «Iniciar» ni en «Iniciar ahora» (ATQ-VIVO-F03).
+   - Los códigos uno por uno, la ventana bloqueada, `opener`, el doble clic y el botón montado de nuevo los cubren VIVO-1F15, 1F16, 1F20 y 1F21, y siguen en verde en mis dos corridas.
+   - La pestaña que la persona cierra antes de la respuesta va en "No atacado".
+2. **«Iniciar ahora»:**
+   - No encontré fallas.
+   - Con la entrada (el segundo paso) en vuelo, otro clic en «Iniciar ahora», aunque el título se vuelva a escribir, o en «Iniciar» de la fila recién creada, no programa otra clase en vivo, no pide otra entrada ni abre otra pestaña (ATQ-VIVO-F04).
+   - La clase en vivo creada aparece en «Próximas» aunque la entrada falle (F02, «Iniciar ahora»).
+3. **Frases de recuperación:** las cubre VIVO-1F24, de la frase 0 a la 7, con los cuatro caminos, y siguen en verde. Lo nuevo que encontré está en T-13: T-34 y T-27 tardíos en una clase de solo lectura.
+4. **La lista conservada:**
+   - No encontré fallas.
+   - Con «Próximas» conservada por la red y «Anteriores» reemplazada por un `403` en la misma recarga, hay un solo aviso T-17. Con la vista montada de nuevo y las dos recargas retenidas, «Próximas» sigue a la vista sin T-16. Al llegar, las dos listas quedan con datos y no hay más avisos. Lo probé en «Avisos» y vuelta, en el historial y en otra clase y vuelta (ATQ-VIVO-F05, 3 casos).
+5. **`VALIDACION` fuera de contrato:** los cubre VIVO-1F22, de (i) a (v), en los tres modos. Revisé `destinoDelErrorAlGuardar` y `erroresDelFormularioDeSesion`: un solo mensaje y el error general se limpia antes de validar. Sin hallazgo.
+6. **`SESION_MODIFICADA` con la recarga fallida:**
+   - No encontré fallas.
+   - Sale T-39 en el formulario, sin T-34 a la vez, y un solo `toast` T-17 con su id; lo escrito se conserva.
+   - Al repetir «Guardar cambios» y volver a fallar, sigue un solo T-39 y no hay ningún `PUT` (ATQ-VIVO-F06).
+7. **La clase archivada con una respuesta tardía:**
+   - Los controles y el foco resisten en los cuatro desenlaces: sin controles y el foco en el `h1`.
+   - El texto del aviso tardío es **T-13**.
+8. **El administrador a 360 px y la insignia «En vivo hoy»:** 360 px no se puede ver sin navegador (va en "No atacado"). La insignia en los bordes del día la cubre VIVO-1F06 (23:59, 00:00, mañana, ayer y «Anteriores»), con el reloj fijo.
+
+### Atacado sin hallazgos
+- ATQ-VIVO-F02 (13 casos), F03 (2), F04 (1), F05 (3), F06 (1) y F07 con `200` y con `409 CLASE_ARCHIVADA` (2).
+- Revisión estática de lo nuevo de 01f (`features/envivo`, `components/en-vivo`, `services/envivoService.ts` y `lib/fecha-local.ts`, sin pruebas). No hay ningún `isFetchingNextPage`, `.message`, `console.`, `?? []`, `disabled`, `target=`, `rel=`, `localStorage`, `sessionStorage`, `estadoPago` ni `accesoRestringido` (`rg`, sin coincidencias).
+- `_blank` y `window.open` aparecen solo en `components/en-vivo/lib.ts`, con `opener = null` (C-26 en verde).
+- `useEntrarAlAula` con `gcTime: 0` y `entrar.reset()` en los dos `finally`. Revisé `@tanstack/query-core` 5.103.2: `MutationObserver.reset` y `onUnsubscribe` llaman a `removeObserver`, que programa la recolección. Con `gcTime: 0`, la mutación asentada sale de la caché en el siguiente tic.
+- DH-20, O-23, el alumno, el alumno restringido, `key={claseId}` (VIVO-1F25), «Ver más» y el contexto opaco del administrador (VIVO-1F26) están cubiertos por las pruebas del programador y siguen en verde.
+
+### Mutaciones
+Solo en archivos de "Se toca" de 01f. Cada una con copia en `scratchpad/r1-01f/`, ancla única, restauración desde la copia y `filecmp` (`restaurado identico: True`), y el SHA-256 de antes y después igual:
+- `components/en-vivo/hooks.ts`: `2f61daa3…5fce`;
+- `features/envivo/components/formulario-sesion.tsx`: `009b33c4…edfb`.
+
+| Id | Archivo y cambio | Resultado |
+|---|---|---|
+| M1 | `components/en-vivo/hooks.ts`: sin `gcTime: 0,` | Caen los 2 casos de ATQ-VIVO-F03: el enlace queda en la caché de mutaciones con la vista desmontada. F03 vigila `gcTime: 0` |
+| M2 | `formulario-sesion.tsx`: la guarda de «Iniciar ahora» sin `iniciandoRef.current \|\|` | ATQ-VIVO-F04 sigue en verde: con el botón montado, `enEspera={iniciando}` ya suprime el clic. Redundancia declarada: F04 vigila la ref **junto con** `enEspera` (ver M3); el doble clic en el mismo tic lo vigila VIVO-1F15 |
+| M3 | `formulario-sesion.tsx`: sin `iniciandoRef.current \|\|` **y** con `enEspera={false}` en «Iniciar ahora» | Cae ATQ-VIVO-F04 (`expected [ …, … ] to have a length of 1 but got 2`): hay un segundo `POST` y una segunda pestaña |
+
+### Conteos
+- `npx vitest run src/features/envivo/envivo-01f-r1.ataque.test.tsx` (antes de la selección): `Tests  4 failed | 22 passed (26)`. Los 4 rojos son T-12 (2) y T-13 (2).
+- La selección del programador, que incluye mi archivo porque está en `src/features/envivo`, corrida dos veces:
+  - corrida 1 (terminó a las 21:16, `scratchpad/r1-01f/corrida1.txt`): `Test Files  1 failed | 292 passed (293)` · `Tests  4 failed | 6578 passed (6582)` · `Duration  486.96s`
+  - corrida 2 (terminó a las 21:25, `scratchpad/r1-01f/corrida2.txt`): idéntica, `Tests  4 failed | 6578 passed (6582)` · `Duration  549.57s`. Los mismos 4 rojos en las dos (sin intermitencias). Las 6556 del programador siguen en verde, y de mis 26 casos, 22 pasan. Las dos corridas ya estaban completas cuando el límite de uso cortó la sesión, así que no repetí una tercera
+  - Comando: `npx vitest run src/features/envivo src/components/en-vivo src/components/ui src/features/clases src/features/tareas src/services src/lib src/app src/styles src/components/layout/estatico-r1.ataque.test.ts src/features/admin/cuentas-r1.ataque.test.tsx src/features/admin/maestros-03b-r1.ataque.test.tsx src/features/calificaciones/estatico-01d-r1.ataque.test.ts src/features/calificaciones/estatico-01d.test.ts src/features/calificaciones/estatico-02b.test.ts`.
+- `npm run lint` en `frontend/`: exit 0 (ESLint, Prettier y `tsc -b`), sin errores ni advertencias.
+
+### No atacado y por qué
+- **La pestaña que la persona cierra antes de la respuesta.** En jsdom no hay un `WindowProxy` cerrado real.
+  - Leí el código: `llevarAlAula` llama `pestana.location.replace(url)` sin mirar `pestana.closed`. Por la especificación de HTML, `Location.replace` sobre un documento descartado no hace nada. La persona no ve el aula ni un aviso, el botón vuelve a su estado normal y, si es «Iniciar», la lista se marca vieja (el aula quedó abierta en el proveedor y se cierra sola, T-10).
+  - El plan no fija qué debe pasar (DH-01 cubre la ventana bloqueada, no la cerrada), así que no lo cuento como hallazgo. **Observación para el humano:** ¿cerrar la pestaña equivale a desistir, o la plataforma debe ir al aula en la misma pestaña, como con la ventana bloqueada? Lo tiene que comprobar el humano en un navegador.
+- **El administrador a 360 px.** Exige un navegador. Las clases leídas (`flex-col sm:flex-row` en la fila y en el formulario, `flex-wrap` en los controles, `wrap-anywhere` en el `h4`) apuntan a que se apila. No verificado; lo decide el humano en su comprobación (punto 4, la mitad de 01f).
+
+### Observaciones
+- **«Iniciar ahora» con el formulario montado de nuevo durante su primer paso:** «Programar» se pinta en espera (`programacion.enVuelo && !iniciando`) y «Iniciar ahora» no, aunque la persona pulsó «Iniciar ahora». Ninguno de los dos manda nada (la guarda lee la caché). Es solo visual; no la cuento.
+- **Una recarga ya en vuelo antes de un `409 SESION_MODIFICADA`** (`invalidateQueries` con `cancelRefetch: false` la reutiliza) puede traer la versión vieja. El formulario queda con T-34 y la versión de antes, y el siguiente «Guardar cambios» recibe otro `409` que sí trae la nueva. Se recupera en un paso; no la cuento.
+- **Para 01g1:** `BotonEntrar` se reutiliza en «Próximas clases en vivo». Lo atacado en F02 y F03 (protocolo del enlace y cachés) vale igual allá, y su traducción de la entrada (en `features/clases`) debe seguir dando `null` solo ante los tres códigos que redirigen.
+- **Para 01h:** el remedio de T-12, si cambia de dónde sale la `version`, aplica también a la edición de una sala, que reutiliza el formulario si su enmienda de arranque lo decide.
+
+
+## Ronda 2 — 01f
+**Veredicto: ROTO.** Hallazgos nuevos: 1 media (T-14) y 2 bajas (T-15 y T-16). Los dos hallazgos de la ronda 1 quedaron **CERRADOS** en el camino que reportaron. Los tres nuevos son vecinos de esos remedios.
+
+**Verificación propia:** lint exit 0 (ESLint, Prettier y `tsc -b`). En el primer intento, que corrí después de las dos corridas, `tsc -b` falló en **mi** archivo: `envivo-01f-r2.ataque.test.tsx(468,90): error TS2554` (sobraba un argumento `undefined` en `findByRole` de `esperarClaseActiva`). Lo corregí en mi archivo, volví a correr `npm run lint` (exit 0) y el archivo solo (`Tests  6 failed | 11 passed (17)`, los mismos 6 rojos). El argumento de más no cambiaba la conducta: en tiempo de ejecución esa espera usaba el plazo por omisión · selección del programador más mis dos archivos de 01f, dos veces: las dos dieron `Test Files  1 failed | 293 passed (294)` · `Tests  6 failed | 6607 passed (6613)`; los únicos rojos son míos: G04 (T-14), G05 ×3 (T-15) y G06 ×2 (T-16), los mismos en las dos, sin intermitencias.
+
+**Archivo nuevo:** `frontend/src/features/envivo/envivo-01f-r2.ataque.test.tsx`, con 17 casos, de `ATQ-VIVO-G01` a `G08`.
+- El arnés es una copia del de mi ronda 1: el servidor doble de las rutas 1 a 5 de 01b, `rutas` de `app/router`, un `QueryClient` con la configuración de `app/providers.tsx`, el reloj fijo y `window.open` falso.
+- No toqué código de producción, pruebas del programador, otras `*.ataque` ni mi archivo de la ronda 1.
+
+### Estado de los hallazgos de la ronda 1
+
+| Id | Estado | Comprobación |
+|---|---|---|
+| T-12 | **CERRADO** | ATQ-VIVO-F01 ×2 en verde. Con el remedio deshecho (mutación N1: `cuerpoDeEditar(valores, sesion?.version ?? versionEditada)`), caen F01 ×2 (`expected [ 1 ] to deeply equal [ +0 ]`) y mis G01 ×2. Restaurado e idéntico. |
+| T-13 | **CERRADO** en su camino: la página montada y la clase archivada durante el vuelo | ATQ-VIVO-F07 ×4 en verde. Con el filtro deshecho (mutación N2: `if (!sigueVigente(anotada))` pasa a `if (false)` en `mostrarErrorDelEnvio`), caen F07 'SESION_MODIFICADA' y 'red caída'. Restaurado e idéntico. Sus vecinos sin cubrir son **T-15** (la página desmontada) y **T-16** (archivada y restaurada). |
+
+### Hallazgos nuevos
+
+#### T-14 — Un 409 SESION_MODIFICADA tras un fallo de la lista con el PUT en vuelo: sale T-39 antes de tiempo y, cuando llegan los datos de la otra persona, T-34 desaparece
+Severidad: **media.** Es un caso borde del mecanismo de conflicto: lo escrito se reemplaza sin ningún mensaje.
+
+Prueba: `frontend/src/features/envivo/envivo-01f-r2.ataque.test.tsx`, caso «ATQ-VIVO-G04: T-34 y no T-39; al llegar los datos nuevos, T-34 sigue y lo escrito se reemplaza».
+
+Pasos (maestro):
+1. Abre «Editar» en «Clase 2» y pulsa «Guardar cambios». El `PUT` queda en vuelo.
+2. Mientras tanto, una recarga de «Próximas» falla por la red. Sale T-17 y `errorUpdateCount` sube.
+3. Otra persona había cambiado la clase en vivo, así que el `PUT` responde `409 SESION_MODIFICADA`. La recarga que pide el `409` sigue en vuelo.
+
+Esperado (§E6.B.5):
+- T-34 en el formulario.
+- Cuando llega la fila con la otra versión, los valores se reemplazan y «T-34 sigue a la vista hasta el siguiente envío».
+- T-39 solo si **esa** recarga falla.
+
+Obtenido:
+- Enseguida sale T-39, «No pudimos cargar la clase en vivo actual…», aunque la recarga del `409` no ha fallado: `la recarga del 409 todavía no falla: expected <p …> to be null`.
+- «Guardar cambios» pasa a pedir la lista.
+- Cuando llegan los datos, `llegoOtraVersion` con `recargaFallida` en verdadero hace `setErrorGeneral(null)`. La persona ve su título reemplazado por el de otra persona **sin ningún mensaje**.
+
+Mecanismo, confirmado en el código y no en la prueba:
+- En `formulario-sesion.tsx`, `mostrarErrorDelEnvio` es la de la clausura del render en que se pulsó «Guardar cambios». Por eso `setConflicto({ version: versionEditada, fallos: fallosDeLaLista })` anota los fallos de la lista **de ese momento**, no los de cuando llega el `409`.
+- En el siguiente render, `fallosDeLaLista !== conflicto.fallos` da `recargaFallida`.
+- No es parte del remedio de T-12, que anota bien la versión: es su vecino en el mismo `setConflicto`. Ya existía en la ronda 1.
+
+Regla violada: §E6.B.5 («409 SESION_MODIFICADA al guardar») y §E6.B.6, frase 3 (T-39 solo si la recarga del conflicto falla).
+
+#### T-15 — Con la página desmontada, una clase archivada durante el vuelo sigue recibiendo el aviso que pide repetir
+Severidad: **baja.** Es vecino de T-13.
+
+Prueba: `envivo-01f-r2.ataque.test.tsx`, casos «ATQ-VIVO-G05 ('Guardar cambios', red caída)», «ATQ-VIVO-G05 ('Programar', red caída)» y «ATQ-VIVO-G05 ('Iniciar', red caída): un solo aviso, sin pedir repetir».
+
+Pasos:
+1. El maestro pulsa «Guardar cambios», «Programar» o «Iniciar» y la petición queda en vuelo.
+2. Se va a «Avisos» de la misma clase, así que la página «Clases en vivo» se desmonta.
+3. La clase se archiva y `ClaseLayout` pasa a solo lectura.
+4. La respuesta llega con la red caída.
+
+Esperado: la decisión del humano, «Aviso sin pedir repetir»: con la clase ya archivada, «No pudimos guardar la clase en vivo.» o «No pudimos abrir el aula.».
+
+Obtenido: «No pudimos guardar la clase en vivo. Inténtalo de nuevo.» y «No pudimos abrir el aula. Inténtalo de nuevo.». En la clase archivada no se puede repetir ninguna de las dos acciones.
+
+Mecanismo: `useGeneracionDeSoloLectura` vive en `PaginaEnVivo` y `ListaDeSesiones`. Ya desmontados, no ven el cambio a solo lectura, así que `sigueVigente(anotada)` sigue en verdadero y el aviso va por `avisoConLaVistaDesmontada`, con el genérico completo. La tabla de hermanos del programador dice «Con la vista desmontada sin archivar, todo sigue como antes»; este caso es la vista desmontada **y además** archivada.
+
+Regla violada: la decisión del humano «Aviso sin pedir repetir» y las frases de recuperación de `AGENTS.md`.
+
+#### T-16 — Archivada y restaurada durante el vuelo: con la clase activa otra vez, sale el aviso sin promesa o el conflicto se calla
+Severidad: **baja.**
+
+Prueba: `envivo-01f-r2.ataque.test.tsx`, casos «ATQ-VIVO-G06 (Guardar cambios, 'red caída')» y «ATQ-VIVO-G06 (Guardar cambios, '409 SESION_MODIFICADA'): con la clase activa otra vez, un aviso completo».
+
+Pasos:
+1. El maestro pulsa «Guardar cambios» y el `PUT` queda en vuelo.
+2. La clase se archiva: el formulario desaparece.
+3. La clase se restaura antes de la respuesta: la página vuelve a tener controles.
+4. Llega la respuesta.
+
+Esperado: la clase está activa, así que va el aviso completo, como con la vista desmontada sin archivar: T-27 con la red caída y T-34 con el conflicto. La decisión del humano aplica «con la clase ya archivada». El coordinador pidió: «que el aviso nuevo nunca salga con la clase activa».
+
+Obtenido:
+- Con la red caída sale «No pudimos guardar la clase en vivo.», sin promesa, con la clase activa.
+- Con `409 SESION_MODIFICADA` no sale **ningún** aviso (`expected [] to deeply equal [ T-34 ]`). La edición volvió a montarse vacía, con los datos de la fila, así que la persona no sabe que su cambio no se guardó.
+
+Mecanismo: `sigueVigente` compara generaciones, y la generación solo sube al **entrar** a solo lectura. No mira si la clase sigue en solo lectura cuando llega la respuesta. La tabla del programador lo da por aceptado («Archivada y restaurada durante el vuelo: filtra»); lo reporto porque contradice el alcance de la decisión del humano y deja un fallo de guardado en silencio.
+
+Regla violada: el alcance de la decisión del humano y §E6.B.5 (un solo aviso, nunca ninguno, en «Guardar cambios» con la vista desmontada).
+
+### Lo atacado sin hallazgos
+- **ATQ-VIVO-G01 ×2:** T-12 con otros disparadores. Pulsar «Clases en vivo» con la lista vieja (+31 s) y cancelar una fila de «Anteriores»: el `PUT` lleva la versión 0, llega T-34 y no se pisa nada.
+  - Mi primer disparador, cancelar otra fila de «Próximas», era un error de mi prueba: abrir la confirmación en la misma lista cierra la edición (una a la vez, por diseño). Lo cambié a «Anteriores».
+  - «Ver más» solo agrega páginas y no cambia la fila. El foco de la ventana no recarga (`refetchOnWindowFocus: false`). Volver de otra sección desmonta la edición.
+- **ATQ-VIVO-G02:** dos `409` seguidos. El `PUT` lleva las versiones 0, 1 y 2, la tercera guarda y el título final es el de la persona.
+- **ATQ-VIVO-G03:** cerrar sin guardar y volver a abrir tras la recarga con el cambio ajeno. Abre con los datos nuevos y el `PUT` lleva la versión 1, sin un `409` innecesario.
+- **ATQ-VIVO-G07 ×4:** con la clase activa, los genéricos completos. «Sí, cancelar clase» da T-28, «Iniciar» da T-29, «Guardar cambios» da T-27 en el formulario sin aviso, y la entrada de «Iniciar ahora» con un `500` da T-29. El aviso sin promesa nunca sale con la clase activa y la página montada.
+- **ATQ-VIVO-G08 ×3:** con «Editar» abierto, la fila pasa a «Anteriores», otra persona la abre u otra persona la cancela. El formulario se cierra sin aviso, no sale ningún `PUT` y el foco no cae en `<body>`.
+- **Las clases de error con la clase archivada durante el vuelo y la página montada** (red, `500`, `503 ENVIVO_NO_DISPONIBLE`, `409` de cada tipo, `404`, `403`) las cubren los casos tardíos de VIVO-1F14 del programador (11 casos), `VIVO-1F23 (g)` sobre `avisoTrasLaSoloLectura` y mis F07. Leí `avisoTrasLaSoloLectura`: el orden de sus tres reglas da lo que dice la tabla del programador. Ninguno de esos casos está en rojo.
+- **Archivada «antes»:** no hay control que pulsar (VIVO-1F05). **Archivada «después»:** el aviso salió con la clase activa y su promesa era válida.
+
+### Mutaciones
+Solo en `features/envivo/components/formulario-sesion.tsx`, que es de "Se toca". Copia en `scratchpad/r2-01f/formulario.copia`, ancla única, restauración desde la copia y `filecmp` («restaurado identico: True» en cada una). El SHA-256 antes y después es el mismo, `41b1482f…2e08`.
+
+| Id | Cambio | Resultado |
+|---|---|---|
+| N1 | `PUT` con `sesion?.version ?? versionEditada` (deshace T-12) | Caen ATQ-VIVO-F01 ×2 y G01 ×2 |
+| N2 | `if (!sigueVigente(anotada))` pasa a `if (false)` en `mostrarErrorDelEnvio` (deshace T-13 en el formulario) | Caen ATQ-VIVO-F07 'SESION_MODIFICADA' y 'red caída' |
+
+### Conteos
+- `npx vitest run src/features/envivo/envivo-01f-r2.ataque.test.tsx`, con el archivo completo: `Tests  7 failed | 10 passed (17)`. Los 7 rojos son G04 (T-14), G05 ×3 (T-15), G06 ×2 (T-16) y G01 'cancelar otra fila' antes de corregir mi prueba. Después de esa corrección quedan 6 rojos, todos de T-14 a T-16.
+- La selección del programador más mis dos archivos (los dos están en `src/features/envivo`), con el comando de siempre:
+
+  `npx vitest run src/features/envivo src/components/en-vivo src/components/ui src/features/clases src/features/tareas src/services src/lib src/app src/styles src/components/layout/estatico-r1.ataque.test.ts src/features/admin/cuentas-r1.ataque.test.tsx src/features/admin/maestros-03b-r1.ataque.test.tsx src/features/calificaciones/estatico-01d-r1.ataque.test.ts src/features/calificaciones/estatico-01d.test.ts src/features/calificaciones/estatico-02b.test.ts`
+  - corrida 1: `Test Files  1 failed | 293 passed (294)` · `Tests  6 failed | 6607 passed (6613)` · `Duration  518.70s`
+  - corrida 2: idéntica, `Tests  6 failed | 6607 passed (6613)` · `Duration  448.61s`. Siguen en verde las 6596 del programador, mis 26 de la ronda 1 y 11 de mis 17 de la ronda 2
+- `npm run lint` en `frontend/`: exit 0 (ESLint, Prettier y `tsc -b`). En el primer intento, que corrí después de las dos corridas, `tsc -b` falló en **mi** archivo: `envivo-01f-r2.ataque.test.tsx(468,90): error TS2554` (sobraba un argumento `undefined` en `findByRole` de `esperarClaseActiva`). Lo corregí en mi archivo, volví a correr `npm run lint` (exit 0) y el archivo solo (`Tests  6 failed | 11 passed (17)`, los mismos 6 rojos). El argumento de más no cambiaba la conducta: en tiempo de ejecución esa espera usaba el plazo por omisión.
+
+### Observaciones
+- **Dos acciones en vuelo cuando la clase se archiva** (por ejemplo, «Guardar cambios» de una fila e «Iniciar» de otra, las dos con la red caída): cada manejador da su aviso sin promesa, así que salen **dos** avisos con hechos distintos («No pudimos guardar la clase en vivo.» y «No pudimos abrir el aula.»). Me parece correcto: son dos fallos de dos acciones. Lo leí en el código y no lo probé.
+- **T-14 existía desde la ronda 1** y no lo vi entonces. El remedio de T-12 no lo causó.
+- **Para 01g1:** `BotonEntrar` en «Próximas clases en vivo» del inicio recibe su `mensajeDeError` de `features/clases`. Si el inicio se desmonta o la clase se archiva con una entrada en vuelo, pasa lo mismo que en T-15: decidir allí si el aviso tardío también se filtra.
+- **Para 01h:** si las salas reutilizan el formulario, heredan T-14 y la versión de T-12; si tienen su propio aviso tardío, T-15 y T-16 aplican igual.
+
+
+## Ronda 3 — 01f
+**Veredicto: RESISTE.** No hay hallazgos nuevos.
+
+**Verificación propia:**
+- `lint`: exit 0 (ESLint, Prettier y `tsc -b`), sin errores.
+- Selección del programador más mis tres archivos de 01f, dos veces: las dos dieron `Test Files  295 passed (295)` · `Tests  6637 passed (6637)`, sin rojos.
+
+**Archivo nuevo:** `frontend/src/features/envivo/envivo-01f-r3.ataque.test.tsx`, con 11 casos, de `ATQ-VIVO-H01` a `H05`.
+- El arnés es una copia del de mi ronda 2: el servidor doble, `rutas` de `app/router`, la configuración de `app/providers.tsx`, el reloj fijo y `window.open` falso.
+- No toqué código de producción, pruebas del programador, otras `*.ataque` ni mis archivos de las rondas 1 y 2.
+
+### Estado de los hallazgos de la ronda 2
+| Id | Estado | Comprobación |
+|---|---|---|
+| T-14 | **CERRADO** | ATQ-VIVO-G04 en verde. Deshice el remedio con P1, que pasa el conflicto a `fallos: fallosDeLaLista`, los fallos del clic. Cae G04 con el mismo síntoma de la ronda 2: `la recarga del 409 todavía no falla: expected <p …> to be null`. |
+| T-15 | **CERRADO** | ATQ-VIVO-G05 ×3 en verde. Deshice el remedio con P2, que deja `useClaseEnSoloLecturaAhora` siempre en falso. Caen G05 'Guardar cambios', 'Programar' e 'Iniciar'. |
+| T-16 | **CERRADO** | ATQ-VIVO-G06 ×2 en verde. Deshice el remedio con P3, que hace que `avisoFueraDeLaVista` dé siempre el aviso sin promesa. Caen G06 'red caída' y '409 SESION_MODIFICADA'. |
+
+En las tres mutaciones el archivo quedó restaurado idéntico.
+
+### Lo atacado sin hallazgos (puntos del manager)
+1. **El hueco entre la caché y el render** (ATQ-VIVO-H01 ×3).
+   - Qué hice: el detalle de la clase pasa a archivado con `setQueryData`, sin dar tiempo a React de volver a pintar, en el mismo tic en que llega el error de la acción. El formulario o la confirmación siguen montados.
+   - Resultado: sale el aviso sin promesa y ningún `MensajeError` ni genérico completo:
+     - «Guardar cambios» con la red caída da «No pudimos guardar la clase en vivo.»;
+     - «Programar» con un `500` da lo mismo;
+     - «Sí, cancelar clase» con la red caída da «No pudimos cancelar la clase en vivo.».
+   - **Mutación P4** (el formulario sin `soloLectura ||`): caen H01 'Guardar cambios' y 'Programar'. **Mutación P5** (la fila sin `soloLectura ||`): cae H01 'Sí, cancelar clase'.
+   - Así que la condición del formulario **no es redundante**, al contrario de lo que declaró el programador en S5. En el hueco, `montado.current` sigue en verdadero y la condición es lo único que lo ve, como anticipó el manager. Desde esta ronda la vigila H01.
+2. **Dos acciones en vuelo con la clase archivada o restaurada** (ATQ-VIVO-H02 ×2): «Guardar cambios» en «Próximas» y «Sí, cancelar clase» en «Anteriores», las dos con la red caída. Sale un aviso por acción, el que corresponde:
+   - archivada al llegar: «No pudimos guardar la clase en vivo.» y «No pudimos cancelar la clase en vivo.»;
+   - restaurada al llegar: T-27 y T-28.
+3. **Dos `409` seguidos con una recarga ajena que falla entre los dos** (ATQ-VIVO-H03 ×2).
+   - La recarga ajena da un solo T-17 y no T-39.
+   - Si la recarga del segundo `409` llega bien: T-34, los datos de la versión 2 y nunca T-39. Los `PUT` llevan las versiones 0 y 1.
+   - Si la recarga del segundo `409` falla: T-39 entonces y solo entonces, sin T-34 a la vez, y lo escrito («Mi segundo intento») se conserva.
+   - Todo coincide con §E6.B.5.
+4. **La entrada con la clase restaurada antes de la respuesta** (ATQ-VIVO-H04 ×3): «Iniciar» con `503 ENVIVO_NO_DISPONIBLE` da T-32, «Entrar» del alumno con `409 CLASE_EN_VIVO_NO_INICIADA` da T-30 e «Iniciar» con `500` da T-29. En los tres hay un solo aviso, la pestaña se cierra y no navega.
+5. **Con la clase activa, todo sigue igual que en la ronda 1.**
+   - En verde: mis F01 a F07, G01 a G03, G07 (los genéricos completos en cada acción) y G08, y las frases de recuperación del programador (VIVO-1F24), en las dos corridas.
+   - El foco: VIVO-1F09 a 1F14 y mis G08 en verde.
+
+**La observación del manager (`409` y después una recarga con `403`)** (ATQ-VIVO-H05):
+- Confirmado: `SIN_ACCESO_A_LA_CLASE` **no** lo redirige `apiClient`, que solo redirige `ACCESO_RESTRINGIDO`, `CAMBIO_DE_CONTRASENA_REQUERIDO` y `NO_AUTENTICADO`.
+- Aun así, la persona **no ve T-39**. Ese error no es de la red ni del servidor, así que `estadoDeLaListaDeSesiones` reemplaza «Próximas» por T-37 («No tienes acceso a esta clase.»). El formulario vivía dentro de la lista y se desmonta en el mismo render en que subiría `errorUpdateCount`, así que T-39 nunca llega a pintarse.
+- No sale ningún aviso T-39 y el foco no cae en `<body>`.
+- **Clasificación: no es hallazgo.** El texto que lee la persona (T-37) corresponde al error. La tabla del programador («T-39 en el form y la lista se reemplaza por su error») describe un estado que el código no llega a mostrar.
+
+### Mutaciones
+Todas en archivos de "Se toca" de 01f.
+- Cada una con copia en `scratchpad/r3-01f/`, ancla única, restauración desde la copia y `filecmp` («restaurado identico: True» en las cinco).
+- SHA-256 iguales antes y después: `formulario-sesion.tsx` `370e2960…71a4`, `fila-de-sesion.tsx` `b0296ac2…ef72`, `hooks.ts` `4ad02eae…5d00` y `lib.ts` `3b71adb5…960d`.
+
+| Id | Archivo y cambio | Cayó |
+|---|---|---|
+| P1 | `formulario-sesion.tsx`: `fallos: fallosDeLaListaRef.current` pasa a `fallos: fallosDeLaLista` | ATQ-VIVO-G04 |
+| P2 | `hooks.ts`: `useClaseEnSoloLecturaAhora` siempre en falso | ATQ-VIVO-G05 ×3 |
+| P3 | `lib.ts`: `avisoFueraDeLaVista` siempre sin promesa | ATQ-VIVO-G06 ×2 |
+| P4 | `formulario-sesion.tsx`: sin `soloLectura \|\|` | ATQ-VIVO-H01 'Guardar cambios' y 'Programar' |
+| P5 | `fila-de-sesion.tsx`: sin `soloLectura \|\|` | ATQ-VIVO-H01 'Sí, cancelar clase' |
+
+### Conteos
+- `npx vitest run src/features/envivo/envivo-01f-r3.ataque.test.tsx` da `Tests  11 passed (11)`.
+- La selección del programador más mis tres archivos (todos en `src/features/envivo`), con el comando de siempre:
+
+  `npx vitest run src/features/envivo src/components/en-vivo src/components/ui src/features/clases src/features/tareas src/services src/lib src/app src/styles src/components/layout/estatico-r1.ataque.test.ts src/features/admin/cuentas-r1.ataque.test.tsx src/features/admin/maestros-03b-r1.ataque.test.tsx src/features/calificaciones/estatico-01d-r1.ataque.test.ts src/features/calificaciones/estatico-01d.test.ts src/features/calificaciones/estatico-02b.test.ts`
+  - corrida 1: `Test Files  295 passed (295)` · `Tests  6637 passed (6637)` · `Duration  451.55s`
+  - corrida 2: `Test Files  295 passed (295)` · `Tests  6637 passed (6637)` · `Duration  452.84s`. Suman 6626 de la corrida del manager más mis 11 nuevos; cero rojos y ninguna intermitencia
+- `npm run lint` en `frontend/`: exit 0 (ESLint, Prettier y `tsc -b`), sin errores.
+
+### Observaciones
+- **S5 del programador.** La redundancia que declaró para `soloLectura ||` en el formulario no se sostiene: H01 y P4 muestran que esa condición es la única defensa en el hueco entre la caché y el render. El código ya la conserva. Solo hace falta corregir la nota del resumen.
+- **El límite aceptado por el manager** (la persona salió de la clase y nadie vuelve a pedir el detalle). No lo reporto, como se pidió. Con la persona **dentro** de la clase, el detalle sí se pide de nuevo (G05, H01, H02 y H04), así que el límite no aparece ahí.
+- **Para 01g1:** «Próximas clases en vivo» del inicio vive fuera de `ClaseLayout`, así que ahí casi nunca habrá un detalle de la clase en la caché. Si se reutiliza `mensajeDeEntradaSegunLaClase`, con la caché vacía el aviso tardío será siempre el completo. Hay que decidirlo en su enmienda de arranque.
+- **Para 01h:** las salas no tienen clase. Su aviso tardío necesita otro dato de «ya no se puede» (por ejemplo, la sala cancelada); el remedio de 01f no les aplica tal cual.

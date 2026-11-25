@@ -2076,3 +2076,704 @@ por el humano. Sin cambios en el puerto, el script ni otra capa. Tester: r1 RESI
 - **La corrección contra el proveedor:** nada se probó contra él después de la corrección. Lo confirman el `crear` del humano y su entrada a la sala (§E5.5 y J-01).
 - **La inferencia de que `name` (en `create`) y `fullName` (en `join`) se comportan como el `meetingID` del diagnóstico,** y si el proveedor acepta otros blancos de Unicode: quedan para ese `crear` y para las preguntas al proveedor.
 - **La forma de la lista de grabaciones dentro de `<root>`:** solo se verá con una grabación real.
+
+## Verificación de la Enmienda 6 — ENVIVO-01 (2026-11-24)
+Veredicto: **CAMBIOS REQUERIDOS (al arquitecto), por dos puntos que bloquean y son cortos (K-01 y K-02).**
+- La parte A (el orden, la espera del proveedor, las salidas de la PARADA, las preguntas, la grabación de prueba y DH-19) está bien y no la cambiaría.
+- La parte B está muy completa. Su diseño, sus inventarios, sus C-n, su matriz y sus pruebas siguen el código real de `c4b0c03`, con dos excepciones:
+  - **K-01:** falta el mecanismo que conserva la lista tras un «Ver más» fallido cuando la vista se monta de nuevo. Es la regla de `CLAUDE.md` que costó las rondas de CHORE-06b, y todas las listas paginadas de `features/clases` lo usan.
+  - **K-02:** T-16 no dice qué hacer, contra §9 de `DESIGN.md`. Es un texto que todavía no aprueba el humano, así que conviene corregirlo antes de llevárselo, junto con sus caminos.
+- Lo demás son detalles que el arquitecto puede corregir en la misma pasada.
+- Con K-01 y K-02 corregidos, verifico solo el diff de la corrección y queda **APROBADO PARA EL HUMANO**.
+
+**Cómo lo verifiqué:**
+- Solo lectura sobre `c4b0c03`, sin suites ni nada contra el proveedor.
+- Búsquedas con la exclusión de §E1.4.
+- `plan.md` mide 2008 líneas, SHA-256 `34d86212…30aa1`.
+
+### 1. El diff contra la copia previa
+`git diff --no-index` contra `envivo01/plan-antes-enmienda-6.md` (`3f61fe34…0ca5`, 1625 líneas) da 384 inserciones y 1 eliminación, en 6 hunks:
+- la línea de estado, que antepone la Enmienda 6 y conserva el historial;
+- la sección §E6 entera, de la línea 14 a la 390;
+- 4 marcas de una línea: en §D-1 (el resultado de las comprobaciones), en "Subentregas" (el orden nuevo), en la sección de 01f (manda §E6.B) y en "Pasos".
+
+No cambian el SQL, las decisiones aprobadas (PB-1 (a), PB-2 (a), DH-01 a DH-18) ni §E1 a §E5. **Solo §E6 y sus marcas.**
+
+### 2. Parte A
+**El orden (01f → 01g1 → 01h), contra el código de `c4b0c03`, es correcto:**
+- 01f consume las rutas 1 a 5 (`handlers/envivo/sesiones.ts`, con los esquemas de `shared/src/envivo.ts`: `listaDeSesionesRespuestaSchema`, `programarSesionSchema`, `editarSesionSchema` y `entradaAlAulaSchema`);
+- 01g1 consume la ruta 12 (`proximasRespuestaSchema`) y la entrada a clases y salas (rutas 5 y 11);
+- 01h consume las rutas 6 a 11.
+
+Las tres existen en `c4b0c03`, y ninguna de las tres pantallas usa una tabla, una ruta o un dato de 01d o 01e.
+
+**El corte de 01g es correcto:** sale de la página de 01f la única frase que dependía de las grabaciones («Las grabaciones de esta clase están en Recursos.»), y el corte es por dependencia, no por tamaño. Cada parte queda bajo 30.
+
+**Las dependencias reales entre las tres:** 01g1 y 01h usan `BotonEntrar` de 01f, así que el orden es necesario.
+
+**§E6.4 respeta PB-1 (a) sin decidir por el humano.** Si el proveedor da el MP4, sigue (a). Una entrega directa a S3 vuelve a ser PB-1 (b) y la decide el humano. Si no hay MP4, el humano elige entre (c) y otro proveedor.
+
+**DH-19 está bien planteada,** con lo que se ve y lo que cuesta en cada opción. Le falta precisar una cosa (K-05).
+
+**§E6.5 y §E6.6, de acuerdo.** El texto para el proveedor junta en un solo mensaje las preguntas pendientes de §E5.5 y de la ronda 1 de 01c2.
+
+### 3. Parte B, contra `frontend/src` en `c4b0c03`
+
+**Lo que comprobé y está bien:**
+- **Los 48 lectores de código** (`import.meta.glob|readFileSync|?raw`, mi lista coincide).
+  - Las cuatro anclas de los C-n existen tal como dice el plan:
+    - **C-22:** `styles/clases-r1.ataque.test.ts:223` y `:230`, `toHaveLength(99)`, y `fijos` en la `:237`;
+    - **C-23:** `services/apiClient-ch3-r1.ataque.test.ts:63-88`, con los cuatro importadores de hoy;
+    - **C-24:** `features/clases/estatico-02c-r1.ataque.test.ts:132-143`, con los diez lectores de `perspectivaDeRuta(`;
+    - **C-25:** `components/ui/badge-03b-r1.ataque.test.ts:44-65`; la expresión de variantes lee `evento: "bg-brand text-brand-foreground"`.
+  - El caso de contraste mide la variante nueva sola: `#ffffff` sobre `#1d5b4b` da **7.92:1**.
+- **Las pruebas que recorren todo el árbol o todos los enlaces** no se ponen rojas con el enlace del encabezado:
+  - Las que cuentan enlaces lo hacen dentro de una lista o de la barra (`clase-layout`, `secciones-03c1`, `barra-02d`, `contenedor-rol`) o montan solo la vista (`personas-02d-r1`, `gradebook-01d`, CAL-1D01).
+  - `clases-admin-view.test.tsx:144` filtra los `primary`.
+  - `rutas-02c-r1` prohíbe nombres con «crear», «editar» o «nueva clase», y «Clases en vivo» no coincide.
+  - `contexto-r1` y `clases-admin-02c-r1:444-478` exigen el contexto opaco, y el enlace vive dentro de `ContenedorRol`.
+  - La tabla de foco de una archivada, `clase-archivada-01d1-r1:645`, solo exige «dentro de la clase, nunca `<body>`».
+  - Ninguna prueba recorre el árbol del router.
+  - Ninguna consulta de enlaces con una expresión regular choca con «Clases en vivo».
+- **`window.location.assign` hacia una URL externa** ya tiene precedente en `components/adjuntos/adjuntos-de-publicacion.tsx:71`, y ninguna prueba lo prohíbe (K-08, para el documento).
+- **Las piezas compartidas que nombra el plan existen con esa forma:**
+  - `useRecargarAlPulsarLaSeccion(...consultas)`, `useMarcarViejaSiQuedoEnError(queryKey)`, `useFocoAlCargarMas(ids, enfocarFila, enfocarEncabezado)` (no necesita `isFetchingNextPage`), `useGestionEnVuelo` (`features/clases/hooks.ts:574`), `indiceDeSeccionActiva` (da −1 para `en-vivo`) y `staleTime` 30 s con `retry` 1 en `app/providers.tsx`;
+  - `marcarViejoElDetalleAnteClaseArchivada` existe en `features/tareas/hooks.ts:266` como función local. Se copia el patrón, no se importa.
+- **`fechaLocalAIso` e `isoAFechaLocal` (S-1F1):** subirlas a `lib/` es **necesario** (regla 9: `features/envivo` no puede importar de `features/tareas`) y **seguro**.
+  - Sus usuarios son `features/tareas/lib.ts` (líneas 144 y 270) y tres pruebas que las importan de `./lib`. Las tres siguen igual si `tareas/lib.ts` las importa para su uso interno y las reexporta con el mismo nombre.
+  - Las reglas de las `*.ataque` de tareas que leen `tareas/lib.ts` (`entregas-01d-r1`, `-01d-r3`, `-01e-r1`, `aviso-calificar-01c-r3`, `estatico-01c*`) prohíben `disabled`, `?? []`, `fetch(` e importar de otro **módulo**, y `@/lib/` no es un módulo.
+  - `isoAFechaLocal` usa `dosDigitos` (línea 75), que viaja con ella (K-07).
+- **La variante `evento` de `Badge`** cumple el contraste. §7.8 ya describe la insignia, así que no es un patrón nuevo.
+
+### 4. Hallazgos
+**Bloquean (al arquitecto):**
+
+**K-01. La lista conservada tras un «Ver más» fallido, cuando la vista se monta de nuevo.**
+- **Dónde:** §E6.B.2 (`lista-de-sesiones.tsx`), §E6.B.4 (5) y (6), §E6.B.5 («Ver más»), la matriz y VIVO-1F18 y 1F24.
+- **Por qué importa:** `CLAUDE.md` › Componentes dice: «Lo que una lista debe recordar de su consulta más allá del montaje de la vista (por ejemplo, que un fallo de página la conservó) va en memoria por consulta (`WeakMap`…)». Las listas paginadas de `features/clases` (diez usos) lo hacen con `useListaConservadaTrasLaPagina` (`features/clases/hooks.ts:1367`) y `conservaLaListaTrasLaPagina` (`features/clases/lib.ts:745`), con las pruebas de CHORE-06b (`recargas-ch6`, `recargas-ch6b-r1` y `-r2`).
+  - El plan describe la conducta («si falla, la lista se queda»), pero no el mecanismo. Tampoco cubre el estado vecino que costó T-04 y T-05 de CHORE-06b: la vista se monta de nuevo (volver de otra sección, pulsar el enlace, la otra clase y vuelta) con la recuperación en vuelo, y la consulta sigue en error con datos. Sin la memoria por consulta, la lista se reemplaza por T-16 mientras se recupera.
+  - Además, el plan conserva la lista ante **cualquier** fallo de «Ver más». La regla de la plataforma la conserva solo ante red o `5xx`: un cursor vencido da T-18, y otro error reemplaza la lista.
+  - `features/envivo` no puede importar de `features/clases` (regla 9). Copiar las dos funciones sería duplicar código entre módulos (regla 5).
+- **Qué se espera:**
+  - **El mecanismo, con su lugar.** Recomiendo subir `useListaConservadaTrasLaPagina` y `conservaLaListaTrasLaPagina` a `components/seccion/`, junto a la política de recarga. Desde ahí las usarían también 01g1 y 01h, y `features/clases` las reexportaría con el mismo nombre, como hace con `focoPerdido`.
+  - **El recuento de "Se toca" con lo que sume.** Suben `components/seccion/hooks.ts` y `lib.ts`, y `features/clases/hooks.ts` y `lib.ts` reexportan. El conteo pasa de 30, así que la justificación del no-corte o el corte va con el conteo, según la regla de tamaño.
+  - **La regla de qué error conserva la lista:** red o `5xx`, sí; cursor vencido, T-18; otro, se reemplaza.
+  - **En la matriz y en VIVO-1F18 y 1F24,** los casos de la vista montada de nuevo con la recuperación en vuelo, por cada camino: pulsar «Clases en vivo», volver de «Avisos», la otra clase y vuelta, y el historial.
+  - **El inventario de las pruebas que leen o importan esas funciones,** que siguen en verde por la reexportación.
+
+**K-02. T-16 no dice qué hacer, y su frase de recuperación necesita sus caminos.**
+- **Dónde:** §E6.B.7 (T-16) y §E6.B.6.
+- **Por qué importa:** §9 de `DESIGN.md` dice que los errores dicen qué pasó **y qué hacer**. Todas las primeras cargas fallidas de la plataforma lo dicen: «No pudimos cargar las clases. Revisa tu conexión e inténtalo de nuevo.», «… tus clases anteriores…», «… los alumnos…». T-16 es de los textos «para aprobar», así que se corrige antes de llevárselo al humano.
+- **Qué se espera:**
+  - T-16 con el qué hacer, por ejemplo «No pudimos cargar las clases en vivo. Revisa tu conexión e inténtalo de nuevo.».
+  - Según la regla de las frases de recuperación de `AGENTS.md`, sus caminos en §E6.B.6 y VIVO-1F24: los cuatro de T-18 (pulsar «Clases en vivo» estando en la página, volver de «Avisos» antes de 30 s, la otra clase y vuelta, y el historial). En cada uno, la lista en error se vuelve a pedir y T-16 desaparece.
+  - El mismo texto en §E6.B.8, en la viñeta «Errores».
+
+**No bloquean** (el arquitecto los corrige en la misma pasada):
+- **K-03. `isFetchingNextPage` tiene lista cerrada.** `lib/guardas-de-doble-clic-estatico.test.ts` (CH4-04) fija sus tres lectores exactos.
+  - §E6.B.3, en «Restricciones», dice «nadie lee `isFetchingNextPage` salvo para efectos de foco», así que un archivo de 01f que lo leyera para el foco pondría CH4-04 en rojo sin estar inventariado.
+  - Se debe escribir: «ningún archivo de 01f lee `isFetchingNextPage`», porque `useFocoAlCargarMas` no lo necesita.
+- **K-04. Dos pruebas que leen el código y faltan en el inventario (1):**
+  - `lib/estatico-ch3-r1.ataque.test.ts:96`: solo tres archivos leen el `.message` de un error. Los demás solo pueden leer el de una incidencia de zod local, con la forma `incidencia.message` o `issues[i].message`. `validarFormularioDeSesion` debe seguir esa forma.
+  - `features/clases/refactor-01c-r1.ataque.test.tsx:427-470`: cada símbolo movido se define en un solo archivo, y su alcance es todo `src/` salvo `auth` y `admin`. `features/envivo` no puede declarar `ErroresFormulario`, `IncidenciaValidacion`, `erroresPorCampo`, `Perspectiva`, `baseDeClase` ni los demás de esa lista. Usa los de `lib/`.
+  - Los dos van a «Restricciones» y al inventario (1).
+- **K-05. DH-19 y la comprobación humana.** §E6.7 (a) junta, al cerrar 01h, «los 7 puntos de FORO-01 y los de §E1.9 que no dependen de grabaciones (puntos 1 a 6)». Son dos comprobaciones de hasta 7 puntos cada una (`AGENTS.md`, "Trabajo visual"), no una de 13: conviene escribirlo así.
+- **K-06. La firma de la traducción no coincide entre secciones.**
+  - §E6.B.2 dice `mensajeDeErrorEnVivo(error)`, y `types.ts` no trae `AccionEnVivo`.
+  - §E6.B.5 dice `mensajeDeErrorEnVivo(error, accion)`, con `AccionEnVivo` en `types.ts` y `GENERICOS_POR_ACCION` en `data.ts`.
+  - Manda §E6.B.5; §E6.B.2 debe decir lo mismo.
+- **K-07.** `lib/fecha-local.ts` lleva también `dosDigitos` (privada, línea 75 de `tareas/lib.ts`). `tareas/lib.ts` importa las dos funciones para su uso interno (líneas 144 y 270) además de reexportarlas.
+- **K-08. Para los documentos del cierre de ENVIVO (§E1.10).** `CLAUDE.md` dice que `services/navegacion.ts` es el «único punto de redirección fuera del router». `llevarAlAula` (`window.location.assign` hacia el aula, con la ventana bloqueada) es una segunda excepción, como la descarga de `adjuntos`, y se anota en la misma línea al cierre.
+- **K-09 (detalle).** §E6.B.4 (1) dice «las 48 … más `styles/tokens-r1.ataque.test.ts`», pero `tokens-r1` ya es una de las 48.
+
+### 5. Los textos (§E6.B.7) y `DESIGN.md` (§E6.B.8)
+- **El tono sigue §9:**
+  - tuteo y 24 h, sin emojis ni palabras prohibidas;
+  - los errores dicen qué pasó y qué hacer, salvo T-16 (K-02);
+  - los ya aprobados de 01b (T-01 a T-05 y T-30 a T-35) y T-36 y T-37 están copiados literalmente.
+- **«No cancelar» (T-23)** está bien justificado. Por §7.14 es `outline`; conviene decirlo en §7.35.
+- **T-10 sin cifra** es lo honesto, porque no se midió.
+- **§E6.B.8 se puede transcribir literalmente:**
+  - las tres anclas existen una vez cada una en `DESIGN.md`: `y de vuelta a "Regenerar código" al cancelar.`, `las entregas de una tarea y "Editar clase"; "Editar recurso"` y `("En vivo hoy · 18:00").`;
+  - §7.35 no existe todavía y va después de §7.34 (línea 953).
+  - Con K-02, la viñeta «Errores» de §7.35 cambia igual.
+
+### 6. DH-20, S-1F1 y S-1F7
+- **DH-20 está bien planteada,** con el motivo real (T-30 mentiría en una clase terminada) y la recomendada (a), que coincide con R-22. Basta con aprobarla en bloque con los textos.
+- **S-1F1 (un solo campo «Fecha y hora» en lugar de dos) y S-1F7 («Iniciar» y «Entrar» siempre `outline`)** son correcciones técnicas de §D-5, no decisiones de producto:
+  - la S-1F1 usa el control que la plataforma ya usa para la fecha límite, con la misma conversión a UTC;
+  - la S-1F7 cumple la regla de una sola acción principal por vista, que §D-5 rompía con una fila por clase en vivo.
+
+  Como cambian lo que el humano leyó en §D-5, conviene ponerlas a la vista en el párrafo en llano (abajo), sin pedirle una decisión aparte.
+
+### 7. Para el humano, en llano (máximo 8 líneas; vale con K-01 y K-02 corregidos)
+> Como el proveedor no entrega las grabaciones en video, seguimos con lo que no depende de ellas: primero la página «Clases en vivo» de cada clase, luego «Próximas clases en vivo» en los inicios y después las salas del administrador. Las grabaciones, las clases vinculadas y sus pantallas esperan la respuesta del proveedor, y tu decisión de copiar las grabaciones sigue en pie. La página de una clase tendrá: programar una clase en vivo (título, fecha y hora en un solo campo, y duración) o «Iniciar ahora»; las próximas y las anteriores; y «Entrar» o «Iniciar», que abren el aula en una pestaña nueva. Ningún botón de fila será la acción principal; la única es «Programar». Apruebas además los textos nuevos, en bloque. **DH-20:** recomendamos que las clases anteriores no tengan «Entrar» ni «Iniciar». **DH-19:** recomendamos publicar en `main` lo hecho al terminar las salas, si para entonces el proveedor no ha respondido; tu revisión en el navegador se haría en dos tandas.
+
+### Lo que no verifiqué
+- **La conducta en un navegador real** (la pestaña nueva, el bloqueo de ventanas emergentes, 360 px): no abro navegadores. La cubren las pruebas con `window.open` falso y la comprobación humana.
+- **La forma exacta de la recarga de una consulta infinita en TanStack Query 5.103.2** (vuelve a pedir las páginas con el cursor recalculado): la doy por lo que sé de la librería, sin comprobarla en su código ni correrla. VIVO-1F18 y 1F24 la fijan.
+
+### Verificación de la corrección de la Enmienda 6 (K-01 a K-09) y arbitraje de K-01
+Veredicto: **APROBADO PARA EL HUMANO.**
+- **K-01:** decido a favor del diseño del arquitecto. Es correcto contra TanStack Query 5.103.2 (lo leí en el código de la librería). No hace falta la memoria por consulta ni el corte 01f0/01f, y "Se toca" sigue en 30.
+- **K-02 a K-09:** atendidos.
+- **§E6.8:** las decisiones están literales. Dejo una nota para la enmienda de arranque de 01d sobre el plan B (K-10), que hoy no pide nada al humano.
+
+**Cómo lo verifiqué:**
+- Solo lectura, sin suites ni nada contra el proveedor. Búsquedas con la exclusión de §E1.4.
+- `plan.md` mide 2067 líneas, SHA-256 `2ed5a116…cc15`.
+
+**1. El diff contra la copia previa** (`envivo01/plan-antes-enmienda-6-k.md`, `34d86212…0aa1`, 2008 líneas): 91 inserciones y 32 eliminaciones, en 34 hunks. Cada uno es de uno de estos grupos:
+- **K-01 a K-09** (§E6.B.2, "Se toca", "No se toca", «Restricciones», inventarios (1) y (5), §E6.B.5, frase 0, matriz, T-16, §7.35, VIVO-1F18, 1F24 y 1F27, VIVO-1F28 nueva, §E6.B.10 y §E6.7);
+- **el orden confirmado** (§E6.2);
+- **el resultado de `state=any`** (§E6.3 y §E6.4);
+- **las decisiones sobre grabaciones** (§E6.8 nueva; las marcas en §E2.3, en DH-11 en sus tres lugares y en la fila de `BORRAR_GRABACION_DEL_PROVEEDOR`);
+- **el estado y las tablas.**
+
+No cambian el SQL de §E2.1 ni ninguna decisión aprobada, salvo DH-11, que se marca como reemplazada por b) por decisión literal del humano. `docs/ESTADO.md` también cambió (§4, del orquestador), fuera de mi cotejo.
+
+**2. Arbitraje de K-01: el diseño del arquitecto.** Leí `node_modules/@tanstack/query-core` (5.103.2):
+- **Cuando una recarga falla, la lista se conserva.** Un `refetch` fallido de una consulta con datos los deja intactos y pone `error` y `status: 'error'` (`query.ts:865-879`).
+- **Cuando la recarga empieza, el error no se limpia.** Una recarga que arranca, y también la vista que se monta de nuevo con una recarga, pasa por `fetchState(state.data, …)`. Esa función limpia `error` y `status` **solo si `data === undefined`** (`query.ts:907-925`; en el observador, `queryObserver.ts:587-600`). Con datos, mientras la recarga vuela, la consulta sigue en `error` con el **mismo** `error`, y solo cambia `fetchMeta`.
+- **Lo que sí cambia es la dirección del fallo.** `isFetchNextPageError` sale de `fetchMeta.fetchMore.direction` (`infiniteQueryObserver.ts:220-222`), así que pasa a `false` en cuanto arranca una recarga. Por eso `features/clases` necesita la memoria por consulta (CHORE-06b, T-04 y T-05): sus listas **distinguen** el «Ver más» (conservan) de la recarga (reemplazan, DH-02 a), y la recarga borra la dirección del fallo.
+- **`estadoDeLaListaDeSesiones` lee solo `data` y `error`,** con la misma regla para los dos orígenes, así que da lo mismo antes y después del montaje:
+  - con la vista montada de nuevo y la recarga en vuelo, la persona ve la lista conservada (sin T-16);
+  - si esa recarga vuelve a fallar por red, el `error` nuevo sube `errorUpdateCount`, la lista se queda y llega un aviso T-17;
+  - si falla con un `403` (`SIN_ACCESO_A_LA_CLASE`), se reemplaza por su error. Un `403 ACCESO_RESTRINGIDO` lo redirige `apiClient`, sin aviso;
+  - si tras un «Ver más» fallido una recarga falla con `404` o con el cursor vencido, se reemplaza por su error o por T-18.
+- **Recursos es un precedente válido.** `seccion-de-recursos.tsx:65-66` decide solo con `isError`, `filas` y `esErrorDeCursor`, sin la memoria por consulta. La regla de 01f es más estricta: conserva solo ante red o `5xx`, como `conservaLaListaTrasLaPagina`.
+- **VIVO-1F28 cubre lo que yo pedía:** cada camino, con la recarga retenida, y su desenlace con éxito, con red y con `403`, desde los dos orígenes.
+- **Consecuencia:** no hay corte 01f0/01f.
+- **Nota que no bloquea:** el predicado «red o `5xx`» ya vive en `features/clases/lib.ts` y en `features/tareas/lib.ts`, y 01f lo repite en un tercer módulo. Subirlo a `lib/errores-de-api.ts` (que es de "No se toca") queda como pendiente para un `chore` de higiene. Es una línea y no cambia conducta.
+
+**3. K-02 a K-09:**
+- **K-02:** T-16 dice «No pudimos cargar las clases en vivo. Revisa tu conexión e inténtalo de nuevo.». La frase 0 de §E6.B.6 tiene sus cuatro caminos, y VIVO-1F24 va de la 0 a la 7. La viñeta «Errores» de §7.35 cambia igual.
+- **K-03:** «ningún archivo de 01f lee `isFetchingNextPage`», también en VIVO-1F27.
+- **K-04:** los dos lectores están en «Restricciones» y en el inventario (1), y `validarFormularioDeSesion` pasa las incidencias a `erroresPorCampo`.
+- **K-05:** son dos comprobaciones de hasta 7 puntos.
+- **K-06:** las firmas y `AccionEnVivo` coinciden.
+- **K-07:** `dosDigitos`, más la importación y la reexportación.
+- **K-08:** en "No se toca", para el cierre.
+- **K-09:** el conteo, corregido.
+- **«No cancelar»** en §7.35 queda como `outline`.
+
+**4. §E6.8:**
+- **Las decisiones a) a d), el orden y la instrucción para DEPLOY coinciden literalmente** con `aprobacion.md`: busqué cada frase y aparece una vez.
+- **El análisis de (c) es correcto en lo que dice.**
+  - `clave_objeto` (`grabaciones/{id}.mp4`) es fija desde el registro y no exige que el objeto exista. `pendiente` ya existe en el enum.
+  - El `CHECK grabaciones_lista_con_tamano` y el índice de uso solo atan a `lista`.
+  - La lápida (`borrada`) no cambia.
+  - El sondeo registra por `record_id`.
+  - El enlace del reproductor no se guarda.
+
+  No choca con la migración.
+- **K-10 (para la enmienda de arranque de 01d; no bloquea ni pide nada al humano ahora): el plan B tal como está no cubre un caso.**
+  - Con el flujo de §D-4, una grabación sin MP4 no se queda en `pendiente`. `GRABACION_LISTA` intenta copiarla, falla tres veces y la cola de fallidos la marca `fallida`.
+  - Así, «con `pendiente` alcanza» solo es cierto si 01d cambia ese flujo: por ejemplo, no encolar la copia hasta que haya MP4, o tratar `fallida` sin MP4 como provisional.
+  - Esa enmienda debe decidir cuál de las dos. Si necesita distinguir «sin video» de «copiando» o de «falló», vuelve la pregunta del valor `sin_video`, con su PARADA, como ya prevé §E6.8.
+- **Los dos temas que deja para el arranque de 01d también están bien ubicados:** cancelar o no el borrado a 30 días (regla 8), y si borrar una clase borra la grabación que muestra una vinculada. El segundo puede terminar en una decisión del humano en ese arranque.
+- **Hoy no hay ninguna decisión nueva para el humano en §E6.8.**
+
+**5. Para el humano** (en llano; reemplaza el texto de la verificación anterior):
+> Como el proveedor no entrega las grabaciones en video por la API, seguimos con lo que no depende de ellas, en este orden aunque el video aparezca antes: la página «Clases en vivo» de cada clase, luego «Próximas clases en vivo» en los inicios y después las salas del administrador. Tus decisiones sobre grabaciones (archivo de 2 años en nuestro almacén, respaldo de 30 días en el proveedor, reproductor provisional si no hay video y descarga por flujo) quedan escritas para cuando se retomen. La página de una clase permitirá programar una clase en vivo (título, fecha y hora en un solo campo, y duración) o «Iniciar ahora», ver las próximas y las anteriores, y «Entrar» o «Iniciar», que abren el aula en una pestaña nueva; la única acción principal es «Programar». Apruebas además los textos nuevos en bloque. **DH-20:** recomendamos que las clases anteriores no tengan «Entrar» ni «Iniciar». **DH-19:** recomendamos publicar en `main` lo hecho al terminar las salas, si el proveedor no ha respondido; tu revisión en el navegador sería en dos tandas de hasta 7 puntos.
+
+**Los textos que debe ver el humano:** T-06 a T-29, T-38 y T-39 de §E6.B.7, con el T-16 nuevo («No pudimos cargar las clases en vivo. Revisa tu conexión e inténtalo de nuevo.»). Los demás ya están aprobados (T-01 a T-05, T-30 a T-37). Junto con ellos, sus dos notas: «No cancelar» y T-10 sin cifra.
+
+### Verificación de la corrección de P-01 (C-26) — ENVIVO-01f
+Veredicto: **APROBADO.** Sigue la ronda 0 del tester, con C-23 a C-26.
+- No corrí suites; solo leí, con la exclusión de §E1.4.
+- `plan.md` mide 2094 líneas, SHA-256 `27e55c57…39d0`.
+
+1. **El diff contra `envivo01/plan-antes-p01.md`** (`2ed5a116…cc15`): 8 hunks, todos de P-01.
+   - La fila B3 de la tabla y la línea de `abrirPestanaDelAula` en §E6.B.2 («el único `_blank` de 01f, revisado por C-26»).
+   - "Se toca" pasa a 31, con su justificación, y el archivo 30, que es C-26.
+   - El texto de C-26, en las líneas 240 a 263.
+   - Dos viñetas de «Restricciones».
+   - El inventario (1).
+   - El paso 9 y la marca de "Subentregas".
+
+   No cambia nada más: ni DH-01, ni los textos aprobados, ni §7.35, ni ninguna otra sección.
+
+2. **El texto literal de C-26, contra el archivo real** (`features/tareas/entregas-01d-r1.ataque.test.tsx`):
+   - **El ancla es correcta:** las líneas 905 a 907 son exactamente el `expect` de `_blank`, dentro del caso de la línea 896, y `fuentes` ya existe (línea 847).
+   - **La sintaxis vale:** `fuentes["/src/components/en-vivo/lib.ts"] ?? ""` sobre una cadena, `.match(/_blank/g)` y `toHaveLength(1)`. Si el archivo no existe o no tiene `_blank`, `match` da `null` y el caso falla con su mensaje, sin un `return` temprano.
+   - **Sigue vigilando lo mismo:**
+     - la lista **exacta** de archivos de producción con `_blank`, comentarios incluidos (ahora ordenada: `/src/components/…` antes de `/src/features/…`);
+     - el archivo nuevo, una sola vez y con `opener` anulado.
+   - **Es coherente con el diseño de §E6.B.2:** `abrirPestanaDelAula` hace `window.open("", "_blank")` una vez, y después `pestana.opener = null`, que coincide con `/\.opener = null/`.
+   - Los comentarios de 01f dicen «pestaña nueva», nunca `_blank`.
+
+3. **Descartar (b) está bien argumentado.** `window.open()` sin argumentos o con otro destino abre lo mismo, así que esquivaría el texto que busca la prueba sin cambiar la conducta. Un `<a target="_blank">` no sirve, porque el enlace no existe hasta la respuesta y nunca se muestra (§D-6). Abrir el aula en la misma pestaña cambiaría DH-01. Con (a), la protección se conserva: cada ventana nueva está en una lista revisada y con `opener` cortado.
+
+4. **El repaso de las demás reglas está completo.** Repetí la búsqueda de `_blank`, `window.open`, `opener`, `location.replace`, `noreferrer`, `rel=` y `target=` en todas las pruebas.
+   - `tareas-01d-r1:504-525` solo mira `features/tareas` y cuatro archivos nombrados.
+   - `refactor-01c-r1:411` solo mira sus doce archivos movidos.
+   - `estatico-01c:135`, `calificaciones/estatico-01d:185` y `estatico-02b:134,154` solo miran sus archivos. De ellos, 01f solo toca `features/tareas/lib.ts`, que no tendrá `_blank`.
+   - `entregas-01d(-r1)` 556 y 720 prueban el enlace de una entrega, no el código.
+   - No hay otra regla que 01f ponga en rojo.
+
+5. **"Se toca" en 31 sin partir: de acuerdo.** El programador escribe 25. Los 5 C-n son líneas sueltas del tester, y `DESIGN.md` ya lo transcribió el orquestador. C-26 no se puede separar del archivo que lo exige.
+
+6. **Nada cambia lo que el humano aprobó:** ni DH-01 (la pestaña nueva en el clic, con `opener` anulado), ni los textos, ni DH-19 o DH-20.
+
+## Verificación del resumen del programador — ENVIVO-01f (2026-11-24)
+Veredicto: **DEVUELTO, solo por una cifra (M-01).** Todo lo demás coincide con mi corrida y con el código.
+- Cuando el programador corrija esa línea, la verifico sin repetir las corridas y el resumen queda **ACEPTADO**: el tester ataca.
+- Lo devuelvo porque `manager.md` no me deja dar por buena una cifra que no coincide ni corregirla a mano.
+
+**Verificación propia:**
+- Nadie más corría pruebas (sin procesos de `vitest`).
+- Sin backend: 01f no lo toca, y `backend/`, `shared/`, `infra/` y `.claude/` no cambian frente a `c4b0c03`.
+- Sin navegador, sin API real ni proveedor. Búsquedas con la exclusión de §E1.4.
+
+### Comandos y últimas líneas (`frontend/`)
+| Qué | Comando | Salida | Última línea |
+|---|---|---|---|
+| lint | `npm run lint` | 0 | `> tsc -b` |
+| build | `npm run build` | 0 | `✓ built in 891ms` |
+| la selección del resumen | `npx vitest run src/features/envivo src/components/en-vivo src/components/ui src/features/clases src/features/tareas src/services src/lib src/app src/styles src/components/layout/estatico-r1.ataque.test.ts src/features/admin/cuentas-r1.ataque.test.tsx src/features/admin/maestros-03b-r1.ataque.test.tsx src/features/calificaciones/estatico-01d-r1.ataque.test.ts src/features/calificaciones/estatico-01d.test.ts src/features/calificaciones/estatico-02b.test.ts` | 0 | `Test Files  292 passed (292)` · `Tests  6556 passed (6556)` |
+| conteo | `npx vitest list src/features/envivo src/components/en-vivo`, contado con `grep -ac "VIVO-1F"` | 0 | 224 |
+
+### Cifras: resumen contra mi corrida
+| Cifra | Resumen | Mi corrida |
+|---|---|---|
+| Selección | `1 failed \| 6555 passed (6556)`, 292 archivos; el rojo era V-06 antes de C-22 | 292 / 6556, cero rojos (C-22 ya aplicado) |
+| `VIVO-1F` | 224 en 7 archivos: 29, 35, 47, 25, 62, 8 y 18 | iguales; los 28 ids de 1F01 a 1F28 tienen caso |
+| `enEspera=` | de 99 a 104: 2, 1, 1, 1 y 0 | coincide con C-22, en verde |
+| Archivos del programador | 25 | 25, todos de "Se toca"; con los 5 C-n son 30 en `frontend/`, más `DESIGN.md` (`b6f6af4a…26c5`): 31 |
+| **«Nuevos de producción (14)»** | **14** | **13**: los que enumera el propio resumen (1 + 3 + 5 + 3 + 1). 13 + 5 + 7 = 25 (M-01) |
+| V-01 | 329 | 329, idéntica a `envivo01/v01-envivo-01f-r0bis.txt`; frente a `c4b0c03` cambian solo los cinco C-n |
+
+### Contraste con el código
+- **Estructura (`CLAUDE.md`):**
+  - tipos en `types.ts`, textos en `data.ts` (lo vigila VIVO-1F27);
+  - `components/en-vivo/` no importa de `features/`;
+  - `features/envivo` solo importa de `components/`, `lib/` y `services/`;
+  - todo pasa por `services/apiClient`;
+  - la vista lleva `key={claseId}` en el render prop de `ConClaseDeLaRuta`, y su raíz tiene `tabIndex={-1}`;
+  - `useRecargarAlPulsarLaSeccion` y `useMarcarViejaSiQuedoEnError` se aplican a las dos listas.
+- **Los textos son los literales de §E6.B.7,** con el T-16 nuevo.
+- **Las guardas:** cada una está en un manejador con nombre y se comprueba antes de tomar la ref (`handleProgramar`, `handleGuardar`, `handleIniciarAhora`, `handleCancelarClase` y `handleEntrar`). `enEspera` sale de la caché (`entrada.enVuelo`).
+- **La pestaña del aula:** `_blank` y `window.open` aparecen solo en `components/en-vivo/lib.ts`, con `pestana.opener = null` y `location.replace`.
+- **El enlace del aula nunca se muestra:**
+  - `useEntrarAlAula` tiene `gcTime: 0`;
+  - `entrar.reset()` se llama en el `finally` de `BotonEntrar` y de «Iniciar ahora»;
+  - el enlace no llega al DOM, a un aviso ni a la caché de consultas.
+- **Lo que no hay:** ningún `fixed`, valor arbitrario, «Ocultar», `isFetchingNextPage`, `target=` ni `rel=` en 01f (los vigilan las 49 pruebas que leen el código, en verde).
+- **`estadoDeLaListaDeSesiones`** es la regla de K-01: sin datos, error o cargando; con cursor vencido, error; con datos, conserva la lista ante red o `5xx` y la reemplaza ante cualquier otro error.
+- **Lo que se reutiliza:** `features/tareas/lib.ts` importa y reexporta las dos funciones de fecha desde `@/lib/fecha-local`. La variante `evento` de `Badge`, el enlace del encabezado y la ruta en las tres perspectivas siguen §E6.B.2.
+- **La matriz del resumen coincide con el código** en cada disparador y clase de error (`destinoDelErrorAlGuardar`, `destinoDelErrorAlCancelar`, `avisoConLaVistaDesmontada`, el `catch` de «Iniciar ahora» y el de `BotonEntrar`).
+
+### Mis mutaciones (en "Se toca"; guion en `scratchpad/manager-01f-mut/`; copia, ancla única, restauración comprobada con `filecmp` y con el SHA-256 de antes)
+| Id | Cambio | Cayó |
+|---|---|---|
+| F1 | `esFalloDeRedOServidor`: `estado >= 500` pasa a `> 500` | VIVO-1F28 (lib, c) «con datos y un 500, la lista se conserva» |
+| F2 | sin la guarda de «Sí, cancelar clase» (`if (cancelandoRef.current) return`) | VIVO-1F15 (Sí, cancelar clase): «dos clics seguidos mandan un solo DELETE» |
+| F3 | sin `cerrarPestana(pestana)` en `BotonEntrar` | 9: VIVO-1F21 (d) ×5 y (e), VIVO-1F16 (Entrar, b) y VIVO-1F20 (a) |
+| F4 | sin `pestana.opener = null` | 3: VIVO-1F21 (a), VIVO-1F08 (a) y C-26 (`entregas-01d-r1`) |
+
+### Arbitraje
+- **La redundancia declarada de la ref en «Entrar», «Programar» e «Iniciar ahora» se acepta.**
+  - La comprobé en `@tanstack/query-core` 5.103.2: `MutationObserver.mutate` construye la mutación y llama a `execute`, que despacha `pending` (con sus `variables`) **antes** de su primer `await` (`mutation.ts:316-324`).
+  - Así, `queryClient.isMutating(filtro)` ya la cuenta en el mismo clic, y cada mitad de la guarda basta para el doble clic.
+  - `CLAUDE.md` pide la ref de todas formas y el código la tiene. La regla de las pruebas de guardas se cumple: está declarada con su mecanismo.
+  - En «Guardar cambios» y «Sí, cancelar clase», la ref sí es la única guarda: la vigilan VIVO-1F15 y mi F2.
+- **La desviación de orden** (cuatro archivos de pruebas escritos después de sus componentes) **se acepta.**
+  - Las mutaciones del programador y las mías muestran que esas pruebas vigilan lo que dicen.
+  - Reescribir VIVO-1F15 con `fireEvent.submit`, porque en jsdom dos `click` sobre un `submit` mandan un solo `submit`, es justo lo que pide la regla de las guardas.
+  - Queda en la medición.
+- **La duda T-39 junto a T-17: es aceptable y no pide corrección.**
+  - Hay **un solo aviso** (T-17, el `toast` de la lista, con su id). T-39 es el estado del formulario, no un aviso, y los dos dicen lo mismo sin contradecirse.
+  - Callar T-17 mientras el formulario muestra T-39 acoplaría la lista al formulario, sin que el plan lo pida.
+  - El tester debe comprobar que el `toast` sale una sola vez y que T-39 desaparece al recuperar.
+- **La decisión 9 (sin `useGeneracionDeSoloLectura`) se acepta,** con su razón: en solo lectura, `useFocoDeLaLista` no mueve el foco, y el único manejador que lo mueve es el de «Editar» tras guardar. Va como punto de ataque.
+- **La decisión 3 (la fila que sale se oculta enseguida, en `salieron`) se acepta.** Es estado de la lista, que la `key` por `claseId` reinicia.
+
+### Hallazgos
+- **M-01 (cifra; devuelve el resumen):** «Nuevos de producción (14)» enumera 13 archivos. El total de 25 sí es correcto (13 + 5 + 7). Se corrige esa cifra en el resumen; no cambia el código ni las pruebas.
+
+### Puntos de ataque para el tester (en orden)
+1. **La entrada:**
+   - el `409` del aula y el resto de los códigos, uno por uno;
+   - `window.open` que devuelve `null` (el bloqueo de ventanas emergentes: va al aula en la misma pestaña, sin aviso);
+   - la pestaña que el usuario cierra antes de la respuesta (`location.replace` sobre una pestaña cerrada);
+   - el doble clic y el botón montado de nuevo con la entrada en vuelo (la caché por ruta: dos filas, dos rutas);
+   - que el enlace no quede en la caché de mutaciones ni en el DOM tras asentarse, también con la vista desmontada.
+2. **«Iniciar ahora»:**
+   - la pestaña abierta solo si la validación local pasa;
+   - el fallo del primer paso frente al de la entrada;
+   - la clase en vivo creada que aparece en «Próximas»;
+   - dos clics y el formulario montado de nuevo.
+3. **Las frases de recuperación, por cada camino:** T-16 (frase 0), T-18, T-34, T-39, T-29, T-30 y T-32, y T-10. Cada una con pulsar «Clases en vivo» estando en la página, volver de «Avisos» antes de 30 s, la otra clase y vuelta, y el historial.
+4. **La lista conservada (K-01):**
+   - la vista montada de nuevo con la recarga en vuelo, en los cuatro caminos;
+   - una recarga fallida después de un «Ver más» fallido, con red, con `403`, con `404` y con el cursor vencido;
+   - T-17 una sola vez aunque fallen las dos listas en renders distintos.
+5. **Los `VALIDACION` fuera de contrato,** (i) a (v), en programar, «Iniciar ahora» y editar: un solo mensaje, lo escrito se conserva y el botón sale de la espera.
+6. **El `409 SESION_MODIFICADA`:**
+   - los valores nuevos y el foco en «Título»;
+   - T-39 con un solo `toast` T-17;
+   - «Guardar cambios» que pide la lista sin `PUT`.
+7. **La clase archivada:** el foco y una respuesta que llega tarde (un guardado con éxito o un `409 CLASE_ARCHIVADA` que llega después de que la clase pasó a solo lectura), sin `useGeneracionDeSoloLectura`.
+8. **El administrador a 360 px y en el contexto opaco (VIVO-1F26),** y la insignia «En vivo hoy» en los bordes del día.
+
+### Verificación de M-01 — ENVIVO-01f
+Veredicto: **ACEPTADO.** El tester ataca.
+- **La línea corregida está bien.** La línea 1708 de `resumen-programador.md` dice ahora «Nuevos de producción (13; …)», con la misma lista. Mi `git status --short --untracked-files=all frontend | grep '^??' | grep -v '\.test\.' | wc -l` da **13**, y con las pruebas, 20 (13 + 7). Así cuadran los 25 del programador: 13 nuevos + 5 cambiados + 7 pruebas.
+- **Nada más cambió.** Desde mi verificación no se modificó ningún archivo de `frontend/src`: comprobé que ningún archivo es más reciente que mi sección. En `docs/` solo cambiaron `aprobacion.md`, `resumen-programador.md` y este archivo. `git status` muestra el mismo árbol, y V-01 sigue idéntica (329).
+- **No repetí las corridas.** Siguen valiendo las de la verificación: `lint` y `build` con salida 0, y la selección con 292 archivos y 6556 casos, sin rojos.
+
+## Verificación de la corrección de la ronda 1 — ENVIVO-01f (2026-11-24)
+Veredicto: **ACEPTADO; el tester puede atacar la ronda 2.**
+- Las cifras coinciden con mi corrida.
+- Los dos remedios son correctos contra el código y sus tablas de hermanos y vecinos están completas.
+- Mis dos mutaciones caen.
+- **Recomendación:** que el orquestador le lleve al humano la pregunta del punto 3 (un texto para los errores tardíos en una clase archivada) **antes** de lanzar la ronda 2. Si elige (b), es un cambio pequeño, y conviene que el tester ataque ya con él.
+
+**Verificación propia:**
+- Nadie más corría pruebas (sin procesos de `vitest`).
+- Sin backend, sin API real ni proveedor, sin navegador. Búsquedas con la exclusión de §E1.4.
+- El árbol de `frontend/` sigue siendo el de "Se toca", más la `*.ataque` del tester.
+
+### Comandos y cifras (`frontend/`)
+| Qué | Comando | Salida | Última línea | Resumen |
+|---|---|---|---|---|
+| lint | `npm run lint` | 0 | `> tsc -b` | igual |
+| build | `npm run build` | 0 | `✓ built in 865ms` | igual (el tiempo varía) |
+| selección más `envivo-01f-r1.ataque` | el mismo comando del resumen (la `*.ataque` vive en `src/features/envivo`) | 0 | `Test Files  293 passed (293)` · `Tests  6593 passed (6593)` | igual (lo corrió dos veces) |
+| conteos | `npx vitest list src/features/envivo src/components/en-vivo` | 0 | 235 `VIVO-1F`, 11 casos nuevos de esta ronda, 26 `ATQ-VIVO-F` | 235 y 11 |
+
+### T-12 contra el código (`formulario-sesion.tsx`)
+**Lo que la edición tomaba de la fila viva:**
+- `versionEditada` se fija al montar la edición (`useState(sesion.version)`) y solo cambia en el bloque `llegoOtraVersion`, es decir, cuando el formulario toma los valores del servidor tras un `409`.
+- El `PUT` manda `cuerpoDeEditar(valores, versionEditada)` (línea 198), y el conflicto anota esa misma versión.
+- Los valores ya eran del montaje.
+- Las duraciones salen ahora de lo escrito.
+- La ruta usa `sesion.id`, que no cambia.
+- No quedó nada más que el `PUT` tome de la fila viva.
+
+**«Cancelar clase» no manda ninguna condición que deba fijarse.** La ruta 4 (`DELETE`) no lleva cuerpo ni versión, y el servidor solo exige que la clase en vivo no esté abierta. Cancelar una clase en vivo que otra persona acaba de cambiar la cancela igual: es la conducta del plan aprobado (§D-3), no un hermano de T-12.
+
+**Los disparadores de recarga con la edición abierta llegan todos por la prop `sesion`,** y la tabla del resumen los cubre.
+
+### T-13 contra el código
+- **La generación cubre los siete manejadores:** `handleProgramar`, `handleGuardar`, los dos pasos de `handleIniciarAhora`, `handleCancelarClase` y la entrada de «Entrar» e «Iniciar».
+  - La entrada pasa por `mensajeDeLaEntrada` con la generación del render del clic. Ese cierre lee `sigueVigente` de `ListaDeSesiones`, que sigue montada aunque la fila ya no pinte el botón.
+  - Las recargas solo pueden dar T-17, que no promete nada, y con la página desmontada no avisan.
+- **`CODIGOS_SIN_PROMESA` está bien elegido.**
+  - **Hablan:** T-33, T-35, T-36, T-37 y T-38 dicen qué pasó y no piden repetir. T-31 («Avisa a tu maestro.») pide algo fuera de la interfaz, sin repetir una acción de la página.
+  - **Callan:** T-30 («Inténtalo en unos minutos»), T-32 («Inténtalo de nuevo en unos minutos»), T-34 («vuelve a guardar»), T-27, T-28 y T-29 prometen repetir algo que una clase archivada ya no ofrece.
+- **Los vecinos del mecanismo** (archivada en vuelo, archivada antes, archivada y restaurada en vuelo, recarga sin cambio, otra clase con `key`) están razonados. Coinciden con `useGeneracionDeSoloLectura` de `components/clase/hooks.ts`, que solo sube al entrar en solo lectura.
+
+### Mis mutaciones (en "Se toca"; guion `scratchpad/manager-01f-mut/mutar_01f_r1.py`; restauradas idénticas con `filecmp` y con el SHA-256 de antes)
+| Id | Cambio | Cayó |
+|---|---|---|
+| G1 (T-12) | el `PUT` con la versión viva (`sesion?.version ?? 0`) | ATQ-VIVO-F01 ×2 y VIVO-1F10 (c) |
+| G2 (T-13) | `avisoTrasLaSoloLectura` avisa todo (sin el filtro) | ATQ-VIVO-F07 ×2 y los siete VIVO-1F14 (tardío) |
+
+### Arbitraje
+**La duda del programador (un error tardío por la red calla del todo en una clase archivada) es una decisión del humano.** Recomiendo (b).
+- **El precedente de la plataforma no es callar.** Las otras vistas con `useGeneracionDeSoloLectura` siguen avisando cuando ya no hay dónde pintar el error: `features/tareas/components/acciones-de-la-tarea.tsx:94` avisa el mensaje del servidor, y en `editar-recurso-view.tsx` el gancho sigue avisando aunque la vista ya no navegue.
+- **Callar deja a la persona sin saber si su cambio se guardó.** La lista de solo lectura muestra lo que hay en el servidor, pero nada le dice que mire.
+- **(a) Como está:** callar todo lo que promete repetir. Sin texto nuevo.
+- **(b) Recomendada:** en lugar de callar, avisar con la **primera oración** del genérico de cada acción, que dice qué pasó sin pedir que se repita:
+  - al guardar (programar, «Iniciar ahora» en su primer paso y «Guardar cambios»): «No pudimos guardar la clase en vivo.»;
+  - al cancelar: «No pudimos cancelar la clase en vivo.»;
+  - al entrar (también la entrada de «Iniciar ahora»): «No pudimos abrir el aula.».
+
+  Vale para los errores que hoy callan: la red, los `5xx`, T-30, T-32 y T-34. Los códigos de `CODIGOS_SIN_PROMESA` no cambian. Es texto nuevo, aunque sale de los ya aprobados (T-27 a T-29), así que lo aprueba el humano. Si elige (b), cambian `data.ts` (tres textos), `avisoTrasLaSoloLectura` y los siete casos VIVO-1F14 (tardío). ATQ-VIVO-F07 («a lo sumo un aviso, ninguno que pida volver a guardar») sigue valiendo.
+
+**La observación del tester, la pestaña del aula cerrada antes de la respuesta, se acepta como está.**
+- La cerró la persona, y no hay nada que avisarle.
+- Si era un moderador («Iniciar»), el servidor sí abrió el aula. Si nadie entra, se cierra sola: es el estado límite que cubre la nota T-10.
+- Si quiere entrar, vuelve a pulsar «Entrar» y la entrada es otra.
+- Se anota como conducta conocida, sin decisión del humano.
+
+### Hallazgos
+Ninguno que devuelva la corrección.
+
+### Puntos de ataque para la ronda 2 (acotados a los dos remedios y sus vecinos)
+1. **T-12:**
+   - dos conflictos seguidos (un `409`, los datos nuevos, otra persona cambia otra vez antes de volver a guardar);
+   - un `409` con la recarga fallida (T-39) y después una recarga que sí llega;
+   - guardar con éxito y volver a abrir «Editar» (la versión nueva);
+   - la fila que se mueve de página o sale y vuelve mientras se edita;
+   - la edición abierta en la clase A, saltar a B y volver.
+2. **T-13, por cada uno de los siete manejadores:**
+   - archivar con la petición en vuelo y responder cada código (los de `CODIGOS_SIN_PROMESA` hablan una vez; los demás callan, o la primera oración si el humano elige (b));
+   - archivar y restaurar en vuelo;
+   - el éxito tardío (T-24 a T-26 siguen saliendo);
+   - la vista desmontada además de archivada;
+   - la entrada con la fila ya desmontada por la solo lectura.
+3. **Que con la clase activa nada cambie:** las frases de recuperación de §E6.B.6 siguen avisando igual.
+
+### Verificación del aviso tardío sin promesa — ENVIVO-01f
+Veredicto: **ACEPTADO.** El tester ataca la ronda 2. Queda una propuesta para `DESIGN.md`, que va al humano y no bloquea.
+
+1. **Mis corridas coinciden con el resumen.**
+   - `npm run lint` (`frontend/`): salida 0, última línea `> tsc -b`.
+   - La selección más `envivo-01f-r1.ataque`: `Test Files  293 passed (293)` · `Tests  6596 passed (6596)`. Son 6593 más 3 casos nuevos.
+2. **Los textos son los aprobados y no hay otros.** `GENERICOS_SIN_PROMESA` (`features/envivo/data.ts:123-127`) trae exactamente «No pudimos guardar la clase en vivo.», «No pudimos cancelar la clase en vivo.» y «No pudimos abrir el aula.», la decisión literal del humano. No se agregó ningún texto más.
+3. **Cada acción usa su texto.** Lo comprobé en las llamadas:
+   - `formulario-sesion.tsx:128`, `mostrarErrorDelEnvio`, que usan programar, «Guardar cambios» y el primer paso de «Iniciar ahora»: `"guardar"`;
+   - `formulario-sesion.tsx:241`, la entrada de «Iniciar ahora»: `"entrar"`;
+   - `fila-de-sesion.tsx:99`, «Entrar» e «Iniciar»: `"entrar"`;
+   - `fila-de-sesion.tsx:111`, cancelar: `"cancelar"`.
+
+   Mi mutación H1 (toda acción con el texto de guardar) tumba 4 casos: VIVO-1F23 (g) y los tardíos «cancelar, 500», «"Iniciar", red caída» y «"Iniciar ahora", 500 en la entrada». Quedó restaurada idéntica con `cmp`.
+4. **Arbitraje de los dos casos que decidió el programador:**
+   - **Un `5xx` tardío avisa como la red: se acepta.** Es la misma clase de fallo de K-01 (`esFalloDeRedOServidor`). La persona sabe que no se guardó, o que no entró.
+   - **El `503 ENVIVO_NO_DISPONIBLE` calla: se acepta.**
+     - Ese código solo puede llegar en la entrada (programar, guardar y cancelar no llaman al proveedor), así que no deja a nadie con la duda de si algo se guardó.
+     - En una clase archivada, la persona ya no puede volver a entrar. Lo que ve es que la pestaña nueva se cierra.
+     - Cabe en la decisión literal del humano, que habla del error de red.
+     - Si el tester lo encuentra confuso, cambiar a «No pudimos abrir el aula.» es un ajuste de una línea, sin texto nuevo.
+   - **Siguen callando, dentro de la decisión del humano:** T-30, que no es un fallo de la red, y T-34, el conflicto, que en una clase ya archivada no se puede resolver.
+5. **`DESIGN.md` §7.35: recomiendo mencionarlo**, porque es una conducta visible con textos nuevos y §11 pide documentar lo que crea el encargo. Es un cambio a lo que el humano autorizó transcribir, así que se lo lleva el orquestador. El texto exacto: la viñeta «**Clase archivada:**» de §7.35, que hoy dice
+
+   > - **Clase archivada:** las dos listas se leen, sin la tarjeta de programar, la nota ni ningún control (§7.32).
+
+   pasa a
+
+   > - **Clase archivada:** las dos listas se leen, sin la tarjeta de programar, la nota ni ningún control (§7.32). Si una acción que estaba en curso falla por la red o el servidor después de que la clase se archivó, el aviso dice solo lo que pasó, sin pedir que se repita: «No pudimos guardar la clase en vivo.», «No pudimos cancelar la clase en vivo.» o «No pudimos abrir el aula.».
+
+## Verificación de la corrección de la ronda 2 — ENVIVO-01f (2026-11-25)
+Veredicto: **ACEPTADO; el tester puede atacar la ronda 3.**
+- Las cifras coinciden con mi corrida y mis dos mutaciones caen.
+- El mecanismo queda cerrado: el aviso se decide **al llegar la respuesta**, con el estado de la clase en la misma caché de la que `ClaseLayout` saca la solo lectura.
+- El límite que declara el programador se acepta como riesgo, sin decisión del humano (abajo).
+
+**Verificación propia:**
+- Nadie más corría pruebas (sin procesos de `vitest`).
+- Sin backend, API real, proveedor ni navegador. Búsquedas con la exclusión de §E1.4.
+- `git status` muestra el mismo árbol de "Se toca" más las dos `*.ataque` del tester.
+
+### Comandos y cifras (`frontend/`)
+| Qué | Salida | Última línea | Resumen |
+|---|---|---|---|
+| `npm run lint` | 0 | `> tsc -b` | igual |
+| `npm run build` | 0 | `✓ built in 944ms` | igual (el tiempo varía) |
+| la selección de siempre, más `envivo-01f-r1` y `-r2.ataque` | 0 | `Test Files  294 passed (294)` · `Tests  6626 passed (6626)` | igual (lo corrió dos veces) |
+
+### Contraste con el código
+**T-14:**
+- `fallosDeLaListaRef` se pone al día en cada render (`formulario-sesion.tsx:75-78`).
+- El conflicto anota los fallos **al llegar el `409`** (`:152`), así que T-39 solo sale si falla la recarga que pidió ese `409`.
+- La tabla de T-14 del resumen es correcta, también la fila de una recarga en vuelo que se une a la del `409` (`cancelRefetch: false`).
+
+**T-15 y T-16:**
+- `useClaseEnSoloLecturaAhora` (`hooks.ts:135-141`) lee `claveClaseDetalle(claseId)` en el momento de llamarla. La caché guarda `ClaseRespuesta` (`useClase` hace `select`), y `.clase.archivadaEn` no nula es la misma regla de `estaArchivada`, con la que `ClaseLayout` provee el contexto.
+- Las dos funciones puras deciden con ese dato, y cada manejador lo consulta cuando ya llegó la respuesta:
+  - el formulario, `:130-135` y `:235`;
+  - la fila, `:91` y `:102-108`.
+- Su tabla de estados vecinos (A, B, C y D, por vista montada o desmontada y por cada desenlace) coincide con el código.
+
+**S5 (`soloLectura ||` en el formulario):** se acepta la redundancia, porque con el contexto en solo lectura el formulario deja de pintarse en el mismo render (`conControles` y `gestionable`). Hace bien en conservar la condición: la caché se actualiza antes de que React vuelva a pintar, así que en ese hueco `montado.current` sigue en verdadero y la condición es la única que lo ve.
+
+**Quitar `useGeneracionDeSoloLectura` de 01f no rompe ninguna garantía.** En las demás vistas, esa función solo impide que un efecto asíncrono que llega tarde reinicie, navegue o mueva el foco. En 01f:
+- ningún manejador navega;
+- los formularios ya están desmontados en solo lectura, así que no hay nada que reiniciar;
+- el foco lo deciden `useFocoDeLaLista`, que no lo mueve en solo lectura, y `ClaseLayout` (VIVO-1F14 lo comprueba a los 300 ms).
+
+Es una desviación del texto de §E6.B.4 (6), que la nombraba. Cumple su propósito y queda anotada para la medición.
+
+### Mis mutaciones (en "Se toca"; `scratchpad/manager-01f-mut/mutar_01f_r2.py`; restauradas idénticas con `filecmp` y con el SHA-256 de antes)
+| Id | Cambio | Cayó |
+|---|---|---|
+| J1 (T-14) | el conflicto con los fallos del clic (`fallosDeLaLista`) | ATQ-VIVO-G04, VIVO-1F10 (d) y (e) |
+| J2 (T-15 y T-16) | `avisoFueraDeLaVista` con la clase en solo lectura da el aviso completo | 12, entre ellos ATQ-VIVO-G05 ×2, ATQ-VIVO-F07 ×2 y los VIVO-1F14 tardíos |
+
+### Arbitraje del límite declarado
+**El caso:** la persona salió de la clase, el administrador (el único que archiva) la archivó mientras la petición volaba, y nadie volvió a pedir el detalle. Entonces la caché dice «activa» y el aviso tardío sale completo, con «Inténtalo de nuevo».
+- **No contradice la decisión del humano.** La decisión dice «con la clase ya archivada» y presupone que la interfaz lo sabe. Aquí no lo sabe, como no lo sabría en ninguna otra vista.
+- **Es poco probable.** Necesita, a la vez, que la persona deje la clase con la petición en vuelo, que el administrador la archive en esos segundos y que la petición falle por la red.
+- **Se corrige solo.** Si la persona lo intenta de nuevo, el servidor responde `409 CLASE_ARCHIVADA`, que da T-36 y pasa la página a solo lectura. Si vuelve a la clase, `ClaseLayout` pide el detalle y ve la archivada.
+- **Las dos formas de cerrarlo no convienen.** Pedir el detalle antes de avisar agrega una petición en un camino de error para un caso raro. El `409 CLASE_ARCHIVADA` ya se usa cuando el servidor alcanzó a verlo.
+- **Decisión:** se acepta como riesgo, sin decisión del humano. Va como observación al cierre.
+
+### Hallazgos
+Ninguno que devuelva la corrección.
+- **Observación para el cierre:** tras un `409`, si la recarga falla con un `403`, el formulario dice T-39 («Revisa tu conexión…») y la lista se reemplaza por su error. El texto habla de la conexión cuando no lo es. El plan no distingue el tipo de error de esa recarga, y quien ve el `403` ya está perdiendo el acceso a la clase. No pide cambio.
+
+### Puntos de ataque para la ronda 3 (la última; acotados al mecanismo de la ronda 2)
+1. **El hueco entre la caché y el render:** que el detalle de la clase llegue archivado en el mismo momento que el error de la acción, con el formulario todavía montado. Debe salir el aviso sin promesa, no el `MensajeError` del formulario.
+2. **Archivar y restaurar con dos acciones en vuelo** (guardar en una fila y cancelar en otra), y el aviso de cada una según el estado al llegar.
+3. **T-14 con dos `409` seguidos y una recarga ajena que falla entre los dos.** T-39 solo si falla la recarga de un `409`.
+4. **La entrada** («Entrar», «Iniciar» y la de «Iniciar ahora») con la fila desmontada por la solo lectura y la clase restaurada antes de la respuesta: el aviso completo.
+5. **Que con la clase activa todo siga igual** (las frases de recuperación de §E6.B.6).
+
+## Revisión final — ENVIVO-01f (2026-11-25)
+Veredicto: **APROBADO.** Nada bloquea el commit de 01f.
+
+**Verificación propia:**
+- Nadie más corría pruebas (sin procesos de `vitest`).
+- Sin navegador, sin API real ni proveedor. Búsquedas con la exclusión de §E1.4.
+- **No corrí el backend.** 01f no lo toca: `git diff --stat c4b0c03` sobre `backend/`, `shared/`, `infra/` y `.claude/` sale vacío, y no veo motivo para correrlo.
+
+### 1. Suite completa del frontend
+| Qué | Comando (`frontend/`) | Salida | Última línea |
+|---|---|---|---|
+| lint | `npm run lint` | 0 | `> tsc -b` |
+| build | `npm run build` | 0 | `✓ built in 859ms` |
+| test | `npm run test` | 0 | `Test Files  392 passed (392)` · `Tests  9313 passed (9313)` · `Duration  555.88s` |
+
+**La diferencia con el cierre de 01c2** (382 / 9008) son **+10 archivos y +305 casos**, contados con `npx vitest list src/features/envivo src/components/en-vivo`:
+- Las 7 pruebas del programador suman 251 casos: `lib-01f` 30, `en-vivo-01f` 35, `formulario-sesion-01f` 51, `filas-01f` 47, `caminos-01f` 62, `estatico-01f` 8 y `entrar-01f` 18.
+- Las 3 `*.ataque` del tester suman 54: `envivo-01f-r1` 26, `-r2` 17 y `-r3` 11.
+- 9008 + 305 = 9313.
+- Los cinco C-n cambian líneas, no la cantidad de casos.
+
+### 2. Verificación final
+- **"Se toca" (31):**
+  - 25 del programador: 13 nuevos de producción, 5 cambiados y 7 pruebas;
+  - los 5 C-n: C-22 a C-26;
+  - `docs/DESIGN.md`.
+
+  Las 3 `*.ataque` del tester se suman fuera de la lista, como en 01c. `git status --short --untracked-files=all frontend` da **33** entradas (25 + 5 + 3). El «32» de tu mensaje es un desliz de conteo, sin efecto.
+- **"No se toca":** frente a `c4b0c03` no cambian `backend/`, `shared/`, `infra/`, `.claude/`, `AGENTS.md`, `CLAUDE.md`, ESSENTIALS, `ARCHITECTURE.md`, `PRD.md`, `package-lock.json` ni `frontend/package.json`. En `frontend/` solo cambian los archivos de "Se toca". `docs/ESTADO.md` es del orquestador.
+- **`AGENTS.md`:** `78da2a32…f03a`.
+- **Plan:** `27e55c57…39d0`, sin cambio desde P-01.
+- **V-01:** 332 `*.ataque`, con mi lista idéntica a `envivo01/v01-envivo-01f-r3.txt`.
+  - Frente a `c4b0c03` cambian exactamente las cinco de los C-n (`clases-r1`, `apiClient-ch3-r1`, `estatico-02c-r1`, `badge-03b-r1` y `entregas-01d-r1`), y se suman las tres del tester.
+  - El programador no modificó, saltó ni borró ninguna.
+- **`docs/DESIGN.md` (`251dc938…a740`):** frente a `c4b0c03` cambian la remisión de §7.8 (la variante `evento`), las dos de §7.16 (el enlace del encabezado; «Clases en vivo» no es sección) y §7.35 nueva. Su viñeta «Clase archivada» trae el aviso tardío que aprobó el humano.
+  - **El texto coincide con el código:** extraje por programa los 34 textos entre «» de §7.35 y los busqué en `features/envivo/data.ts` y `features/clases/data.ts`. Están todos, salvo los dos ejemplos armados: «En vivo hoy · 18:00» y la fecha de ejemplo.
+  - Las variantes y los tamaños de §7.35 (`primary` solo en «Programar», `outline` y `sm` en «Entrar» e «Iniciar», `ghost` en «Editar» y «Cancelar clase», `destructive` en «Sí, cancelar clase» y `outline` en «No cancelar») coinciden con los componentes.
+
+### 3. Definición de terminado de 01f
+- **El requisito:** RF-40 en la interfaz. La página «Clases en vivo» de la clase deja programar, «Iniciar ahora», editar y cancelar, ver «Próximas» y «Anteriores», y entrar al aula con DH-01 y DH-20. Usa las rutas 1 a 5 de 01b sin tocar el backend.
+- **Estructura de `CLAUDE.md`:** `features/envivo/{types,data,lib,hooks}.ts`, `components/` y la vista.
+  - Lo compartido vive en `components/en-vivo/`, `services/envivoService.ts` y `lib/fecha-local.ts`.
+  - Ningún módulo importa de otro. Lo vigilan `refactor-01c-r1:419` y `estatico-01f`.
+  - Solo hay interfaces de Props en los componentes.
+- **Los textos son los aprobados, literales:** T-01 a T-39 con el T-16 nuevo, y los tres del aviso sin promesa.
+- **Tokens:** ningún valor suelto, `fixed`, «Ocultar», vidrio suelto ni escala anulada (V-02 a V-07, V-16 y `estatico-01f` en verde). La variante `evento` mide 7.9:1.
+- **Componentes:**
+  - Hay una sola `primary` («Programar»).
+  - `enEspera` cuenta 104, en V-06 con C-22.
+  - La guarda con ref está en un manejador con nombre, más la caché de mutaciones donde un clic reenviaría.
+  - Ningún `disabled`.
+  - La vista lleva `key={claseId}`.
+- **Formularios:** `ErrorDeCampo` y `MensajeError`, un solo mensaje y `autoComplete="off"`. Los `VALIDACION` fuera de contrato, (i) a (v), están en VIVO-1F22, y `ENTRADAS_FUERA_DE_CONTRATO` en VIVO-1F23.
+- **Errores:** pasan por `lib/errores-de-api.ts` (`mensajeDeErrorDeApi` y `mensajeDeErrorDeConsulta`). Nada lee `.message` y nada avisa de lo que redirige `apiClient`.
+- **El foco:** nunca va a `<body>`. Sigue §7.14 y §7.32 con `useFocoDeLaLista`, `useFocoAlCargarMas` y la raíz con `tabIndex={-1}`.
+- **La solo lectura:** se lee del contexto. El aviso tardío se decide al llegar la respuesta.
+- **La matriz y las frases de recuperación:** la matriz se contrastó en mi verificación del resumen. Las frases 0 a 7 tienen sus caminos en `caminos-01f` (62 casos), con `rutas` y la configuración de `providers`.
+- **DH-01:** la pestaña se abre en el clic, con `opener` anulado y `location.replace`; si la ventana está bloqueada, se entra en la misma pestaña. El enlace nunca se muestra ni queda en la caché. C-26 lo vigila.
+- **DH-20:** sin «Entrar» ni «Iniciar» en «Anteriores».
+- **`lint`, `build` y `test`:** en verde.
+- **Sin endpoint, sin migración y sin cambio de infraestructura.**
+- **`DESIGN.md` está al día con §7.35.** `CLAUDE.md` se actualiza al cierre de ENVIVO (K-08 y §E1.10).
+
+### 4. Arbitraje de lo pendiente
+| Pendiente | Arbitraje y destino |
+|---|---|
+| Ronda 1: «Programar» se pinta en espera y «Iniciar ahora» no, con el formulario montado de nuevo durante el primer paso de «Iniciar ahora» | **Se acepta.** Es solo visual y nada se manda dos veces. Sin destino |
+| Ronda 1: una recarga en vuelo antes del `409` trae la versión vieja y el siguiente guardado recibe otro `409` | **Se acepta** como conducta conocida: se recupera en un paso. Sin destino |
+| Ronda 1: la pestaña del aula que la persona cierra antes de la respuesta | **Se acepta como está.** La cerró ella, y si era «Iniciar» el aula vacía se cierra sola (T-10). Sin decisión del humano |
+| Rondas 1 a 3, «Para 01g1»: la traducción de la entrada en `features/clases` (`null` solo ante lo que redirige); el aviso tardío fuera de `ClaseLayout`, con el detalle de la clase casi nunca en la caché | **A la enmienda de arranque de 01g1** (punto 5) |
+| Rondas 1 a 3, «Para 01h»: la versión de T-12 y T-14 si las salas reutilizan el formulario; el aviso tardío de una sala, que no tiene clase | **A la enmienda de arranque de 01h** (fila de `ESTADO.md` §3) |
+| Ronda 2: dos acciones en vuelo dan dos avisos sin promesa | **Se acepta:** son dos fallos de dos acciones |
+| Ronda 3: S5 no es redundante (el tester corrige la nota del programador) | **Se acepta.** El código ya conserva la condición, y la nota queda corregida por el reporte del tester |
+| Mi observación: T-39 tras un `403` | **Cerrada.** El tester mostró que la lista se reemplaza por T-37 y que el formulario se desmonta en ese mismo render |
+| Mi observación: `useGeneracionDeSoloLectura` | **Desviación del texto del plan** (§E6.B.4 (6)), aceptada en la verificación de la ronda 2. Va a la medición |
+| El límite aceptado: la persona salió de la clase y la clase se archivó sin que nadie volviera a pedir su detalle | **Riesgo aceptado** (se corrige solo con el `409 CLASE_ARCHIVADA`). Sin destino |
+| El predicado «red o `5xx`», ahora en tres módulos (`clases`, `tareas` y `envivo`) | **Fila de `ESTADO.md` §3**, con destino el retiro de compatibilidad e higiene antes de DEPLOY (subirlo a `lib/errores-de-api.ts`) |
+| `CLAUDE.md`: «Ubicaciones compartidas» (`components/en-vivo/`, `services/envivoService.ts`, `lib/fecha-local.ts`), la segunda excepción de `navegacion.ts` (`llevarAlAula`, K-08) y la fila del módulo `envivo` | **Al cierre de ENVIVO** (documentos de §E1.10, o la primera tanda si DH-19 (a) se cumple al cerrar 01h). Fila de `ESTADO.md` §3 |
+
+**La comprobación humana** (§E6.B.10 y K-05). Con DH-19 (a), la tanda de ENVIVO se hace al cerrar 01h, con hasta 7 puntos y 10 minutos, aparte de la de FORO-01. 01f deja listos:
+- el **punto 1** (maestro: «Clases en vivo» › «Iniciar ahora» abre el aula en una pestaña nueva, como moderador);
+- el **punto 3** (alumno: «Entrar» de una clase en vivo no iniciada dice «Tu maestro todavía no inicia esta clase en vivo…» y no abre el aula);
+- el **punto 5** (el maestro cierra la sala);
+- la mitad del **punto 4** (la página a 360 px).
+
+Si 01g1 no llega antes, el punto 2 (el alumno entra) también se puede hacer desde la página.
+
+Sugiero además, dentro de esos puntos y sin sumar ninguno, que el humano mire en el punto 1 que la pestaña nueva no muestre la página vacía más de un momento, y que con el bloqueador de ventanas activo entre en la misma pestaña.
+
+### 5. ¿Enmienda de arranque para 01g1? Sí, corta, como prevé §D-R0
+Debe escribirse sobre el commit de 01f y traer:
+1. **El recuento de "Se toca"** (unos 14, según §E6.1) y la lista cerrada de pruebas normales sacada por grep: las de los inicios que enumeran sus bloques (`inicio-estudiante-view.test.tsx`, `inicio-maestro-view.test.tsx` y las que cuenten enlaces o botones del inicio).
+2. **Los seis inventarios contra el árbol de 01f,** con las 52 pruebas que leen el código (las 49 más las 3 de 01f).
+   - **V-06 (C-22):** cuánto suma `enEspera=`. Si «Próximas» solo reutiliza `BotonEntrar`, suma 0 y no hay C-n.
+   - **C-24:** si los inicios llaman a `perspectivaDeRuta(`.
+   - **C-23 y C-26:** no deberían cambiar si la traducción vive en `features/clases/lib.ts` (que ya importa la lista de códigos) y no se abre otra pestaña.
+   - **`estatico-01f`:** su alcance si 01g1 toca `services/envivoService.ts`.
+   - **CH4-04:** sin `isFetchingNextPage`.
+3. **Lo que dejó 01f en §E6.B.11:**
+   - `BotonEntrar` y `useEntrarAlAula`, con la ruta de la clase en vivo o la de la sala (ruta 11);
+   - la consulta de `CLAVE_PROXIMAS` en `envivoService`;
+   - la traducción de la entrada en `features/clases`, que da `null` solo ante los tres códigos que redirigen;
+   - el camino «Entrar desde Próximas» en las frases de T-29, T-30 y T-32;
+   - marcar vieja `CLAVE_PROXIMAS` al archivar y restaurar una clase (`features/clases/hooks.ts`).
+4. **Los textos de las salas:** la entrada de una sala ya tiene sus textos en el servidor («La administración todavía no inicia esta sala. Inténtalo en unos minutos.», «La sala está llena. Avisa a administración.»). La enmienda los copia como fijos y los lleva al humano si son nuevos en la interfaz.
+5. **El aviso tardío en «Próximas»** (observaciones de las rondas 2 y 3):
+   - el inicio vive fuera de `ClaseLayout` y casi nunca tiene el detalle de la clase en la caché;
+   - tampoco tiene un contexto de solo lectura: «Próximas» no lista clases archivadas;
+   - recomiendo el aviso completo, sin filtro. Si el aula ya no existe o la clase se archivó, reintentar da el código del servidor (`CLASE_ARCHIVADA` o `SESION_NO_ENCONTRADA`), que no promete nada.
+
+   La enmienda lo decide y lo escribe en la matriz.
+6. **Los estados del bloque:** §D-5 dice que sin elementos el bloque no se pinta; la enmienda debe fijar qué se ve mientras carga y si falla, con su texto y su frase de recuperación (los caminos desde el inicio).
+7. **Lo aprendido en 01f, como reglas del plan:**
+   - las pruebas se escriben y se ven en rojo antes del código;
+   - en jsdom, dos `click` seguidos sobre un `submit` mandan un solo `submit`: las guardas de un formulario se prueban con `fireEvent.submit`;
+   - cada guarda declarada se comprueba quitándola;
+   - el aviso de una respuesta tardía se decide al llegar la respuesta, nunca con lo capturado al empezar.
+
+### 6. Para el cierre: textos listos para copiar
+
+#### (a) `docs/ESTADO.md` §3
+**Filas que cambian:**
+- En la fila que empieza con «| ENVIVO-01b: notas para la enmienda de arranque de 01c», la celda de "Destino" pasa a ser:
+  > **01c y 01f, hechos:** 01c (Enmienda 4 y ENVIVO-01c, 2026-11-23): las anclas de C-5 a C-8 y E6, VIVO-1B06, C-20, el `modoDeApertura` y las tres lecciones de 01b para las salas; 01f (Enmienda 6, §E6.B, y ENVIVO-01f, 2026-11-25): O-23, O-24 y la decisión 5 de 01b
+- En la fila que empieza con «| ENVIVO-01c2: la forma de la lista de grabaciones dentro de `<root>`», la celda de "Destino" pasa a ser:
+  > **Hecho (comprobación 2, 2026-11-24):** dentro de `<root>`, la lista va en `recordings/recording`, como en BigBlueButton estándar
+
+**Filas nuevas** (al final de la tabla):
+> | ENVIVO-01f: notas para la enmienda de arranque de 01g1: «Próximas» reutiliza `BotonEntrar` y `useEntrarAlAula` (la ruta de la clase en vivo o la de la sala) y `CLAVE_PROXIMAS`; la traducción de la entrada en `features/clases` da `null` solo ante los tres códigos que redirigen; los textos de la entrada a una sala; el camino «Entrar desde Próximas» en las frases de recuperación; marcar vieja `CLAVE_PROXIMAS` al archivar y restaurar; los estados del bloque al cargar y si falla; el aviso tardío fuera de `ClaseLayout` (recomendado: el completo, sin filtro); V-06 y las pruebas que leen el código contra el árbol de 01f | La enmienda de arranque de 01g1 | `docs/trabajo/ENVIVO-01-clases-en-vivo/revision.md`, "Revisión final — ENVIVO-01f", punto 5 |
+> | ENVIVO-01f: notas para la enmienda de arranque de 01h: si la edición de una sala reutiliza el formulario de 01f, hereda la versión fijada al abrir (T-12) y los fallos de la lista al llegar el `409` (T-14); el aviso tardío de una sala no tiene clase en la caché y necesita su propio dato de «ya no se puede» (la sala cancelada o abierta); `BotonEntrar` con la ruta y los textos de la sala | La enmienda de arranque de 01h | ídem, punto 4 |
+> | ENVIVO-01f: el predicado «fallo de la red o del servidor» (no es un `ApiError`, `SIN_CONEXION` o un estado de 500 o más) vive repetido en `features/clases/lib.ts`, `features/tareas/lib.ts` y `features/envivo/lib.ts`; subirlo a `lib/errores-de-api.ts` (hoy de "No se toca") con sus pruebas | El retiro de compatibilidad e higiene de pruebas, antes de DEPLOY | ídem, punto 4 |
+> | ENVIVO-01f: `CLAUDE.md` al cierre de ENVIVO: en "Ubicaciones compartidas", `components/en-vivo/` (`BotonEntrar`, la pestaña del aula), `services/envivoService.ts` (claves) y `lib/fecha-local.ts`; en `services/navegacion.ts`, «único punto de redirección fuera del router», la segunda excepción: `llevarAlAula` con la ventana bloqueada, como la descarga de `adjuntos` (K-08); y la fila del módulo `envivo` en la tabla de módulos (la página «Clases en vivo» de la clase) | El cierre de ENVIVO (documentos de §E1.10); con DH-19 (a), la primera tanda al cerrar 01h | `plan.md`, §E6.B.11 y K-08 |
+
+#### (b) Mensaje de commit propuesto
+```
+feat(envivo): ENVIVO-01f, la página «Clases en vivo» de la clase
+
+Ruta en-vivo bajo ClaseLayout en las tres perspectivas, con el enlace «Clases en vivo» del
+encabezado (también en una archivada). Programar, «Iniciar ahora», editar y cancelar una clase en
+vivo, «Próximas» y «Anteriores» de 20 en 20, y «Entrar» o «Iniciar» con BotonEntrar
+(components/en-vivo): la pestaña del aula se abre en el clic con opener anulado, con vuelta a la
+misma pestaña si el navegador la bloquea; el enlace nunca se muestra ni queda en la caché. La
+edición manda la versión con que se abrió; el aviso de una respuesta tardía se decide al llegar,
+con la clase en solo lectura sin pedir repetir. Variante evento de Badge; fechaLocalAIso e
+isoAFechaLocal suben a lib/fecha-local.ts. DESIGN.md §7.35 y remisiones de §7.8 y §7.16.
+C-22 a C-26. Tester: r1 ROTO (T-12, T-13), r2 ROTO (T-14 a T-16), r3 RESISTE.
+```
+
+#### (c) Resumen para el humano (máximo 15 líneas)
+> **ENVIVO-01f, cerrada (manager: APROBADO).**
+> 1. Cada clase tiene ya su página «Clases en vivo», con un enlace en el encabezado. El maestro y el administrador programan, editan o cancelan clases en vivo, o pulsan «Iniciar ahora». El alumno ve las próximas y entra.
+> 2. «Entrar» e «Iniciar» abren el aula en una pestaña nueva. Si el navegador la bloquea, se entra en la misma. El enlace del aula nunca se muestra.
+> 3. Las clases anteriores no tienen «Entrar» ni «Iniciar», como decidiste (DH-20).
+> 4. En una clase archivada, la página solo se lee. Si algo falla justo cuando se archiva, el aviso dice solo lo que pasó, como decidiste.
+> 5. El tester hizo tres rondas. Encontró que guardar podía pisar el cambio de otra persona y que algunos avisos llegaban mal en una clase archivada. Todo quedó corregido.
+> 6. Suite completa del frontend en verde: 392 archivos y 9313 casos. `lint` y `build`, también. El backend no cambió.
+> 7. Tu revisión en el navegador de esta página va en la tanda que se hará al cerrar las salas (01h), junto con la de FORO-01.
+> 8. Sigue «Próximas clases en vivo» en los inicios (01g1), con su enmienda corta de arranque.
+
+#### (d) La medición de la subentrega (para `docs/ESTADO.md` §6)
+| Concepto | Valor |
+|---|---|
+| Rondas del tester | r0 (C-23 a C-25, con PARADA P-01), r0 repetida (C-23 a C-26), r0 bis (C-22 y arranque limpio), r1 **ROTO** (T-12 alta, T-13 baja), r2 **ROTO** (T-14 media, T-15 y T-16 bajas) y r3 **RESISTE**. Son 3 rondas de ataque |
+| Rondas extra por hermanos o estados vecinos | **1:** la r2. T-14, T-15 y T-16 eran estados vecinos de los remedios de T-12 y T-13 (la versión y el aviso tardío). La r3 no encontró nada |
+| Resúmenes devueltos | **1 de 4** (la implementación, por la cifra M-01: «Nuevos de producción (14)» eran 13). Las correcciones de las rondas 1 y 2 y el aviso tardío, aceptados |
+| PARADAS | **1: P-01.** La ronda 0 se detuvo porque `entregas-01d-r1` exigía que solo un archivo tuviera `_blank`. Se resolvió con C-26, corrección del plan |
+| Decisiones llevadas al humano | La Enmienda 6 con los textos en bloque, DH-19 (PR al cerrar las salas si el proveedor no responde) y DH-20 (sin entrar en «Anteriores»). El aviso tardío sin promesa (opción (b)) y su texto en `DESIGN.md` §7.35 |
+| Enmiendas del plan | La Enmienda 6 (parte A y parte B), con sus correcciones K-01 a K-09 y P-01 (C-26) |
+| Interrupciones | El límite de uso cortó al tester a media ronda 1 (2026-11-24); se reanudó sin cambios a medias. Antes, el corte de la sesión del orquestador durante la Enmienda 6 |
+| Desviaciones de proceso | **Del programador:** escribió `formulario-sesion-01f`, `filas-01f`, `caminos-01f` y `estatico-01f` después de sus componentes (declarado; las mutaciones muestran que vigilan). Quitó `useGeneracionDeSoloLectura`, que el texto del plan nombraba en §E6.B.4 (6), y la cumplió por otra vía (aceptado). Declaró redundante una condición (S5) que no lo era (lo corrigió el tester; el código la conservaba). |
+| Incidentes | Un comentario del programador puso en rojo `estatico-02c-r1` y lo corrigió en el comentario. Reescribió VIVO-1F15, que pasaba sin la guarda. El tester tuvo un error de tipos en su archivo de la r2, corregido sin cambiar aserciones. |
+
+### Lo que no pude verificar
+- **Lo que exige un navegador:** la página a 360 px, la apertura real de la pestaña nueva (y con el bloqueador activo), el foco con teclado y lo que se ve del aula. Va a la comprobación humana del cierre de 01h (puntos 1, 3, 4 y 5).
+- **La conducta del proveedor al entrar:** las pruebas usan un `fetch` falso y no llaman a la API real.

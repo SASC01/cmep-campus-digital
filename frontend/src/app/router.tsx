@@ -36,6 +36,7 @@ import { PersonasView } from "@/features/clases/personas-view"
 import { RecursosView } from "@/features/clases/recursos-view"
 import { TrabajoView } from "@/features/clases/trabajo-view"
 import { DiagnosticoView } from "@/features/diagnostico/diagnostico-view"
+import { EnVivoView } from "@/features/envivo/en-vivo-view"
 import { CrearForoView } from "@/features/tareas/crear-foro-view"
 import { CrearTareaView } from "@/features/tareas/crear-tarea-view"
 import { DetalleTareaView } from "@/features/tareas/detalle-tarea-view"
@@ -109,6 +110,8 @@ export const rutas: RouteObject[] = [
               { path: "personas", element: <PersonasView /> },
               // CALIFICACIONES-01d (§D-13.6): "Mis calificaciones" en la rama del alumno.
               { path: "calificaciones", element: <MisCalificacionesView /> },
+              // ENVIVO-01f (§E6.B.2): «Clases en vivo», en las tres perspectivas; no es una sección.
+              { path: "en-vivo", element: <EnVivoView /> },
               // TAREAS-01d (§D-10): el alumno solo ve el detalle. "nueva" no es un tareaId: sin esta ruta
               // literal coincidiría con `tareas/:tareaId` y se pediría GET /tareas/nueva; cae donde cae
               // cualquier ruta desconocida. `tareas/:id/editar` no existe para el alumno y cae en `*`.
@@ -154,6 +157,7 @@ export const rutas: RouteObject[] = [
               { path: "alumnos", element: <Navigate to="../personas" replace /> },
               // CALIFICACIONES-01d (§D-13.6): el gradebook en las ramas del maestro y del admin.
               { path: "calificaciones", element: <GradebookView /> },
+              { path: "en-vivo", element: <EnVivoView /> },
               // TAREAS-01d (§D-10): ninguna activa una sección (como /editar); el literal gana a :tareaId.
               { path: "tareas/nueva", element: <CrearTareaView /> },
               { path: "tareas/:tareaId", element: <DetalleTareaView /> },
@@ -217,6 +221,7 @@ export const rutas: RouteObject[] = [
                   { path: "alumnos", element: <Navigate to="../personas" replace /> },
                   { path: "maestros", element: <Navigate to="../personas" replace /> },
                   { path: "calificaciones", element: <GradebookView /> },
+                  { path: "en-vivo", element: <EnVivoView /> },
                   { path: "editar", element: <EditarClaseView /> },
                   // ADMIN-01c (§D-10): duplicar, dentro de la clase como "editar".
                   { path: "duplicar", element: <DuplicarClaseView /> },

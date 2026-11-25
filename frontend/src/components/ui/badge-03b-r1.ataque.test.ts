@@ -45,9 +45,14 @@ describe("ataque (AUTH-03b r1): contraste de las insignias", () => {
   // `institucional` = `bg-accent-soft text-link` (la firma "Administración" del muro). No es un
   // estado ni pinta rojo. Sigue protegiendo lo mismo: se leen todas las variantes, cada una con su
   // par de tokens (el caso siguiente mide el contraste de las cinco), y el rojo solo en `danger`.
-  it("se leyeron las cinco variantes de badge.tsx; institucional es accent-soft con link y el rojo solo está en danger", () => {
+  // ENVIVO-01f ronda 0 (C-25, §E6.B.3; DESIGN.md §7.8): badge.tsx suma la sexta variante, `evento` =
+  // `bg-brand text-brand-foreground` (la insignia «En vivo hoy · 18:00»). No es un estado ni pinta
+  // rojo. Sigue protegiendo lo mismo: se leen todas las variantes, el caso siguiente mide el
+  // contraste de las seis, y el rojo solo en `danger`.
+  it("se leyeron las seis variantes de badge.tsx; institucional es accent-soft con link, evento es brand con brand-foreground y el rojo solo está en danger", () => {
     expect(variantes.map((v) => v.nombre).sort()).toEqual([
       "danger",
+      "evento",
       "institucional",
       "muted",
       "success",
@@ -57,6 +62,11 @@ describe("ataque (AUTH-03b r1): contraste de las insignias", () => {
       nombre: "institucional",
       fondo: "accent-soft",
       texto: "link",
+    })
+    expect(variantes.find((v) => v.nombre === "evento")).toEqual({
+      nombre: "evento",
+      fondo: "brand",
+      texto: "brand-foreground",
     })
     const conRojo = variantes.filter(({ fondo, texto }) =>
       [fondo, texto].some((token) => /^(danger|destructive)/.test(token ?? "")),

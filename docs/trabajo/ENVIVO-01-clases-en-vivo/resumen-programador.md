@@ -1698,3 +1698,684 @@ Todos están cubiertos por VIVO-1A34 y 1A35, VIVO-1A08 y `bbb-01a-r1.ataque:162`
 - **El resto queda como pendiente de §E5.5 y §E5.3:**
   - la inferencia de que `name` y `fullName` se comportan como `meetingID` frente a la firma la confirma el `crear` del humano y su entrada a la sala (J-01);
   - la forma de la lista de grabaciones dentro de `<root>`, con una grabación real.
+
+
+## ENVIVO-01f — implementación
+
+Plan: `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md` (2094 líneas, SHA-256 `27e55c57…39d0`), §E6.B completa. Base: `c4b0c03`. Pasos de §E6.B.12 completados: del 2 al 8 (el 1 es del orquestador y el 9 del tester y el manager). Las pruebas de `entrar-01f`, `lib-01f` y `en-vivo-01f` se escribieron y se corrieron en rojo antes de su código (las 35 de `en-vivo-01f` rojas antes de la página). `formulario-sesion-01f`, `filas-01f`, `caminos-01f` y `estatico-01f` se escribieron después de los componentes: es una desviación de orden menor y la anoto.
+
+### Archivos (25 del programador, todos de "Se toca")
+- Nuevos de producción (13; `git status --short --untracked-files=all frontend | grep '^??' | grep -v '\.test\.' | wc -l` → 13): `frontend/src/services/envivoService.ts`, `frontend/src/components/en-vivo/{boton-entrar.tsx,hooks.ts,lib.ts}`, `frontend/src/features/envivo/{types.ts,data.ts,lib.ts,hooks.ts,en-vivo-view.tsx}`, `frontend/src/features/envivo/components/{formulario-sesion.tsx,lista-de-sesiones.tsx,fila-de-sesion.tsx}` y `frontend/src/lib/fecha-local.ts`.
+- Cambiados de producción (5): `frontend/src/app/router.tsx`, `frontend/src/components/ui/badge.tsx`, `frontend/src/features/clases/components/encabezado-clase.tsx`, `frontend/src/features/clases/data.ts` y `frontend/src/features/tareas/lib.ts`. En este último, `dosDigitos` no tenía otro uso y salió con las dos funciones (K-07).
+- Pruebas nuevas (7): `frontend/src/features/envivo/{lib-01f.test.ts,en-vivo-01f.test.tsx,formulario-sesion-01f.test.tsx,filas-01f.test.tsx,caminos-01f.test.tsx,estatico-01f.test.ts}` y `frontend/src/components/en-vivo/entrar-01f.test.tsx`.
+- `git status --short frontend` da 9 modificados (mis 5 y los 4 C-n del tester: C-23, C-24, C-25 y C-26) y 4 entradas nuevas (`components/en-vivo/`, `features/envivo/`, `lib/fecha-local.ts` y `services/envivoService.ts`, con 4, 14, 1 y 1 archivos).
+  - Mis 25 más los 4 C-n suman 29 de los 31.
+  - Faltan C-22 (ronda 0 bis del tester) y `docs/DESIGN.md` (del orquestador; no lo toqué).
+  - Nada fuera de "Se toca" y ninguna prueba existente cambiada.
+
+### Verificación (frontend; nadie más corría suites)
+- **lint:** `npm run lint` → última línea `> tsc -b` (ESLint, Prettier y tsc sin errores).
+- **build:** `npm run build` → `✓ built in 1.27s`.
+- **test:** `npx vitest run src/features/envivo src/components/en-vivo src/components/ui src/features/clases src/features/tareas src/services src/lib src/app src/styles src/components/layout/estatico-r1.ataque.test.ts src/features/admin/cuentas-r1.ataque.test.tsx src/features/admin/maestros-03b-r1.ataque.test.tsx src/features/calificaciones/estatico-01d-r1.ataque.test.ts src/features/calificaciones/estatico-01d.test.ts src/features/calificaciones/estatico-02b.test.ts` → `Tests  1 failed | 6555 passed (6556)` (`Test Files  1 failed | 291 passed (292)`).
+  - El único rojo es el esperado: V-06 de `styles/clases-r1.ataque.test.ts` (C-22), con `expected [ …(104) ] to have a length of 99 but got 104`.
+  - Las seis pruebas fuera de esas carpetas son las que leen el código (`rg -l "import\.meta\.glob|readFileSync|\?raw" src`: hoy 49 archivos, las 48 de §E6.B.4 más `estatico-01f.test.ts`).
+- **Incidente en la primera corrida:** `features/clases/estatico-02c-r1.ataque.test.ts` (§D-2C3) se puso rojo por un comentario JSX mío en `encabezado-clase.tsx` que escribía `"Editar clase"` entre comillas rectas. Corregí el comentario (comillas « »), no la prueba. En la corrida final está verde.
+- C-23, C-24, C-25 y C-26 estaban en rojo a propósito antes de 01f y quedan verdes sin tocarlos.
+
+### Dato para C-22
+Con `grep -c "enEspera="`:
+
+| Archivo | `enEspera=` | Botones |
+|---|---|---|
+| `features/envivo/components/formulario-sesion.tsx` | 2 | «Programar» o «Guardar cambios» (un solo botón por modo) e «Iniciar ahora» |
+| `features/envivo/components/fila-de-sesion.tsx` | 1 | «Sí, cancelar clase» |
+| `features/envivo/components/lista-de-sesiones.tsx` | 1 | «Ver más» |
+| `components/en-vivo/boton-entrar.tsx` | 1 | «Entrar» |
+| `features/envivo/en-vivo-view.tsx` | 0 | — |
+
+**n = 5, de 99 a 104**, con el reparto de §E6.B.3. El total de `enEspera=` en los `.tsx` de producción es 104, la misma cifra que recibe V-06.
+
+### Conteos
+Con `npx vitest list src/features/envivo src/components/en-vivo` y `grep -a`: 224 casos `VIVO-1F` en 7 archivos. Los 28 ids, de VIVO-1F01 a 1F28, tienen al menos un caso.
+
+| Archivo | Casos |
+|---|---|
+| `lib-01f` | 29 |
+| `en-vivo-01f` | 35 |
+| `formulario-sesion-01f` | 47 |
+| `filas-01f` | 25 |
+| `caminos-01f` | 62 |
+| `estatico-01f` | 8 |
+| `entrar-01f` | 18 |
+
+### Pruebas requeridas (archivo y título exacto; de los casos parametrizados se listan hasta seis)
+- **VIVO-1F01** (8 casos):
+  - `src/features/envivo/en-vivo-01f.test.tsx`:
+    - «VIVO-1F01 (a, estudiante): la ruta en-vivo monta la página bajo ClaseLayout, con el h1 de la clase y el h2; ninguna sección lleva aria-current»
+    - «VIVO-1F01 (a, maestro): la ruta en-vivo monta la página bajo ClaseLayout, con el h1 de la clase y el h2; ninguna sección lleva aria-current»
+    - «VIVO-1F01 (a, admin): la ruta en-vivo monta la página bajo ClaseLayout, con el h1 de la clase y el h2; ninguna sección lleva aria-current»
+    - «VIVO-1F01 (b, estudiante): pulsar «Clases en vivo» desde «Avisos» navega y solo pide las dos listas»
+    - «VIVO-1F01 (b, maestro): pulsar «Clases en vivo» desde «Avisos» navega y solo pide las dos listas»
+    - «VIVO-1F01 (b, admin): pulsar «Clases en vivo» desde «Avisos» navega y solo pide las dos listas»
+    - … y 2 casos más parametrizados del mismo título.
+- **VIVO-1F02** (5 casos):
+  - `src/features/envivo/en-vivo-01f.test.tsx`:
+    - «VIVO-1F02 (a): cargando dice T-15 en cada lista; vacío, T-13 y T-14»
+    - «VIVO-1F02 (b): falla «Próximas»: cada bloque con su error (T-16) o sus datos, sin aviso»
+    - «VIVO-1F02 (b): falla «Anteriores»: cada bloque con su error (T-16) o sus datos, sin aviso»
+    - «VIVO-1F02 (b): fallan las dos: cada bloque con su error (T-16) o sus datos, sin aviso»
+    - «VIVO-1F02 (b): no falla ninguna: cada bloque con su error (T-16) o sus datos, sin aviso»
+- **VIVO-1F03** (1 casos):
+  - `src/features/envivo/en-vivo-01f.test.tsx`:
+    - «VIVO-1F03: sin tarjeta de programar ni nota; «Entrar» en cada fila de «Próximas»; «Anteriores» sin controles; nunca «Editar», «Cancelar clase» ni «Iniciar»; ninguna versión en el DOM»
+- **VIVO-1F04** (2 casos):
+  - `src/features/envivo/en-vivo-01f.test.tsx`:
+    - «VIVO-1F04 (maestro): «Programar» es la única primary; «Iniciar» outline en «Próximas»; «Editar» solo en «Próximas»; «Cancelar clase» en las dos con puedeGestionar; una abierta, sin los dos; la nota T-10»
+    - «VIVO-1F04 (admin): «Programar» es la única primary; «Iniciar» outline en «Próximas»; «Editar» solo en «Próximas»; «Cancelar clase» en las dos con puedeGestionar; una abierta, sin los dos; la nota T-10»
+- **VIVO-1F05** (3 casos):
+  - `src/features/envivo/en-vivo-01f.test.tsx`:
+    - «VIVO-1F05 (a, maestro): las listas se leen; sin tarjeta, nota, «Iniciar», «Editar» ni «Cancelar clase»; nada disabled»
+    - «VIVO-1F05 (a, admin): las listas se leen; sin tarjeta, nota, «Iniciar», «Editar» ni «Cancelar clase»; nada disabled»
+    - «VIVO-1F05 (b): el alumno en …/en-vivo de una archivada termina en su clase anterior con replace, sin pedir las listas»
+- **VIVO-1F06** (6 casos):
+  - `src/features/envivo/en-vivo-01f.test.tsx`:
+    - «VIVO-1F06 (vista): «En vivo hoy · 18:00» solo en la fila de hoy de «Próximas»; mañana no, y nunca en «Anteriores»»
+  - `src/features/envivo/lib-01f.test.ts`:
+    - «VIVO-1F06 (a): esHoy da verdadero de las 00:00 a las 23:59 locales de hoy y falso ayer a las 23:59 y mañana a las 00:00»
+    - «VIVO-1F06 (b): la insignia dice «En vivo hoy · HH:MM» en 24 h»
+    - «VIVO-1F06 (c): la fecha de una fila es la larga con año y la hora en 24 h»
+    - «VIVO-1F06 (d): textoDeDuracion para cada opción y para una que no está en la lista»
+    - «VIVO-1F06 (e): opcionesDeDuracion agrega, en su lugar, la duración actual que no está en la lista (S-1F2)»
+- **VIVO-1F07** (12 casos):
+  - `src/features/envivo/formulario-sesion-01f.test.tsx`:
+    - «VIVO-1F07 (a): el cuerpo lleva inicio en UTC ISO 8601 de la hora local; con éxito, las listas activas se piden una vez, T-24, el formulario se vacía y el foco sigue en «Programar»»
+    - «VIVO-1F07 (b): con el título vacío, el error va bajo su campo y no sale ninguna petición»
+    - «VIVO-1F07 (b): con el título de solo espacios, el error va bajo su campo y no sale ninguna petición»
+    - «VIVO-1F07 (b): con el título de invisibles, el error va bajo su campo y no sale ninguna petición»
+    - «VIVO-1F07 (b): con sin fecha, el error va bajo su campo y no sale ninguna petición»
+    - «VIVO-1F07 (b): con una fecha pasada, el error va bajo su campo y no sale ninguna petición»
+  - `src/features/envivo/lib-01f.test.ts`:
+    - «VIVO-1F07 (lib, a): sin errores con datos válidos; el cuerpo lleva inicio en UTC ISO 8601 de la hora local escrita»
+    - «VIVO-1F07 (lib, b): título vacío ⇒ T-01»
+    - «VIVO-1F07 (lib, b): título de solo espacios ⇒ T-01»
+    - «VIVO-1F07 (lib, b): título de invisibles ⇒ T-01»
+    - «VIVO-1F07 (lib, c): sin fecha ⇒ T-02; fecha pasada o igual a ahora ⇒ T-03; «Iniciar ahora» no lee la fecha»
+    - «VIVO-1F07 (lib, d): valoresDeLaSesion lleva la fecha a la hora local y la duración a texto»
+- **VIVO-1F08** (4 casos):
+  - `src/features/envivo/formulario-sesion-01f.test.tsx`:
+    - «VIVO-1F08 (a): la pestaña se abre antes de la primera petición; POST con inicio null, después la entrada; la pestaña recibe el enlace con replace y su opener es null»
+    - «VIVO-1F08 (b): sin título no se abre ninguna pestaña ni sale una petición; T-01 bajo «Título»»
+    - «VIVO-1F08 (c): si falla el primer paso, la pestaña se cierra, el error va al formulario y no se pide la entrada»
+    - «VIVO-1F08 (d): si falla la entrada, la pestaña se cierra, hay un aviso y la clase en vivo aparece en «Próximas»»
+- **VIVO-1F09** (2 casos):
+  - `src/features/envivo/formulario-sesion-01f.test.tsx`:
+    - «VIVO-1F09 (a): abre con los valores de la fila (fecha local) y el foco en «Título»; PUT con la versión; con éxito, T-25, se cierra y el foco va a «Editar» de esa fila»
+    - «VIVO-1F09 (b): «Cancelar» cierra sin pedir nada y devuelve el foco a «Editar»; abrir «Editar» en otra fila cierra la primera»
+- **VIVO-1F10** (2 casos):
+  - `src/features/envivo/formulario-sesion-01f.test.tsx`:
+    - «VIVO-1F10 (a): T-34 en el formulario; la lista se pide una vez; los valores se reemplazan por los nuevos y el foco va a «Título»; volver a guardar manda la versión nueva»
+    - «VIVO-1F10 (b): si la recarga falla, T-39; «Guardar cambios» pide la lista sin PUT; al llegar, los valores nuevos, sin T-39 y el foco en «Título»»
+- **VIVO-1F11** (2 casos):
+  - `src/features/envivo/filas-01f.test.tsx`:
+    - «VIVO-1F11 (guardar): un aviso T-33, la lista se pide, el formulario se cierra y el foco va a «Iniciar» de la fila»
+    - «VIVO-1F11 (cancelar): un aviso T-33, la lista se pide, la confirmación se cierra y el foco va a «Iniciar» de la fila»
+- **VIVO-1F12** (5 casos):
+  - `src/features/envivo/filas-01f.test.tsx`:
+    - «VIVO-1F12 (guardar): un aviso T-35, la fila sale y el foco va a «Editar» de la vecina»
+    - «VIVO-1F12 (cancelar): un aviso T-35, la fila sale y el foco va a «Cancelar clase» de la vecina»
+    - «VIVO-1F12 (entrar, estudiante): un aviso T-35, la pestaña se cierra, la fila sale y el foco va al mismo control de la vecina»
+    - «VIVO-1F12 (entrar, maestro): un aviso T-35, la pestaña se cierra, la fila sale y el foco va al mismo control de la vecina»
+    - «VIVO-1F12 (sin vecinas): con una sola fila, el foco va al h3 de su lista»
+- **VIVO-1F13** (3 casos):
+  - `src/features/envivo/filas-01f.test.tsx`:
+    - «VIVO-1F13 (a): la confirmación dice T-23 y lleva el foco a «No cancelar»; «No cancelar» devuelve el foco a «Cancelar clase» sin pedir nada»
+    - «VIVO-1F13 (b): «Sí, cancelar clase» manda DELETE, avisa T-26, la fila sale y el foco va al «Cancelar clase» de la siguiente; si era la última, al de la anterior; sin vecinas, al h3»
+    - «VIVO-1F13 (c): con la red caída, un aviso T-28 y la confirmación sigue, con el botón fuera de la espera»
+- **VIVO-1F14** (5 casos):
+  - `src/features/envivo/filas-01f.test.tsx`:
+    - «VIVO-1F14 ('programar'): un aviso T-36, una sola petición del detalle, la página pasa a solo lectura y el foco va al h1; lo que llega después no lo mueve»
+    - «VIVO-1F14 ('«Iniciar ahora»'): un aviso T-36, una sola petición del detalle, la página pasa a solo lectura y el foco va al h1; lo que llega después no lo mueve»
+    - «VIVO-1F14 ('guardar'): un aviso T-36, una sola petición del detalle, la página pasa a solo lectura y el foco va al h1; lo que llega después no lo mueve»
+    - «VIVO-1F14 ('cancelar'): un aviso T-36, una sola petición del detalle, la página pasa a solo lectura y el foco va al h1; lo que llega después no lo mueve»
+    - «VIVO-1F14 ('entrar («Iniciar»)'): un aviso T-36, una sola petición del detalle, la página pasa a solo lectura y el foco va al h1; lo que llega después no lo mueve»
+- **VIVO-1F15** (8 casos):
+  - `src/features/envivo/formulario-sesion-01f.test.tsx`:
+    - «VIVO-1F15 (Programar): dos clics seguidos mandan un solo POST; con el formulario montado de nuevo mientras vuela, «Programar» no manda otro»
+    - «VIVO-1F15 (Iniciar ahora): dos clics seguidos mandan un solo POST y abren una sola pestaña; montado de nuevo mientras vuela, no manda otro»
+    - «VIVO-1F15 (Guardar cambios): dos clics seguidos mandan un solo PUT»
+  - `src/features/envivo/filas-01f.test.tsx`:
+    - «VIVO-1F15 (Sí, cancelar clase): dos clics seguidos mandan un solo DELETE»
+    - «VIVO-1F15 (Iniciar): dos clics seguidos mandan una sola entrada y abren una pestaña; montado de nuevo mientras vuela, no manda otra»
+  - `src/components/en-vivo/entrar-01f.test.tsx`:
+    - «VIVO-1F15 (Entrar, a): dos clics seguidos mandan una sola entrada y abren una sola pestaña; el botón queda en espera»
+    - «VIVO-1F15 (Entrar, b): con la entrada en vuelo, el botón montado de nuevo no manda otra (la caché de mutaciones); al asentarse, sí»
+    - «VIVO-1F15 (Entrar, c): la espera es de su ruta: otra fila con otra ruta sí entra mientras la primera vuela»
+- **VIVO-1F16** (9 casos):
+  - `src/features/envivo/filas-01f.test.tsx`:
+    - «VIVO-1F16 ('guardar', 'éxito'): un solo aviso y no navega ni mueve el foco»
+    - «VIVO-1F16 ('guardar', 'error'): un solo aviso y no navega ni mueve el foco»
+    - «VIVO-1F16 ('programar', 'éxito'): un solo aviso y no navega ni mueve el foco»
+    - «VIVO-1F16 ('programar', 'error'): un solo aviso y no navega ni mueve el foco»
+    - «VIVO-1F16 ('cancelar', 'éxito'): un solo aviso y no navega ni mueve el foco»
+    - «VIVO-1F16 ('cancelar', 'error'): un solo aviso y no navega ni mueve el foco»
+    - … y 1 casos más parametrizados del mismo título.
+  - `src/components/en-vivo/entrar-01f.test.tsx`:
+    - «VIVO-1F16 (Entrar, a): con la entrada en vuelo se navega a «Avisos»; al llegar, la pestaña va al aula y no hay aviso ni navegación»
+    - «VIVO-1F16 (Entrar, b): si la entrada falla con la vista desmontada, la pestaña se cierra y hay un aviso»
+- **VIVO-1F17** (3 casos):
+  - `src/features/envivo/en-vivo-01f.test.tsx`:
+    - «VIVO-1F17 (a): si falla una lista, un solo aviso T-17 con su id y las dos listas se conservan»
+    - «VIVO-1F17 (b): si fallan las dos, todos los avisos llevan el mismo id (se ve uno)»
+    - «VIVO-1F17 (c): montar la página con un fallo ya ocurrido no avisa; en A → B → A la memoria empieza de cero»
+- **VIVO-1F18** (9 casos):
+  - `src/features/envivo/en-vivo-01f.test.tsx`:
+    - «VIVO-1F18 (a, 'Próximas'): pide con cursor y cursorInicio de la última fila, en espera mientras vuela, y el foco va a la primera fila nueva»
+    - «VIVO-1F18 (a, 'Anteriores'): pide con cursor y cursorInicio de la última fila, en espera mientras vuela, y el foco va a la primera fila nueva»
+    - «VIVO-1F18 (b, 'Próximas'): con la red caída, la lista se queda, hay un aviso T-17 y el botón sigue a la vista»
+    - «VIVO-1F18 (b, 'Anteriores'): con la red caída, la lista se queda, hay un aviso T-17 y el botón sigue a la vista»
+    - «VIVO-1F18 (c, 'Próximas'): con el cursor vencido, T-18 en lugar de la lista y sin «Ver más»»
+    - «VIVO-1F18 (c, 'Anteriores'): con el cursor vencido, T-18 en lugar de la lista y sin «Ver más»»
+    - … y 3 casos más parametrizados del mismo título.
+- **VIVO-1F19** (1 casos):
+  - `src/features/envivo/filas-01f.test.tsx`:
+    - «VIVO-1F19: la recarga pide las dos páginas y la nueva aparece una sola vez, en su lugar»
+- **VIVO-1F20** (4 casos):
+  - `src/components/en-vivo/entrar-01f.test.tsx`:
+    - «VIVO-1F20 (a): ACCESO_RESTRINGIDO en «Entrar»: la pestaña se cierra, sin aviso, e irA lleva a /acceso-restringido»
+    - «VIVO-1F20 (a): CAMBIO_DE_CONTRASENA_REQUERIDO en «Entrar»: la pestaña se cierra, sin aviso, e irA lleva a /cambiar-contrasena»
+    - «VIVO-1F20 (b): ACCESO_RESTRINGIDO en la lista: sin aviso, e irA lleva a /acceso-restringido»
+    - «VIVO-1F20 (b): CAMBIO_DE_CONTRASENA_REQUERIDO en la lista: sin aviso, e irA lleva a /cambiar-contrasena»
+- **VIVO-1F21** (9 casos):
+  - `src/components/en-vivo/entrar-01f.test.tsx`:
+    - «VIVO-1F21 (a): abre la pestaña en el clic, antes de pedir la entrada; le anula opener y la lleva al aula con location.replace, sin aviso»
+    - «VIVO-1F21 (b): con la pestaña bloqueada (window.open da null), window.location.assign recibe el enlace y no hay aviso»
+    - «VIVO-1F21 (c): el enlace nunca aparece en el DOM, en un aviso ni en la consola, y no queda en la caché de mutaciones después de asentarse»
+    - «VIVO-1F21 (d): con CLASE_EN_VIVO_NO_INICIADA, la pestaña se cierra y hay un solo aviso con su texto fijo»
+    - «VIVO-1F21 (d): con SALA_LLENA, la pestaña se cierra y hay un solo aviso con su texto fijo»
+    - «VIVO-1F21 (d): con ENVIVO_NO_DISPONIBLE, la pestaña se cierra y hay un solo aviso con su texto fijo»
+    - … y 3 casos más parametrizados del mismo título.
+- **VIVO-1F22** (30 casos):
+  - `src/features/envivo/formulario-sesion-01f.test.tsx`:
+    - «VIVO-1F22 '(i) un campo que no se pinta' ('programar'): un solo mensaje legible, lo escrito se conserva y el botón sale de la espera»
+    - «VIVO-1F22 '(i) un campo que no se pinta' ('iniciar'): un solo mensaje legible, lo escrito se conserva y el botón sale de la espera»
+    - «VIVO-1F22 '(i) un campo que no se pinta' ('editar'): un solo mensaje legible, lo escrito se conserva y el botón sale de la espera»
+    - «VIVO-1F22 '(i) claseId' ('programar'): un solo mensaje legible, lo escrito se conserva y el botón sale de la espera»
+    - «VIVO-1F22 '(i) claseId' ('iniciar'): un solo mensaje legible, lo escrito se conserva y el botón sale de la espera»
+    - «VIVO-1F22 '(i) claseId' ('editar'): un solo mensaje legible, lo escrito se conserva y el botón sale de la espera»
+    - … y 24 casos más parametrizados del mismo título.
+- **VIVO-1F23** (6 casos):
+  - `src/features/envivo/lib-01f.test.ts`:
+    - «VIVO-1F23 (a): mensajeDeErrorEnVivo (tres acciones) y mensajeDeEntradaEnVivo recorren ENTRADAS_FUERA_DE_CONTRATO: el texto sin la ruta o el genérico de la acción»
+    - «VIVO-1F23 (b): mensajeDeConsultaEnVivo recorre la tabla y nunca muestra texto del servidor: T-16 ante un VALIDACION, T-18 ante el cursor vencido»
+    - «VIVO-1F23 (c): cada código de la tabla da su texto fijo aunque el servidor mande otro, en las tres acciones; sin texto visible del servidor, igual»
+    - «VIVO-1F23 (d): mensajeDeEntradaEnVivo da null solo ante los tres códigos que redirigen»
+    - «VIVO-1F23 (e): erroresDelFormularioDeSesion solo marca los tres campos pintados; el resto da null»
+    - «VIVO-1F23 (f): fechaLocalAIso e isoAFechaLocal desde @/lib/fecha-local y desde features/tareas/lib son la misma función»
+- **VIVO-1F24** (38 casos):
+  - `src/features/envivo/caminos-01f.test.tsx`:
+    - «VIVO-1F24 (0, 'proximas', 'pulsar'): vuelve a pedir la primera página y la lista aparece sin T-16; la otra lista, fresca, no se pide»
+    - «VIVO-1F24 (0, 'proximas', 'avisos'): vuelve a pedir la primera página y la lista aparece sin T-16; la otra lista, fresca, no se pide»
+    - «VIVO-1F24 (0, 'proximas', 'otra-clase'): vuelve a pedir la primera página y la lista aparece sin T-16; la otra lista, fresca, no se pide»
+    - «VIVO-1F24 (0, 'proximas', 'historial'): vuelve a pedir la primera página y la lista aparece sin T-16; la otra lista, fresca, no se pide»
+    - «VIVO-1F24 (0, 'pasadas', 'pulsar'): vuelve a pedir la primera página y la lista aparece sin T-16; la otra lista, fresca, no se pide»
+    - «VIVO-1F24 (0, 'pasadas', 'avisos'): vuelve a pedir la primera página y la lista aparece sin T-16; la otra lista, fresca, no se pide»
+    - … y 32 casos más parametrizados del mismo título.
+- **VIVO-1F25** (2 casos):
+  - `src/features/envivo/en-vivo-01f.test.tsx`:
+    - «VIVO-1F25 (edición): abierta en la clase A, ir a «Clases en vivo» de la clase B la cierra; al volver a A sigue cerrada»
+    - «VIVO-1F25 (confirmación): abierta en la clase A, ir a «Clases en vivo» de la clase B la cierra; al volver a A sigue cerrada»
+- **VIVO-1F26** (1 casos):
+  - `src/features/envivo/en-vivo-01f.test.tsx`:
+    - «VIVO-1F26: en /admin/clases/:id/en-vivo cada botón, enlace, campo y encabezado está en un único contexto con data-material=opaco y data-densidad=densa»
+- **VIVO-1F27** (8 casos):
+  - `src/features/envivo/estatico-01f.test.ts`:
+    - «VIVO-1F27 (precondición): el glob ve los doce archivos de producción de 01f»
+    - «VIVO-1F27 (a): los tipos solo en types.ts; en los componentes, solo sus Props; ni lib.ts, ni hooks.ts, ni data.ts declaran tipos»
+    - «VIVO-1F27 (b): los textos solo en data.ts: ningún texto suelto en JSX ni en atributos de texto, y lib.ts y hooks.ts no escriben frases»
+    - «VIVO-1F27 (c): sin fetch(, console., ?? [], disabled, vidrio suelto, valores arbitrarios, colores sueltos, almacenamiento del navegador, target= ni rel=»
+    - «VIVO-1F27 (d): components/en-vivo y services/envivoService.ts no importan de features/»
+    - «VIVO-1F27 (e): ningún archivo de producción nombra url en un aviso, un title ni un atributo aria-; el enlace no se guarda en el navegador»
+    - … y 2 casos más parametrizados del mismo título.
+- **VIVO-1F28** (36 casos):
+  - `src/features/envivo/caminos-01f.test.tsx`:
+    - «VIVO-1F28 ('ver-mas', 'pulsar', 'exito'): con la recarga retenida, la lista sigue a la vista sin T-16; al soltarla, la nueva, un aviso T-17 o el error»
+    - «VIVO-1F28 ('ver-mas', 'pulsar', 'red'): con la recarga retenida, la lista sigue a la vista sin T-16; al soltarla, la nueva, un aviso T-17 o el error»
+    - «VIVO-1F28 ('ver-mas', 'pulsar', '403'): con la recarga retenida, la lista sigue a la vista sin T-16; al soltarla, la nueva, un aviso T-17 o el error»
+    - «VIVO-1F28 ('ver-mas', 'avisos', 'exito'): con la recarga retenida, la lista sigue a la vista sin T-16; al soltarla, la nueva, un aviso T-17 o el error»
+    - «VIVO-1F28 ('ver-mas', 'avisos', 'red'): con la recarga retenida, la lista sigue a la vista sin T-16; al soltarla, la nueva, un aviso T-17 o el error»
+    - «VIVO-1F28 ('ver-mas', 'avisos', '403'): con la recarga retenida, la lista sigue a la vista sin T-16; al soltarla, la nueva, un aviso T-17 o el error»
+    - … y 18 casos más parametrizados del mismo título.
+  - `src/features/envivo/lib-01f.test.ts`:
+    - «VIVO-1F28 (lib, a): sin datos: con error, el error; sin error, cargando»
+    - «VIVO-1F28 (lib, b): con datos y el cursor vencido (cursor o cursorInicio), el error (T-18)»
+    - «VIVO-1F28 (lib, c): con datos y la red caída (SIN_CONEXION), la lista se conserva»
+    - «VIVO-1F28 (lib, c): con datos y un error que no es de la API, la lista se conserva»
+    - «VIVO-1F28 (lib, c): con datos y un 500, la lista se conserva»
+    - «VIVO-1F28 (lib, c): con datos y un 502, la lista se conserva»
+    - … y 6 casos más parametrizados del mismo título.
+
+### Matriz de avisos y recargas de la página (lo que hace el código)
+Un aviso es un `toast` de sonner; «form» es el mensaje dentro del formulario. El foco lo decide `useFocoDeLaLista` después de cada render, salvo donde se dice otra cosa. Con la clase en solo lectura no lo mueve: lo lleva `ClaseLayout` al `h1`. No hay descargas en 01f.
+
+**«Próximas» y «Anteriores»: primera carga**
+- **Otro 4xx:** el bloque de esa lista muestra su `MensajeError` (T-16; T-37 ante `SIN_ACCESO_A_LA_CLASE`), sin aviso. La otra lista sigue. El foco no se mueve.
+- **Redirige** (`ACCESO_RESTRINGIDO`, `CAMBIO_DE_CONTRASENA_REQUERIDO`, `NO_AUTENTICADO`): sin aviso; `apiClient` redirige.
+- **Cursor vencido:** T-18.
+- **5xx o red:** T-16 en el bloque, tras el reintento, sin aviso.
+- **En vuelo a la vez:** dos consultas independientes.
+- **Vista desmontada:** no aplica.
+
+**Recarga con datos** (invalidación, pulsar «Clases en vivo», volver a la página)
+- **Otro 4xx:** la lista se reemplaza por su error, sin aviso. Si un control de la lista tenía el foco, va al `h3`.
+- **Redirige:** la lista se reemplaza, sin aviso.
+- **Cursor vencido:** T-18, sin «Ver más».
+- **5xx o red:** la lista se conserva y hay un aviso T-17 con el id `envivo-recarga` por cada fallo nuevo. Si las dos listas fallan en el mismo render, sale un solo aviso; si fallan en renders distintos, dos con el mismo id. El foco no se mueve.
+- **En vuelo a la vez:** `cancelRefetch: false`; nada se duplica.
+- **Vista desmontada:** sin aviso; al volver, una petición por cada lista vieja (VIVO-1F16, recarga).
+
+**«Ver más»**
+- **Otro 4xx:** la lista se reemplaza; el foco del botón va al `h3` (`useFocoAlCargarMas`).
+- **Redirige:** igual que otro 4xx, sin aviso.
+- **Cursor vencido:** T-18 en lugar de la lista; el foco va al `h3`.
+- **5xx o red:** la lista se queda, hay un aviso T-17 y el botón sigue a la vista, con el foco.
+- **En vuelo a la vez:** `enEspera={isFetching}` y `fetchNextPage({ cancelRefetch: false })`.
+- **Vista desmontada:** la página siguiente sigue en la caché; sin aviso.
+
+**La vista montada de nuevo con la lista conservada y su recarga en vuelo** (los cuatro caminos)
+- La lista sigue a la vista, sin T-16.
+- Si la recarga falla con un `403`, la lista se reemplaza (T-37), sin aviso.
+- Si vuelve a fallar por la red o el servidor, la lista se queda y hay un aviso T-17.
+- Sale una sola recarga.
+
+**Programar**
+- **Redirige:** nada.
+- **`CLASE_ARCHIVADA`:** aviso T-36, el detalle de la clase se marca viejo (una petición), la página pasa a solo lectura y el foco va al `h1`.
+- **`SIN_ACCESO_A_LA_CLASE` o `ROL_NO_PERMITIDO`:** un aviso.
+- **5xx o red:** `MensajeError` T-27 en el form.
+- **`VALIDACION`:** de un campo pintado, `ErrorDeCampo`; cualquier otro, el texto sin la ruta en el form.
+- **En vuelo a la vez:** la ref y la caché de mutaciones (`useProgramacionEnVuelo`) dejan una sola petición.
+- **Vista desmontada:** un aviso, el del error (`mensajeDeErrorEnVivo(…, "guardar")`) o T-24. No navega ni mueve el foco.
+
+**«Iniciar ahora»**
+- **Redirige:** sin aviso; la pestaña se cierra.
+- **Primer paso:** como Programar (5xx o red: form T-27); la pestaña se cierra.
+- **La entrada:** el aviso de su código (T-30, T-31, T-35, T-36 o T-37; T-32 ante `ENVIVO_NO_DISPONIBLE`; T-29 ante otro 5xx o la red); la pestaña se cierra.
+- **En vuelo a la vez:** la ref y la caché dejan un solo POST y una sola pestaña.
+- **Vista desmontada:** la pestaña recibe el enlace; si la entrada falla, se cierra y hay un aviso.
+
+**«Guardar cambios»**
+- **Redirige:** nada.
+- **`SIN_ACCESO_A_LA_CLASE` o `ROL_NO_PERMITIDO`:** un aviso.
+- **`SESION_MODIFICADA`:** T-34 en el form; la lista se marca vieja; llegan los valores nuevos y el foco va a «Título». Si esa recarga falla, el form dice T-39 y «Guardar cambios» pide la lista, sin PUT.
+- **`SESION_YA_INICIADA`:** aviso T-33; el form se cierra y el foco va a «Iniciar» de la fila.
+- **`404`:** aviso T-35; la fila sale y el foco va al «Editar» de la vecina, a la vecina o al `h3`.
+- **`CLASE_ARCHIVADA`:** T-36; el foco va al `h1`.
+- **5xx o red:** form T-27.
+- **En vuelo a la vez:** la ref deja un solo PUT.
+- **Vista desmontada:** un aviso; no navega.
+
+**«Sí, cancelar clase»**
+- **Otro error:** un aviso con su texto.
+- **Redirige:** nada.
+- **`SESION_YA_INICIADA`:** T-33; la confirmación se cierra y el foco va a «Iniciar» (o al `h3` en «Anteriores»).
+- **`404`:** T-35; la fila sale y el foco va al «Cancelar clase» de la vecina.
+- **`CLASE_ARCHIVADA`:** T-36; el foco va al `h1`.
+- **5xx o red:** aviso T-28; la confirmación sigue y el botón sale de la espera.
+- **En vuelo a la vez:** la ref deja un solo DELETE.
+- **Vista desmontada:** un aviso (T-28 o el del código) o T-26.
+
+**«Entrar» e «Iniciar»** (en todos los errores, la pestaña se cierra)
+- **Otro error:** un aviso con su texto (T-37…).
+- **Redirige:** sin aviso.
+- **`CLASE_EN_VIVO_NO_INICIADA`:** T-30.
+- **`SALA_LLENA`:** T-31.
+- **`404`:** T-35; la fila sale y el foco va al mismo control de la vecina.
+- **`CLASE_ARCHIVADA`:** T-36.
+- **`ENVIVO_NO_DISPONIBLE`:** T-32; otro 5xx o la red, T-29.
+- **En vuelo a la vez:** la ref y la caché por ruta (`useEntradaEnVuelo`) dejan una sola entrada y una sola pestaña.
+- **Vista desmontada:** la pestaña va al aula; si la entrada falla, se cierra y hay un aviso.
+
+**Éxitos:** T-24, T-25 y T-26, también con la vista desmontada. «Iniciar ahora», «Entrar» e «Iniciar» no avisan el éxito.
+
+### Mutaciones
+Cada una con copia en el scratchpad, un ancla única, restauración y `cmp` idéntico («restaurado idéntico»). El script es `C:\Users\Carlos\AppData\Local\Temp\claude\cbc20defe2ff00dc\af34580f-db0f-4e17-b8f4-34eb4bf290b3\scratchpad\programador-01f\mutar.sh`. Todas en archivos míos de "Se toca".
+
+**Guardas de doble clic**
+- **«Entrar»:** sin la guarda completa (`if (entrandoRef.current || entrada.sigueEnVuelo()) return`, en `boton-entrar.tsx`), VIVO-1F15 (Entrar) da `1 failed`. Sin solo la ref o sin solo la caché, pasa. **Redundancia declarada:** la mutación pasa a `pending` de forma síncrona en `mutateAsync`, así que cada mitad basta para el doble clic; con el botón montado de nuevo, `enEspera` (que sale de la caché) ya ignora el clic.
+- **«Programar»:**
+  - Sin la guarda completa: `1 failed`. Sin la caché: `1 failed`. Sin la ref (con la caché): pasa, con la misma redundancia declarada.
+  - En jsdom, dos `fireEvent.click` seguidos sobre un botón `submit` envían un solo `submit` (lo comprobé), así que el caso pasaba sin guarda.
+  - Lo reescribí con dos `fireEvent.submit` del formulario; ahora sí vigila la guarda.
+- **«Iniciar ahora»:** sin la guarda o sin la caché, `2 failed`. Sin la ref (con la caché), pasa (redundancia declarada).
+- **«Guardar cambios»:** sin `enviandoRef.current ||`, `1 failed` (con el `fireEvent.submit` doble).
+- **«Sí, cancelar clase»:** sin su guarda, `1 failed`.
+
+**Conducta**
+- **`estadoDeLaListaDeSesiones` que nunca conserva** (`return "error"`): en lib, 1F17 y 1F18, `10 failed`; en `caminos-01f` (VIVO-1F28), `24 failed`. **Que siempre conserva** (`return "datos"`): `7 failed`.
+- **DH-20** (`const entrar = true && (` en la fila): VIVO-1F03 y 1F04, `3 failed`.
+- **El foco al cancelar** (sin el salto al mismo control de la vecina en `useFocoDeLaLista`): VIVO-1F12 y 1F13, `5 failed`.
+- **La pestaña que se cierra si la entrada falla** (sin `cerrarPestana(pestana)` en `BotonEntrar`): VIVO-1F21, `6 failed`.
+- **La clase archivada:** sin `soloLectura` en los controles de la fila, VIVO-1F05 y 1F14 dan `7 failed`; sin `!soloLectura` en el formulario y la nota de la página, `7 failed`.
+
+### Decisiones que el plan no fijaba
+1. `validarFormularioDeSesion(valores, modo, ahora, { inmediata })`: el cuarto parámetro distingue «Iniciar ahora», que no lee la fecha. El plan nombraba tres parámetros.
+2. `destinoDelErrorAlGuardar` y `destinoDelErrorAlCancelar` (en `lib.ts`, con sus tipos en `types.ts`) deciden qué hace cada formulario con el error. `avisoConLaVistaDesmontada` da el aviso con la vista desmontada. `CODIGOS_CON_AVISO`, `CODIGOS_QUE_RENUEVAN_LA_LISTA`, `CAMPOS_PINTADOS`, `CAMPOS_DE_CURSOR` y `VALORES_INICIALES` viven en `data.ts`.
+3. Una fila que sale (cancelada con éxito o con `404`) se oculta enseguida en la lista (`salieron`), sin esperar la recarga. Así el foco va a la vecina aunque la recarga falle.
+4. Las escrituras usan `mutateAsync` con `try/catch/finally` en el manejador, para avisar también con la vista desmontada. El `onSuccess` del gancho marca viejas las listas sin esperar la recarga.
+5. `useFocoDeLaLista` y `useControlEnFoco` (en `hooks.ts`) son propios del módulo: siguen el criterio de `useFilaEnFoco` de `features/clases`, que no puedo importar. Cada control lleva `data-control` (`entrar`, `editar` o `cancelar`).
+6. `useAvisoDeRecargaFallidaDeSesiones` junta las dos consultas en un efecto. Si fallan en el mismo render, sale un solo `toast`; si fallan en renders distintos, dos llamadas con el mismo id, y en pantalla se ve uno. VIVO-1F17 (b) lo afirma así.
+7. `ConsultaDeSesiones` usa `InfiniteData<ListaDeSesionesRespuesta>`, porque el tipo del cursor no se infería.
+8. `features/envivo/lib-01f.test.ts` importa `@/features/tareas/lib` con `await import(...)`: el ESLint del módulo prohíbe la importación estática entre módulos, también en las pruebas. Hay precedente en `participantes-01e.test.tsx`.
+9. No usé `useGeneracionDeSoloLectura`. Con la clase en solo lectura, `useFocoDeLaLista` no mueve el foco, y el único manejador que lo mueve es el de «Editar» tras guardar, que no existe en una archivada. VIVO-1F14 lo afirma después de 300 ms.
+
+### Dudas y pendientes
+- **T-17 junto a T-39:** si la recarga que sigue a un `409 SESION_MODIFICADA` falla por la red, el formulario dice T-39 y, además, la lista conservada da su aviso T-17 (la fila «recarga con datos» de la matriz). Son dos mensajes de dos lugares. El plan no dice si T-17 debe callar mientras el formulario muestra T-39; lo dejo como está y decide el manager.
+- El predicado «red o `5xx`» vive ahora en tres módulos (observación del manager en `revision.md`). Sigue pendiente para un `chore`.
+- `CLAUDE.md` ("Ubicaciones compartidas" y la fila de `envivo`) se actualiza al cierre de ENVIVO (K-08), no en 01f.
+- No abrí navegadores ni levanté servidores, y nada corrió contra la API real ni contra el proveedor.
+
+
+## Corrección de la ronda 1 — 01f
+
+Hallazgos atendidos: **T-12 corregido** y **T-13 corregido**. No hacen falta textos nuevos: T-13 se resuelve callando, así que no hay PARADA. Solo cambié archivos de "Se toca" de 01f y no toqué ninguna `*.ataque`. Primero escribí los casos nuevos y los vi en rojo: `-t "ronda 1"` dio `8 failed | 2 passed`; los dos que pasaban eran los dos avisos sin promesa, que ya salían bien. Después escribí el código.
+
+### T-12 (alta): «Guardar cambios» mandaba la versión de la fila viva
+- **Causa.** `handleGuardar` armaba el cuerpo con `cuerpoDeEditar(valores, sesion.version)`, y `sesion` es la prop viva, que cambia con cada recarga de la lista. Los valores, en cambio, eran los del montaje. La comparación de versiones (`llegoOtraVersion`) solo existía después de un `409`.
+- **Remedio** (`frontend/src/features/envivo/components/formulario-sesion.tsx`):
+  - El estado `versionEditada` (líneas 97 a 100) guarda la versión con que se abrió «Editar».
+  - Esa versión solo cambia cuando el formulario toma los valores nuevos tras un conflicto: `setVersionEditada(sesion.version)` (línea 105).
+  - El `PUT` la manda: `cuerpoDeEditar(valores, versionEditada)` (línea 198), y la guarda de `handleGuardar` la usa (línea 184).
+  - El conflicto anota esa misma versión, no la viva: `setConflicto({ version: versionEditada, … })` (línea 153). Así, si la versión nueva ya llegó antes del `409`, los valores se reemplazan enseguida y el foco va a «Título».
+  - Hermano aplicado: la lista de duraciones sale de lo escrito, `opcionesDeDuracion(Number(valores.duracionMinutos))` (línea 257), y no de la fila viva.
+
+### T-13 (baja): un aviso tardío pedía repetir algo imposible en una clase archivada
+- **Causa.**
+  - Con la clase ya en solo lectura, el formulario, la confirmación y los botones de entrada ya se desmontaron, y su respuesta tardía iba por `avisoConLaVistaDesmontada`.
+  - Ese camino no sabe que la clase se archivó, así que salía T-34, T-27, T-28, T-29, T-30 o T-32, todos con «vuelve a…» o «inténtalo…».
+  - Mi decisión 9 cuidaba el foco, pero no el texto.
+- **Remedio: la decisión 9 cambia.** Ahora uso `useGeneracionDeSoloLectura` (de `components/clase/hooks.ts`, como las vistas de `features/clases` y `features/tareas`), en el componente que **sigue montado**:
+  - `PaginaEnVivo` lo usa para el formulario de programar (`en-vivo-view.tsx`, líneas 40 y 64).
+  - `ListaDeSesiones` lo usa para las filas y la edición (`lista-de-sesiones.tsx`, líneas 51, 118 y 119).
+  - Cada manejador anota la generación al empezar y, al llegar la respuesta, consulta `sigueVigente`:
+    - `formulario-sesion.tsx`: `handleProgramar`, `handleGuardar` y los dos pasos de `handleIniciarAhora` (líneas 127, 170, 196, 223 y 239);
+    - `fila-de-sesion.tsx`: `handleCancelarClase` (líneas 104 y 110) y el `mensajeDeError` de «Entrar» e «Iniciar» (`mensajeDeLaEntrada`, líneas 96 a 99, con la generación del render en que se pintó el botón).
+  - Si la generación cambió, el aviso pasa por `avisoTrasLaSoloLectura` (`lib.ts`, líneas 77 a 81). Solo avisa si el código está en `CODIGOS_SIN_PROMESA` (`data.ts`, línea 39): `CLASE_ARCHIVADA` (T-36), `SESION_YA_INICIADA` (T-33), `SESION_NO_ENCONTRADA` (T-35), `SIN_ACCESO_A_LA_CLASE` (T-37), `ROL_NO_PERMITIDO` (T-38) y `SALA_LLENA` (T-31). Cualquier otro error calla.
+  - Los avisos de éxito (T-24, T-25 y T-26) no prometen nada y se conservan.
+
+### Hermanos de T-12: lo que la edición toma de la fila viva
+
+| Dato o caso | ¿Aplica? | Qué pasa ahora |
+|---|---|---|
+| La versión que se manda | Sí, aplicado | `versionEditada`; caso VIVO-1F10 (c) y ATQ-VIVO-F01 |
+| La versión que anota el conflicto | Sí, aplicado | `versionEditada`; mutación R2 |
+| Los valores iniciales (título, fecha y duración) | Ya eran del montaje (`useState`) | Una recarga no pisa lo escrito; solo un conflicto los reemplaza |
+| La lista de duraciones | Sí, aplicado | Sale de lo escrito; caso VIVO-1F09 (c) |
+| «Es próxima o anterior» | No aplica | El formulario solo vive en «Próximas» (`puedeEditar` exige `esProxima`). Si la recarga la pasa a «Anteriores», la fila sale de «Próximas» y el formulario se desmonta sin aviso; el foco sigue §E6.B.4 (6) |
+| Si ya está abierta (`puedeGestionar` pasa a falso) | No aplica | La fila deja de pintar el formulario (`enEdicion` exige `puedeEditar`) y el foco va a «Iniciar»; lo cubre VIVO-1F11 |
+| Otra persona la cancela | No aplica | La fila sale con la recarga y el foco va a la vecina o al `h3` |
+| Otra persona la edita (cambia título o fecha) | Aplicado | El `PUT` lleva la versión vieja, el servidor da `409`, sale T-34 con los datos nuevos y el foco va a «Título» |
+| «Cancelar clase» (`DELETE`) | No aplica | La ruta 4 no lleva versión ni condición (`backend/src/handlers/envivo/sesiones.ts`, el `delete` sin cuerpo). El servidor solo exige que no esté abierta (`SESION_YA_INICIADA`), y eso se decide en el servidor en el momento |
+| `sesionEnVivoId` | No aplica | Es la clave de la fila; no cambia con una recarga |
+
+**Disparadores de recarga con la edición abierta.** Todos llegan por la misma vía: cambian la prop `sesion` y ya no tocan lo que se manda.
+
+| Disparador | Estado |
+|---|---|
+| Programar otra clase en vivo | Cubierto por ATQ-VIVO-F01 |
+| «Iniciar» de otra fila | Cubierto por ATQ-VIVO-F01 |
+| Una invalidación de la lista | Cubierto por VIVO-1F10 (c) |
+| «Ver más» | Solo agrega páginas y no cambia la fila de la página 1; si la recarga la mueve, aplica el mismo remedio |
+| Pulsar «Clases en vivo» con la lista vieja | Mismo remedio |
+| Volver de otra sección | El formulario no sobrevive: la página se monta de nuevo, sin edición |
+| La recarga tras una mutación propia (guardar, cancelar otra o «Iniciar ahora») | Mismo remedio |
+| El foco de la ventana | `refetchOnWindowFocus` es `false` en `app/providers.tsx`; si cambiara, aplica el mismo remedio |
+
+### Hermanos de T-13: cada aviso que puede llegar tarde
+«Sale» y «calla» describen la vista desmontada **con la clase ya en solo lectura**. Con la vista desmontada sin archivar, todo sigue como antes: navegar a otra sección deja la acción posible al volver.
+
+| Disparador | `409` del conflicto o del aula | `404` | `CLASE_ARCHIVADA` | Red o `5xx` | Caso o mutación |
+|---|---|---|---|---|---|
+| Programar | — | — | Sale T-36 | Calla (era T-27) | Caso «programar, red caída»; R4 |
+| «Iniciar ahora», primer paso | — | — | Sale T-36 | Calla (era T-27) | Caso «… 500 en su primer paso»; R4 |
+| «Iniciar ahora», la entrada | `CLASE_EN_VIVO_NO_INICIADA` y `ENVIVO_NO_DISPONIBLE` callan (eran T-30 y T-32); `SALA_LLENA` sale T-31 | Sale T-35 | Sale T-36 | Calla (era T-29) | Caso «… ENVIVO_NO_DISPONIBLE en la entrada»; R5 |
+| «Guardar cambios» | `SESION_MODIFICADA` calla (era T-34); `SESION_YA_INICIADA` sale T-33 | Sale T-35 | Sale T-36 | Calla (era T-27) | Casos tardíos de guardar y ATQ-VIVO-F07; R4 |
+| «Sí, cancelar clase» | `SESION_YA_INICIADA` sale T-33 | Sale T-35 | Sale T-36 | Calla (era T-28) | Caso «cancelar, 500»; R6 |
+| «Entrar» e «Iniciar» | `CLASE_EN_VIVO_NO_INICIADA` y `ENVIVO_NO_DISPONIBLE` callan; `SALA_LLENA` sale T-31 | Sale T-35 | Sale T-36 | Calla (era T-29) | Caso «… «Iniciar», ENVIVO_NO_DISPONIBLE»; R7 |
+| «Ver más» y las recargas | — | — | — | Solo T-17 («Mostramos la última versión…»), que no promete nada; con la página desmontada no hay aviso | Sin cambio |
+
+`SIN_ACCESO_A_LA_CLASE` y `ROL_NO_PERMITIDO` dan T-37 y T-38 en todos los casos; tampoco prometen nada. Los códigos que redirigen el cliente callan siempre. Con la clase activa y la página montada, la conducta es la de antes (VIVO-1F07 a 1F24 en verde).
+
+**Estados vecinos del mecanismo de generación**
+
+| Estado | Qué pasa |
+|---|---|
+| Archivada con la petición en vuelo | Filtra, que es el caso del hallazgo |
+| Archivada antes de pulsar | No hay control que pulsar |
+| Archivada y restaurada durante el vuelo | La generación subió, así que filtra. Avisa solo lo que no promete; la persona tiene sus controles otra vez y vuelve a intentar si quiere |
+| Recarga sin cambio de solo lectura | La generación no cambia y se mantiene la conducta de antes |
+| Otra clase (`key={claseId}`) | Monta todo de nuevo con la generación 0; las respuestas de la otra clase quedan con la generación de su página, que ya no existe. Al desmontarse, `sigueVigente` de la página vieja conserva su última generación |
+
+### Observación del tester (la pestaña del aula que la persona cierra antes de la respuesta)
+Hoy no pasa nada y no hay aviso: `Location.replace` sobre un documento descartado no hace nada. Solo lo anoto; no lo cambié. Lo decide el humano (DH-01 cubre la ventana bloqueada, no la cerrada).
+
+### Casos nuevos
+- **`frontend/src/features/envivo/formulario-sesion-01f.test.tsx`:**
+  - «VIVO-1F10 (c): si una recarga trae la fila con la versión de otra persona, el PUT lleva la versión con que se abrió «Editar», llega T-34 con los datos nuevos y el foco va a «Título»; volver a guardar manda la nueva»
+  - «VIVO-1F09 (c): si una recarga cambia la duración de la fila mientras se edita, el select conserva la opción de la duración escrita»
+- **`frontend/src/features/envivo/filas-01f.test.tsx`:**
+  - Siete casos «VIVO-1F14 (tardío, …): sin aviso que pida repetir una acción que la clase archivada ya no ofrece», con `$nombre` igual a:
+    - 'guardar, 409 SESION_MODIFICADA'
+    - 'guardar, red caída'
+    - 'cancelar, 500'
+    - 'programar, red caída'
+    - '«Iniciar ahora», 500 en su primer paso'
+    - '«Iniciar ahora», ENVIVO_NO_DISPONIBLE en la entrada'
+    - '«Iniciar», ENVIVO_NO_DISPONIBLE'
+  - «VIVO-1F14 (tardío, guardar, SESION_NO_ENCONTRADA): el aviso que no promete nada sí sale, una vez»
+  - «VIVO-1F14 (tardío, guardar, SESION_YA_INICIADA): el aviso que no promete nada sí sale, una vez»
+- El caso de la entrada de «Iniciar ahora» lo agregué después del remedio. Lo vi en rojo con la mutación R5.
+
+### Conteos
+- `npx vitest list src/features/envivo` con `grep -ac "ronda 1"` da 11 casos nuevos.
+- Con `grep -ac "VIVO-1F"` da 217 casos `VIVO-1F` en `features/envivo`; con los 18 de `components/en-vivo`, son 235.
+- El total de la selección pasó de 6582 a 6593: los 11 nuevos.
+
+### Verificación (frontend; nadie más corría suites)
+- **lint:** `npm run lint`, última línea `> tsc -b`, sin errores.
+- **build:** `npm run build`, `✓ built in 1.13s`.
+- **test**, dos veces, con `npx vitest run src/features/envivo src/components/en-vivo src/components/ui src/features/clases src/features/tareas src/services src/lib src/app src/styles src/components/layout/estatico-r1.ataque.test.ts src/features/admin/cuentas-r1.ataque.test.tsx src/features/admin/maestros-03b-r1.ataque.test.tsx src/features/calificaciones/estatico-01d-r1.ataque.test.ts src/features/calificaciones/estatico-01d.test.ts src/features/calificaciones/estatico-02b.test.ts`. La selección incluye `envivo-01f-r1.ataque.test.tsx` y C-22, ya aplicado por el tester.
+  - Corrida 1: `Test Files  293 passed (293)` · `Tests  6593 passed (6593)`.
+  - Corrida 2: `Test Files  293 passed (293)` · `Tests  6593 passed (6593)`.
+  - Cero rojos.
+
+### Mutaciones
+Script `C:\Users\Carlos\AppData\Local\Temp\claude\cbc20defe2ff00dc\af34580f-db0f-4e17-b8f4-34eb4bf290b3\scratchpad\programador-01f\mutar.sh`: copia, ancla única, restauración y `cmp`. Todas dieron «restaurado idéntico».
+
+| Id | Cambio | Resultado |
+|---|---|---|
+| R1 | `PUT` con `sesion?.version ?? versionEditada` | `3 failed` (ATQ-VIVO-F01 ×2 y VIVO-1F10 (c)) |
+| R1b | Sin `setVersionEditada(sesion.version)` tras el conflicto | `2 failed` |
+| R2 | El conflicto con la versión viva | `1 failed` (VIVO-1F10 (c)) |
+| R3 | Las duraciones de la fila viva | `1 failed` (VIVO-1F09 (c)) |
+| R4 | El formulario sin el filtro de solo lectura | `6 failed` (los tardíos de guardar, programar e «Iniciar ahora», y ATQ-VIVO-F07 ×2) |
+| R5 | La entrada de «Iniciar ahora» sin el filtro | `1 failed` |
+| R6 | Cancelar sin el filtro | `1 failed` |
+| R7 | «Entrar» e «Iniciar» sin el filtro | `1 failed` |
+
+### `git status --short frontend` contra "Se toca"
+- Modificados: mis 5 de antes y los 5 C-n, con C-22 (`styles/clases-r1.ataque.test.ts`) ya aplicado por el tester.
+- Nuevos: `components/en-vivo/`, `features/envivo/` (que ahora incluye `envivo-01f-r1.ataque.test.tsx`, del tester), `lib/fecha-local.ts` y `services/envivoService.ts`.
+- En esta ronda cambié solo archivos de 01f:
+  - `features/envivo/{data.ts,lib.ts,en-vivo-view.tsx}`;
+  - `features/envivo/components/{formulario-sesion,fila-de-sesion,lista-de-sesiones}.tsx`;
+  - mis pruebas `formulario-sesion-01f.test.tsx` y `filas-01f.test.tsx`.
+
+### Desviaciones y dudas
+- **Decisión 9 revisada.** Ahora `useGeneracionDeSoloLectura` decide el texto de los avisos tardíos; el foco sigue igual.
+- **Duda.** Con la clase archivada, un error de red tardío calla del todo: la persona no sabe si su cambio se guardó. Como la clase ya es de solo lectura y la fila muestra lo que hay en el servidor, me pareció aceptable. Si el humano prefiere un texto neutro (por ejemplo, «No pudimos guardar la clase en vivo.», sin «Inténtalo de nuevo»), es texto nuevo y requiere su aprobación. No lo agregué.
+
+
+## Aviso tardío sin promesa — 01f (decisión del humano)
+
+Decisión del humano (2026-11-24), literal: **"Aviso sin pedir repetir (Recomendada)"**. Con la clase ya en solo lectura (la generación cambió), un fallo de la red o del servidor que llega tarde ya no calla: dice solo lo que pasó.
+
+**Textos** (aprobados; son la primera oración de cada genérico). Viven en `frontend/src/features/envivo/data.ts`, `GENERICOS_SIN_PROMESA` (líneas 120 a 127):
+
+| Acción | Texto |
+|---|---|
+| `guardar` (programar, el paso de programar de «Iniciar ahora» y «Guardar cambios») | «No pudimos guardar la clase en vivo.» |
+| `cancelar` | «No pudimos cancelar la clase en vivo.» |
+| `entrar` («Entrar», «Iniciar» y el paso de entrar de «Iniciar ahora») | «No pudimos abrir el aula.» |
+
+**La función.** Es `avisoTrasLaSoloLectura(error, accion)`, en `frontend/src/features/envivo/lib.ts`, líneas 77 a 93. Decide en este orden:
+1. Un código sin promesa (`CODIGOS_SIN_PROMESA`: T-31, T-33, T-35, T-36, T-37 y T-38) da su texto, como antes.
+2. Lo que no es un fallo de la red o del servidor (`esFalloDeRedOServidor`) calla: `SESION_MODIFICADA` (T-34), `CLASE_EN_VIVO_NO_INICIADA` (T-30), los `4xx` y lo que redirige el cliente.
+3. Un fallo de la red o del servidor que tiene texto propio en la traducción del módulo calla. Es el caso de **`503 ENVIVO_NO_DISPONIBLE`**: su texto, T-32, pide repetir, así que lo traté como «promete repetir», no como red.
+4. Cualquier otro fallo de la red o del servidor (sin conexión, un error que no es de la API, un `500` o un `502`) da el aviso sin promesa de su acción.
+
+Sobre el caso que no encajaba: **un `5xx` tardío se trata como la red**, con el mismo aviso sin promesa. Es la misma clase de fallo que ya usa K-01 (`esFalloDeRedOServidor`). No cambió ningún componente: los manejadores ya llamaban a esta función con su acción. No agregué ningún otro texto.
+
+**Casos.** Primero los cambié y los vi en rojo: `-t "tardío|VIVO-1F23 \(g\)"` dio `7 failed | 5 passed`. Después escribí el código.
+- `frontend/src/features/envivo/filas-01f.test.tsx`: el título del caso parametrizado pasa a «VIVO-1F14 (tardío, $nombre): sin aviso que pida repetir una acción que la clase archivada ya no ofrece; la red o el servidor dicen solo lo que pasó». Cada caso lleva su aviso `esperado`.
+  - Cambian 4, que antes esperaban silencio:
+    - 'guardar, red caída' → «No pudimos guardar la clase en vivo.»
+    - 'cancelar, 500' → «No pudimos cancelar la clase en vivo.»
+    - 'programar, red caída' → «No pudimos guardar la clase en vivo.»
+    - '«Iniciar ahora», 500 en su primer paso' → «No pudimos guardar la clase en vivo.»
+  - Siguen en silencio 3: 'guardar, 409 SESION_MODIFICADA', '«Iniciar ahora», ENVIVO_NO_DISPONIBLE en la entrada' y '«Iniciar», ENVIVO_NO_DISPONIBLE'.
+  - Nuevos 2:
+    - '«Iniciar», red caída' → «No pudimos abrir el aula.»
+    - '«Iniciar ahora», 500 en la entrada' → «No pudimos abrir el aula.»
+- `frontend/src/features/envivo/lib-01f.test.ts`, nuevo: «VIVO-1F23 (g): avisoTrasLaSoloLectura: los códigos sin promesa dan su texto; la red y el servidor, el aviso sin pedir repetir de cada acción; lo que promete repetir y lo que redirige, null».
+- La `*.ataque` del tester (ATQ-VIVO-F07 'red caída') acepta a lo sumo un aviso que no sea T-34 ni T-27, y sigue verde con «No pudimos guardar la clase en vivo.». No la toqué.
+
+**Conteos:** la selección pasa de 6593 a 6596 casos. Son los 2 tardíos y el de lib nuevos; los otros 4 cambiaron, no se sumaron.
+
+**Verificación** (una vez; nadie más corría suites):
+- **lint:** `npm run lint` → exit 0, última línea `> tsc -b`.
+- **build:** `npm run build` → `✓ built in 963ms`.
+- **test:** la selección de siempre (comando en "Corrección de la ronda 1 — 01f"), que incluye `src/features/envivo/envivo-01f-r1.ataque.test.tsx` → `Test Files  293 passed (293)` · `Tests  6596 passed (6596)`. Cero rojos.
+
+**Mutaciones** (con `mutar.sh`: copia, ancla única, restauración y `cmp` → «restaurado idéntico» en las dos):
+
+| Id | Cambio | Resultado |
+|---|---|---|
+| A | `return GENERICOS_SIN_PROMESA[accion]` → `return null` | `7 failed` |
+| B | Sin excluir los fallos con texto propio (`ENVIVO_NO_DISPONIBLE`) | `3 failed` |
+
+**`git status --short frontend`:** igual que en la corrección de la ronda 1. En esta pasada cambié solo `features/envivo/data.ts`, `features/envivo/lib.ts` y mis pruebas `filas-01f.test.tsx` y `lib-01f.test.ts`, todos de "Se toca"; ninguna `*.ataque`.
+
+
+## Corrección de la ronda 2 — 01f
+
+Hallazgos atendidos: **T-14 corregido**, **T-15 corregido** y **T-16 corregido**. Primero escribí los casos y los vi en rojo (`-t "ronda 2|VIVO-1F10 \(d\)|VIVO-1F10 \(e\)"` → `13 failed`); después cambié el código. No agregué textos nuevos, toqué solo archivos de "Se toca" y ninguna `*.ataque`.
+
+**El mecanismo, no los casos.** El aviso de una respuesta que llega tarde ya no depende de nada que se haya capturado al empezar ni de un componente que pueda haberse desmontado. Se decide **al llegar la respuesta**, con dos datos de ese momento:
+- **¿La clase está ahora en solo lectura?** Se lee de la caché del detalle de la clase, la misma consulta de la que `ClaseLayout` saca el contexto de solo lectura.
+- **¿Sigue montado lo que la pidió?**
+
+Quité por completo la generación de solo lectura (`useGeneracionDeSoloLectura`, `generacion` y `sigueVigente`) de las tres piezas: la página, la lista y la fila. Revisé las vistas de `features/tareas` y `features/clases`: usan la generación solo para no mover el foco ni reiniciar; ningún aviso suyo depende de ella. Lo compartido que hacía falta ya existía: `claveClaseDetalle` (`services/clasesService.ts`) y `ClaseRespuesta` (`shared/`). No hubo PARADA.
+
+### T-14 (media): T-39 salía antes de tiempo
+- **Causa.** `mostrarErrorDelEnvio` era la clausura del render del clic, así que el conflicto anotaba `fallosDeLaLista` del momento del clic, no del momento del `409`. Un fallo de la lista ocurrido entre el clic y el `409` contaba como «la recarga del conflicto falló».
+- **Remedio** (`frontend/src/features/envivo/components/formulario-sesion.tsx`):
+  - `fallosDeLaListaRef` (líneas 75 a 78) se pone al día después de cada render.
+  - El conflicto anota `fallos: fallosDeLaListaRef.current` (línea 152): son los fallos al llegar el `409`.
+  - T-39 sale solo si falla la recarga que pidió ese `409`. Cuando llegan los datos, T-34 sigue a la vista y lo escrito se reemplaza.
+
+### T-15 (baja) y T-16 (baja): el aviso tardío dependía de una generación capturada
+- **Causa común.** `sigueVigente(anotada)` comparaba generaciones de componentes que pueden desmontarse:
+  - **T-15:** con la página desmontada, la generación ya no se ve.
+  - **T-16:** la generación solo sube al entrar a solo lectura, así que una clase archivada y restaurada seguía «filtrada».
+- **Remedio:**
+  - `useClaseEnSoloLecturaAhora(claseId)` (`frontend/src/features/envivo/hooks.ts`, líneas 135 a 141) devuelve una función que lee la caché del detalle en el momento de llamarla.
+  - Dos funciones puras en `frontend/src/features/envivo/lib.ts`:
+    - `avisoFueraDeLaVista(error, accion, claseEnSoloLectura)` (líneas 98 a 106): con la clase en solo lectura, `avisoTrasLaSoloLectura`; con la clase activa, `avisoConLaVistaDesmontada`, el aviso completo.
+    - `mensajeDeEntradaSegunLaClase(error, claseEnSoloLectura)` (líneas 108 a 113).
+  - Dónde se usan:
+    - El formulario (`mostrarErrorDelEnvio`, líneas 129 a 135, y la entrada de «Iniciar ahora», línea 235).
+    - La fila (`handleCancelarClase`, líneas 102 a 108, y el `mensajeDeError` de «Entrar» e «Iniciar», línea 91).
+- **Límite conocido.** Si la persona sale de la clase (no a otra sección de la misma clase) y la clase se archiva sin que nadie vuelva a pedir su detalle, la caché sigue diciendo «activa» y sale el aviso completo. No hay forma de saberlo sin pedirlo, y pedirlo dentro de un aviso sería trabajo extra que el plan no prevé.
+
+### Estados vecinos
+Columnas: **A**, clase activa todo el tiempo; **B**, archivada durante el vuelo; **C**, archivada y restaurada durante el vuelo; **D**, archivada antes de empezar.
+
+| Acción y desenlace | Vista montada | Vista desmontada | Por qué |
+|---|---|---|---|
+| Programar, «Iniciar ahora» (paso 1), guardar o cancelar: éxito | T-24, «Iniciar ahora» sin aviso, T-25 o T-26 en A, B y C | Igual | Un éxito no promete nada. En D no hay control que pulsar (VIVO-1F05) |
+| Ídem: red o `500` | A: form T-27 (cancelar: aviso T-28). B: aviso sin promesa. C: aviso completo (T-27 o T-28) | A: aviso completo. B: aviso sin promesa. C: aviso completo | Solo lectura al llegar → sin promesa; activa → completo. En B, la vista ya se desmontó con la solo lectura |
+| Ídem: `503 ENVIVO_NO_DISPONIBLE` (solo en la entrada) | A: T-32. B: calla. C: T-32 | Igual | T-32 pide repetir |
+| Guardar: `409 SESION_MODIFICADA` | A: T-34 en el form, recarga y valores nuevos. B: calla. C: aviso T-34 | A y C: aviso T-34. B: calla | T-34 pide volver a guardar. En C el formulario original se desmontó, así que va como aviso |
+| Guardar o cancelar: `409 SESION_YA_INICIADA` | T-33 en A, B y C | Igual | Sin promesa |
+| Programar, guardar, cancelar o entrar: `409 CLASE_ARCHIVADA` | T-36 en A, B y C | Igual | Sin promesa |
+| Guardar, cancelar o entrar: `404 SESION_NO_ENCONTRADA` | T-35 (y la fila sale) en A, B y C | Igual | Sin promesa |
+| Cualquiera: `403 SIN_ACCESO_A_LA_CLASE` o `ROL_NO_PERMITIDO` | T-37 o T-38 en A, B y C | Igual | Sin promesa |
+| Cualquiera: `403 ACCESO_RESTRINGIDO` o `CAMBIO_DE_CONTRASENA_REQUERIDO`, `401` | Calla siempre; `apiClient` redirige | Igual | Lo que redirige no avisa |
+| Entrar, «Iniciar» o la entrada de «Iniciar ahora»: éxito | La pestaña va al aula, sin aviso | Igual | — |
+| Ídem: `409 CLASE_EN_VIVO_NO_INICIADA` | A y C: T-30. B: calla | Igual | T-30 pide intentar en unos minutos |
+| Ídem: `SALA_LLENA` | T-31 en A, B y C | Igual | La acción que pide es fuera de la interfaz |
+| Ídem: red o `500` | A y C: T-29. B: «No pudimos abrir el aula.» | Igual | Decisión del humano |
+| «Ver más»: red o `5xx` | La lista se conserva y aviso T-17 en A, B y C | Sin aviso (nadie escucha) | T-17 no promete nada |
+| «Ver más»: `403`, `404` o cursor | La lista se reemplaza por su error, sin aviso | Sin aviso | — |
+| Recarga: red o `5xx` | T-17 en A, B y C | Sin aviso | Igual que «Ver más» |
+| Recarga: otro `4xx` | Error en su bloque, sin aviso | Sin aviso | — |
+
+**T-14: el `409` y la recarga que pide, en vuelo con otra recarga**
+
+| Antes del `409` | La recarga del `409` | Qué ve la persona |
+|---|---|---|
+| Sin otra recarga | Éxito | T-34; llegan los valores nuevos; foco a «Título» (VIVO-1F10 (a)) |
+| Sin otra recarga | Red | T-39; «Guardar cambios» pide la lista (VIVO-1F10 (b)) |
+| Sin otra recarga | Otro error (`403`) | T-39 en el form (los fallos subieron) y la lista se reemplaza por su error. Sin cambio; el plan no distingue el tipo de error de esa recarga |
+| Otra recarga que **ya falló** antes del `409` | Éxito | T-34 (no T-39); al llegar los datos, T-34 sigue y lo escrito se reemplaza (VIVO-1F10 (e), ATQ-VIVO-G04) |
+| Otra recarga que **ya falló** antes del `409` | Red | Primero T-34; al fallar esa recarga, T-39; «Guardar cambios» pide la lista (VIVO-1F10 (d)) |
+| Otra recarga **todavía en vuelo** al llegar el `409` | — | `invalidateQueries` con `cancelRefetch: false` se une a ella, así que esa recarga es la del `409`: si trae la versión nueva, T-34 y valores nuevos; si falla, T-39. Si trae la versión vieja, queda T-34 y el siguiente «Guardar cambios» recibe otro `409` (observación del tester de la ronda 1, sin cambio) |
+
+### Casos nuevos (archivo y título exacto)
+- **`frontend/src/features/envivo/formulario-sesion-01f.test.tsx`:**
+  - «VIVO-1F10 (d): un fallo de la lista con el PUT en vuelo no da T-39 al llegar el 409; T-34 sigue cuando llegan los datos nuevos, y T-39 solo si falla la recarga que pidió el 409»
+  - «VIVO-1F10 (e): con el PUT en vuelo y una lista que falló antes, el 409 da T-34 y, cuando llegan los datos nuevos, T-34 sigue y lo escrito se reemplaza»
+- **`frontend/src/features/envivo/filas-01f.test.tsx`:**
+  - Cinco casos «VIVO-1F14 (desmontada y archivada, $nombre, red caída): un solo aviso, el que no pide repetir».
+  - Cinco casos «VIVO-1F14 (archivada y restaurada, $nombre, red caída): con la clase activa otra vez, el aviso completo».
+  - En los dos grupos, `$nombre` vale 'Guardar cambios', 'Programar', 'Sí, cancelar clase', 'Iniciar' y 'la entrada de «Iniciar ahora»'.
+  - «VIVO-1F14 (archivada y restaurada, Guardar cambios, 409 SESION_MODIFICADA): con la clase activa otra vez, T-34»
+
+### Conteos
+- 13 casos nuevos: 2 en el formulario y 11 en las filas.
+- La selección con las dos `*.ataque` del tester sube de 6613 a 6626, que son los 6613 de la corrida del tester más mis 13.
+
+### Mutaciones
+Con `mutar.sh`: copia, ancla única, restauración y `cmp`. Todas dieron «restaurado idéntico».
+
+| Id | Cambio | Resultado |
+|---|---|---|
+| S1 | El conflicto con `fallos: fallosDeLaLista` (los del clic) | `3 failed` (VIVO-1F10 (d), (e) y ATQ-VIVO-G04) |
+| S2 | `useClaseEnSoloLecturaAhora` siempre falso | `19 failed` |
+| S3 | `avisoFueraDeLaVista` siempre sin promesa | `8 failed` (los restaurados y ATQ-VIVO-G06) |
+| S4 | La entrada sin mirar la clase | `7 failed` |
+| S5 | En el formulario, `soloLectura ||` fuera de la condición | Pasa. **Redundancia declarada:** el formulario siempre está desmontado cuando la clase está en solo lectura (se deja de pintar en el mismo render), así que `!montado.current` ya basta. Lo conservo por si cambia la forma de pintar; la decisión del texto ya usa `soloLectura` dentro de `avisoFueraDeLaVista` |
+| S6 | En la fila, `soloLectura ||` fuera de la condición | `1 failed`: la fila sigue montada aunque su confirmación desaparezca |
+
+### Verificación (frontend; nadie más corría suites)
+- **lint:** `npm run lint` → exit 0; la última línea es `> tsc -b`.
+- **build:** `npm run build` → `✓ built in 850ms`.
+- **test**, dos veces, con la selección de siempre (comando en "Corrección de la ronda 1 — 01f"), que incluye `envivo-01f-r1.ataque.test.tsx` y `envivo-01f-r2.ataque.test.tsx`:
+  - corrida 1: `Test Files  294 passed (294)` · `Tests  6626 passed (6626)`;
+  - corrida 2: `Test Files  294 passed (294)` · `Tests  6626 passed (6626)`.
+  - Cero rojos; las 6 rojas del tester (G04, G05 ×3 y G06 ×2) quedan verdes.
+
+### `git status --short frontend`
+Sin cambios contra la ronda 1: 10 modificados (mis 5 y los 5 C-n) y las 4 entradas nuevas de 01f.
+
+En esta ronda cambié solo archivos de "Se toca":
+- `features/envivo/{types,lib,hooks}.ts` y `en-vivo-view.tsx`;
+- los tres componentes de `features/envivo/components/`;
+- mis pruebas `formulario-sesion-01f.test.tsx` y `filas-01f.test.tsx`.
+
+No toqué ninguna `*.ataque`.
+
+### Desviaciones y dudas
+- Me aparté de la sugerencia en un punto: no recibo «si la vista sigue montada» como argumento de la función pura. Esa decisión queda en el manejador (`soloLectura || !montado.current`), porque con la vista montada y la clase activa el error va al formulario o a la confirmación, no a un aviso. La función pura recibe la acción, el error y si la clase está ahora en solo lectura.
+- La decisión 9 cambia otra vez: ya no se usa `useGeneracionDeSoloLectura` en 01f. El foco sigue a cargo de `useFocoDeLaLista` y de `ClaseLayout`, sin cambios.
+- La observación del tester sobre dos acciones en vuelo con la clase archivada (dos avisos sin promesa, uno por acción) queda como está: son dos fallos de dos acciones.

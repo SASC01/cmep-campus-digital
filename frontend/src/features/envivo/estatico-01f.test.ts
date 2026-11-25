@@ -30,13 +30,20 @@ const ESPERADOS = [
   "/src/components/en-vivo/data.ts",
   "/src/components/en-vivo/hooks.ts",
   "/src/components/en-vivo/lib.ts",
+  "/src/features/envivo/components/fila-de-sala.tsx",
   "/src/features/envivo/components/fila-de-sesion.tsx",
+  "/src/features/envivo/components/formulario-sala.tsx",
   "/src/features/envivo/components/formulario-sesion.tsx",
+  "/src/features/envivo/components/lista-de-salas.tsx",
   "/src/features/envivo/components/lista-de-sesiones.tsx",
+  "/src/features/envivo/components/selector-de-invitados.tsx",
   "/src/features/envivo/data.ts",
+  "/src/features/envivo/editar-sala-view.tsx",
   "/src/features/envivo/en-vivo-view.tsx",
   "/src/features/envivo/hooks.ts",
   "/src/features/envivo/lib.ts",
+  "/src/features/envivo/nueva-sala-view.tsx",
+  "/src/features/envivo/salas-view.tsx",
   "/src/features/envivo/types.ts",
   "/src/services/envivoService.ts",
 ]
@@ -52,7 +59,7 @@ const fallasDe = (
   )
 
 describe("VIVO-1F27 · revisión estática de lo nuevo de 01f", () => {
-  it("VIVO-1F27 (precondición): el glob ve los trece archivos de producción de 01f y 01g1", () => {
+  it("VIVO-1F27 (precondición): el glob ve los veinte archivos de producción de 01f, 01g1 y 01h", () => {
     expect(DE_01F.map(([ruta]) => ruta).sort()).toEqual(ESPERADOS)
   })
 

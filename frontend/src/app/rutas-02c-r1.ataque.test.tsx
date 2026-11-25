@@ -226,12 +226,17 @@ describe("ataque CLASES-02c r1: las rutas del admin abiertas por otro rol", () =
 // "/admin/" (con barra final) deja «Inicio» activo (E-06), y «Estado de pago» y «Movimientos» son
 // exactos. Sigue protegiendo que «Clases» quede activo en sus subrutas y que «Inicio» y «Maestros»
 // no queden activos fuera de su ruta.
+// ENVIVO-01h ronda 0 (C-31, §E8.2): «En vivo» entra al final y queda activo en sus subrutas. Sigue
+// protegiendo que «Clases» quede activo en sus subrutas y que «Inicio» y «Maestros» no queden activos
+// fuera de su ruta.
 describe("ataque CLASES-02c r1: «Clases» activo en sus subrutas; «Inicio» y «Maestros» exactos", () => {
   it.each([
     ["/admin", ["Inicio"]],
     ["/admin/", ["Inicio"]],
     ["/admin/estado-pago", ["Estado de pago"]],
     ["/admin/movimientos", ["Movimientos"]],
+    ["/admin/en-vivo", ["En vivo"]],
+    [`/admin/en-vivo/salas/${CLASE_ID}`, ["En vivo"]],
     ["/admin/maestros", ["Maestros"]],
     ["/admin/clases", ["Clases"]],
     ["/admin/clases/", ["Clases"]],
@@ -256,6 +261,7 @@ describe("ataque CLASES-02c r1: «Clases» activo en sus subrutas; «Inicio» y 
       ["Clases", "/admin/clases"],
       ["Maestros", "/admin/maestros"],
       ["Movimientos", "/admin/movimientos"],
+      ["En vivo", "/admin/en-vivo"],
     ])
   })
 

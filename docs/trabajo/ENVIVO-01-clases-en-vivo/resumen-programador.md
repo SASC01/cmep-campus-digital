@@ -2653,3 +2653,424 @@ Primero escribí mis casos y los vi en rojo. `-t "f2|ATQ-1G-01"` dio `4 failed`:
 
 ### `git status --short frontend`
 Los mismos 16 archivos de 01g1, más C-27 y C-28 y la `*.ataque` del tester. En esta corrección cambié solo `features/clases/lib.ts` y mis pruebas `traduccion-01g1.test.ts` y `proximas-01g1.test.tsx`, todos de "Se toca".
+
+
+## ENVIVO-01h · Implementación (2026-11-25)
+
+Plan: `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md` (2462 líneas, SHA-256 `09fed5f5…d89b`). Manda §E8. Base: `9ddd0e8`. Hice el paso (2) de §E8.7 en su orden y corrí la verificación del paso (3). Sin PARADA.
+
+**Primero las pruebas, vistas en rojo:**
+- `lib-01h.test.ts` dio `Tests  10 failed (10)` antes de las funciones.
+- Las cuatro pruebas de vista dieron `Tests  120 failed | 2 passed (122)` antes de las vistas. Las dos en verde eran VIVO-1H22, porque la guarda por rol ya funcionaba sin la página.
+
+### Archivos contra "Se toca" (§E8.2, 26)
+Los 21 que me tocan, todos cambiados:
+- **Producción (14):**
+  - `components/layout/data.ts` (el destino) y `app/router.tsx` (las tres rutas);
+  - `services/envivoService.ts` (las claves);
+  - `features/envivo/{types,data,lib,hooks}.ts`;
+  - las vistas nuevas `salas-view.tsx`, `nueva-sala-view.tsx` y `editar-sala-view.tsx`;
+  - los componentes nuevos `components/{lista-de-salas,fila-de-sala,formulario-sala,selector-de-invitados}.tsx`.
+- **Pruebas nuevas (5):** `features/envivo/{salas-01h,formulario-sala-01h,invitados-01h,caminos-01h}.test.tsx` y `lib-01h.test.ts`.
+- **Lista cerrada (2):**
+  - `components/layout/contenedor-rol.test.tsx`:
+    - el caso de los enlaces pasa a «hay siete enlaces…», suma el enlace `En vivo` (con su `href` y sin `aria-current`) y agrega `"En vivo"` al `toEqual`;
+    - el caso de prefijo pasa a «solo «Usuarios», «Clases» y «En vivo» son de prefijo», con su lista;
+    - el `it.each` no cambió.
+  - `features/envivo/estatico-01f.test.ts`: `ESPERADOS` suma, en su orden, los siete archivos de producción nuevos de 01h, y el título dice «los veinte archivos de producción de 01f, 01g1 y 01h». Ninguna otra aserción cambió.
+
+`git status --short frontend`: esos 21 archivos más C-29, C-30 y C-31 (`app/marco-r1`, `app/registro-maestro-03b-r1` y `app/rutas-02c-r1`, del tester). No toqué `docs/DESIGN.md`, ninguna `*.ataque` ni nada fuera de la lista.
+
+### Verificación (desde `frontend/`, una a la vez)
+- **lint:** `npm run lint` → exit 0, última línea `> tsc -b`.
+- **build:** `npm run build` → `✓ built in 897ms`.
+- **test:** `npx vitest run src/features/envivo src/components/en-vivo src/components/layout src/app src/features/admin src/styles/clases-r1.ataque.test.ts` → `Test Files  1 failed | 96 passed (97)` · `Tests  1 failed | 2410 passed (2411)`.
+  - El único rojo es el esperado: **V-06** (C-32, ronda 0 bis del tester), con `expected [ …(110) ] to have a length of 104 but got 110`.
+  - C-29, C-30 y C-31, rojos a propósito antes de 01h, quedan verdes sin tocarlos.
+
+### Dato para C-32
+Con `grep -c "enEspera="`, **de 104 a 110 (n = 6)**, el reparto que prevé §E8.2:
+
+| Archivo | `enEspera=` | Botones |
+|---|---|---|
+| `features/envivo/components/lista-de-salas.tsx` | 1 | «Ver más» |
+| `features/envivo/components/fila-de-sala.tsx` | 1 | «Sí, borrar sala» |
+| `features/envivo/components/formulario-sala.tsx` | 2 | «Crear sala» o «Guardar cambios» (un botón por modo) e «Iniciar ahora» |
+| `features/envivo/components/selector-de-invitados.tsx` | 2 | «Cargar más clases» y «Buscar» |
+| `salas-view.tsx`, `nueva-sala-view.tsx` y `editar-sala-view.tsx` | 0 cada una | — |
+
+### Conteos
+Con `npx vitest list` de los cinco archivos nuevos y `grep -ac "VIVO-1H"`: **132 casos**. Los 22 ids, de VIVO-1H01 a 1H22, tienen al menos un caso.
+
+| Archivo | Casos |
+|---|---|
+| `salas-01h` | 34 |
+| `formulario-sala-01h` | 50 |
+| `invitados-01h` | 11 |
+| `caminos-01h` | 27 |
+| `lib-01h` | 10 |
+
+### Pruebas requeridas (archivo y título exacto; de los casos parametrizados se listan hasta seis)
+- **VIVO-1H01** (6 casos):
+  - `src/features/envivo/salas-01h.test.tsx`:
+    - «VIVO-1H01 (a, /admin/en-vivo): «En vivo» es el último destino de la barra del admin y es el único activo»
+    - «VIVO-1H01 (a, /admin/en-vivo/): «En vivo» es el último destino de la barra del admin y es el único activo»
+    - «VIVO-1H01 (a, /ADMIN/EN-VIVO): «En vivo» es el último destino de la barra del admin y es el único activo»
+    - «VIVO-1H01 (a, /admin/en-vivo/salas/nueva): «En vivo» es el último destino de la barra del admin y es el único activo»
+    - «VIVO-1H01 (a, /admin/en-vivo/salas/6a6b3c4d-1c1f-4b8e-9a1e-000000000001): «En vivo» es el último destino de la barra del admin y es el único activo»
+    - «VIVO-1H01 (b): los accesos del inicio del admin suman «En vivo»; el estudiante y el maestro no lo tienen»
+- **VIVO-1H02** (1 casos):
+  - `src/features/envivo/salas-01h.test.tsx`:
+    - «VIVO-1H02: h1, «Nueva sala» como única acción principal, las dos tablas con sus columnas, todo en el contexto opaco y denso, y los nombres ocultos dentro de un ancestro posicionado»
+- **VIVO-1H03** (5 casos):
+  - `src/features/envivo/salas-01h.test.tsx`:
+    - «VIVO-1H03 (a): cargando dice S-08; vacío, S-07 en cada lista»
+    - «VIVO-1H03 (b): falla «Próximas salas»: cada lista con S-10 o sus filas, sin aviso»
+    - «VIVO-1H03 (b): falla «Salas anteriores»: cada lista con S-10 o sus filas, sin aviso»
+    - «VIVO-1H03 (b): fallan las dos: cada lista con S-10 o sus filas, sin aviso»
+    - «VIVO-1H03 (b): no falla ninguna: cada lista con S-10 o sus filas, sin aviso»
+- **VIVO-1H04** (2 casos):
+  - `src/features/envivo/salas-01h.test.tsx`:
+    - «VIVO-1H04 (a): título, inicio en 24 h, duración y el conteo de invitados»
+    - «VIVO-1H04 (b): en «Próximas», «Iniciar», «Editar» y «Borrar sala»; una abierta, solo «Iniciar»; en «Anteriores», sin «Iniciar», y una nunca abierta, solo «Borrar sala»»
+- **VIVO-1H05** (5 casos):
+  - `src/features/envivo/salas-01h.test.tsx`:
+    - «VIVO-1H05 (a, Próximas salas): pide con cursor y cursorInicio de la última fila»
+    - «VIVO-1H05 (a, Salas anteriores): pide con cursor y cursorInicio de la última fila»
+    - «VIVO-1H05 (b): «Ver más» con la red caída conserva, un aviso S-11 y el botón a la vista; el cursor vencido da S-12; un 403 da el error»
+    - «VIVO-1H05 (c): una recarga con datos que falla por red conserva y avisa una vez; con un 403, la lista se reemplaza»
+    - «VIVO-1H05 (d): una sala repetida entre páginas aparece una vez; con páginas pendientes, una sala nueva aparece una sola vez»
+- **VIVO-1H06** (3 casos):
+  - `src/features/envivo/salas-01h.test.tsx`:
+    - «VIVO-1H06 (a): la confirmación lleva el foco a «No borrar»; «No borrar» lo devuelve; «Sí, borrar sala» manda DELETE, S-24, la fila sale y el foco va a la vecina o al h2»
+    - «VIVO-1H06 (b): 409 SESION_YA_INICIADA da S-29, la lista se pide otra vez y el foco va a «Iniciar»»
+    - «VIVO-1H06 (c): 404 da G-08 y la fila sale; la red caída da S-26 y la confirmación sigue»
+- **VIVO-1H07** (3 casos):
+  - `src/features/envivo/salas-01h.test.tsx`:
+    - «VIVO-1H07 (a): POST a la entrada de la sala, la pestaña abierta en el clic con opener nulo y el enlace por replace; las listas se piden otra vez y la fila pierde «Editar» y «Borrar sala» con el foco en «Iniciar»»
+    - «VIVO-1H07 (b): 404 da G-08 y la fila sale; ENVIVO_NO_DISPONIBLE da T-32; la red, T-29; los que redirigen, sin aviso»
+    - «VIVO-1H07 (c): con la ventana bloqueada, la misma pestaña va al aula»
+- **VIVO-1H08** (4 casos):
+  - `src/features/envivo/formulario-sala-01h.test.tsx`:
+    - «VIVO-1H08 (a): el cuerpo lleva título, inicio en UTC, duración e invitados; con éxito, S-22, navega a En vivo con el foco en el h1 y las listas se piden otra vez»
+    - «VIVO-1H08 (b): con el título vacío, el error va bajo su campo y no sale ninguna petición»
+    - «VIVO-1H08 (b): con una fecha pasada, el error va bajo su campo y no sale ninguna petición»
+    - «VIVO-1H08 (b): con sin invitados, el error va bajo su campo y no sale ninguna petición»
+- **VIVO-1H09** (5 casos):
+  - `src/features/envivo/formulario-sala-01h.test.tsx`:
+    - «VIVO-1H09 (a): la pestaña se abre antes de la primera petición; POST con inicio null y después la entrada»
+    - «VIVO-1H09 (b): sin título, ninguna pestaña ni petición»
+    - «VIVO-1H09 (b): sin invitados, ninguna pestaña ni petición»
+    - «VIVO-1H09 (c): si falla crear, la pestaña se cierra»
+    - «VIVO-1H09 (c): si falla la entrada, la pestaña se cierra»
+- **VIVO-1H10** (2 casos):
+  - `src/features/envivo/formulario-sala-01h.test.tsx`:
+    - «VIVO-1H10 (a): abre con la lectura del servidor (una petición), con sus invitados»
+    - «VIVO-1H10 (b, T-12): el PUT lleva la versión de esa lectura aunque una recarga de la lista traiga otra; con éxito, T-25, navega y el foco va al h1»
+- **VIVO-1H11** (2 casos):
+  - `src/features/envivo/formulario-sala-01h.test.tsx`:
+    - «VIVO-1H11 (a): S-27, una lectura de la sala; al llegar, valores y versión nuevos y el foco en «Título de la sala»»
+    - «VIVO-1H11 (b): si la recarga falla, S-28; «Guardar cambios» pide la sala sin PUT; al llegar, valores nuevos sin S-28»
+- **VIVO-1H12** (4 casos):
+  - `src/features/envivo/formulario-sala-01h.test.tsx`:
+    - «VIVO-1H12 (abierta): sin formulario, con su texto y «Volver a En vivo»»
+    - «VIVO-1H12 (404): sin formulario, con su texto y «Volver a En vivo»»
+    - «VIVO-1H12 (error de carga): sin formulario, con su texto y «Volver a En vivo»»
+    - «VIVO-1H12 (foco): si la sala se abre mientras se edita y el formulario desaparece, el foco va a la raíz de la vista»
+- **VIVO-1H13** (26 casos):
+  - `src/features/envivo/formulario-sala-01h.test.tsx`:
+    - «VIVO-1H13 '(i) cuerpo' ('crear'): un solo mensaje legible, lo escrito y los invitados se conservan, el botón sale de la espera»
+    - «VIVO-1H13 '(i) cuerpo' ('iniciar'): un solo mensaje legible, lo escrito y los invitados se conservan, el botón sale de la espera»
+    - «VIVO-1H13 '(i) cuerpo' ('editar'): un solo mensaje legible, lo escrito y los invitados se conservan, el botón sale de la espera»
+    - «VIVO-1H13 '(i) claseId' ('crear'): un solo mensaje legible, lo escrito y los invitados se conservan, el botón sale de la espera»
+    - «VIVO-1H13 '(i) claseId' ('iniciar'): un solo mensaje legible, lo escrito y los invitados se conservan, el botón sale de la espera»
+    - «VIVO-1H13 '(i) claseId' ('editar'): un solo mensaje legible, lo escrito y los invitados se conservan, el botón sale de la espera»
+    - … y 20 casos más parametrizados del mismo título.
+- **VIVO-1H14** (4 casos):
+  - `src/features/envivo/invitados-01h.test.tsx`:
+    - «VIVO-1H14 (a): las clases activas con casillas, «Cargar más clases» pide la siguiente con el cursor; marcar, quitar y volver a marcar»
+    - «VIVO-1H14 (b): una clase invitada que no está en lo cargado se lista aparte, marcada, y se puede quitar»
+    - «VIVO-1H14 (c): sin datos, S-19 sin aviso; al cerrar y abrir el formulario se pide otra vez»
+    - «VIVO-1H14 (d): «Cargar más clases» con la red caída conserva las clases, avisa S-19 y repetirlo pide la página otra vez»
+- **VIVO-1H15** (5 casos):
+  - `src/features/envivo/invitados-01h.test.tsx`:
+    - «VIVO-1H15 (a): con menos de 3 letras, S-21 sin petición; con 3, GET /api/admin/usuarios?q=…&limite=20; solo cuentas activas de alumno o maestro»
+    - «VIVO-1H15 (b): «Invitar» la suma y el foco va a «Invitada»; «Quitar» la saca con el foco en el «Quitar» vecino o en el h3»
+    - «VIVO-1H15 (c): S-23 con más resultados y sin resultados»
+    - «VIVO-1H15 (d): la búsqueda fallida dice S-20 y repetir «Buscar» pide otra vez»
+    - «VIVO-1H15 (e): Enter en el buscador busca y no envía el formulario de la sala»
+- **VIVO-1H16** (7 casos):
+  - `src/features/envivo/formulario-sala-01h.test.tsx`:
+    - «VIVO-1H16 (Crear sala): dos envíos mandan un POST; con el formulario montado de nuevo mientras vuela, tampoco sale otro»
+    - «VIVO-1H16 (Iniciar ahora): dos clics mandan un POST y abren una pestaña»
+    - «VIVO-1H16 (Guardar cambios): dos envíos mandan un PUT»
+  - `src/features/envivo/invitados-01h.test.tsx`:
+    - «VIVO-1H16 (Buscar): dos clics, una petición»
+    - «VIVO-1H16 (Cargar más clases): dos clics, una petición»
+  - `src/features/envivo/salas-01h.test.tsx`:
+    - «VIVO-1H16 (Sí, borrar sala): dos clics mandan un solo DELETE»
+    - «VIVO-1H16 (Iniciar): dos clics mandan una entrada; con la vista montada de nuevo mientras vuela, tampoco»
+- **VIVO-1H17** (21 casos):
+  - `src/features/envivo/caminos-01h.test.tsx`:
+    - «VIVO-1H17 (S-10, pulsar): vuelve a pedir la lista y S-10 desaparece»
+    - «VIVO-1H17 (S-10, movimientos): vuelve a pedir la lista y S-10 desaparece»
+    - «VIVO-1H17 (S-10, historial): vuelve a pedir la lista y S-10 desaparece»
+    - «VIVO-1H17 (S-12, pulsar): pide la primera página sin cursor y S-12 desaparece»
+    - «VIVO-1H17 (S-12, movimientos): pide la primera página sin cursor y S-12 desaparece»
+    - «VIVO-1H17 (S-12, historial): pide la primera página sin cursor y S-12 desaparece»
+    - … y 15 casos más parametrizados del mismo título.
+- **VIVO-1H18** (6 casos):
+  - `src/features/envivo/caminos-01h.test.tsx`:
+    - «VIVO-1H18 ('pulsar', 'exito'): la lista sigue sin S-10; al soltar, la nueva o un aviso S-11»
+    - «VIVO-1H18 ('pulsar', 'red'): la lista sigue sin S-10; al soltar, la nueva o un aviso S-11»
+    - «VIVO-1H18 ('movimientos', 'exito'): la lista sigue sin S-10; al soltar, la nueva o un aviso S-11»
+    - «VIVO-1H18 ('movimientos', 'red'): la lista sigue sin S-10; al soltar, la nueva o un aviso S-11»
+    - «VIVO-1H18 ('historial', 'exito'): la lista sigue sin S-10; al soltar, la nueva o un aviso S-11»
+    - «VIVO-1H18 ('historial', 'red'): la lista sigue sin S-10; al soltar, la nueva o un aviso S-11»
+- **VIVO-1H19** (8 casos):
+  - `src/features/envivo/formulario-sala-01h.test.tsx`:
+    - «VIVO-1H19 (crear): un aviso (error) y no navega»
+    - «VIVO-1H19 (guardar): un aviso (error) y no navega»
+    - «VIVO-1H19 (crear, éxito): S-22 y no navega»
+  - `src/features/envivo/salas-01h.test.tsx`:
+    - «VIVO-1H19 (borrar, éxito): un solo aviso y no navega»
+    - «VIVO-1H19 (borrar, error): un solo aviso y no navega»
+    - «VIVO-1H19 (Iniciar, éxito): la pestaña recibe el enlace o se cierra con un aviso»
+    - «VIVO-1H19 (Iniciar, error): la pestaña recibe el enlace o se cierra con un aviso»
+    - «VIVO-1H19 (recarga): una recarga fallida con la vista desmontada no avisa»
+- **VIVO-1H20** (1 casos):
+  - `src/features/envivo/formulario-sala-01h.test.tsx`:
+    - «VIVO-1H20: de la edición de la sala A a la de B por la URL, el formulario se monta con la lectura de B, sin valores de A»
+- **VIVO-1H21** (10 casos):
+  - `src/features/envivo/lib-01h.test.ts`:
+    - «VIVO-1H21 (a): textoDeInvitados en sus seis formas»
+    - «VIVO-1H21 (b): los cuerpos llevan inicio en UTC, la duración como número y los ids de los invitados»
+    - «VIVO-1H21 (c): valoresDeLaSala lleva la sala del servidor a los valores del formulario»
+    - «VIVO-1H21 (d): validarFormularioDeSala: título vacío, fecha pasada, sin invitados, más de 50 clases o 200 personas; «Iniciar ahora» no lee la fecha»
+    - «VIVO-1H21 (e): las rutas de las salas, de la lista de clases y de la búsqueda»
+    - «VIVO-1H21 (f): la búsqueda pide 3 letras normalizadas; solo se invitan cuentas activas de alumno o maestro»
+    - … y 4 casos más parametrizados del mismo título.
+- **VIVO-1H22** (2 casos):
+  - `src/features/envivo/salas-01h.test.tsx`:
+    - «VIVO-1H22 (estudiante): termina donde manda la guarda por rol, sin pedir /api/admin/salas»
+    - «VIVO-1H22 (maestro): termina donde manda la guarda por rol, sin pedir /api/admin/salas»
+
+### Matriz de avisos y recargas (lo que hace el código)
+Un aviso es un `toast`. El aviso de una respuesta tardía es **completo, sin filtro** (§E8.4): una sala no tiene contexto de solo lectura.
+
+**`SalasView`: «Próximas salas» y «Salas anteriores»**
+
+| Disparador | Otro 4xx | Redirige | 409 / 404 / cursor | 5xx o red | En vuelo a la vez | Vista desmontada | Foco |
+|---|---|---|---|---|---|---|---|
+| Primera carga de cada lista | Su bloque con `MensajeError` (S-10, o T-38 ante `ROL_NO_PERMITIDO`), sin aviso; la otra lista sigue | Sin aviso; `apiClient` redirige | Cursor: S-12 | S-10, sin aviso | Dos listas independientes | — | No se mueve |
+| Recarga con datos (pulsar «En vivo», volver de «Movimientos», una invalidación) | La lista se reemplaza por su error, sin aviso | Ídem | Cursor: S-12, sin «Ver más» | Conserva; un aviso S-11, id `envivo-salas-recarga`, por fallo nuevo (uno si fallan las dos en el mismo render) | `cancelRefetch: false` | Sin aviso (VIVO-1H19 recarga) | Si un control de la lista lo tenía, al `h2` |
+| «Ver más» | Se reemplaza | Sin aviso | Cursor: S-12 | Conserva, un aviso S-11 y el botón sigue | `enEspera={isFetching}` | — | `useFocoAlCargarMas` (a la primera fila nueva o al `h2`) |
+| La vista montada de nuevo con la lista conservada y su recarga en vuelo | — | — | — | La lista sigue sin S-10; si vuelve a fallar, un aviso S-11 más (VIVO-1H18) | Una recarga | — | — |
+
+**«Iniciar» de la fila**
+- Abre la pestaña en el clic y la lleva al aula. Al entrar, se renuevan las listas y el detalle: la fila pierde «Editar» y «Borrar sala» y el foco queda en «Iniciar».
+- **Errores:** `404` da G-08 y la fila sale (foco a la vecina o al `h2`); `ENVIVO_NO_DISPONIBLE`, T-32; red o `5xx`, T-29. Lo que redirige, sin aviso. En todos, la pestaña se cierra.
+- **En vuelo a la vez:** la guarda y la caché de mutaciones por ruta dejan una sola entrada.
+- **Vista desmontada:** la pestaña recibe el enlace; si falla, se cierra con un aviso.
+
+**«Borrar sala» y «Sí, borrar sala»**
+- La confirmación lleva el foco a «No borrar», y «No borrar» lo devuelve a «Borrar sala».
+- **Éxito:** S-24 y la fila sale; el foco va al «Borrar sala» de la vecina, a la vecina o al `h2`.
+- **Errores:**
+  - `SESION_YA_INICIADA`: aviso S-29, se renuevan las listas y el foco va a «Iniciar» (en «Anteriores», al `h2`).
+  - `404`: G-08 y la fila sale.
+  - Red o `5xx`: S-26; la confirmación sigue.
+  - Lo que redirige: nada.
+- **En vuelo a la vez:** la ref deja una sola petición.
+- **Vista desmontada:** un aviso, el error o S-24; no navega.
+
+**`EditarSalaView`: la lectura de la sala al abrir**
+- Se pide cada vez que se abre (`staleTime: 0`) y **el formulario se monta solo con esa lectura, nunca con la que había en la caché**. Esto apareció en VIVO-1H17 (S-28, volver y editar); está en las decisiones.
+- **Al abrir:** cargando dice «Cargando la sala…»; el error dice S-30, `404` dice G-08 y la sala abierta dice S-29. En los tres, sin formulario y con «Volver a En vivo».
+- **Si el formulario desaparece** (`404`, la sala abierta en una recarga), el foco va a la raíz de la vista (`tabIndex={-1}`, `useFocoAlPerderseElControl`).
+- Lo que redirige: nada.
+
+**`FormularioSala`: «Crear sala» y «Guardar cambios»**
+- **Éxito:** S-22 o T-25, navega a `/admin/en-vivo` y el foco va al `h1`.
+- **`VALIDACION`:** de un campo pintado (`titulo`, `inicio`, `duracionMinutos`, `invitados`), su `ErrorDeCampo`; cualquier otro, el `MensajeError` del formulario, sin la ruta. Lo escrito se conserva.
+- **`SESION_MODIFICADA`:** S-27 y una lectura de la sala; **al llegar**, valores y versión nuevos y el foco a «Título de la sala». Si esa lectura falla, S-28, y «Guardar cambios» vuelve a pedir la sala sin `PUT`.
+- **`SESION_YA_INICIADA` o `404`:** la vista se reemplaza (S-29 o G-08) cuando llega la recarga que marcó el gancho.
+- **`SIN_ACCESO_A_LA_SALA` o `ROL_NO_PERMITIDO`:** un aviso.
+- **Red o `5xx`:** `MensajeError` S-25.
+- Lo que redirige: nada.
+- **En vuelo a la vez:** la ref, y además la caché de mutaciones en «Crear sala», dejan una sola petición.
+- **Vista desmontada:** un aviso, el error o S-22/T-25; no navega.
+
+**«Iniciar ahora»**
+- El primer paso es como «Crear sala»; la entrada, como «Iniciar».
+- La pestaña se cierra si falla cualquiera de los dos.
+- Con la sala creada, vuelve a la lista con el foco en el `h1`.
+
+**Clases invitables y «Cargar más clases»**
+- Sin datos: S-19 en la sección, sin aviso ni `alert`.
+- «Cargar más clases» con datos, si falla por la red o el servidor: conserva las clases y avisa S-19 (id `envivo-clases-invitables`).
+- **En vuelo a la vez:** `enEspera={isFetching}` y `cancelRefetch: false`.
+- **Vista desmontada:** sin aviso. Al abrir de nuevo, se pide otra vez.
+
+**«Buscar» persona**
+- Con menos de 3 letras, S-21 local, sin petición.
+- **Error:** S-20 en los resultados, sin aviso.
+- **En vuelo a la vez:** `enEspera`; un mismo término no se pide dos veces.
+- **Vista desmontada:** sin aviso.
+- **Foco:** «Invitar» lo lleva al texto «Invitada»; «Quitar», al «Quitar» vecino o al `h3` «Personas».
+
+### `VALIDACION` fuera de contrato (VIVO-1H13)
+Lo probé en «nueva» con sus dos botones y en «editar». En cada caso sale un solo mensaje legible, lo escrito y los invitados se conservan y el botón sale de la espera:
+- **(i)** `cuerpo:` y `claseId:` van al `MensajeError` (sin la ruta).
+- **(ii)** Un mensaje vacío o de solo espacios da S-25 en el `MensajeError`; `titulo: ` da S-25 bajo «Título de la sala».
+- **(iii)** `invitados.claseIds.0:` y `invitados.usuarioIds.3:` dan el texto sin la ruta, en el `MensajeError`.
+- **(iv)** En «nueva», `version:` va al `MensajeError`. En «editar», el `400` general «Hay una clase o una persona que ya no se puede invitar.» va al `MensajeError` (DH-22 a).
+- **(v)** Tras el `400` general, al quitar todos los invitados y enviar, solo se lee «Invita al menos a una clase o a una persona».
+
+### Mutaciones (mutar.sh: copia, ancla única, restauración y `cmp` → «restaurado idéntico» en todas)
+
+| Id | Cambio | Resultado |
+|---|---|---|
+| H1 | «Crear sala» sin `enviandoRef` ni la caché | `1 failed` |
+| H1b | «Crear sala» sin la caché | `1 failed` |
+| H1c | «Crear sala» sin la ref (con la caché) | Pasa. **Redundancia declarada**, la misma de 01f: la mutación pasa a `pending` de forma síncrona y la caché basta |
+| H2 | «Iniciar ahora» sin su ref ni la caché | `1 failed` |
+| H3 | «Guardar cambios» sin la ref | `1 failed` |
+| H4 | «Sí, borrar sala» sin la guarda | `1 failed` |
+| H5 | «Buscar» con `refetch({ cancelRefetch: true })` | Pasa. **Redundancia declarada:** el segundo clic del mismo tic llama `setBuscado` con el mismo término (no hace nada) y los clics siguientes los ignora `enEspera`. *(Corregido el 2026-11-25, ronda 1: la nota es inexacta. Enter en el campo llama a `handleBuscar` sin pasar por `enEspera`, así que con el mismo término y la búsqueda en vuelo sí corre `refetch`; ahí `cancelRefetch: false` es lo que evita cancelar y duplicar, y ATQ-1H-08 lo vigila. No es redundante.)* Esa línea solo corre al repetir un término ya respondido (frase 6), y lo cubre VIVO-1H17 (S-20, el mismo término) |
+| H6 | «Cargar más clases» con `cancelRefetch: true` | `1 failed` |
+| H7 | T-12: el `PUT` con la versión de la consulta viva | `1 failed` (VIVO-1H10 (b)) |
+| H8 | T-14: sin la recarga tras el conflicto | `2 failed` (VIVO-1H11) |
+| H9 | La edición abre con la sala de la caché | `1 failed` (VIVO-1H17 S-28) |
+
+**La guarda de «Iniciar» vive en `BotonEntrar`** (`components/en-vivo/boton-entrar.tsx`), que es de "No se toca": no la muté. Ya se comprobó en 01f; VIVO-1H16 (Iniciar) afirma una sola entrada, también con la vista montada de nuevo.
+
+### Decisiones que el plan no fijaba
+1. **La edición espera la lectura hecha al abrir** (`lecturaAlAbrir`, con `isFetchedAfterMount`). Si se muestra la sala de la caché, el formulario tomaba una versión vieja y la recarga posterior no lo corregía, que es el mismo defecto que T-12. `estadoDeLaSalaEditada` recibe ese dato como segundo parámetro.
+2. **«Iniciar ahora» vuelve a la lista** con la sala creada, aunque la entrada falle. Quedarse en «Nueva sala» invitaría a crearla dos veces.
+3. **La confirmación de «Borrar sala» va en la celda «Acciones»** de su fila (§7.14), con `data-control="cancelar"`. Así `useFocoDeLaLista` de 01f sirve sin cambios: las filas son `<tr data-sesion-id>`.
+4. **Una clase invitada que se desmarca en «Clases invitadas que ya no están en la lista» sale de esa lista.** Ya no está invitada.
+5. **`TRADUCCION_DE_ERRORES_SALAS` se arma sobre la de 01f y la de la entrada a una sala**, para no copiar T-38, G-08, G-09 y T-32 (VIVO-1G15 exige escribir una sola vez los textos de la entrada). Encima se ponen S-29 y S-27.
+6. **El estado de la navegación de vuelta** (`{ enfocarTitulo: true }`) es lo que lleva el foco al `h1` de «En vivo» tras crear o guardar.
+
+
+## ENVIVO-01h · Corrección de T-42 y T-43 (2026-11-25)
+
+Plan: `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md` (§E8). Reporte: `reporte-tester.md`, "## ENVIVO-01h · Ronda 1 (2026-11-25)". La prueba del tester `frontend/src/features/envivo/salas-01h-r1.ataque.test.tsx` no se tocó (SHA-256 `684d8762bb04bfefee9a37842b38f62674df571c493c5b675c6dc31fb4c6085f`, el mismo del reporte). Sin textos nuevos: S-29, G-08 y «Clases invitadas que ya no están en la lista» ya estaban aprobados.
+
+### Hallazgos
+
+- **T-42 corregido.** `destinoDelErrorDeLaSala` da ahora `{ tipo: "reemplaza", texto }` (el texto de `mensajeDeErrorDeSala`: S-29 con `SESION_YA_INICIADA`, G-08 con el `404`), y `mostrarErrorDelEnvio` (`components/formulario-sala.tsx`) lo trata como un error general: limpia los de campo y muestra el texto en el formulario. La recarga que ya pedía `onError` (`renovarLasSalasTrasError`) sigue igual: si llega bien, la vista se reemplaza por S-29 o G-08 y el formulario se desmonta (un solo mensaje, el de la vista); si falla, el formulario se queda con S-29 o G-08, lo escrito y el botón fuera de espera. Archivos: `features/envivo/lib.ts`, `features/envivo/types.ts` (`DestinoDelErrorDeLaSala`), `features/envivo/components/formulario-sala.tsx`.
+- **T-43 corregido.** `estadoDeLaSalaEditada` da «no-existe» con `SESION_NO_ENCONTRADA` y con un `400 VALIDACION` cuyo campo es `salaId` (`salaQueNoExiste`, con `campoDeErrorDeApi`); la vista ya pintaba «no-existe» con `mensajeDeErrorDeSala`, que traduce el campo `salaId` a G-08 (`textosPorCampo`). Archivo: `features/envivo/lib.ts`.
+
+### Observaciones del tester
+
+- **Las invitadas bajo «Clases invitadas que ya no están en la lista» mientras las clases cargan o fallan: estado vecino del selector, corregido.** Con la lista sin datos (`cargadas === undefined`) no se sabe si una invitada está o no en ella; ahora las invitadas se pintan igual (marcadas y con su casilla para quitarlas), pero la frase solo sale con la lista cargada. Archivo: `features/envivo/components/selector-de-invitados.tsx`. Casos nuevos: VIVO-1H14 (e, carga) y (e, falla).
+- **Enter con una búsqueda en vuelo: no es un defecto y no cambio nada.** Con el mismo término, `handleBuscar` llama `refetch({ cancelRefetch: false })`: no cancela ni duplica la petición en vuelo (lo vigila ATQ-1H-08). Con otro término, cambia `buscado` y pide ese término, que es lo que la persona pidió; la respuesta del anterior no se pinta porque es de otra clave. No es vecino de T-42 ni de T-43 (no hay error que reemplace la vista ni un `VALIDACION`).
+- **Nota H5 corregida** en "## ENVIVO-01h · Implementación", tabla de mutaciones, fila H5: la redundancia declarada era inexacta (Enter no pasa por `enEspera`); `cancelRefetch: false` no es redundante y lo vigila ATQ-1H-08.
+
+### Hermanos y estados vecinos de T-42 (errores cuyo remedio es «la recarga reemplaza»)
+
+| Acción y error | Recarga correcta | Recarga fallida por red o 5xx | Recarga fallida con otro código | Vista desmontada | ¿Aplica? ¿Aplicado? |
+|---|---|---|---|---|---|
+| «Guardar cambios», `409 SESION_YA_INICIADA` | La vista se reemplaza por S-29 (un solo mensaje, el formulario se va) | El formulario se queda con S-29, lo escrito y el botón fuera de espera | Igual (S-29 en el formulario); un código que redirige lo resuelve `apiClient` | Aviso S-29 (`avisoConLaVistaDesmontadaDeSala`) | Sí; aplicado |
+| «Guardar cambios», `404 SESION_NO_ENCONTRADA` | La vista se reemplaza por G-08 | El formulario se queda con G-08 | Igual (G-08); un `400` de `salaId` en la recarga da también «no-existe» (T-43) | Aviso G-08 | Sí; aplicado |
+| «Crear sala» | No aplica: con el modo «nueva», `destinoDelErrorDeLaSala` nunca da «reemplaza» (un POST no puede responder `SESION_YA_INICIADA` ni `404` de la sala); sus errores van a campos, general o aviso | — | — | Aviso completo (ya estaba) | No aplica |
+| «Iniciar ahora», al crear | Igual que «Crear sala» | — | — | — | No aplica |
+| «Iniciar ahora», al entrar (sala ya creada) | No reemplaza: avisa con `mensajeDeEntradaDeSala` y vuelve a la lista (ya estaba) | — | — | — | No aplica |
+| «Sí, borrar sala», `409 SESION_YA_INICIADA` o `404` | Aviso S-29 o G-08 siempre, antes de mirar si la vista sigue montada (`fila-de-sala.tsx`), y la lista se renueva | El aviso ya salió; la lista se conserva por K-01 | El aviso ya salió | El aviso sale igual | Ya cumplía; sin cambio |
+| «Guardar cambios», `409 SESION_MODIFICADA` (vecino: «conflicto», no «reemplaza») | S-27 y los datos nuevos | S-28 y «Guardar cambios» vuelve a pedir la sala (T-14) | S-27 se queda | Aviso | Ya cumplía; sin cambio |
+
+### Hermanos de T-43 (cada `400 VALIDACION` de cada consulta de las tres vistas)
+
+| Consulta | Qué puede traer un `VALIDACION` | Qué se ve | ¿Aplica? ¿Aplicado? |
+|---|---|---|---|
+| La sala (`GET /api/admin/salas/:salaId`, «Editar sala») | `salaId` mal formado (escrito en la barra de direcciones) | G-08 en lugar del formulario | Sí; aplicado (T-43) |
+| La sala, otro campo | Fuera de contrato (la ruta no tiene más entradas) | S-30, el texto fijo del lugar | No aplica |
+| La lista de salas (`GET /api/admin/salas?momento&limite&cursor`, «En vivo», las dos listas) | `cursor` vencido | S-12 (ya estaba) | No aplica |
+| La lista de salas, otro campo | `momento` y `limite` los arma el cliente con constantes | S-10, texto fijo | No aplica |
+| Las clases invitables (`GET /api/admin/clases`, el selector de «Nueva sala» y «Editar sala») | `cursor` y `limite` los arma el cliente; el usuario no escribe nada | S-19, texto fijo (con datos, se conservan) | No aplica |
+| La búsqueda de personas (`GET /api/admin/usuarios?q&limite`) con un término de menos de 3 letras normalizadas | El cliente no lo pide (S-21 local, mismo criterio que el servidor) | S-21 | No aplica |
+| La búsqueda con un término largo (más de 120 letras normalizadas o 1000 crudas) o con el carácter nulo | El servidor responde `400 VALIDACION` en `q` | S-20 («Revisa tu conexión e inténtalo de nuevo»), que promete un reintento que no lo resuelve | **Sí aplica; no aplicado: PARADA.** El remedio necesita un texto nuevo (por ejemplo, el tope del término, como hace `features/admin` con su `largo`) o una conducta que el plan no define (no pedir y marcar el campo). Lo decide el humano |
+
+El rechazo del término largo sale de `estadoDeTerminoDeBusqueda` (`shared/src/clases.ts`, «largo»); el del carácter nulo, de lo que documenta `features/admin/lib.ts` (`vacioSinPedir`). No lo comprobé contra la API real.
+
+### Casos nuevos (primero en rojo)
+
+- `src/features/envivo/lib-01h.test.ts`: «VIVO-1H21 (k, T-43): estadoDeLaSalaEditada da «no-existe» ante SESION_NO_ENCONTRADA y ante un VALIDACION de salaId; otro error al abrir, «error»» (visto en rojo antes del remedio); «VIVO-1H21 (l, T-42): con la vista desmontada, SESION_YA_INICIADA avisa S-29 y el 404, G-08; lo que redirige, nada» (caracterización del estado vecino: ya pasaba sin cambios).
+- `src/features/envivo/invitados-01h.test.tsx`: «VIVO-1H14 (e, carga)» y «VIVO-1H14 (e, falla): las clases invitadas se ven marcadas y se pueden quitar, sin decir que ya no están en la lista» (vistos en rojo antes del remedio).
+- `src/features/envivo/formulario-sala-01h.test.tsx`, `describe` «VIVO-1H12 (T-42) · «Guardar cambios» con la sala abierta o borrada, por cada recarga»: «VIVO-1H12 (T-42, %s, recarga correcta): la vista se reemplaza por su texto, una sola vez y sin aviso» (SESION_YA_INICIADA y 404) y «VIVO-1H12 (T-42, <motivo>, recarga fallida por %s): el formulario se queda con su texto, una sola vez, lo escrito y el botón fuera de espera» (motivo SESION_YA_INICIADA o 404 × red, 500, otro código: 6 casos). Los escribí después de aplicar el remedio; los vi en rojo con la mutación de abajo (los 6 de recarga fallida fallan sin el remedio; los 2 de recarga correcta pasan con y sin él, porque ahí ya reemplazaba la vista).
+- ATQ-1H-01 (×2) y ATQ-1H-02 los vi en rojo antes del remedio: `npx vitest run src/features/envivo/lib-01h.test.ts src/features/envivo/invitados-01h.test.tsx src/features/envivo/salas-01h-r1.ataque.test.tsx -t "T-43|ronda 1|ATQ-1H-01|ATQ-1H-02"` → `Tests  6 failed | 27 skipped (33)`.
+
+Conteo de los casos nuevos: 12, con `npx vitest list src/features/envivo/lib-01h.test.ts src/features/envivo/invitados-01h.test.tsx src/features/envivo/formulario-sala-01h.test.tsx 2>/dev/null | grep -acE "T-42|T-43|ronda 1"` → `12`.
+
+### Mutaciones (copia, ancla única, restauración con `cmp`)
+
+Con `mutar.sh` del scratchpad (copia previa, una sola ancla, `vitest -t`, restauración y `cmp`):
+
+| Mutación | Archivo | Pruebas | Resultado | Restaurado |
+|---|---|---|---|---|
+| `if (destino.tipo === "ninguno") return` → `… \|\| destino.tipo === "reemplaza") return` | `components/formulario-sala.tsx` | `-t "T-42\|ATQ-1H-01"` en `formulario-sala-01h.test.tsx` y la `ataque` | `Tests  8 failed \| 2 passed \| 57 skipped (67)` (ATQ-1H-01 ×2 y los 6 de recarga fallida; pasan los 2 de recarga correcta) | `restaurado idéntico` |
+| `tieneCodigo(error, "SESION_NO_ENCONTRADA") \|\| campoDeErrorDeApi(error) === "salaId"` → `tieneCodigo(error, "SESION_NO_ENCONTRADA")` | `lib.ts` | `-t "T-43\|ATQ-1H-02"` en `lib-01h.test.ts` y la `ataque` | `Tests  2 failed \| 18 skipped (20)` (ATQ-1H-02 y VIVO-1H21 k) | `restaurado idéntico` |
+| `{cargadas !== undefined && (` → `{true && (` | `components/selector-de-invitados.tsx` | `-t "ronda 1"` en `invitados-01h.test.tsx` | `Tests  2 failed \| 11 skipped (13)` | `restaurado idéntico` |
+
+ATQ-1H-01 y ATQ-1H-02 vigilan los remedios de T-42 y T-43.
+
+### Verificación (desde `frontend/`, una a la vez)
+
+- lint: `npm run lint` → salida `0`; última línea `> tsc -b`.
+- test: `npx vitest run src/features/envivo src/components/en-vivo src/components/layout src/app src/features/admin src/styles/clases-r1.ataque.test.ts` → `Test Files  98 passed (98)` · `Tests  2432 passed (2432)` (la corrida del tester traía `3 failed | 2417 passed (2420)`; +12 casos nuevos).
+- build: n/a (no toqué `shared/`). prisma validate: n/a.
+
+### Archivos de esta corrección
+
+Modificados: `frontend/src/features/envivo/lib.ts`, `frontend/src/features/envivo/types.ts`, `frontend/src/features/envivo/components/formulario-sala.tsx`, `frontend/src/features/envivo/components/selector-de-invitados.tsx`, `frontend/src/features/envivo/lib-01h.test.ts`, `frontend/src/features/envivo/invitados-01h.test.tsx`, `frontend/src/features/envivo/formulario-sala-01h.test.tsx` y este resumen (la nota H5). Todos en "Se toca". Desviaciones del plan: ninguna. Pendiente: la PARADA del término largo o con el carácter nulo en la búsqueda de personas (S-20 promete un reintento que no lo resuelve).
+
+### PARADA de la búsqueda, resuelta
+
+Decisión del humano: «Igual que en usuarios (Recomendada)». El buscador del selector de invitados revisa el término antes de pedir, con el criterio del servidor.
+
+- **Remedio.**
+  - `revisarBusquedaDePersonas` (en `features/envivo/lib.ts`) usa `estadoDeTerminoDeBusqueda` de `shared/`, como `busquedaDeLaTabla` de `features/admin`, y devuelve «corto», «largo», «sin-pedir» (con el carácter nulo) o «pedir». El tipo `RevisionDeLaBusqueda` vive en `types.ts`.
+  - En `components/selector-de-invitados.tsx`:
+    - Con «largo», `ErrorDeCampo` muestra «La búsqueda no puede tener más de 120 caracteres» junto al campo, que lleva `aria-invalid` y `aria-describedby`. No se pide nada.
+    - Con el carácter nulo no se pide nada y se muestra el texto que ya existía (S-23, «No encontramos a nadie con esa búsqueda.»), como el vacío de búsqueda de `features/admin`.
+    - El tope desaparece en cuanto el término deja de ser largo.
+    - Mientras dura un rechazo local (corto o largo), no se ven los resultados de la búsqueda anterior, S-20 incluido. Así queda un solo mensaje, el del último envío.
+  - `terminoDeBusquedaSuficiente` se conserva porque la usa una prueba de `lib-01h.test.ts`.
+- **Por qué no es duplicar datos ni romper la regla 9.**
+  - La regla (los límites de 120 y 1000 y la normalización) no se copia: se importa de `shared/` (`estadoDeTerminoDeBusqueda`), igual que en `features/admin` y `features/clases`.
+  - Lo que se copia es un texto aprobado de la interfaz: `TEXTOS_SALAS.muyLargo` en `features/envivo/data.ts`. Hay precedente: `features/clases/data.ts` ya lo copia dos veces (líneas 266 y 494) junto al de `features/admin/data.ts:127`. Cada módulo tiene sus textos y ninguno importa de otro.
+  - La constante del carácter nulo (`String.fromCharCode(0)`) se declara en el módulo como en `features/admin/lib.ts`. Es un literal técnico, no un dato.
+  - No se tocó ningún archivo fuera de "Se toca".
+- **Archivos.** `features/envivo/lib.ts`, `types.ts`, `data.ts`, `components/selector-de-invitados.tsx`, `invitados-01h.test.tsx` y `lib-01h.test.ts`.
+
+**Casos nuevos.** Los 8 se cuentan con `npx vitest list src/features/envivo/invitados-01h.test.tsx src/features/envivo/lib-01h.test.ts 2>/dev/null | grep -acE "PARADA"` → `8`. Corrí los de `invitados-01h.test.tsx` antes del remedio: `Tests  6 failed | 1 passed | 13 skipped (20)`. El que pasaba es (g), «justo 120 se pide», que es la conducta de antes.
+
+| Vecino | Caso |
+|---|---|
+| Más de 120 normalizadas | `invitados-01h.test.tsx`: «VIVO-1H15 (f, más de 120 normalizadas): «Buscar» y Enter marcan el campo con el tope y no piden nada» |
+| Más de 1000 crudas | «VIVO-1H15 (f, más de 1000 crudas): …» (el mismo título) |
+| Carácter nulo | «VIVO-1H15 (h): con el carácter nulo no se pide nada y se ve que no hay nadie» |
+| Justo 120 | «VIVO-1H15 (g): justo 120 letras se piden» |
+| El error desaparece al corregir | «VIVO-1H15 (i): el tope desaparece al corregir el término, sin volver a buscar» |
+| Rechazo del servidor y luego un rechazo local: un solo mensaje | «VIVO-1H15 (j, largo)» y «VIVO-1H15 (j, corto): tras un rechazo del servidor, el envío que la revisión local rechaza deja un solo mensaje, el suyo» |
+| Función pura | `lib-01h.test.ts`: «VIVO-1H21 (m, PARADA): revisarBusquedaDePersonas con el criterio del servidor: corto, largo (normalizado o crudo), con el carácter nulo y justo 120» |
+
+**Mutaciones** con `mutar.sh` y `-t "PARADA"` sobre `invitados-01h.test.tsx` y `lib-01h.test.ts`. Las cuatro quedaron restauradas idénticas (`restaurado idéntico`, `cmp`):
+
+| Mutación | Resultado |
+|---|---|
+| `selector-de-invitados.tsx`: `if (revision === "corto" \|\| revision === "largo") {` → `if (revision === "corto") {` | `Tests  4 failed \| 4 passed \| 25 skipped (33)` |
+| `lib.ts`: quitar `if (termino.includes(CARACTER_NULO)) return "sin-pedir"` | `Tests  2 failed \| 6 passed \| 25 skipped (33)` |
+| `selector-de-invitados.tsx`: quitar `if (rechazo !== null) return null` | `Tests  2 failed \| 6 passed \| 25 skipped (33)` |
+| `selector-de-invitados.tsx`: quitar el `setRechazo(null)` de `handleCambioDelTermino` | `Tests  1 failed \| 7 passed \| 25 skipped (33)` |
+
+**Verificación** (desde `frontend/`, una corrida a la vez):
+
+- lint: `npm run lint` terminó con código 0. Su última línea es `> tsc -b`.
+- test: `npx vitest run src/features/envivo src/components/en-vivo src/components/layout src/app src/features/admin src/styles/clases-r1.ataque.test.ts` dio `Test Files  98 passed (98)` y `Tests  2440 passed (2440)` (2432 de antes más 8 nuevos).
+- build: n/a. prisma validate: n/a.
+- La prueba del tester sigue intacta (SHA-256 `684d8762…085f`).
+
+Cambio de conducta que se debe revisar: con un término corto, los resultados de la búsqueda anterior ahora se ocultan mientras se ve S-21. Antes quedaban visibles junto a S-21. Lo hice para cumplir «un solo mensaje» en la secuencia de un rechazo del servidor seguido de un rechazo local. Ninguna prueba existente dependía de la conducta anterior.

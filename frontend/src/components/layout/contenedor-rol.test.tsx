@@ -108,7 +108,8 @@ describe("ContenedorRol", () => {
   // ADMIN-01f (§D-11, Enmienda 1; ADM-1F14): "Cuentas" pasa a "Inicio" (/admin) y entra "Usuarios".
   // ADMIN-01g (ADM-1G13): suman "Estado de pago" y "Movimientos"; orden final Inicio, Usuarios, Estado de
   // pago, Clases, Maestros, Movimientos.
-  it("con rol admin, hay seis enlaces: 'Inicio' hacia /admin, 'Usuarios' hacia /admin/usuarios, 'Estado de pago' hacia /admin/estado-pago, 'Clases' hacia /admin/clases, 'Maestros' hacia /admin/maestros y 'Movimientos' hacia /admin/movimientos", () => {
+  // ENVIVO-01h (§E8.2, lista cerrada): suma «En vivo» (/admin/en-vivo) al final.
+  it("con rol admin, hay siete enlaces: 'Inicio' hacia /admin, 'Usuarios' hacia /admin/usuarios, 'Estado de pago' hacia /admin/estado-pago, 'Clases' hacia /admin/clases, 'Maestros' hacia /admin/maestros, 'Movimientos' hacia /admin/movimientos y 'En vivo' hacia /admin/en-vivo", () => {
     renderizar("admin")
     const inicio = screen.getByRole("link", { name: "Inicio" })
     expect(inicio).toHaveAttribute("href", "/admin")
@@ -128,11 +129,22 @@ describe("ContenedorRol", () => {
     const movimientos = screen.getByRole("link", { name: "Movimientos" })
     expect(movimientos).toHaveAttribute("href", "/admin/movimientos")
     expect(movimientos).not.toHaveAttribute("aria-current")
+    const enVivo = screen.getByRole("link", { name: "En vivo" })
+    expect(enVivo).toHaveAttribute("href", "/admin/en-vivo")
+    expect(enVivo).not.toHaveAttribute("aria-current")
     expect(
       within(screen.getByRole("navigation", { name: "Navegación principal" }))
         .getAllByRole("link")
         .map((enlace) => enlace.textContent),
-    ).toEqual(["Inicio", "Usuarios", "Estado de pago", "Clases", "Maestros", "Movimientos"])
+    ).toEqual([
+      "Inicio",
+      "Usuarios",
+      "Estado de pago",
+      "Clases",
+      "Maestros",
+      "Movimientos",
+      "En vivo",
+    ])
   })
 
   // CLASES-02d, M-13 (PR-2D01, P-07 a): el administrador no tiene lista de clases en la barra.
@@ -251,7 +263,8 @@ describe("destinos del administrador y su coincidencia", () => {
     expect(activos()).toEqual(esperados)
   })
 
-  it("todo destino de DESTINOS_POR_ROL declara su coincidencia, y solo «Usuarios» y «Clases» son de prefijo", () => {
+  // ENVIVO-01h (§E8.2, lista cerrada): «En vivo» también es de prefijo (sus salas).
+  it("todo destino de DESTINOS_POR_ROL declara su coincidencia, y solo «Usuarios», «Clases» y «En vivo» son de prefijo", () => {
     const todos = Object.values(DESTINOS_POR_ROL).flat()
     for (const destino of todos) {
       expect(["exacta", "prefijo"], destino.etiqueta).toContain(destino.coincidencia)
@@ -259,6 +272,7 @@ describe("destinos del administrador y su coincidencia", () => {
     expect(todos.filter((d) => d.coincidencia === "prefijo").map((d) => d.etiqueta)).toEqual([
       "Usuarios",
       "Clases",
+      "En vivo",
     ])
   })
 })

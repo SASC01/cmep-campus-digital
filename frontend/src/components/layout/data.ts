@@ -1,4 +1,4 @@
-import { ArrowLeftRight, House, School, UserPlus, Users, Wallet } from "lucide-react"
+import { ArrowLeftRight, House, School, UserPlus, Users, Video, Wallet } from "lucide-react"
 
 import type { VarianteDeClase } from "@/lib/variante-de-clase"
 
@@ -76,6 +76,8 @@ export const DESTINOS_POR_ROL: Record<Rol, readonly Destino[]> = {
       icono: ArrowLeftRight,
       coincidencia: "exacta",
     },
+    // ENVIVO-01h (§E8.1, S-01): «En vivo», al final, activo en sus subrutas (las salas).
+    { etiqueta: "En vivo", ruta: "/admin/en-vivo", icono: Video, coincidencia: "prefijo" },
   ],
 }
 

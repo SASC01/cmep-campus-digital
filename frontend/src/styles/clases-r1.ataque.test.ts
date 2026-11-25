@@ -227,14 +227,22 @@ describe("ataque (DESIGN-01a r1): foco, espera y materiales (V-05 a V-07)", () =
   // components/en-vivo/boton-entrar.tsx (1: «Entrar» o «Iniciar»), y en-vivo-view.tsx (0). Sigue
   // protegiendo lo mismo: ningún `disabled` en JSX, aria-busy y aria-disabled solo en Button, y que
   // el número y el lugar de los botones con espera cambien solo con el plan.
-  it("V-06: ningún control con `disabled` en JSX; aria-busy y aria-disabled solo en Button; 104 enEspera", () => {
+  // ENVIVO-01h ronda 0 bis (C-32, §E8.2): de 104 a 110 enEspera=. Entran
+  // features/envivo/components/lista-de-salas.tsx (1: el «Ver más» de la lista, uno por instancia),
+  // fila-de-sala.tsx (1: «Sí, borrar sala»), formulario-sala.tsx (2: «Crear sala» o «Guardar
+  // cambios», un solo botón por modo, e «Iniciar ahora») y selector-de-invitados.tsx (2: «Cargar más
+  // clases» y «Buscar»), y salas-view.tsx, nueva-sala-view.tsx y editar-sala-view.tsx (0). «Iniciar»
+  // de la fila es BotonEntrar (ya contado). Sigue protegiendo lo mismo: ningún `disabled` en JSX,
+  // aria-busy y aria-disabled solo en Button, y que el número y el lugar de los botones con espera
+  // cambien solo con el plan.
+  it("V-06: ningún control con `disabled` en JSX; aria-busy y aria-disabled solo en Button; 110 enEspera", () => {
     expect(coincidencias(/\sdisabled(=|\s|\/?>|$)/, soloTsx)).toEqual([])
     // Atributos JSX, no la variante `aria-busy:` de las clases (button-variants.ts, §D-5).
     expect(rutasDe(coincidencias(/aria-(busy|disabled)=/, soloTsx))).toEqual([
       "/src/components/ui/button.tsx",
     ])
     const usos = coincidencias(/enEspera=/, soloTsx)
-    expect(usos).toHaveLength(104)
+    expect(usos).toHaveLength(110)
 
     const porArchivo = new Map<string, number>()
     for (const uso of usos) {
@@ -420,6 +428,14 @@ describe("ataque (DESIGN-01a r1): foco, espera y materiales (V-05 a V-07)", () =
       "/src/features/envivo/components/lista-de-sesiones.tsx": 1,
       "/src/components/en-vivo/boton-entrar.tsx": 1,
       "/src/features/envivo/en-vivo-view.tsx": 0,
+      // ENVIVO-01h ronda 0 bis (C-32, §E8.2): las salas del administrador.
+      "/src/features/envivo/components/lista-de-salas.tsx": 1,
+      "/src/features/envivo/components/fila-de-sala.tsx": 1,
+      "/src/features/envivo/components/formulario-sala.tsx": 2,
+      "/src/features/envivo/components/selector-de-invitados.tsx": 2,
+      "/src/features/envivo/salas-view.tsx": 0,
+      "/src/features/envivo/nueva-sala-view.tsx": 0,
+      "/src/features/envivo/editar-sala-view.tsx": 0,
     }
     for (const [ruta, cuantos] of Object.entries(fijos)) {
       expect(porArchivo.get(ruta) ?? 0, `enEspera= en ${ruta}`).toBe(cuantos)

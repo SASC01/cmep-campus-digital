@@ -1089,3 +1089,116 @@ Por escrito, con `AskUserQuestion` (pregunta autocontenida con el texto del mana
 
 - Script `envivo01/cierre_estado_envivo01g1.py` (anclas únicas; textos de §3 y §6 citados de `revision.md` 3050, 3053–3056 y 3082–3092), ensayo y luego `--aplicar`; copia previa `envivo01/ESTADO-antes-cierre-01g1.md`. 6 cambios: encabezado, sección 2, destino de la fila de notas de 01g1, 4 filas nuevas en §3, decisiones del humano en §4 y la medición en §6. 1024 → 1043 líneas; SHA-256 `b7de8ee0…8698` → `c5b3293c1d02dea72ba8465dc0dac4cfc739b71711359a544cfcaadea5478f08`.
 - Bloque de commit entregado al humano.
+
+## Commit de 01g1 (2026-11-25)
+
+- El humano: «commit realizado». `git log -1`: `9ddd0e8d3d1622e33af12d0330d2c31fb2ce341a` «feat(envivo): ENVIVO-01g1, «Próximas clases en vivo» en los inicios», 27 archivos. Árbol limpio salvo `docs/trabajo/DEPLOY-investigacion-vps.md` (ajeno al encargo).
+- Sigue la Enmienda 8 (arranque de 01h). Copia previa del plan: `envivo01/plan-antes-e8.md` (SHA-256 `ca50cc67…be36`).
+
+## Respuesta del proveedor sobre el MP4 (2026-11-25)
+
+El humano pegó, «Sin interrumpir 01h», la respuesta del proveedor (ticket de soporte del 2026-11-25; el orquestador no escribe su número en el repositorio, por la decisión 6) y seis decisiones. Resumen de la respuesta: la API de BigBlueButton del proveedor solo expone `presentation` y `getRecordings` no listará el video en ningún plan; el enlace firmado del MP4 dura 15 minutos; `meta_bbb-recording-ready-url` aún no funciona y será solo para el MP4; una API propia para copiar el MP4, estimada en unas 2 semanas (la API de BigBlueButton es pública y cualquiera con acceso puede descargar los archivos); los planes de pago funcionan igual que el gratuito.
+
+Decisiones del humano, literales:
+> 1. Mantén el orden de la Enmienda 6.
+> 2. En la subentrega de grabaciones, la consulta periódica de getRecordings pasa de respaldo a mecanismo principal. El aviso de grabación lista queda como mejora futura; nada depende de él.
+> 3. El respaldo provisional (enlace del reproductor, formato presentation) es el comportamiento por defecto hasta que exista la API del MP4. Registra como riesgo aceptado que ese enlace no lleva firma y se puede compartir fuera de la clase.
+> 4. La obtención del MP4 va detrás de una pieza propia en core/ (por ejemplo, "obtener el MP4 de una grabación"), sin implementación del proveedor por ahora. Cuando llegue su API se agrega como adaptador aparte, sin tocar la parte estándar de BigBlueButton.
+> 5. DEPLOY no depende de esa API: si no está lista, la plataforma sale con el reproductor provisional.
+> 6. Todo lo que identifica a la cuenta del proveedor (URL, secreto, número de cuenta y la futura llave de la API del MP4) va en backend/.env, y en backend/.env.example solo el nombre de la variable sin valor. Nada de eso se escribe en el código ni en las pruebas. Pasar de la cuenta de prueba a la del colegio debe ser solo cambiar esos valores.
+>
+> Regístralo en ESTADO y en el plan con la próxima enmienda. Si algo de esto cambia una migración ya aplicada o una subentrega cerrada, es PARADA con la propuesta.
+
+- `docs/ESTADO.md`: viñeta en §4 con las decisiones literales y el riesgo aceptado, y una fila en §3 (destino: la Enmienda 8). Script `envivo01/estado_respuesta_proveedor.py`, copia previa `envivo01/ESTADO-antes-respuesta-proveedor.md`; 1043 → 1045 líneas, SHA-256 `c5b3293c…8f08` → `189f29fa1e2661ec111cc551d12fb701955698bfaf930e9023a20346fac0a6e5`.
+- Al plan: se le pide al arquitecto, que ya escribe la Enmienda 8 (arranque de 01h), una sección aparte en §E8 con esto, sin cambiar 01h, y la comprobación de PARADA (migración de 01b, subentregas cerradas 01a–01g1, `backend/.env.example` leído solo por su ruta explícita).
+
+## Enmienda 8 escrita por el arquitecto (2026-11-25)
+
+- §E8 en las líneas 14–244 del plan (01h: diseño, "Se toca" 26 sin partir, inventarios, errores y matriz, `VALIDACION` y frases, textos S-01 a S-30 y `DESIGN.md`, pruebas VIVO-1H01 a 1H22, DH-21 a DH-23; §E8.9 grabaciones tras la respuesta del proveedor). Sin PARADA en 01h ni en grabaciones (migración de 01b y subentregas cerradas sin cambio, según el arquitecto). Leyó `backend/.env.example` solo por su ruta.
+- Decisión del arquitecto: G-07 no entra en 01h (pide tocar `core/envivo/entrada.ts`); va al retiro de compatibilidad.
+- Nota del arquitecto para el humano: el plan (§E6.8) y `aprobacion.md` nombran los dominios públicos del reproductor y de descargas del proveedor.
+- Pasa a la revisión del manager (modo plan) con `git diff --no-index` contra `envivo01/plan-antes-e8.md`.
+- Plan con la Enmienda 8: 2462 líneas (`wc -l`), SHA-256 `09fed5f5cee8d166d0a7c034b6d46c897c36fde49cbe7e352d2e408d44d6f89b`; 10 hunks frente a la copia previa.
+
+## Revisión de la Enmienda 8 por el manager (2026-11-25): APROBADO PARA EL HUMANO
+
+- `revision.md`, "## Revisión de la Enmienda 8 — ENVIVO-01 (2026-11-25)" (desde la línea 3098): 3161 líneas, SHA-256 `ef60451286cdd90c97d12eb61fac8ec457e357892ceda555e7fc54f0137dc53a`.
+- Cotejo cuadra (2462 líneas, `09fed5f5…f89b`, 10 hunks); lista cerrada y C-29 a C-31 coinciden con su grep; L-01 cubierto; las seis decisiones literales cotejadas por programa; comprobación de PARADA correcta; sin número de ticket. Dejar G-07 fuera de 01h, correcto.
+
+## Aprobación de la Enmienda 8 por el humano (2026-11-25)
+
+Por escrito, con `AskUserQuestion` (preguntas autocontenidas; la tabla S-01 a S-30 se le mostró en el mensaje):
+- «Apruebo todo (Recomendada)»: la Enmienda 8 (plan 2462 líneas, SHA-256 `09fed5f5cee8d166d0a7c034b6d46c897c36fde49cbe7e352d2e408d44d6f89b`), los textos S-01 a S-30 en bloque y el texto literal de `docs/DESIGN.md` de §E8.6 (viñeta en §7.35 y «En vivo» en §7.4); lo transcribe el orquestador al cerrar 01h.
+- DH-21: «Solo el conteo (Recomendada)». DH-22: «Mensaje general (Recomendada)». DH-23: «Igual al cerrar 01h (Recomendada)» (PR intermedio a `main` al cerrar 01h, sin grabaciones, con las dos comprobaciones humanas en navegador).
+- La nota del arquitecto sobre los dominios públicos del proveedor escritos en §E6.8 y en la bitácora se le mencionó al humano antes; no pidió generalizarlos.
+- 01h es solo frontend: sin Docker ni red.
+
+## ENVIVO-01h · Ronda 0 del tester (2026-11-25)
+
+- C-29, C-30 y C-31 aplicados sin PARADA (anclas únicas, líneas coinciden); C-32 queda para la ronda 0 bis. `reporte-tester.md`, "## ENVIVO-01h · Ronda 0 (2026-11-25)". SHA-256 (cotejados por el orquestador): `marco-r1` `cf523f48…9288`, `registro-maestro-03b-r1` `53e78d2a…2b20`, `rutas-02c-r1` `f4365980…68ec8`. Prettier solo sobre `marco-r1` (forma, como en 01g1).
+- 16 casos en rojo a propósito hasta que existan el destino y las rutas de «En vivo» (paso (2) de §E8.7); `lint` exit 0; 334 `*.ataque`.
+
+## ENVIVO-01h · Implementación del programador (2026-11-25)
+
+- `resumen-programador.md`, "## ENVIVO-01h · Implementación (2026-11-25)" (línea 2658). Sin PARADA. Declara 21 archivos de "Se toca" (14 de producción, 5 pruebas nuevas, 2 de la lista cerrada); `lint` y `build` exit 0; `npx vitest run src/features/envivo src/components/en-vivo src/components/layout src/app src/features/admin src/styles/clases-r1.ataque.test.ts`: 1 rojo (V-06, 110 contra 104, esperado) y 2410 en verde; 132 casos VIVO-1H. C-29 a C-31 en verde sin tocarlos.
+- Dato para C-32: `enEspera=` de 104 a 110 (n = 6: `lista-de-salas` 1, `fila-de-sala` 1, `formulario-sala` 2, `selector-de-invitados` 2).
+- Decisión para el manager: la edición de una sala espera la lectura hecha al abrir (`lecturaAlAbrir` con `isFetchedAfterMount`) en lugar de la sala en caché (vecino de T-12, destapado por VIVO-1H17).
+- Sigue la ronda 0 bis del tester (C-32) y luego la verificación del manager.
+
+## ENVIVO-01h · Ronda 0 bis del tester (2026-11-25)
+
+- C-32 aplicado sin PARADA tras su propio conteo (110 = 104 + 6, reparto igual a §E8.2). `styles/clases-r1.ataque.test.ts` SHA-256 `4841e87e…8ef5` (cotejado). V-06 en verde; C-29 a C-31 ya en verde con el código (105 casos); `lint` exit 0; 334 `*.ataque`. `reporte-tester.md`, "## ENVIVO-01h · Ronda 0 bis (2026-11-25)".
+- Pasa a la verificación del manager.
+
+## ENVIVO-01h · Verificación del resumen por el manager (2026-11-25): APROBADO para el ataque
+
+- `revision.md`, "## Verificación del resumen — ENVIVO-01h (2026-11-25)": 3218 líneas, SHA-256 `e5819a4c67b98fb3f6e2426ef34ed65fb4a84b27da23d279bc6f52bdc79813cd`.
+- Cifras propias iguales: `lint` y `build` exit 0; 97 archivos y 2411 casos en verde; 132 VIVO-1H; 25 archivos de frontend en "Se toca" (+ `DESIGN.md`); "No se toca" sin cambios contra `9ddd0e8`; su mutación (VIVO-1H04 b) restaurada.
+- Acepta `lecturaAlAbrir` con `isFetchedAfterMount`, las redundancias H1c y H5 con su mecanismo, y la guarda de «Iniciar» sin mutar (VIVO-1F15). Detalle menor sin devolver: el resumen abrevia mal el SHA del plan.
+
+## ENVIVO-01h · Ronda 1 del tester (2026-11-25): ROTO (T-42 media, T-43 baja)
+
+- `reporte-tester.md`, "## ENVIVO-01h · Ronda 1 (2026-11-25)". Archivo nuevo `features/envivo/salas-01h-r1.ataque.test.tsx` (9 casos, SHA-256 `684d8762…085f`, cotejado); 335 `*.ataque` con él.
+- **T-42 (media):** «Guardar cambios» con `409 SESION_YA_INICIADA` o `404` y la lectura de la sala fallida (también en su reintento): ni aviso ni `alert`; el formulario sigue. Causa: `destinoDelErrorDeLaSala` da `reemplaza` y `mostrarErrorDelEnvio` no hace nada si la recarga falla. Vecino de T-14 sin su rama de recarga fallida.
+- **T-43 (baja):** `/admin/en-vivo/salas/no-es-un-id` con `400 VALIDACION` en `salaId`: la vista dice S-30 («…inténtalo de nuevo»), que ningún reintento cumple; §E8.4 asigna G-08.
+- Resistió ATQ-1H-03 a 1H-08. La redundancia H5 del programador no se sostiene (Enter no pasa por `enEspera`); el código es correcto y ahora lo vigila ATQ-1H-08.
+- Observaciones sin prueba que falle: mientras las clases invitables cargan o fallan, las invitadas salen bajo «Clases invitadas que ya no están en la lista»; con una búsqueda en vuelo, Enter permite buscar otro término y el botón no.
+
+## ENVIVO-01h · Corrección de T-42 y T-43 por el programador (2026-11-25), con PARADA
+
+- `resumen-programador.md`, "## ENVIVO-01h · Corrección de T-42 y T-43 (2026-11-25)" (línea 2957). T-42: el error que «reemplaza» ahora también lleva su texto (S-29 o G-08) al formulario, que lo conserva si la recarga falla. T-43: `400 VALIDACION` de `salaId` ⇒ «no-existe» (G-08). Observación del selector corregida (la frase de «ya no están en la lista» solo con la lista cargada); Enter en vuelo, sin cambio (no es defecto). Declara `lint` exit 0 y 98 archivos, 2432 casos; mutaciones restauradas; sin textos nuevos. La `*.ataque` del tester sin cambios.
+- **PARADA (hermano de T-43, no aplicado):** en la búsqueda de personas del selector, un término de más de 120 letras normalizadas (o 1000 crudas) o con el carácter nulo recibe `400 VALIDACION` en `q` y la vista dice S-20 («…Revisa tu conexión…»), que ningún reintento resuelve. El remedio necesita un texto o una conducta que el plan no define. Referencia: `features/admin` ya valida en local («La búsqueda no puede tener más de 120 caracteres», `data.ts:127`; el carácter nulo no se manda, `lib.ts:125`). Se lleva al humano.
+- **Decisión del humano sobre la PARADA (2026-11-25), por escrito:** «Igual que en usuarios (Recomendada)»: el buscador de personas de las salas revisa antes de enviar; con más de 120 caracteres muestra «La búsqueda no puede tener más de 120 caracteres» junto al campo y no busca; el carácter inválido no se envía. Texto ya aprobado (de `features/admin`), sin texto nuevo.
+- **PARADA resuelta por el programador:** `revisarBusquedaDePersonas` usa `estadoDeTerminoDeBusqueda` de `shared/` (sin importar de `features/admin`); el texto aprobado se copia en `features/envivo/data.ts` (precedente: `features/clases/data.ts`). El carácter nulo no se pide y muestra S-23 «No encontramos a nadie con esa búsqueda.». Cambio de conducta para el manager: con un rechazo local se ocultan los resultados anteriores (también S-20), para un solo mensaje. Declara `lint` exit 0 y 98 archivos, 2440 casos; 20 casos nuevos; mutaciones restauradas. La `*.ataque` del tester sin cambios (`684d8762…085f`, cotejado).
+- Pasa a la verificación del manager antes de la ronda 2.
+
+## ENVIVO-01h · Verificación de la corrección de T-42 y T-43 por el manager (2026-11-25): APROBADO para la ronda 2
+
+- `revision.md`, "## Verificación de la corrección de T-42 y T-43 — ENVIVO-01h (2026-11-25)": 3277 líneas, SHA-256 `532cc612a1da5f68e04edc571e01ad1f7bb08eb598a803668c696402e2f7d361`.
+- Cifras propias iguales (lint exit 0; 98 archivos, 2440 casos; 20 nuevos); "No se toca" intacto; su mutación (VIVO-1H15 h) restaurada. Acepta: la regla de `shared/` con el texto copiado (no rompe la regla 9 ni duplica datos), S-23 ante el carácter nulo (igual que usuarios), ocultar resultados ante un rechazo local, las tablas de hermanos y Enter sin cambio. Detalles menores sin bloquear: al salir del tope reaparecen los resultados previos; con una búsqueda en vuelo, «Buscar» no deja buscar otro término y Enter sí.
+
+## ENVIVO-01h · Ronda 2 del tester (2026-11-25): RESISTE
+
+- `reporte-tester.md`, "## ENVIVO-01h · Ronda 2 (2026-11-25)". Archivo nuevo `features/envivo/salas-01h-r2.ataque.test.tsx` (7 casos, SHA-256 `fba8aa45…d5a1`, cotejado); r1 sin cambio; 336 `*.ataque` con r1 y r2. Mutaciones K-a a K-d restauradas. Declara 99 archivos y 2447 casos; `lint` exit 0.
+
+## ENVIVO-01h · Transcripción de `docs/DESIGN.md` por el orquestador (2026-11-25)
+
+- Texto literal de §E8.6 del plan (líneas 170 y 171), autorizado por el humano («Apruebo todo (Recomendada)»): «En vivo» en la viñeta de destinos del administrador de §7.4 y la viñeta nueva al final de §7.35. Script `envivo01/design_01h.py` (anclas únicas; ensayo y `--aplicar`), copia previa `envivo01/DESIGN-antes-01h.md`.
+- `git diff -U0 docs/DESIGN.md`: 2 hunks (§7.4, una línea cambiada; §7.35, una agregada). 1056 → 1057 líneas; SHA-256 `bb73bea6…569f` → `97b9314418ca4d4beb20a3e9f20f184ea34353c2780016f217178f1a5db6c7f6`.
+
+## ENVIVO-01h · Revisión final del manager (2026-11-25): APROBADO
+
+- `revision.md`, "## Revisión final — ENVIVO-01h (2026-11-25)" (líneas 3279–3543): 3543 líneas, SHA-256 `20eac478b33b86b9e4fa4c84170ebf1b6b8cc7efd1f506bbfef9798df029bfb6`.
+- Suite completa del frontend: 404 archivos y 9602 casos; `lint` y `build` exit 0; backend, `shared/`, `infra/` y `.claude/` sin cambios frente a `9ddd0e8`; 336 `*.ataque` con sus seis hashes; `DESIGN.md` verificado por programa contra §E8.6. Acepta la corrección del tester a ATQ-1H-09 (con su mutación sobre `editar-sala-view.tsx`, restaurada).
+- Textos para el cierre en 5 (a)–(g): ESTADO §3 (3366), commit (3395), resumen (3408), medición (3420), documentos `CLAUDE.md`, ESSENTIALS y PRD propuestos por el manager (3433; precisión: «Próximas» en la fila de `clases`), las dos tandas en navegador (3473) y el borrador del PR (3508). Sin verificar: navegador y el estado de `origin/main` (base local `21de3c3`).
+- Los documentos de 5 (e) se llevan al humano antes de aplicarlos (los tres requieren su autorización).
+
+## Cierre de 01h: documentos y `docs/ESTADO.md` (2026-11-25)
+
+- **Autorización del humano**, por escrito: «Autorizo los tres (Recomendada)» (los textos del manager de `revision.md`, "Revisión final — ENVIVO-01h", 5 (e), para `CLAUDE.md`, `docs/ARCHITECTURE-ESSENTIALS.md` y `docs/PRD.md`).
+- Transcripción literal con el script `envivo01/docs_cierre_01h.py` (anclas únicas; ensayo y `--aplicar`; copias previas `envivo01/*.antes-01h`):
+  - `CLAUDE.md`: 6 hunks (filas `clases` y `envivo`; viñetas nuevas `components/en-vivo/`, `lib/fecha-local.ts` y `services/envivoService.ts`; la excepción en `services/navegacion.ts`). 278 → 281 líneas; SHA-256 `206a1d77…` → `791e16850ecf4c6852ca2cdcbce53f47b5be1378f23865cd05e24ac9e985c148`.
+  - `docs/ARCHITECTURE-ESSENTIALS.md`: 2 hunks («Tablas» y el párrafo «Hecho en ENVIVO-01b»). 159 → 165; `667a8d4d…` → `b02807c6e04e6385946da3b016d8504236496fdc8ea1e10be1194866d898201f`.
+  - `docs/PRD.md`: 1 hunk (§6, «Desde ENVIVO-01 (primera parte…)»). 421 → 427; `f644e602…` → `aad180013f55872d56c85beb1e20cb2616ef3d2f30a2076def9e32c956666cf5`.
+- `docs/ESTADO.md`: script `envivo01/cierre_estado_envivo01h.py` (textos de 5 (a) y (d); las celdas de varias líneas del manager se unieron en una sola, sin cambiar palabras, porque una tabla no admite saltos). 9 cambios: encabezado, sección 2, cuatro destinos de §3 (notas de 01c y de 01f para 01h, `CLAUDE.md` al cierre y G-07), 4 filas nuevas, decisiones en §4 y la medición en §6. 1045 → 1064 líneas; `189f29fa…` → `6a8bec0cd99c960b92f8b26e86b8fe688624b7d539b358e47ea843cb0e7acaa8`; copia previa `envivo01/ESTADO-antes-cierre-01h.md`.
+- Bloque de commit entregado al humano.

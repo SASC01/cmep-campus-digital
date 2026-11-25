@@ -3094,3 +3094,450 @@ hallazgo por arbitraje), r3 RESISTE.
 ### Lo que no pude verificar
 - **Lo que exige un navegador:** el bloque a 360 px, la pestaña nueva real y el foco con teclado. Va a la comprobación humana del cierre de 01h (puntos 2 y 4).
 - **Las dos guardas de "No se toca"** (`BotonEntrar` y `useRecargarAlPulsarLaSeccion`) no se mutaron en 01g1. Ya estaban vigiladas en 01f y en CHORE-06b.
+
+## Revisión de la Enmienda 8 — ENVIVO-01 (2026-11-25)
+Veredicto: **APROBADO PARA EL HUMANO.** No encontré hallazgos que bloqueen. Solo leí, sin suites, con la exclusión de §E1.4. Leí `backend/.env.example` por su ruta, solo las líneas de `BBB_*`, y ningún otro `.env*`.
+
+### 1. El cotejo
+- **El plan:** 2462 líneas, SHA-256 `09fed5f5…f89b`. Contra `envivo01/plan-antes-e8.md` (`ca50cc67…be36`) da **10 hunks** y 240 inserciones con 4 eliminaciones:
+  - la línea de estado;
+  - §E8 entera (líneas 14 a 244);
+  - 8 marcas de una línea: §E6.1 (01h), §E6.2 y §E6.3 (el proveedor respondió), §E6.4, §E6.8, §E6.B.11 (01h), §D-6 (el aviso de grabación lista) y las secciones «ENVIVO-01d» y «ENVIVO-01h» de "Subentregas".
+
+  Las marcas solo anteponen la decisión; no reescriben lo de antes. **Solo §E8 y sus marcas.**
+
+### 2. 01h contra `9ddd0e8`
+- **Las rutas que consume existen tal como dice el plan:**
+  - rutas 6 a 11 en `handlers/envivo/salas.ts`;
+  - `GET /admin/clases` con `estado` (`handlers/clases/gestion.ts`);
+  - `GET /admin/usuarios` con `q`, que pide 3 letras o más y si no responde `BUSQUEDA_MUY_CORTA`. El plan valida en local y no pide.
+  - El nombre de la ruta `en-vivo` no choca con las de la clase: `/admin/clases/:claseId/en-vivo` es otra ruta.
+- **La lista cerrada y los C-n, contra mi grep** (`"Movimientos"`, `/admin/movimientos"`, `ACCESOS_DEL_INICIO`, `DESTINOS_POR_ROL` y los conteos de enlaces en las pruebas). Lo que nombra el plan es justo lo que hay:
+  - `contenedor-rol.test.tsx`: líneas 111 a 135 y 254 a 263, en la lista cerrada;
+  - `marco-r1:333-345` (C-29), `registro-maestro-03b-r1:237-247` (C-30) y `rutas-02c-r1:221-259` (C-31).
+- **Las demás que nombran los destinos del administrador no cambian:**
+  - `barra-01g-r1:71-84` solo afirma el activo de las rutas que lista;
+  - `contenedor-rol.test.tsx:236-248` y `table-desplazable-h6:216-222` recorren sus rutas;
+  - `cuentas-view.test.tsx:166-190` (ADM-1F24) deriva los accesos de `DESTINOS_POR_ROL`;
+  - las de `features/admin` que pulsan «Movimientos» lo buscan por nombre;
+  - `marco-r1` comprueba que cada destino sea una ruta existente con `matchRoutes`, sin navegar ni pedir.
+- **Lo de L-01 está bien inventariado.** El destino nuevo es un enlace y no pide nada al montar el marco. Ninguna prueba con `inesperadas` monta `/admin/en-vivo`.
+- **`estatico-01f` y C-32** quedan bien descritos, con 7 archivos nuevos en `ESPERADOS` y de 104 a 110 `enEspera=`. El tester escribe la cifra real.
+- **El diseño aplica desde el principio lo aprendido:**
+  - T-12 (la versión de la lectura al abrir) y T-14 (decidir al llegar la recarga);
+  - la regla de K-01 y el aviso completo, como en 01g1;
+  - la confirmación §7.14 y DH-20 y O-23 en «Anteriores»;
+  - `key={salaId}`;
+  - un formulario propio en lugar de `FormularioSesion`, como pedía la nota de 01f.
+- **Matriz, `VALIDACION` (i) a (v), frases de recuperación y VIVO-1H01 a 1H22:** completos y coherentes.
+- **Textos S-01 a S-30:** siguen el tono de §9. Los que vienen del servidor de 01c se copian literales. El texto de `DESIGN.md` se puede transcribir tal cual, y el ancla de §7.4 existe una sola vez.
+- **Dejar G-07 fuera de 01h es correcto.** Corregirlo exige tocar `core/envivo/entrada.ts`, y la fila de `ESTADO.md` §3 admite el retiro de compatibilidad como destino. Además, el administrador nunca recibe `SALA_LLENA`.
+
+### 3. §E8.9: las grabaciones
+- **Las seis decisiones del humano están literales.** Cotejé cada una, por programa, contra `aprobacion.md`, "Respuesta del proveedor sobre el MP4".
+- **Lo que se deriva no se aparta de ellas:**
+  - el orden se mantiene y las cuatro subentregas dejan de esperar;
+  - el sondeo pasa a ser el mecanismo principal;
+  - el reproductor provisional es lo de siempre, con el riesgo R-25 registrado;
+  - un puerto `FuenteDelVideo` separado de `ProveedorDeAula` y sin implementación;
+  - DEPLOY no depende del MP4;
+  - las variables de la cuenta, sin valor en `.env.example`.
+- **Las marcas son coherentes** en §D-6 (el aviso pasa a mejora futura), §E6.2 a §E6.4, §E6.8 y «ENVIVO-01d».
+- **La comprobación de PARADA (ninguna) es correcta.**
+  - La migración `20261118190710_envivo_01_clases_en_vivo` no cambia: `pendiente`, la `clave_objeto` fija y ninguna columna para el enlace, como ya analicé en §E6.8.
+  - `ProveedorDeAula` (01a) solo tiene sus tres métodos, y el MP4 va en un puerto nuevo.
+  - `backend/.env.example` trae `BBB_URL=` y `BBB_SECRET=` sin valor.
+  - Ninguna subentrega cerrada (01a a 01g1) cambia.
+- **Datos de la cuenta:** no hay ningún número de ticket en el plan; `aprobacion.md` dice expresamente que no lo escribe. El plan nombra dos dominios públicos del proveedor (el del reproductor y el de descargas), que no identifican la cuenta. El arquitecto lo deja al humano y estoy de acuerdo: si los quiere generalizar, lo hace el orquestador en el plan y en `aprobacion.md`.
+
+### 4. Para el humano, en llano
+> En 01h el administrador tiene en la barra un destino nuevo, «En vivo», con sus salas: las próximas y las anteriores en tablas, con cuántas clases y personas invitó cada una, «Iniciar» (abre el aula en una pestaña nueva) y, mientras nadie la abrió, «Editar» y «Borrar sala». «Nueva sala» abre una pantalla con el título, la fecha y hora, la duración y los invitados (las clases activas con casillas y las personas con un buscador), y «Crear sala» o «Iniciar ahora». Una sala ya abierta no se edita. Apruebas sus textos en bloque (S-01 a S-30) y tres decisiones:
+> - **DH-21 (recomendada (a)):** la lista muestra solo cuántos invitados hay; los nombres se ven al editar. No se toca el servidor.
+> - **DH-22 (recomendada (a)):** si una clase invitada se archivó o una persona se dio de baja, al guardar sale «Hay una clase o una persona que ya no se puede invitar.» y el administrador la quita a mano (las clases archivadas aparecen aparte). No se toca el servidor.
+> - **DH-23 (recomendada (a)):** el PR a `main` se hace igual al cerrar 01h, con todo lo de clases en vivo sin grabaciones, porque las grabaciones todavía no están construidas aunque el proveedor ya respondió.
+>
+> Además, el plan recoge tus seis decisiones sobre grabaciones tal como las escribiste; no cambian nada de lo ya hecho. Al cerrar 01h te tocan las dos revisiones en el navegador (FORO-01 y clases en vivo).
+
+**Los textos que debe ver:** S-01 a S-30 de §E8.6.
+
+## Verificación del resumen — ENVIVO-01h (2026-11-25)
+Veredicto: **APROBADO para el ataque.** Las cifras coinciden con mi corrida, el mapeo está completo, la matriz y los `VALIDACION` coinciden con el código, y acepto la decisión del programador y sus redundancias.
+- Nadie más corría pruebas (sin procesos de `vitest`).
+- Sin backend, navegador ni API real. Búsquedas con la exclusión de §E1.4.
+
+### Comandos y cifras (`frontend/`)
+| Qué | Salida | Última línea | Resumen |
+|---|---|---|---|
+| `npm run lint` | 0 | `> tsc -b` | igual |
+| `npm run build` | 0 | `✓ built in 887ms` | igual (el tiempo varía) |
+| `npx vitest run src/features/envivo src/components/en-vivo src/components/layout src/app src/features/admin src/styles/clases-r1.ataque.test.ts` | 0 | `Test Files  97 passed (97)` · `Tests  2411 passed (2411)` | 2410 en verde más V-06, que el resumen esperaba en rojo antes de C-32 |
+| `npx vitest list` de los cinco archivos nuevos, con `grep -ac "VIVO-1H"` | 0 | 132: `salas-01h` 34, `formulario-sala-01h` 50, `invitados-01h` 11, `caminos-01h` 27, `lib-01h` 10; los 22 ids tienen caso | igual |
+
+### Contraste
+- **"Se toca" (26):** `git status --short --untracked-files=all frontend` da 25 entradas. Son los 21 archivos del programador (14 de producción, 5 pruebas y 2 de la lista cerrada) y las 4 `*.ataque` de C-29 a C-32. `DESIGN.md` lo transcribe el orquestador. El conteo de `enEspera=` (de 104 a 110) coincide con el reparto que prevé §E8.2.
+- **"No se toca":** `git diff --quiet 9ddd0e8` sobre `components/en-vivo/`, `components/seccion/`, `components/foco/`, `services/apiClient.ts`, `lib/`, `features/admin/`, `features/clases/`, las vistas de 01f, `backend/`, `shared/`, `infra/` y `.claude/` sale sin cambios.
+- **Las tres vistas siguen la matriz del resumen y la de §E8.4:**
+  - la lista con la regla de K-01 y su aviso con su propio id;
+  - la fila con «Iniciar» solo en «Próximas»;
+  - la confirmación de §7.14 en la celda «Acciones»;
+  - la edición que se reemplaza por S-30, G-08 o S-29;
+  - el formulario con T-12 y T-14;
+  - el selector con S-19 y S-20 sin `alert`.
+
+  Los `VALIDACION` (i) a (v) siguen lo que fija §E8.5.
+- **Mi mutación L1** («Iniciar» también en «Anteriores») tumba VIVO-1H04 (b). Quedó restaurada idéntica con `cmp`.
+
+### La decisión y las redundancias del programador
+- **`lecturaAlAbrir` con `isFetchedAfterMount`: la acepto.** Es lo que ya pide §E8.1 (montar el formulario «solo con esa lectura»), ahora escrito sin ambigüedad. Si el formulario tomara la sala de la caché, cargaría la versión vieja de una visita anterior, un vecino de T-12. Lo vigilan VIVO-1H17 (S-28, volver y editar) y la mutación H9.
+- **H1c y H5 (redundancias declaradas, con su mecanismo): las acepto.**
+  - En H1c, la mutación pasa a `pending` de forma síncrona y la caché basta; es el mismo caso de 01f.
+  - En H5, el segundo clic del mismo tic no cambia el término y los siguientes los ignora `enEspera`. La rama solo corre al repetir un término ya respondido, y VIVO-1H17 la ejerce.
+- **La guarda de «Iniciar»** vive en `BotonEntrar`, que es de "No se toca" y no cambió. Basta lo de 01f (VIVO-1F15), como en 01g1.
+
+### Hallazgos
+Ninguno que devuelva el resumen.
+- **Detalle de forma:** el resumen abrevia el SHA-256 del plan como `09fed5f5…d89b`. El correcto termina en `…f89b`. Es una errata en una abreviatura, no una cifra de archivos, casos ni salidas, y no lo devuelvo por eso. Se corrige en el siguiente resumen.
+
+### Puntos de ataque para el tester (acotados a 01h)
+1. **La edición (T-12 y T-14):**
+   - abrir con una sala ya en la caché;
+   - dos `409` seguidos;
+   - la sala que se abre o se borra con el formulario abierto;
+   - `key={salaId}` de A a B por la URL.
+2. **El selector:**
+   - las invitadas que ya no están en la lista (archivadas) y desmarcarlas;
+   - los límites de 50 clases y 200 personas;
+   - menos de 3 letras;
+   - Enter en el buscador;
+   - el foco de «Invitar» y «Quitar»;
+   - S-19 con y sin datos;
+   - una búsqueda que vuela mientras cambia el término.
+3. **La lista:** la recarga y «Ver más» por cada error; el cursor vencido; la vista montada de nuevo; el foco al borrar y al abrir una sala.
+4. **«Iniciar» e «Iniciar ahora»:** la pestaña, los códigos, la ventana bloqueada, el doble clic y la vuelta a la lista aunque la entrada falle.
+5. **El destino «En vivo» y la vista densa y opaca:** el activo en las subrutas, con mayúsculas y con barra final; los nombres ocultos de la tabla dentro de un ancestro posicionado.
+6. **Los `VALIDACION` (i) a (v) y las frases de recuperación, por cada camino.**
+
+## Verificación de la corrección de T-42 y T-43 — ENVIVO-01h (2026-11-25)
+Veredicto: **APROBADO para la ronda 2.** Mis cifras coinciden con el resumen y los remedios corrigen T-42 y T-43. Acepto la resolución de la PARADA y el cambio de conducta. La prueba del tester no se tocó.
+- Antes de correr comprobé que no había ningún `vitest` en marcha.
+- Corrí una suite a la vez y no abrí navegadores.
+
+### Comandos y cifras (`frontend/`)
+| Qué | Mi corrida | Resumen |
+|---|---|---|
+| `npm run lint` | exit 0, `> tsc -b` | igual |
+| `npx vitest run src/features/envivo src/components/en-vivo src/components/layout src/app src/features/admin src/styles/clases-r1.ataque.test.ts` | exit 0, `Test Files  98 passed (98)` · `Tests  2440 passed (2440)` | igual (2420 del tester más 20 casos nuevos) |
+| `npx vitest list` de `lib-01h`, `invitados-01h` y `formulario-sala-01h`, con `grep -acE "T-42\|T-43\|ronda 1\|PARADA"` | 20 | 12 más 8 |
+| `npx vitest list src/features/envivo` con `grep -ac "VIVO-1H\|ATQ-1H"` | 161 | 132 más 20 más los 9 del tester |
+| SHA-256 de `salas-01h-r1.ataque.test.tsx` | `684d8762…085f` | igual |
+| SHA-256 de las `*.ataque` de C-29 a C-32 | sin cambio respecto a las rondas 0 y 0 bis | — |
+- **"No se toca":** `git diff --quiet 9ddd0e8` sobre `shared`, `backend`, `infra`, `.claude`, `lib/`, `components/{en-vivo,seccion,foco}`, `features/{admin,clases}` y `services/apiClient.ts` termina con exit 0.
+- **El árbol:** `frontend/` tiene 26 entradas: las 25 de antes más el archivo del tester. Los ocho archivos de esta corrección ya estaban en "Se toca".
+- **Mi mutación N1:** en `selector-de-invitados.tsx`, cambié `setSinPedir(revision === "sin-pedir")` por `setSinPedir(false)`. Con ella falla «VIVO-1H15 (h)» (`1 failed | 19 passed (20)`) y el archivo quedó restaurado idéntico (`cmp`).
+
+### Las cinco preguntas
+1. **La regla viene de `shared/` y el texto se copia: lo acepto.**
+   - `revisarBusquedaDePersonas` (`lib.ts`) llama a `estadoDeTerminoDeBusqueda` de `shared/`. Los límites y la normalización no se copian.
+   - `features/envivo` no importa de `features/admin`, así que la regla 9 se cumple.
+   - El texto «La búsqueda no puede tener más de 120 caracteres» ya aparece como `muyLargo` en `features/admin/data.ts:127` y dos veces en `features/clases/data.ts` (266 y 494). La regla de `CLAUDE.md` pone los textos fijos en el `data.ts` de cada módulo.
+   - "No dupliques datos entre módulos" se refiere al estado y a los datos del servidor, no a los textos de la interfaz, que este precedente ya copia.
+   - El carácter nulo se arma con `String.fromCharCode(0)`, igual que en `features/admin/lib.ts:113`.
+2. **El carácter nulo muestra S-23: encaja con la decisión del humano.** La decisión dice «el carácter inválido no se envía», y no se envía. «Igual que en usuarios» se cumple: `features/admin` hace lo mismo con `vacioSinPedir`, que no pide nada y muestra el vacío de búsqueda (`usuarios-view.tsx:105`). Ninguna cuenta guardada tiene ese carácter, así que «No encontramos a nadie» es verdad. No hace falta un texto nuevo.
+3. **Ocultar los resultados ante un rechazo local: lo acepto.**
+   - Es la secuencia que `AGENTS.md` pide inventariar: un rechazo del servidor (S-20) seguido de un envío que la validación local rechaza deja un solo mensaje, el del último envío.
+   - Ocultar también los resultados correctos de la búsqueda anterior es más que lo que pide la regla, pero lo hace igual `features/admin` (sin `q`, se ve la lista sin búsqueda) y no pierde nada: las personas ya invitadas siguen en «Personas invitadas».
+   - Queda una arista menor en los detalles.
+4. **Las tablas de hermanos coinciden con el código.**
+   - **T-42:**
+     - `destinoDelErrorDeLaSala` da «reemplaza» con texto solo en el modo editar y para `CODIGOS_QUE_REEMPLAZAN_LA_SALA`, que son `SESION_NO_ENCONTRADA` y `SESION_YA_INICIADA` (`data.ts:177`).
+     - `mostrarErrorDelEnvio` limpia los errores de campo y pinta el texto. Si la recarga llega bien, la vista se reemplaza y el formulario se desmonta. Si falla, el texto se queda.
+     - Con la vista desmontada, `avisoConLaVistaDesmontadaDeSala` avisa salvo ante lo que redirige.
+     - «Sí, borrar sala» avisa antes de mirar `montado` (`fila-de-sala.tsx:74-79`).
+     - «Crear sala» y «Iniciar ahora» no pasan por «reemplaza» porque el modo no es editar. Esos «no aplica» están razonados.
+   - **T-43:**
+     - `salaQueNoExiste` usa `campoDeErrorDeApi`, que solo responde ante un `VALIDACION`, y va antes de la guarda de `lecturaAlAbrir`. Así, el `400` de `salaId` al abrir da G-08.
+     - Los demás `VALIDACION` de las tres vistas los arma el cliente con constantes, o son el cursor (S-12), o son el término de búsqueda, que ya revisa el cliente.
+   - Los estados vecinos de la recarga están cubiertos por casos: correcta, red, `500`, otro código y la vista desmontada.
+5. **Enter con una búsqueda en vuelo: es correcto que no cambie.**
+   - Con el mismo término, `refetch({ cancelRefetch: false })` no cancela ni duplica la petición (lo vigilan ATQ-1H-07 y ATQ-1H-08).
+   - Con otro término, se pide la clave nueva y la respuesta tardía del término anterior no se pinta (ATQ-1H-05).
+   - La nota de H5 quedó corregida en el resumen.
+
+### Observación del tester (corregida sin pedirla)
+- **Clases invitadas mientras la lista carga o falla.** Las invitadas se pintan con su casilla, pero la frase «ya no están en la lista» solo sale con la lista cargada. No es un texto nuevo y va en la dirección correcta. La vigilan VIVO-1H14 (e, carga) y (e, falla).
+
+### Detalles menores (no bloquean)
+- **Los resultados vuelven al borrar el exceso.** Con «largo», borrar letras hasta que el término deja de serlo quita el tope y vuelven a verse los resultados de la búsqueda anterior, que son de otro término. Sigue la conducta previa (los resultados son del último término buscado) y no mezcla dos mensajes.
+- **«Buscar» en espera.** Mientras una búsqueda está en vuelo, el botón no deja buscar otro término y Enter sí. Es coherente con §E8.4 («`enEspera` mientras busca»); solo queda la asimetría.
+
+### Para la ronda 2 (aristas sugeridas)
+1. El tope de búsqueda junto con S-20 y S-23 en todas las secuencias (servidor, luego local, luego válido).
+2. Pegar un término con el carácter nulo y otro con más de 1000 caracteres crudos.
+3. T-42 con la recarga en vuelo mientras la persona vuelve a enviar.
+4. T-43 por la barra de direcciones con un id que pasa de inválido a válido (`key={salaId}`).
+
+## Revisión final — ENVIVO-01h (2026-11-25)
+Veredicto: **APROBADO.** Nada bloquea el commit de 01h ni la preparación del PR intermedio. Antes del PR, el orquestador aplica los documentos de 5 (e), y el humano hace las dos tandas de 5 (f).
+
+**La corrida:**
+- Ejecuté `lint`, `build` y la suite completa del frontend una sola vez cada uno, uno después de otro. Antes comprobé que no había ningún `vitest` en marcha.
+- No corrí la suite del backend: 01h no toca `backend/` ni `shared/`, y el backend no cambia desde `c4b0c03`, cuya suite completa fue 332 / 4139.
+- Sin navegador ni API real. Las búsquedas, con la exclusión de §E1.4.
+
+### 1. Cifras (`frontend/`)
+| Qué | Salida | Última línea |
+|---|---|---|
+| `npm run lint` | 0 | `> tsc -b` (antes, `All matched files use Prettier code style!`) |
+| `npm run build` | 0 | `✓ built in 968ms`, con el aviso de Vite sobre el tamaño de un fragmento (advertencia, no error) |
+| `npm run test` (suite completa) | 0 | `Test Files  404 passed (404)` · `Tests  9602 passed (9602)` · `Duration  593.72s` |
+
+**La diferencia con el cierre de 01g1** (397 / 9432) es de **+7 archivos y +170 casos**:
+- 168 son de los siete archivos nuevos: los cinco del programador (`salas-01h`, `formulario-sala-01h`, `invitados-01h`, `caminos-01h` y `lib-01h`) y las dos `*.ataque` del tester (r1 y r2). Los conté con `npx vitest list` de esos siete archivos;
+- 2 son las filas nuevas del `it.each` de C-31 (`rutas-02c-r1`: `/admin/en-vivo` y la ruta de una sala).
+
+C-29, C-30, C-32 y la lista cerrada (`contenedor-rol` y `estatico-01f`) cambian líneas o títulos, no la cantidad de casos.
+
+### 2. Verificación final
+- **Backend, `shared/`, `infra/` y `.claude/`:** sin cambios. `git diff --quiet 9ddd0e8` sobre los cuatro sale en 0 y `git status` no muestra nada en ellos.
+- **Fuera de `frontend/`** solo cambian `docs/DESIGN.md`, `docs/ESTADO.md` y `docs/trabajo/ENVIVO-01-clases-en-vivo/`.
+  - `docs/trabajo/DEPLOY-investigacion-vps.md`, sin seguimiento, no es de 01h (es la investigación de DEPLOY; su actualización tiene su propia fila en `ESTADO.md` §3, DOCS-05, DH-04 d). **No va en el `git add` de 01h.**
+- **"Se toca" (26):** son 25 archivos de `frontend/` más `docs/DESIGN.md`. `git status` muestra 27 entradas en `frontend/`: los 25 y las dos `*.ataque` del tester. Nada queda fuera de la lista.
+- **`*.ataque`:** son **336**, las 334 de git más r1 y r2 sin seguimiento. Los SHA-256 coinciden:
+  - r1 `684d8762…085f` y r2 `fba8aa45…d5a1`;
+  - C-29 `cf523f48…9288`, C-30 `53e78d2a…2b20`, C-31 `f4365980…8ec8` y C-32 `4841e87e…8ef5`.
+
+  Frente a `9ddd0e8` solo cambian C-29 a C-32 (+13/−1, +3, +6 y +18/−2). Ninguna línea quitada borra un caso, y no hay `.skip`, `.only` ni `.todo`. La única línea de caso que cambia es el título de V-06 (de 104 a 110), por C-32.
+- **`docs/DESIGN.md`** (`97b93144…c6f7`, 1057 líneas): tiene 2 hunks frente a `9ddd0e8`. Los comprobé por programa contra §E8.6 (plan, líneas 170 y 171):
+  - la viñeta nueva es idéntica a la cita del plan y queda como última viñeta de §7.35 (línea 999), justo antes de «## 8. Densidad por rol»;
+  - el cambio de §7.4 reemplaza el ancla, que aparece una sola vez, con el texto del plan;
+  - el archivo resultante es igual, byte por byte, a la base con esos dos cambios.
+
+  El patrón nuevo queda documentado.
+- **La corrección del tester a ATQ-1H-09 se acepta.** La primera versión afirmaba «el foco no cae en `<body>`» sin haber puesto el foco en un control, y el foco ya estaba en `<body>`. Ahora el foco está en «Guardar cambios» antes de enviar, como lo haría la persona, y no cambió ninguna otra aserción.
+  - La comprobé con mi mutación: cambié la llamada a `useFocoAlPerderseElControl(raizRef, estado)` de `editar-sala-view.tsx` por `void raizRef` (ancla única).
+  - Los dos casos de ATQ-1H-09 fallan en la línea 534 (`document.activeElement` es `<body>`), con `2 failed | 5 skipped (7)`.
+  - El archivo quedó restaurado idéntico (`cmp`). Con eso, la aserción vigila el foco de verdad.
+- **Mis mutaciones de esta subentrega** fueron tres: L1, N1 y la del foco. Todas sobre archivos de "Se toca" y restauradas idénticas.
+- **El plan** sigue con 2462 líneas y `09fed5f5…f89b`.
+
+### 3. Definición de terminado de 01h
+- **El requisito (RF-75, §E8):**
+  - El administrador tiene «En vivo» en la barra.
+  - Sus salas próximas y anteriores muestran el conteo de invitados (DH-21 a), «Iniciar», «Editar» y «Borrar sala».
+  - «Nueva sala» y «Editar sala» traen los invitados (clases y personas), «Crear sala» e «Iniciar ahora».
+  - El `400` general por un invitado que ya no vale sale como mensaje general (DH-22 a).
+  - Están VIVO-1H01 a 1H22.
+  - No agrega nada fuera del plan. Los dos cambios de conducta (el estado vecino del selector y ocultar resultados ante un rechazo local) los acepté en la verificación de la corrección.
+- **Capas y módulos:**
+  - Todo vive en `features/envivo`, y lo compartido se toma de `components/en-vivo/`, `services/envivoService.ts` y `lib/`.
+  - Ningún módulo importa de otro. La regla de búsqueda viene de `shared/`, y el texto del tope es una copia aprobada, con su precedente.
+- **Sin endpoint nuevo ni migración:** 01h consume las rutas de 01c sin tocar `backend/` ni `shared/`.
+- **Tokens y `DESIGN.md`:**
+  - El patrón nuevo («En vivo» del administrador) queda documentado en §7.35 y §7.4.
+  - «Nueva sala» es la única `primary` de la vista.
+  - La pantalla es densa y opaca.
+  - Hay seis `enEspera=` nuevos (V-06 pasó a 110 con C-32).
+- **Errores, foco y matriz:**
+  - La matriz se contrastó en la verificación del resumen y en la de la corrección.
+  - T-42 (un solo mensaje cuando la recarga falla) y T-43 (`salaId` mal formado ⇒ G-08) están corregidos y vigilados por ATQ-1H-01, 02, 09 y 10.
+  - El foco nunca cae en `<body>`. Mi mutación sobre `useFocoAlPerderseElControl` lo demuestra.
+- **`VALIDACION` fuera de contrato y frases de recuperación:**
+  - Los casos (i) a (v) están en «nueva» y en «editar».
+  - La búsqueda revisa el término antes de pedir, por la decisión del humano, así que la interfaz nunca provoca el `400` de `q`.
+  - Las frases tienen sus caminos (VIVO-1H17 y ATQ-1H-10 a 12).
+- **`lint`, `build` y `test`:** en verde.
+- **Documentos:**
+  - `DESIGN.md` está al día.
+  - Los de la primera tanda de §E1.10 (`CLAUDE.md`, ESSENTIALS «Tablas» y PRD §6) van con sus textos literales en el punto 5 (e), para que el orquestador los aplique antes del PR.
+
+### 4. Arbitraje de lo pendiente
+| Pendiente | Arbitraje y destino |
+|---|---|
+| Al borrar letras hasta salir del tope, reaparecen los resultados (o S-20) del término buscado antes | Los resultados son del último término buscado. Es la conducta de antes y no mezcla mensajes. Fila de `ESTADO.md` §3, de baja prioridad |
+| «Buscar» en espera no deja buscar otro término; Enter sí | Es coherente con §E8.4, y `cancelRefetch: false` impide duplicados. La asimetría queda en la fila de `ESTADO.md` §3, de baja prioridad |
+| La lista de salas manda los invitados completos de cada sala (O-28; hasta unos 500 KB por página de 20 en el peor caso) aunque la interfaz solo pinta el conteo (DH-21 a) | Decisión del humano. Fila de `ESTADO.md` §3: DH-21 (b) si el uso real lo pide |
+| El `400` general no dice qué invitado quitar (DH-22 a) | Decisión del humano. Fila de `ESTADO.md` §3: DH-22 (b) entraría con 01d, que ya toca `shared/src/envivo.ts`, si el humano lo pide |
+| G-07 «Avisa a administración.» | 01h no lo toca: el administrador nunca recibe `SALA_LLENA` (§E8.1). Cambia el destino de su fila al retiro de compatibilidad, como dice el plan |
+| El SHA-256 abreviado del plan en el resumen (`…d89b`) | Errata de una abreviatura, sin efecto. Ya registrada |
+| La nota de redundancia H5 del programador, que acepté en la verificación del resumen | Era inexacta: Enter no pasa por `enEspera`. El tester lo mostró (J5 y ATQ-1H-08) y el programador corrigió la nota. Queda como desviación mía en la medición |
+
+### 5. Para el cierre: textos listos para copiar
+
+#### (a) `docs/ESTADO.md` §3
+**Filas que cambian (solo la celda de "Destino"):**
+
+En la fila que empieza con «| ENVIVO-01c: notas para la enmienda de arranque de 01h», la celda de "Destino" pasa a ser:
+> **01h, hecho (Enmienda 8 y ENVIVO-01h, 2026-11-25):**
+> - la lista de salas muestra solo el conteo de invitados, y los nombres se ven al editar (DH-21 a; lo que pesa la respuesta queda en su fila);
+> - «Iniciar ahora» está en el formulario de la sala;
+> - el `400` general por un invitado que ya no vale sale como mensaje general, junto a las clases invitadas que ya no están en la lista (DH-22 a; decir cuál queda en su fila);
+> - el texto «Invita al menos a una clase o a una persona» quedó aprobado en el bloque S-01 a S-30.
+
+En la fila que empieza con «| ENVIVO-01f: notas para la enmienda de arranque de 01h», la celda de "Destino" pasa a ser:
+> **01h, hecho (Enmienda 8 y ENVIVO-01h, 2026-11-25):** la edición de una sala tiene su propio formulario (`FormularioSala`), que hereda las dos lecciones:
+> - la versión de la lectura hecha al abrir (`lecturaAlAbrir` con `isFetchedAfterMount`, T-12);
+> - la recarga tras el conflicto decidida al llegar (S-27 y S-28, T-14).
+>
+> La sala abierta o borrada reemplaza la vista (S-29 o G-08). Si esa recarga falla, el formulario conserva el texto (T-42). Un `salaId` mal formado da G-08 (T-43). El aviso con la vista desmontada se decide al llegar la respuesta. «Iniciar» e «Iniciar ahora» usan `BotonEntrar` y `llevarAlAula` con la ruta y los textos de la sala.
+
+En la fila que empieza con «| ENVIVO-01f: `CLAUDE.md` al cierre de ENVIVO», la celda de "Destino" pasa a ser (solo si el orquestador aplica los textos de 5 (e) antes del PR):
+> **Hecho al cerrar 01h (2026-11-25):** con los textos de `revision.md`, "Revisión final — ENVIVO-01h", 5 (e). Las grabaciones y las clases vinculadas suman lo suyo al cerrar 01i.
+
+En la fila que empieza con «| ENVIVO-01g1 (G-07», la celda de "Destino" pasa a ser:
+> El retiro de compatibilidad e higiene antes de DEPLOY (01h no lo tocó: el administrador nunca recibe `SALA_LLENA` y 01h no toca `backend/`; §E8.1)
+
+**Filas nuevas** (al final de la tabla):
+> | ENVIVO-01h (detalle menor aceptado por el manager): en el buscador de personas de «Nueva sala» y «Editar sala», al borrar letras hasta salir del tope de 120 caracteres reaparecen los resultados (o S-20) del término buscado antes, con otro término en el campo | El retiro de compatibilidad e higiene antes de DEPLOY, de baja prioridad | `docs/trabajo/ENVIVO-01-clases-en-vivo/revision.md`, "Verificación de la corrección de T-42 y T-43" y "Revisión final — ENVIVO-01h" |
+> | ENVIVO-01h (detalle menor aceptado por el manager; observación del tester): mientras una búsqueda de personas está en vuelo, «Buscar» (en espera) no deja buscar otro término y Enter sí. Es coherente con §E8.4; solo es asimétrico | ídem, de baja prioridad | ídem |
+> | ENVIVO-01h (DH-21 a, decisión del humano): la lista de salas (`GET /api/admin/salas`) manda todos los invitados de cada sala (hasta 250), aunque la interfaz solo pinta el conteo; en el peor caso, unos 500 KB por página de 20. Si el uso real lo pide, DH-21 (b): que el servidor mande solo los conteos (cambia `shared/`) | DEPLOY o cuando el uso lo pida | `plan.md`, §E8.8; `aprobacion.md` |
+> | ENVIVO-01h (DH-22 a, decisión del humano): guardar una sala con una clase archivada o una persona dada de baja responde el `400` general sin decir cuál quitar. Si el humano lo pide, DH-22 (b): que el servidor marque cada invitado que ya no vale | 01d (ya toca `shared/src/envivo.ts`), solo si el humano lo pide | ídem |
+
+#### (b) Mensaje de commit propuesto
+```
+feat(envivo): ENVIVO-01h, «En vivo» del administrador: sus salas
+
+El destino «En vivo» del administrador (/admin/en-vivo, en sus subrutas), en una pantalla densa y opaca:
+«Próximas salas» y «Salas anteriores» de 20 en 20, con el conteo de invitados (DH-21 a), «Iniciar»
+con BotonEntrar, «Editar» y «Borrar sala» con su confirmación. «Nueva sala» y «Editar sala» con los
+invitados (clases activas y personas con buscador), «Crear sala», «Iniciar ahora» y «Guardar cambios»;
+la edición lee la sala al abrir (T-12) y recarga tras el conflicto (T-14). El buscador revisa el
+término antes de pedir, como en usuarios (decisión del humano). DESIGN.md §7.4 y §7.35. C-29 a C-32;
+contenedor-rol y estatico-01f en la lista cerrada. Tester: r1 ROTO (T-42 y T-43), r2 RESISTE.
+```
+
+#### (c) Resumen para el humano (máximo 15 líneas)
+> **ENVIVO-01h, cerrada (manager: APROBADO).**
+> 1. El administrador tiene «En vivo» en la barra, con sus salas próximas y anteriores: cuántas clases y personas invitó, «Iniciar», «Editar» y «Borrar sala».
+> 2. «Nueva sala» pide título, fecha y hora, duración e invitados (clases con casillas y personas con un buscador), y tiene «Crear sala» o «Iniciar ahora».
+> 3. Una sala ya abierta no se puede editar. Si otra persona la cambió, el formulario trae los datos nuevos.
+> 4. El tester hizo dos rondas y encontró dos casos, los dos corregidos:
+>    - al guardar una sala que alguien abrió o borró, sin conexión no salía ningún mensaje;
+>    - un enlace de edición mal escrito prometía «Revisa tu conexión».
+> 5. Tu decisión «Igual que en usuarios» quedó aplicada: el buscador avisa del tope de 120 caracteres y no busca.
+> 6. Suite completa del frontend en verde: 404 archivos y 9602 casos. El backend no cambió en 01h.
+> 7. Siguen las dos revisiones en el navegador (FORO-01 y ENVIVO, 10 minutos cada una), los documentos y el PR a `main` sin grabaciones.
+
+#### (d) La medición de la subentrega (para `docs/ESTADO.md` §6)
+| Concepto | Valor |
+|---|---|
+| Rondas del tester | r0 (C-29 a C-31), r0 bis (C-32, tras el conteo del programador), r1 **ROTO** (T-42 media y T-43 baja) y r2 **RESISTE**. Son 2 rondas de ataque |
+| Rondas extra por hermanos o estados vecinos | 0. El hermano de T-43 que el programador encontró al buscar los hermanos (el término largo o con el carácter nulo) se resolvió con una PARADA antes de la r2. La r2 no encontró vecinos |
+| Resúmenes devueltos | 0 de 2: la implementación, y la corrección de T-42 y T-43 con la PARADA resuelta |
+| PARADAS | **1, la de la búsqueda:** el programador la levantó en la corrección de la r1. Con un término de más de 120 letras o con el carácter nulo, el servidor respondía `400 VALIDACION`, y la vista decía S-20, que promete un reintento que no lo resuelve. Decisión del humano: «Igual que en usuarios (Recomendada)», sin texto nuevo |
+| Decisiones llevadas al humano | la Enmienda 8, con S-01 a S-30 en bloque, DH-21 (a), DH-22 (a), DH-23 (a) y §E8.9 (grabaciones); la PARADA de la búsqueda; la transcripción de `DESIGN.md` §7.4 y §7.35 |
+| Enmiendas del plan | la Enmienda 8, sin correcciones del manager |
+| Interrupciones | ninguna |
+| Desviaciones de proceso | **Del manager:** en la verificación del resumen acepté como redundante la guarda de «Buscar» (H5) por «`enEspera`». Enter no pasa por el botón, y el tester lo mostró (J5 y ATQ-1H-08). **Del programador:** la misma nota, que corrigió. **Del tester:** ninguna. Corrigió ATQ-1H-09 antes de entregarlo (el foco no estaba en un control); lo verifiqué con una mutación |
+| Incidentes | ninguno |
+
+#### (e) Los documentos de la primera tanda de §E1.10 (plan, §E8.7, «El cierre de 01h»; los aplica el orquestador antes del PR)
+Son tres: `CLAUDE.md`, `docs/ARCHITECTURE-ESSENTIALS.md` y `docs/PRD.md`.
+- Los tres están en la lista "No se toca" de las subentregas, y el plan los manda actualizar al cierre. El orquestador anota el SHA-256 resultante de cada uno en `aprobacion.md`.
+- Los cotejé contra el código de `HEAD` y del árbol de trabajo: `git grep`, la migración de 01b y `app/router.tsx`.
+- **Una precisión al plan:** §E8.7 pone «Próximas» en la fila del módulo `envivo`, pero el bloque vive en `features/clases` (01g1, §E7.1). Lo pongo en la fila de `clases`, y la de `envivo` remite a él.
+
+**`CLAUDE.md`**
+1. En la tabla de módulos, la fila de `envivo` completa pasa a ser:
+> | `envivo` | «Clases en vivo» de una clase (ENVIVO-01f; `…/clases/:claseId/en-vivo` en las tres perspectivas, enlazada desde el encabezado de la clase; no es una sección): las próximas y las anteriores, y, para maestro y administrador, programar, editar, cancelar e «Iniciar ahora»; «Entrar» o «Iniciar» abre el aula de BigBlueButton en una pestaña nueva con el enlace que firma la API (`BotonEntrar`, de `components/en-vivo/`). «En vivo» del administrador (`/admin/en-vivo`; ENVIVO-01h, RF-75): sus salas próximas y anteriores con el conteo de invitados, «Iniciar», «Editar» y «Borrar sala», y «Nueva sala» y «Editar sala» con los invitados (clases activas y personas con buscador). «Próximas clases en vivo» de los inicios vive en `clases`. Las grabaciones y las clases vinculadas llegan con las subentregas de grabaciones | Estudiante, Maestro, Administrador |
+2. En la fila de `clases`, en la celda "Contenido", justo antes de « | Estudiante, Maestro, Administrador |», se agrega:
+> ; «Próximas clases en vivo» en los inicios del alumno y del maestro (ENVIVO-01g1): las clases en vivo y las salas de hoy y de los próximos 7 días, con «Entrar» o «Iniciar» (`BotonEntrar`)
+3. En "Ubicaciones compartidas", después de la viñeta de `components/seccion/`, una viñeta nueva:
+> - `components/en-vivo/` — la entrada al aula de BigBlueButton, compartida por `features/envivo` y `features/clases` (ENVIVO-01f y 01g1): `BotonEntrar` (`boton-entrar.tsx`: abre la pestaña en el mismo clic, con `opener` nulo, pide la entrada y le pone el enlace firmado; si el navegador bloquea la ventana, va al aula en la misma pestaña), `useEntrarAlAula` y `useEntradaEnVuelo` (`hooks.ts`), la pestaña (`abrirPestanaDelAula`, `llevarAlAula`, `cerrarPestana`), las rutas de la entrada y las fechas de «Próximas» (`lib.ts`), y los textos y mensajes de la entrada (`data.ts`). `features/envivo` reexporta lo que subió desde ahí
+4. En "Ubicaciones compartidas", después de la viñeta de `services/calificacionesService.ts`, una viñeta nueva:
+> - `services/envivoService.ts` — las claves de clases en vivo: las de una clase (`claveSesiones`), «Próximas» (`CLAVE_PROXIMAS`), la entrada al aula (`CLAVE_ENTRADA_AL_AULA`) y las salas del administrador con sus invitables (`claveSalas`, `claveSala`, `CLAVE_CLASES_INVITABLES`, `clavePersonasInvitables`), compartidas por `features/envivo`, `features/clases` (que marca viejo «Próximas» al unirse a una clase) y `components/en-vivo`
+5. En "Ubicaciones compartidas", después de la viñeta de `lib/vencimiento.ts`, una viñeta nueva:
+> - `lib/fecha-local.ts` — `fechaLocalAIso` e `isoAFechaLocal`: la conversión entre el control `datetime-local` (la hora del navegador) y UTC ISO 8601, compartida por `features/tareas` (la fecha límite, que la reexporta) y `features/envivo` (el inicio de una clase en vivo o de una sala; ENVIVO-01f)
+6. En la viñeta de `services/navegacion.ts`, el texto «(lo usa `apiClient` al perder la sesión o ante `403 ACCESO_RESTRINGIDO` o `403 CAMBIO_DE_CONTRASENA_REQUERIDO`)» pasa a ser:
+> (lo usa `apiClient` al perder la sesión o ante `403 ACCESO_RESTRINGIDO` o `403 CAMBIO_DE_CONTRASENA_REQUERIDO`). Dos excepciones van a una URL externa con `window.location.assign`: la descarga de `components/adjuntos` y `llevarAlAula` de `components/en-vivo/lib.ts`, que lleva al aula en la misma pestaña cuando el navegador bloqueó la nueva (ENVIVO-01f, K-08)
+
+**`docs/ARCHITECTURE-ESSENTIALS.md`, "Tablas"**
+1. En la lista de tablas, «`notificaciones` · `clases_en_vivo` · `anuncios_login`» pasa a ser:
+> `notificaciones` · `sesiones_en_vivo` · `invitaciones_de_sala` · `grabaciones` · `grabaciones_de_clase` · `clases_vinculadas` (ENVIVO-01) · `anuncios_login`
+2. El párrafo que empieza con «**Previsto (DOCS-05), sin migrar; lo decide el plan de ENVIVO:**» se reemplaza completo por:
+> **Hecho en ENVIVO-01b** (migración `20261118190710_envivo_01_clases_en_vivo`, que solo agrega). `clases_en_vivo` no llegó a migrarse.
+> - `sesiones_en_vivo` guarda la clase en vivo de una clase y, con `clase_id` nulo, la sala del administrador.
+>   - `duracion_minutos` va de 15 a 300 y `termina_en` es `inicio` más la duración, los dos por `CHECK`.
+>   - `meeting_id` es único, y `version` permite editar sin pisar otro cambio.
+>   - Tiene índices parciales para las salas (`clase_id IS NULL`) y para las abiertas.
+> - `invitaciones_de_sala` guarda cada invitado de una sala: una clase completa o una persona, nunca las dos ni ninguna (`CHECK`), sin repetidos por sala (índices únicos parciales).
+> - `grabaciones` (el archivo, con `record_id` y `clave_objeto` únicos y su estado), `grabaciones_de_clase` (qué clases la muestran) y `clases_vinculadas` (una clase y su origen, distintos por `CHECK`) existen desde 01b. El código de la aplicación no las usa hasta las subentregas de grabaciones.
+
+**`docs/PRD.md`, §6 "Vistas"**
+Al final de la viñeta que empieza con «**Desde DOCS-05 (2026-11-12).**», después de «Estas vistas se cuentan cuando el plan de ENVIVO las fije.», se agrega un párrafo nuevo, al mismo nivel que «**Desde ADMIN-01 (hecho, 2026-11-10).**»:
+> **Desde ENVIVO-01 (primera parte, sin grabaciones; hecha, 2026-11-25).** Lo que quedó en cada rol:
+> - **Estudiante:** «Clases en vivo» de cada clase, con las próximas y las anteriores y «Entrar» (RF-41), y «Próximas clases en vivo» en su inicio. El aula es la de BigBlueButton, en una pestaña nueva.
+> - **Maestro:** «Clases en vivo» de cada clase, donde programa, edita, cancela e inicia (RF-40, la antigua "Clase en vivo (anfitrión)"), y «Próximas clases en vivo» en su inicio.
+> - **Administrador:** «Clases en vivo» de cualquier clase dentro de «Gestión de clases», como el maestro, y «En vivo» con sus salas (RF-75): la lista, «Nueva sala» y «Editar sala».
+> - Las grabaciones (la vista "Grabaciones" del estudiante y su lugar para el maestro) y las clases vinculadas (RF-76 y RF-77) llegan con la segunda parte, y con ella se cuentan las vistas.
+
+#### (f) La comprobación humana en navegador, al cerrar 01h (DH-19 a con DH-23 a; K-05)
+Son **dos tandas separadas**, cada una de hasta 7 puntos y 10 minutos.
+
+**La primera, la de FORO-01:**
+- Sus 7 puntos están en `docs/trabajo/FORO-01-actividad-tipo-foro/plan.md`, §E13.13 («La comprobación humana única»).
+- Su fila pendiente es la de `docs/ESTADO.md` §3 que empieza con «| FORO-01: la comprobación humana única en el navegador».
+- Se hace en esta rama, que ya contiene `main` con FORO-01 (`21de3c3`).
+
+**La segunda, la de ENVIVO.** Son los puntos 1 a 6 de §E1.9; el 7 y la segunda parte, las grabaciones y las clases vinculadas, van al cerrar 01i.
+- Se hace en local: API, worker y Vite en `127.0.0.1`, con la cuenta de prueba del proveedor, que admite una sala a la vez.
+- Antes, fuera de los 10 minutos, el humano prepara los datos de §E2.5 con la interfaz en `campus_dev`: el maestro M, el alumno A, la clase 1 con los dos, y la clase 2 con una clase en vivo programada para mañana. La clase 3 no hace falta, porque es del punto 7.
+
+Qué mirar en cada punto:
+1. **Maestro, en escritorio:** en la clase 1, «Clases en vivo» › «Iniciar ahora».
+   - Mirar: se abre una sola pestaña con el aula, con su nombre y como moderador.
+   - Deja la sala abierta mientras sigue con los puntos 2 a 4.
+2. **Alumno, en otra ventana privada:** en su inicio, «Próximas clases en vivo» › «Entrar».
+   - Mirar: entra con su nombre, como asistente y con el micrófono apagado, y ve al maestro.
+3. **Alumno, en la clase 2:** «Entrar» en la clase programada para mañana.
+   - Mirar: sale «Tu maestro todavía no inicia esta clase en vivo. Inténtalo en unos minutos.» y no se abre ninguna pestaña.
+4. **A 360 px, con las herramientas del navegador:** «Clases en vivo» de una clase y «Próximas clases en vivo» del inicio.
+   - Mirar: caben sin desplazamiento lateral y se leen.
+5. **Maestro:** termina la reunión desde el aula.
+   - Mirar: la reunión termina para los dos.
+   - También libera la cuenta de prueba, que admite una sala a la vez, para el punto 6.
+6. **Administrador, solo con el teclado:** en «En vivo», «Nueva sala» invitando a la clase 1; «Iniciar».
+   - Mirar: el alumno la ve en «Próximas» y entra; el administrador la cierra.
+   - Después crea otra sala, sin abrirla, y la borra con «Borrar sala» › «Sí, borrar sala».
+   - Mirar: el foco queda en un control visible (la fila vecina o el título de la lista), nunca perdido.
+
+**Avisos de la tanda de ENVIVO:**
+- Si el aula graba, las grabaciones de los puntos 1 y 6 se quedan en el proveedor: la copia y el borrado automático (DH-11) llegan con 01d. Si el plan gratuito se llena, el humano las borra desde el panel del proveedor.
+- Lo demás queda «no verificada por decisión del humano, cubierta por pruebas automáticas», como lista §E1.9.
+- La entrada desde un teléfono y las 30 personas pasan a la prueba piloto de DEPLOY.
+
+#### (g) Borrador de la descripción del PR a `main` (DH-23 a)
+Título propuesto: `feat(envivo): ENVIVO-01a a 01h, clases en vivo con BigBlueButton (sin grabaciones)`
+
+```markdown
+## Qué entra
+Clases en vivo con BigBlueButton (proveedor alojado, aprobado para desarrollo), **sin grabaciones**. Siete subentregas, un commit cada una:
+- **01a**: retiro de LiveKit, configuración `BBB_*` (opcional en todos los entornos) y el adaptador de BigBlueButton (`adapters/live/bbb.ts`), con `npm run envivo:comprobar`. Quita LiveKit de `infra/`: quien tenga el entorno levantado retira el contenedor huérfano con `docker compose up -d --remove-orphans` (README).
+- **01b**: migración (solo agrega cinco tablas, un tipo, índices y CHECK). Programar, editar, cancelar y entrar a una clase en vivo de una clase. El trabajo diferido «por comenzar» se programa y se sincroniza en la misma transacción; el aviso que lo consume llega con NOTIFICACIONES.
+- **01c**: salas del administrador, el middleware `requireInvitacion` y «Próximas» en la API.
+- **01c2**: la firma con el espacio como `+` y la raíz `<root>` de las respuestas del proveedor.
+- **01f**: la página «Clases en vivo» de cada clase (alumno, maestro y administrador) y `BotonEntrar`, que abre el aula en una pestaña nueva.
+- **01g1**: «Próximas clases en vivo» en los inicios del alumno y del maestro.
+- **01h**: «En vivo» del administrador: sus salas, «Nueva sala» y «Editar sala» con los invitados.
+
+## Qué queda fuera (PR posterior)
+- Las grabaciones: 01d registro y sondeo de `getRecordings`, 01e, 01g2 e 01i. Se guardan en el proveedor, pero la plataforma todavía no las muestra ni las menciona.
+- Las clases vinculadas (RF-76 y RF-77).
+- Las decisiones del 2026-11-25 sobre grabaciones están en el plan, §E8.9.
+- Producción con clases en vivo: la cuenta del colegio y la prueba piloto van con DEPLOY.
+
+## Cómo se probó
+- **Backend** (sin cambios desde 01c2): suite completa con Testcontainers en el cierre de 01c2, `Test Files 332 passed (332)` · `Tests 4139 passed (4139)`. Las pruebas nunca llaman al proveedor.
+- **Frontend**: suite completa en el cierre de 01h, `Test Files 404 passed (404)` · `Tests 9602 passed (9602)`; `lint` y `build` en verde.
+- **Cada subentrega**: ataque del tester hasta RESISTE y revisión final del manager con APROBADO (`docs/trabajo/ENVIVO-01-clases-en-vivo/`).
+- **Contra el proveedor de desarrollo**: el paso cero con `envivo:comprobar`, que corre el humano. La comprobación 2 pasa tras 01c2. La 3 (el MP4 por `getRecordings`) no pasa; es una limitación del proveedor, resuelta por decisión del humano (§E8.9).
+- **En navegador**: la tanda de FORO-01 (7 puntos) y la de ENVIVO (puntos 1 a 6 de §E1.9), por el humano. {RESULTADO DE LAS DOS TANDAS}
+
+## Migración
+`20261118190710_envivo_01_clases_en_vivo`: solo agrega y no cambia tablas existentes. Revertir el código no rompe la base.
+```
+(El orquestador llena `{RESULTADO DE LAS DOS TANDAS}` con lo que diga el humano y agrega las líneas de atribución de PR que correspondan.)
+
+### Lo que no pude verificar
+- **Lo que exige un navegador:** las vistas a 360 px, la pestaña real del aula, el foco con teclado y el lector de pantalla. Van a las dos tandas del humano (5 (f)).
+- **La guarda de `BotonEntrar` y `useFocoAlPerderseElControl`** son de "No se toca" y no se mutaron en 01h. La primera está vigilada desde 01f (VIVO-1F15). La segunda la ejercí sin tocarla, mutando su llamada en `editar-sala-view.tsx`, que es de "Se toca".
+- **El estado de `main` en GitHub:** no hice `git fetch`. La base local de `main` es `21de3c3`. Si `origin/main` avanzó, el PR necesita su verificación después de unir.

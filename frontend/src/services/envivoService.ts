@@ -31,3 +31,27 @@ export const claveCancelarSesion = (sesionEnVivoId: string) =>
 // La entrada al aula: la ruta viaja como variable de la mutación, para que una sala (01h) y una clase
 // en vivo compartan la clave y cada botón filtre la suya.
 export const CLAVE_ENTRADA_AL_AULA = [...CLAVE_PREFIJO_EN_VIVO, "entrada"] as const
+
+// ENVIVO-01h (§E8.3 (4)): las salas del administrador. "salas" (las dos listas) y "sala" (el detalle)
+// son segmentos distintos: el prefijo de las listas no alcanza el detalle.
+export const CLAVE_PREFIJO_DE_SALAS = [...CLAVE_PREFIJO_EN_VIVO, "salas"] as const
+
+export const claveSalas = (momento: MomentoDeSesiones) =>
+  [...CLAVE_PREFIJO_DE_SALAS, momento] as const
+
+export const claveSala = (salaId: string) => [...CLAVE_PREFIJO_EN_VIVO, "sala", salaId] as const
+
+// Lo que se puede invitar: las clases activas y la búsqueda de personas, por término.
+export const CLAVE_CLASES_INVITABLES = [...CLAVE_PREFIJO_EN_VIVO, "invitables", "clases"] as const
+
+export const clavePersonasInvitables = (termino: string) =>
+  [...CLAVE_PREFIJO_EN_VIVO, "invitables", "personas", termino] as const
+
+// Claves de las mutaciones de las salas.
+export const CLAVE_CREAR_SALA = [...CLAVE_PREFIJO_EN_VIVO, "crear-sala"] as const
+
+export const claveEditarSala = (salaId: string) =>
+  [...CLAVE_PREFIJO_EN_VIVO, "editar-sala", salaId] as const
+
+export const claveBorrarSala = (salaId: string) =>
+  [...CLAVE_PREFIJO_EN_VIVO, "borrar-sala", salaId] as const

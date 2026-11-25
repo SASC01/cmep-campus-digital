@@ -3,7 +3,13 @@ import { CODIGOS_ENVIVO, DURACION_POR_OMISION_MINUTOS } from "@campus/shared"
 import { MENSAJES_DE_LA_ENTRADA, TEXTOS_DE_LA_ENTRADA } from "@/components/en-vivo/data"
 import type { TraduccionDeErrores } from "@/lib/errores-de-api"
 
-import type { AccionEnVivo, OpcionDeDuracion, ValoresDelFormularioDeSesion } from "./types"
+import type {
+  AccionDeSala,
+  AccionEnVivo,
+  OpcionDeDuracion,
+  ValoresDelFormularioDeSala,
+  ValoresDelFormularioDeSesion,
+} from "./types"
 
 // ENVIVO-01f (§E6.B.2): de 20 en 20, como el servidor por omisión.
 export const LIMITE_POR_PAGINA = 20
@@ -142,4 +148,148 @@ export const TRADUCCION_DE_ERRORES_EN_VIVO: Omit<TraduccionDeErrores, "generico"
   },
   codigosConMensajeDelServidor: [],
   textosPorCampo: MENSAJES_DE_LA_ENTRADA.clase.textosPorCampo,
+}
+
+// ---------- ENVIVO-01h: las salas del administrador (§E8.6, S-02 a S-30) ----------
+
+export const LIMITE_DE_CLASES_INVITABLES = 20
+export const LIMITE_DE_PERSONAS_INVITABLES = 20
+
+// §E8.4 (S-11): el aviso de una recarga fallida de las salas lleva este id de sonner.
+export const ID_DEL_AVISO_DE_RECARGA_DE_SALAS = "envivo-salas-recarga"
+
+// Los campos que pinta el formulario de una sala.
+export const CAMPOS_PINTADOS_DE_LA_SALA: readonly string[] = [
+  "titulo",
+  "inicio",
+  "duracionMinutos",
+  "invitados",
+]
+
+// Los conflictos que renuevan las salas (las listas y el detalle).
+export const CODIGOS_QUE_RENUEVAN_LAS_SALAS: readonly string[] = [
+  CODIGOS_ENVIVO.SESION_NO_ENCONTRADA,
+  CODIGOS_ENVIVO.SESION_YA_INICIADA,
+  CODIGOS_ENVIVO.SESION_MODIFICADA,
+]
+
+// Los códigos con que la sala ya no se puede editar: la vista se reemplaza.
+export const CODIGOS_QUE_REEMPLAZAN_LA_SALA: readonly string[] = [
+  CODIGOS_ENVIVO.SESION_NO_ENCONTRADA,
+  CODIGOS_ENVIVO.SESION_YA_INICIADA,
+]
+
+export const VALORES_INICIALES_DE_LA_SALA: ValoresDelFormularioDeSala = {
+  titulo: "",
+  fechaHora: "",
+  duracionMinutos: String(DURACION_POR_OMISION_MINUTOS),
+  clases: [],
+  personas: [],
+}
+
+export const RUTA_DE_EN_VIVO_DEL_ADMIN = "/admin/en-vivo"
+
+// La ruta de las salas en la API (rutas 6 a 10 de 01c).
+export const RUTA_DE_LAS_SALAS = "/api/admin/salas"
+
+// §E8.4 (S-19): el aviso de «Cargar más clases» fallido con clases a la vista.
+export const ID_DEL_AVISO_DE_CLASES_INVITABLES = "envivo-clases-invitables"
+export const RUTA_DE_NUEVA_SALA = "/admin/en-vivo/salas/nueva"
+
+// La navegación de vuelta a «En vivo» tras crear o guardar una sala lleva el foco al h1.
+export const ESTADO_DE_VUELTA_A_EN_VIVO = { enfocarTitulo: true } as const
+
+export const TEXTOS_SALAS = {
+  titulo: "En vivo",
+  nuevaSala: "Nueva sala",
+  proximas: "Próximas salas",
+  anteriores: "Salas anteriores",
+  columnas: {
+    sala: "Sala",
+    inicio: "Inicio",
+    duracion: "Duración",
+    invitados: "Invitados",
+    acciones: "Acciones",
+  },
+  conteoDeClases: (n: number) => (n === 1 ? "1 clase" : `${String(n)} clases`),
+  conteoDePersonas: (n: number) => (n === 1 ? "1 persona" : `${String(n)} personas`),
+  conteoDeAmbos: (clases: string, personas: string) => `${clases} y ${personas}`,
+  vacioProximas: "No hay salas programadas.",
+  vacioAnteriores: "Aún no hay salas anteriores.",
+  cargando: "Cargando las salas…",
+  verMasProximas: "Ver más salas próximas",
+  verMasAnteriores: "Ver más salas anteriores",
+  cargaFallida: "No pudimos cargar las salas. Revisa tu conexión e inténtalo de nuevo.",
+  recargaFallida: "No pudimos actualizar las salas. Mostramos la última versión que tenemos.",
+  cursorVencido:
+    "Las salas cambiaron mientras las veías. Vuelve a abrir En vivo para verlas completas.",
+  iniciar: TEXTOS_DE_LA_ENTRADA.iniciar,
+  editar: "Editar",
+  borrarSala: "Borrar sala",
+  confirmacion: "Nadie podrá entrar a esta sala y saldrá de la lista.",
+  siBorrar: "Sí, borrar sala",
+  noBorrar: "No borrar",
+  volver: "Volver a En vivo",
+  tituloNueva: "Nueva sala",
+  tituloEditar: "Editar sala",
+  campoTitulo: "Título de la sala",
+  campoFechaHora: TEXTOS_EN_VIVO.campoFechaHora,
+  campoDuracion: TEXTOS_EN_VIVO.campoDuracion,
+  crearSala: "Crear sala",
+  iniciarAhora: TEXTOS_EN_VIVO.iniciarAhora,
+  guardarCambios: TEXTOS_EN_VIVO.guardarCambios,
+  cancelar: TEXTOS_EN_VIVO.cancelar,
+  invitados: "Invitados",
+  clases: "Clases",
+  personas: "Personas",
+  cargarMasClases: "Cargar más clases",
+  clasesFueraDeLaLista: "Clases invitadas que ya no están en la lista",
+  sinClasesActivas: "No hay clases activas.",
+  clasesSinCargar: "No pudimos cargar las clases. Revisa tu conexión e inténtalo de nuevo.",
+  busquedaFallida: "No pudimos buscar. Revisa tu conexión e inténtalo de nuevo.",
+  campoBuscar: "Buscar persona por nombre o correo",
+  buscar: "Buscar",
+  escribeTresLetras: "Escribe al menos 3 letras",
+  // El tope del término, el mismo texto aprobado de features/admin y features/clases (cada módulo tiene
+  // el suyo, regla 9); el número es LONGITUD_MAXIMA_BUSQUEDA de shared/.
+  muyLargo: "La búsqueda no puede tener más de 120 caracteres",
+  invitar: "Invitar",
+  invitarOculto: (nombre: string) => `a ${nombre}`,
+  invitada: "Invitada",
+  quitar: "Quitar",
+  quitarOculto: (nombre: string) => `a ${nombre}`,
+  roles: { estudiante: "Alumno", maestro: "Maestro" },
+  personasInvitadas: "Personas invitadas",
+  creada: "Sala creada.",
+  masResultados: "Hay más resultados: escribe más letras para encontrar a la persona.",
+  sinResultados: "No encontramos a nadie con esa búsqueda.",
+  borrada: "Sala borrada.",
+  guardados: TEXTOS_EN_VIVO.guardados,
+  modificada: "Otra persona cambió esta sala. Revisa los datos y vuelve a guardar.",
+  recargaTrasConflictoFallida:
+    "No pudimos cargar la sala actual. Revisa tu conexión e inténtalo de nuevo.",
+  abierta: "Esta sala ya se abrió: no se puede cambiar ni borrar.",
+  salaSinCargar: "No pudimos cargar la sala. Revisa tu conexión e inténtalo de nuevo.",
+  cargandoSala: "Cargando la sala…",
+} as const
+
+// §E8.4 (S-25 y S-26): el genérico de cada acción de una sala.
+export const GENERICOS_DE_SALAS: Readonly<Record<AccionDeSala, string>> = {
+  guardar: "No pudimos guardar la sala. Inténtalo de nuevo.",
+  borrar: "No pudimos borrar la sala. Inténtalo de nuevo.",
+}
+
+// §E8.4: los códigos fijos de una sala, copiados del servidor de 01c. Se arman sobre los de la entrada a
+// una clase en vivo (para ROL_NO_PERMITIDO, T-38) y los de la entrada a una sala (G-08, G-09 y T-32, de
+// components/en-vivo/data.ts), y se suman los de la sala ya abierta (S-29) y del conflicto (S-27). El
+// genérico lo pone cada acción.
+export const TRADUCCION_DE_ERRORES_SALAS: Omit<TraduccionDeErrores, "generico"> = {
+  mensajesPorCodigo: {
+    ...TRADUCCION_DE_ERRORES_EN_VIVO.mensajesPorCodigo,
+    ...MENSAJES_DE_LA_ENTRADA.sala.mensajesPorCodigo,
+    [CODIGOS_ENVIVO.SESION_YA_INICIADA]: TEXTOS_SALAS.abierta,
+    [CODIGOS_ENVIVO.SESION_MODIFICADA]: TEXTOS_SALAS.modificada,
+  },
+  codigosConMensajeDelServidor: [],
+  textosPorCampo: MENSAJES_DE_LA_ENTRADA.sala.textosPorCampo,
 }

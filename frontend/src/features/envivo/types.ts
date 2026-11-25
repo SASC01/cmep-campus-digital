@@ -1,4 +1,8 @@
-import type { ListaDeSesionesRespuesta } from "@campus/shared"
+import type {
+  ListaDeSalasRespuesta as ListaDeSalasDeLaApi,
+  Sala as SalaDeLaApi,
+  ListaDeSesionesRespuesta,
+} from "@campus/shared"
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query"
 
 import type { ErroresFormulario as ErroresFormularioDeLaSesion } from "@/lib/errores-de-api"
@@ -63,3 +67,68 @@ export type DestinoDelErrorAlCancelar =
 // Tras el aviso: nada (la confirmación sigue para repetir), cerrar el formulario o la confirmación
 // (la clase en vivo ya se abrió) o sacar la fila (ya no existe).
 export type DespuesDelAviso = "nada" | "cerrar" | "salir"
+
+// ENVIVO-01h (§E8.1): las salas del administrador. Los tipos de la API salen de shared/.
+export type {
+  CrearSala,
+  EditarSala,
+  ListaClasesAdminRespuesta,
+  ListaDeSalasRespuesta,
+  ListaUsuariosRespuesta,
+  RolDeInvitado,
+  Sala,
+  SalaRespuesta,
+  UsuarioAdminFila,
+} from "@campus/shared"
+
+// Una clase y una persona invitadas, como las guarda el formulario (con el nombre, para pintarlas).
+export interface ClaseInvitada {
+  id: string
+  nombre: string
+}
+
+export interface PersonaInvitada {
+  id: string
+  nombre: string
+  rol: "estudiante" | "maestro"
+}
+
+export interface ValoresDelFormularioDeSala {
+  titulo: string
+  fechaHora: string
+  duracionMinutos: string
+  clases: readonly ClaseInvitada[]
+  personas: readonly PersonaInvitada[]
+}
+
+export type ModoDelFormularioDeSala = "nueva" | "editar"
+
+// §E8.4: el genérico de un error de una sala depende de la acción.
+export type AccionDeSala = "guardar" | "borrar"
+
+export type ConsultaDeSalas = UseInfiniteQueryResult<InfiniteData<ListaDeSalasDeLaApi>>
+
+// Lo que pinta la edición de una sala según su lectura (§E8.1, §E8.4).
+export type EstadoDeLaSalaEditada = "cargando" | "error" | "no-existe" | "abierta" | "formulario"
+
+// Qué hace el formulario de una sala con el error de su envío.
+// Lo que hace «Buscar» con el término escrito (decisión del humano sobre la PARADA de 01h).
+export type RevisionDeLaBusqueda = "corto" | "largo" | "sin-pedir" | "pedir"
+
+export type DestinoDelErrorDeLaSala =
+  | { tipo: "ninguno" }
+  | { tipo: "aviso"; texto: string }
+  | { tipo: "conflicto"; texto: string }
+  | { tipo: "reemplaza"; texto: string }
+  | { tipo: "campos"; errores: ErroresFormularioDeLaSesion }
+  | { tipo: "general"; texto: string }
+
+// T-14 (§E8.1): cómo vuelve a pedir la sala el formulario tras un conflicto, con el resultado de esa
+// recarga (lo que decide qué hacer al llegar la respuesta).
+export interface ResultadoDeLaRecargaDeLaSala {
+  data: { sala: SalaDeLaApi } | undefined
+  isError: boolean
+  error: unknown
+}
+
+export type PedirDeNuevoLaSala = () => Promise<ResultadoDeLaRecargaDeLaSala>

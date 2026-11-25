@@ -1,8 +1,16 @@
-import { listaDeSesionesRespuestaSchema, sesionEnVivoRespuestaSchema } from "@campus/shared"
+import {
+  listaClasesAdminRespuestaSchema,
+  listaDeSalasRespuestaSchema,
+  listaDeSesionesRespuestaSchema,
+  listaUsuariosRespuestaSchema,
+  salaRespuestaSchema,
+  sesionEnVivoRespuestaSchema,
+} from "@campus/shared"
 import {
   useInfiniteQuery,
   useIsMutating,
   useMutation,
+  useQuery,
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query"
@@ -14,31 +22,54 @@ import { focoPerdido } from "@/components/foco/lib"
 import { api } from "@/services/apiClient"
 import { claveClaseDetalle } from "@/services/clasesService"
 import {
+  CLAVE_CLASES_INVITABLES,
+  CLAVE_CREAR_SALA,
+  CLAVE_PREFIJO_DE_SALAS,
   CLAVE_PROXIMAS,
+  claveBorrarSala,
   claveCancelarSesion,
+  claveEditarSala,
   claveEditarSesion,
   clavePrefijoDeSesiones,
+  clavePersonasInvitables,
   claveProgramarSesion,
+  claveSala,
+  claveSalas,
   claveSesiones,
 } from "@/services/envivoService"
 
-import { ID_DEL_AVISO_DE_RECARGA, TEXTOS_EN_VIVO } from "./data"
+import {
+  ID_DEL_AVISO_DE_CLASES_INVITABLES,
+  ID_DEL_AVISO_DE_RECARGA,
+  ID_DEL_AVISO_DE_RECARGA_DE_SALAS,
+  RUTA_DE_LAS_SALAS,
+  TEXTOS_EN_VIVO,
+  TEXTOS_SALAS,
+} from "./data"
 import {
   esFalloDeRedOServidor,
   estadoDeLaListaDeSesiones,
   paginaSiguiente,
   renuevaLaLista,
+  renuevaLasSalas,
+  rutaDeClasesInvitables,
   rutaDeLaListaDeSesiones,
+  rutaDeLaSala,
+  rutaDeLasSalas,
   rutaDeLaSesion,
   rutaDeLasSesiones,
+  rutaDePersonasInvitables,
   tieneCodigo,
   vecinaDeLaFila,
 } from "./lib"
 import type {
   ClaseRespuesta,
+  ConsultaDeSalas,
   ConsultaDeSesiones,
   ControlDeLaFila,
+  CrearSala,
   CursorDeSesiones,
+  EditarSala,
   EditarSesion,
   MomentoDeSesiones,
   ProgramarSesion,
@@ -334,4 +365,162 @@ export const useFocoDeLaLista = (
     pedido.current = { id, control }
   }
   return pedirFoco
+}
+
+// ---------- ENVIVO-01h: las salas del administrador (§E8.1, §E8.3) ----------
+
+// Las dos listas de salas («Próximas salas» y «Salas anteriores»), de 20 en 20, con cursor con posición.
+export const useSalas = (momento: MomentoDeSesiones) =>
+  useInfiniteQuery({
+    queryKey: claveSalas(momento),
+    queryFn: ({ pageParam, signal }) =>
+      api(rutaDeLasSalas(momento, pageParam), { schema: listaDeSalasRespuestaSchema, signal }),
+    initialPageParam: null as CursorDeSesiones | null,
+    getNextPageParam: (ultima) => paginaSiguiente(ultima),
+  })
+
+// La sala que se edita: se lee cada vez que se abre la edición (staleTime 0).
+export const useSala = (salaId: string) =>
+  useQuery({
+    queryKey: claveSala(salaId),
+    queryFn: ({ signal }) => api(rutaDeLaSala(salaId), { schema: salaRespuestaSchema, signal }),
+    staleTime: 0,
+  })
+
+// Las clases activas que se pueden invitar, de 20 en 20; se piden cada vez que se abre el formulario.
+export const useClasesInvitables = () =>
+  useInfiniteQuery({
+    queryKey: CLAVE_CLASES_INVITABLES,
+    queryFn: ({ pageParam, signal }) =>
+      api(rutaDeClasesInvitables(pageParam), { schema: listaClasesAdminRespuestaSchema, signal }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (ultima) => ultima.siguienteCursor ?? undefined,
+    staleTime: 0,
+  })
+
+// La búsqueda de personas por un término ya buscado (null: no se pide nada).
+export const usePersonasInvitables = (termino: string | null) =>
+  useQuery({
+    queryKey: clavePersonasInvitables(termino ?? ""),
+    queryFn: ({ signal }) =>
+      api(rutaDePersonasInvitables(termino ?? ""), {
+        schema: listaUsuariosRespuestaSchema,
+        signal,
+      }),
+    enabled: termino !== null,
+    staleTime: 0,
+  })
+
+// §E8.3 (3): crear, guardar, borrar e «Iniciar» una sala cambian las dos listas y su detalle.
+const marcarViejasLasSalas = (queryClient: QueryClient, salaId?: string) => {
+  void queryClient.invalidateQueries({ queryKey: CLAVE_PREFIJO_DE_SALAS }, { cancelRefetch: false })
+  if (salaId === undefined) return
+  void queryClient.invalidateQueries(
+    { queryKey: claveSala(salaId), exact: true },
+    { cancelRefetch: false },
+  )
+}
+
+const renovarLasSalasTrasError = (queryClient: QueryClient, error: unknown, salaId?: string) => {
+  if (!renuevaLasSalas(error)) return
+  marcarViejasLasSalas(queryClient, salaId)
+}
+
+export const useCrearSala = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: CLAVE_CREAR_SALA,
+    mutationFn: (cuerpo: CrearSala) =>
+      api(RUTA_DE_LAS_SALAS, { method: "POST", body: cuerpo, schema: salaRespuestaSchema }),
+    onSuccess: () => marcarViejasLasSalas(queryClient),
+  })
+}
+
+export const useEditarSala = (salaId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: claveEditarSala(salaId),
+    mutationFn: (cuerpo: EditarSala) =>
+      api(rutaDeLaSala(salaId), { method: "PUT", body: cuerpo, schema: salaRespuestaSchema }),
+    onSuccess: () => marcarViejasLasSalas(queryClient, salaId),
+    onError: (error) => renovarLasSalasTrasError(queryClient, error, salaId),
+  })
+}
+
+export const useBorrarSala = (salaId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: claveBorrarSala(salaId),
+    mutationFn: () => api(rutaDeLaSala(salaId), { method: "DELETE", schema: SIN_CUERPO }),
+    onSuccess: () => marcarViejasLasSalas(queryClient, salaId),
+    onError: (error) => renovarLasSalasTrasError(queryClient, error, salaId),
+  })
+}
+
+// O-24: si crear una sala sigue en vuelo, aunque la haya lanzado un formulario que ya se desmontó.
+export const useCreacionDeSalaEnVuelo = () => {
+  const queryClient = useQueryClient()
+  const enVuelo = useIsMutating({ mutationKey: CLAVE_CREAR_SALA, exact: true }) > 0
+  const sigueEnVuelo = () =>
+    queryClient.isMutating({ mutationKey: CLAVE_CREAR_SALA, exact: true }) > 0
+  return { enVuelo, sigueEnVuelo }
+}
+
+// «Iniciar» una sala: con éxito, la sala pasa a abierta (pierde «Editar» y «Borrar sala»); si ya no
+// existe, también se renuevan las listas.
+export const useRenovarTrasEntrarALaSala = (salaId: string) => {
+  const queryClient = useQueryClient()
+  const alEntrar = () => marcarViejasLasSalas(queryClient, salaId)
+  const alFallar = (error: unknown) => {
+    if (tieneCodigo(error, "SESION_NO_ENCONTRADA")) marcarViejasLasSalas(queryClient, salaId)
+  }
+  return { alEntrar, alFallar }
+}
+
+// §E8.4 (S-11): un aviso por cada fallo nuevo de una recarga o de un «Ver más» que conserva una lista de
+// salas (red o servidor, con datos); uno solo si fallan las dos en el mismo render y el mismo id de
+// sonner si fallan en renders distintos. Montar con un fallo ya ocurrido no avisa.
+export const useAvisoDeRecargaFallidaDeSalas = (
+  proximas: ConsultaDeSalas,
+  anteriores: ConsultaDeSalas,
+) => {
+  const vistos = useRef({
+    proximas: proximas.errorUpdateCount,
+    anteriores: anteriores.errorUpdateCount,
+  })
+  const conservaConFallo = (consulta: ConsultaDeSalas) =>
+    consulta.isError &&
+    estadoDeLaListaDeSesiones(consulta) === "datos" &&
+    esFalloDeRedOServidor(consulta.error)
+  const proximasConservada = conservaConFallo(proximas)
+  const anterioresConservada = conservaConFallo(anteriores)
+  useEffect(() => {
+    const previos = vistos.current
+    vistos.current = {
+      proximas: proximas.errorUpdateCount,
+      anteriores: anteriores.errorUpdateCount,
+    }
+    const nuevoEnProximas = previos.proximas !== proximas.errorUpdateCount && proximasConservada
+    const nuevoEnAnteriores =
+      previos.anteriores !== anteriores.errorUpdateCount && anterioresConservada
+    if (!nuevoEnProximas && !nuevoEnAnteriores) return
+    toast.error(TEXTOS_SALAS.recargaFallida, { id: ID_DEL_AVISO_DE_RECARGA_DE_SALAS })
+  }, [
+    proximas.errorUpdateCount,
+    anteriores.errorUpdateCount,
+    proximasConservada,
+    anterioresConservada,
+  ])
+}
+
+// §E8.4 (S-19): «Cargar más clases» que falla por la red o el servidor con clases a la vista las
+// conserva y avisa una vez por fallo. Montar con un fallo ya ocurrido no avisa.
+export const useAvisoDeClasesSinCargar = (errorUpdateCount: number, conserva: boolean) => {
+  const vistos = useRef(errorUpdateCount)
+  useEffect(() => {
+    if (vistos.current === errorUpdateCount) return
+    vistos.current = errorUpdateCount
+    if (!conserva) return
+    toast.error(TEXTOS_SALAS.clasesSinCargar, { id: ID_DEL_AVISO_DE_CLASES_INVITABLES })
+  }, [errorUpdateCount, conserva])
 }

@@ -36,7 +36,10 @@ import { PersonasView } from "@/features/clases/personas-view"
 import { RecursosView } from "@/features/clases/recursos-view"
 import { TrabajoView } from "@/features/clases/trabajo-view"
 import { DiagnosticoView } from "@/features/diagnostico/diagnostico-view"
+import { EditarSalaView } from "@/features/envivo/editar-sala-view"
 import { EnVivoView } from "@/features/envivo/en-vivo-view"
+import { NuevaSalaView } from "@/features/envivo/nueva-sala-view"
+import { SalasView } from "@/features/envivo/salas-view"
 import { CrearForoView } from "@/features/tareas/crear-foro-view"
 import { CrearTareaView } from "@/features/tareas/crear-tarea-view"
 import { DetalleTareaView } from "@/features/tareas/detalle-tarea-view"
@@ -199,6 +202,16 @@ export const rutas: RouteObject[] = [
           { path: "estado-pago", element: <EstadoPagoView /> },
           { path: "maestros", element: <MaestrosView /> },
           { path: "movimientos", element: <MovimientosView /> },
+          // ENVIVO-01h (§E8.1): «En vivo» del administrador: sus salas, una nueva y la edición de una.
+          // El literal "nueva" gana a :salaId.
+          {
+            path: "en-vivo",
+            children: [
+              { index: true, element: <SalasView /> },
+              { path: "salas/nueva", element: <NuevaSalaView /> },
+              { path: "salas/:salaId", element: <EditarSalaView /> },
+            ],
+          },
           // CLASES-02c (§D-2C2): las clases del administrador. El literal "nueva" gana a :claseId.
           {
             path: "clases",

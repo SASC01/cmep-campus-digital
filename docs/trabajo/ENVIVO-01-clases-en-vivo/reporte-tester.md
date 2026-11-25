@@ -2003,3 +2003,306 @@ Todas en archivos de "Se toca" de 01f.
 - **El límite aceptado por el manager** (la persona salió de la clase y nadie vuelve a pedir el detalle). No lo reporto, como se pidió. Con la persona **dentro** de la clase, el detalle sí se pide de nuevo (G05, H01, H02 y H04), así que el límite no aparece ahí.
 - **Para 01g1:** «Próximas clases en vivo» del inicio vive fuera de `ClaseLayout`, así que ahí casi nunca habrá un detalle de la clase en la caché. Si se reutiliza `mensajeDeEntradaSegunLaClase`, con la caché vacía el aviso tardío será siempre el completo. Hay que decidirlo en su enmienda de arranque.
 - **Para 01h:** las salas no tienen clase. Su aviso tardío necesita otro dato de «ya no se puede» (por ejemplo, la sala cancelada); el remedio de 01f no les aplica tal cual.
+
+## ENVIVO-01g1 · Ronda 0 (2026-11-25)
+Rama `feat/envivo-01-clases-en-vivo`, base `75dc22e`. Plan vigente: 2226 líneas, SHA-256 `ca50cc67510483f0f39ec6f03a39103253d34ff75116bd75378044f21b0cbe36` (lo comprobé antes de editar). Solo C-27 y C-28 de §E7.2. No toqué ningún otro archivo de código ni de pruebas.
+
+### Comprobaciones previas
+- Los dos archivos eran idénticos a la base (`git diff --quiet 75dc22e -- <los dos>`, exit 0).
+- El ancla `useListaConservadaTrasLaPagina: () => false,` aparece exactamente una vez en cada archivo (`grep -c` = 1 y 1), dentro de la fábrica de `vi.mock("./hooks", …)`. `useProximasClasesEnVivo` no aparecía antes (0 y 0).
+- Líneas citadas: en `inicio-sin-datos-02c-r1.ataque.test.tsx`, la fábrica ocupa las líneas 32 a 38; en `inicio-sin-datos-r2.ataque.test.tsx`, las líneas 39 a 47. Coinciden con el plan, así que no hubo PARADA.
+
+### Lo aplicado
+- **C-27** (`frontend/src/features/clases/inicio-sin-datos-02c-r1.ataque.test.tsx`): después del ancla, el doble `useProximasClasesEnVivo` con `data: undefined, error: null, isError: false, isLoading: false, isFetching: false, isStale: false, refetch: () => Promise.resolve()`. Al final del comentario de arriba, el texto del plan con «C-27», cortado a 100 columnas como el resto del bloque.
+- **C-28** (`frontend/src/features/clases/inicio-sin-datos-r2.ataque.test.tsx`): la misma línea después del ancla y el mismo comentario con «C-28».
+- **Formato (lo anoto como desviación de forma, no de contenido).** La línea del plan, escrita en una sola línea, mide más de 100 columnas, y `prettier --check` marcó los dos archivos. Corrí `npx prettier --write` solo sobre esos dos archivos, dentro de `frontend/`. Prettier partió el objeto en una propiedad por línea, con los mismos tokens y el mismo orden. Es el criterio de la línea 374 del plan («con el formato de Prettier que dé la herramienta del paquete») y de las rondas anteriores del tester. Ninguna aserción cambió.
+
+### Salidas
+- `cd frontend; npx vitest run src/features/clases/inicio-sin-datos-02c-r1.ataque.test.tsx src/features/clases/inicio-sin-datos-r2.ataque.test.tsx` termina con `Test Files  2 passed (2)` y `Tests  3 passed (3)`.
+- `cd frontend; npm run lint`: exit 0. Antes salió `All matched files use Prettier code style!` y la última línea es `> tsc -b`, sin errores.
+- `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da `332`, sin cambio, como se esperaba.
+- `git diff --stat` de los dos: `2 files changed, 26 insertions(+)` (13 y 13), sin líneas borradas.
+
+### SHA-256 de los archivos cambiados
+- `frontend/src/features/clases/inicio-sin-datos-02c-r1.ataque.test.tsx`: `9296ed6eb5c8a7761fe8f6ce74d124755d38e5b41cedf55c4e4adb189d570e7a`
+- `frontend/src/features/clases/inicio-sin-datos-r2.ataque.test.tsx`: `06e8f18915fd0ba9e8be656cb3cef8cd7d24a93b78e63b9806b36f319c8c2f53`
+
+## ENVIVO-01g1 · Ronda 1 (2026-11-25)
+**Veredicto: ROTO.** Hay 1 hallazgo, de severidad media (T-40).
+
+Verificación propia, desde `frontend/` y con una sola corrida a la vez:
+- **lint:** `npm run lint` da exit 0. Antes sale `All matched files use Prettier code style!` y la última línea es `> tsc -b`.
+- **test:** `npx vitest run src/features/clases src/features/envivo src/components/en-vivo src/app`, que ya incluye mi archivo. Resultado: `Test Files  1 failed | 181 passed (182)` y `Tests  3 failed | 4195 passed (4198)`.
+  - Los 3 rojos son los de T-40.
+  - Las cifras cuadran con las del programador: 181 archivos y 4177 casos, más mis 21.
+
+Contexto de la ronda:
+- Plan: 2226 líneas, SHA-256 `ca50cc67…be36`, comprobado.
+- Leí el código del bloque, de `features/clases/{hooks,lib,data,types}.ts`, de `components/en-vivo/{data,lib}.ts` y la `BotonEntrar` de 01f. También leí el resumen del programador (línea 2384) con su matriz.
+
+Archivo nuevo: `frontend/src/features/clases/proximas-01g1-r1.ataque.test.tsx`.
+- Tiene 21 casos, de ATQ-1G-01 a ATQ-1G-08.
+- Usa el router real (`rutas`) y `Providers` o un `QueryClient` con la misma configuración de `app/providers.tsx`.
+- El reloj está fijo (`Date` falso en el 1 de diciembre de 2026, 10:00). `window.open` es falso y `irA` está doblado.
+- Ningún caso localiza por clases de estilo.
+- SHA-256: `6966f869937663a19ae5d000c42f578ba9b753b2ec45b83d81459cf4f559944f`.
+
+### Hallazgos
+#### T-40 — Una recarga de «Próximas» que responde un código que redirige pinta G-04 («No tienes clases en vivo en los próximos 7 días.»)
+Severidad: media.
+
+Prueba: `frontend/src/features/clases/proximas-01g1-r1.ataque.test.tsx`, los tres casos de ATQ-1G-01:
+- «ATQ-1G-01 (ACCESO_RESTRINGIDO): con filas, la recarga redirige y el bloque no dice G-04»
+- «ATQ-1G-01 (CAMBIO_DE_CONTRASENA_REQUERIDO): con filas, la recarga redirige y el bloque no dice G-04»
+- «ATQ-1G-01 (NO_AUTENTICADO): con filas, la sesión se pierde en la recarga y el bloque no dice G-04»
+
+En el tercero, el refresco también falla.
+
+**Esperado:** con filas ya mostradas, una recarga que responde un código de `CODIGOS_QUE_REDIRIGE_EL_CLIENTE` no hace que el bloque afirme nada que la API no dijo. La matriz de §E7.4 pide, en la fila «ídem, recarga con datos», columna «Redirige»: «sin nada; `apiClient` saca a la persona». Las filas pueden quedarse o el bloque puede ocultarse, pero no debe aparecer el vacío.
+
+**Obtenido:**
+- `irA` se llama con su destino (precondición cumplida) y el bloque dice G-04: `expected <p …(1)></p> to be null`, con el texto «No tienes clases en vivo en los próximos 7 días.».
+- Como la clave del foco pasa de los ids a `"nada"`, un botón que tuviera el foco lo pierde hacia la `section`.
+
+**Causa** (leída del código):
+- `estadoDeProximas` (`features/clases/lib.ts`) da `"nada"` ante un error que redirige, aunque haya datos.
+- En el bloque, `huboFilas` es `true` y `filas` es `undefined`, así que `contenido()` cae en `TEXTOS_PROXIMAS.vacio`.
+- La matriz del resumen del programador lo reconoce («el bloque se oculta (o G-04 si ya mostró filas)»), pero eso contradice §E7.4.
+
+**Por qué es media y no baja:**
+- `irA` es `window.location.assign`. El documento sigue a la vista e interactivo hasta que el navegador carga la página de destino, lo que con una red lenta puede tardar segundos.
+- Durante ese tiempo, la persona lee que no tiene clases en vivo en los próximos 7 días, que es falso.
+- Pertenece a la misma familia que T-09 y T-10 de CLASES-a, donde un inicio afirmaba un vacío que la API no dio.
+
+Sobre la observación del manager: la tomo como hallazgo por la contradicción con la matriz de §E7.4.
+
+Requisito o regla violada: §E7.4 (matriz, «recarga con datos» × «Redirige») y §E7.3 (6): G-04 solo cuando el bloque «se queda sin filas», y aquí la API no devolvió una lista vacía.
+
+### Atacado sin hallazgos
+| Id | Qué ataca | Resultado |
+|---|---|---|
+| ATQ-1G-02 (404, 403, respuesta inválida) | Con filas y el foco en «Entrar a Sala 2», una recarga que falla con un error que no es de red pinta G-03 | El foco va a la `section`, nunca a `<body>`, y no hay aviso |
+| ATQ-1G-02 (red) | La misma recarga, pero falla por la red | Las filas se quedan, el foco no se mueve y no hay aviso |
+| ATQ-1G-03 (estudiante y maestro) | Pulsar «Inicio» con la lista vieja (reloj a +31 s) quita la fila cuyo botón tenía el foco | El foco va a la `section` |
+| ATQ-1G-03 (todas salen) | Una recarga correcta vacía la lista | G-04, la `section` se conserva y tiene el foco |
+| ATQ-1G-04 | Entrada en vuelo desde «Próximas»; luego, en «Clases en vivo» de la clase, dos clics en «Entrar» de la misma sesión | Una sola entrada y una sola pestaña. La guarda por ruta se comparte porque las dos rutas son idénticas |
+| ATQ-1G-05 (6 casos, estudiante y maestro × 3 caminos) | G-03 que llega en una **recarga con filas** (404), no en la primera carga como en VIVO-1G12. Caminos: pulsar «Inicio», ir a una clase y volver antes de 30 s, atrás y adelante. Con `Providers` real | En cada camino se pide de nuevo, G-03 desaparece, vuelven las filas y no hay aviso |
+| ATQ-1G-06 | Filas conservadas tras un fallo de red; ir a una clase y volver antes de 30 s | «Próximas» se pide una vez más y se ve la lista nueva |
+| ATQ-1G-07 (2 casos) | Maestro: la entrada de una **sala** responde `ACCESO_RESTRINGIDO` o `CAMBIO_DE_CONTRASENA_REQUERIDO` | Sin aviso, la pestaña se cierra, `irA` lleva a su destino y «Próximas» no se pide de nuevo |
+| ATQ-1G-08 | `SESION_NO_ENCONTRADA` llega con el inicio desmontado | Un solo aviso (T-35, aunque el servidor mande otro texto) y la pestaña cerrada. Al volver, «Próximas» se pide una vez y la fila ya no está |
+
+**Mutaciones.** Las hice con `mutar.sh` en el scratchpad: copia previa, ancla única comprobada con `grep -cF`, restauración desde la copia y `cmp`. Las tres terminaron en «restaurado idéntico», y las dos mutaciones fueron sobre archivos de "Se toca":
+
+| Id | Archivo y cambio | Resultado |
+|---|---|---|
+| K1 | `features/clases/lib.ts`: en `rutaDeEntradaDeProxima`, `proxima.clase.id` pasa a `proxima.clase.id.toUpperCase()` (la ruta de «Próximas» deja de coincidir con la de la página) | ATQ-1G-04 `1 failed`: vigila que las dos rutas coincidan |
+| K2 | `features/clases/components/proximas-clases-en-vivo.tsx`: la clave de `useFocoAlPerderseElControl` pasa a `"fija"` | ATQ-1G-02 (404, 403, inválida) y ATQ-1G-03 (3) `6 failed`. ATQ-1G-02 (red) sigue en verde, como debe |
+| K3 | El mismo archivo: `useMarcarViejaSiQuedoEnError(CLAVE_PROXIMAS)` pasa a `void CLAVE_PROXIMAS` | ATQ-1G-05 y ATQ-1G-06 `7 passed` (ver abajo) |
+
+**Sobre K3:** ATQ-1G-05 y ATQ-1G-06 no vigilan ese gancho, y lo declaro redundante en esos caminos por su mecanismo.
+- En ATQ-1G-05, el error llega en una recarga por datos viejos por tiempo.
+- En ATQ-1G-06, llega tras una invalidación, y TanStack conserva `isInvalidated` después del fallo.
+- En los dos, la consulta ya está vieja al volver.
+- En la primera carga fallida, sin datos, TanStack la pide al montar porque una consulta sin datos siempre está vieja.
+
+**Conteo de `*.ataque`:**
+- `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da `332`, el mismo número que la lista vigente.
+- Hay 1 archivo nuevo sin seguimiento (`proximas-01g1-r1.ataque.test.tsx`), así que el total con él es **333**.
+- Ningún `*.ataque` existente se modificó en esta ronda. `git diff --name-only` muestra solo C-27 y C-28, con los SHA-256 de la ronda 0 sin cambio (`9296ed6e…0e7a` y `06e8f189…2f53`).
+
+### No atacado y por qué
+- **Mutar la guarda de `BotonEntrar`** (VIVO-1G07): el archivo es de "No se toca". No pedí autorización porque ATQ-1G-04 cubre el doble clic a través de dos vistas y la guarda ya se mutó en 01f (VIVO-1F15). Si el humano lo quiere, el ancla es `if (entrandoRef.current || entrada.sigueEnVuelo()) return`.
+- **El administrador:** VIVO-1G14 ya lo cubre (no monta el bloque ni pide la ruta). No encontré otra ruta del administrador que monte los inicios.
+- **Comprobación visual a 360 px y en el navegador:** no abrí navegadores. Queda para la comprobación humana (punto 4 de ENVIVO).
+
+### Observaciones (sin prueba que falle; no son hallazgos)
+- **Contrato frágil de la fila:** `proximaClaseEnVivoSchema` no ata `tipo` con `clase`. Si el servidor mandara `tipo: "clase"` con `clase: null`, `rutaDeEntradaDeProxima` enviaría el POST a la ruta de la **sala** con el id de una sesión, y la fila mostraría G-02. Hoy el backend no lo produce, y cambiarlo tocaría `shared/`, que está fuera de 01g1.
+- **La insignia «En vivo hoy»** se calcula con `new Date()` en cada render. Si el inicio queda abierto al pasar la medianoche, no cambia hasta el siguiente render. El plan no pide renovarla.
+
+## ENVIVO-01g1 · Ronda 2 (2026-11-25)
+**Veredicto: ROTO.** Hay 1 hallazgo, de severidad baja (T-41). T-40 está corregido: los tres casos de ATQ-1G-01 pasan.
+
+Verificación propia, desde `frontend/` y con una sola corrida a la vez:
+- **lint:** `npm run lint` da exit 0. Antes sale `All matched files use Prettier code style!` y la última línea es `> tsc -b`.
+- **test:** `npx vitest run src/features/clases src/features/envivo src/components/en-vivo src/app`, que incluye mis dos archivos. Resultado: `Test Files  1 failed | 182 passed (183)` y `Tests  2 failed | 4213 passed (4215)`.
+  - Los 2 rojos son los de T-41.
+  - Las cifras cuadran con las del programador: 4201 casos, más mis 14 nuevos.
+
+Contexto de la ronda:
+- Leí el remedio en `estadoDeProximas` (`features/clases/lib.ts`) y la tabla de hermanos del resumen (línea 2609).
+- Archivo nuevo: `frontend/src/features/clases/proximas-01g1-r2.ataque.test.tsx`, con 14 casos, de ATQ-1G-09 a ATQ-1G-13. Usa el mismo arnés que el de la ronda 1: router real, `QueryClient` con la configuración de `app/providers.tsx` o `Providers`, reloj fijo e `irA` doblado.
+- SHA-256 de mis archivos:
+  - `proximas-01g1-r2.ataque.test.tsx`: `79cd858e438c884e4b8d8c0a02c9824c18cd665c8c36530964d73a8299f0d560`
+  - `proximas-01g1-r1.ataque.test.tsx`: sin cambio, `6966f869937663a19ae5d000c42f578ba9b753b2ec45b83d81459cf4f559944f`
+
+### Hallazgos
+#### T-41 — Con el bloque en G-03 por un `4xx` en una recarga, un código que redirige vuelve a pintar las filas que G-03 había reemplazado
+Severidad: baja.
+
+Prueba: `frontend/src/features/clases/proximas-01g1-r2.ataque.test.tsx`, los dos casos de ATQ-1G-09:
+- «ATQ-1G-09 (ACCESO_RESTRINGIDO): G-03 se queda; las filas reemplazadas no vuelven»
+- «ATQ-1G-09 (CAMBIO_DE_CONTRASENA_REQUERIDO): G-03 se queda; las filas reemplazadas no vuelven»
+
+**Secuencia:**
+1. El bloque muestra filas.
+2. Una recarga responde `404` y el bloque dice G-03, sin filas, como manda §E7.4.
+3. La siguiente recarga responde un código que redirige.
+
+**Esperado:** el código que redirige no cambia lo que dice el bloque. Sigue G-03 o el bloque no dice nada propio, mientras `apiClient` saca a la persona. Es el mismo criterio que fijó el remedio de T-40: un código que redirige no dice nada propio.
+
+**Obtenido:**
+- `irA` se llama con su destino y vuelven a aparecer las tres filas guardadas, con sus botones «Entrar» activos (falla en la línea 305: `queryByRole("listitem")` no es `null`).
+- Esas filas son las de la última respuesta correcta, anterior al `404`, y pueden tener más de 30 s.
+- La tabla del resumen lo describe a propósito («vuelve a las filas guardadas, sin aviso»), pero así es la redirección la que cambia el bloque de «No pudimos cargar…» a una lista que se presenta como vigente.
+
+**Por qué baja:**
+- Dura solo hasta que el navegador carga la página de destino.
+- El foco no se pierde: estaba en la `section` y la `section` sigue.
+- Una entrada pulsada en ese hueco recibiría el mismo código que redirige.
+
+Requisito o regla violada: §E7.4 (matriz, «recarga con datos» × «Redirige»: «sin nada») y el criterio de T-40, que el remedio aplica solo a medias.
+
+### Atacado sin hallazgos
+| Id | Qué ataca | Resultado |
+|---|---|---|
+| ATQ-1G-01 (×3, ronda 1) | El hallazgo T-40 | Pasan |
+| ATQ-1G-10 (maestro, ×2) | El foco en «Iniciar»; una recarga responde `ACCESO_RESTRINGIDO` o `CAMBIO_DE_CONTRASENA_REQUERIDO` | Las filas siguen, el foco se queda en el botón, sin G-03, G-04 ni aviso |
+| ATQ-1G-10 (`NO_AUTENTICADO`) | Lo mismo, con el refresco fallido y el foco en «Entrar a Sala 2» | Ídem; `irA("/login")` |
+| ATQ-1G-11 (luego correcta) | Un código que redirige y después una respuesta correcta con otra lista | Se pinta la lista nueva, sin G-03 |
+| ATQ-1G-11 (luego vacía) | Un código que redirige y después la lista vacía | G-04, que esta vez sí dijo la API |
+| ATQ-1G-11 (luego red) | Un código que redirige y después un fallo de red | Las filas siguen, sin G-03 ni G-04 |
+| ATQ-1G-11 (luego `404`) | Un código que redirige y después un `404` | G-03 en lugar de las filas |
+| ATQ-1G-11 (red y luego redirige) | Filas conservadas por un fallo de red y después `CAMBIO_DE_CONTRASENA_REQUERIDO` | Las filas siguen, sin G-03 ni G-04 |
+| ATQ-1G-12 (primera carga) | `ACCESO_RESTRINGIDO` en la primera carga y, con `Providers` real, pulsar «Inicio» con una respuesta correcta | Al principio no se pinta nada (ni G-03); después aparecen las filas |
+| ATQ-1G-12 (G-03 sin datos) | Un `500` en la primera carga (G-03) y después un código que redirige | Sin G-04 ni aviso |
+| ATQ-1G-12 (G-04) | El bloque en G-04 y después un código que redirige | G-04 se queda, sin G-03 ni aviso |
+| ATQ-1G-13 | La recarga en vuelo responde `ACCESO_RESTRINGIDO` con el inicio desmontado | Al volver, «Próximas» se pide una vez y se ve la lista nueva, sin G-04 ni aviso |
+
+**Mutación K4** (`features/clases/lib.ts`, de "Se toca"). La hice con copia previa, ancla única y restauración comprobada con `cmp` («restaurado idéntico»).
+- El cambio: `return consulta.data.proximas.length === 0 ? "nada" : "datos"` pasa a `return redirige || consulta.data.proximas.length === 0 ? "nada" : "datos"`, que deshace T-40.
+- Resultado con `-t "ATQ-1G-(01|1[0-3])"` sobre r1 y r2: `7 failed`. Caen ATQ-1G-01 ×3, ATQ-1G-10 ×3 y ATQ-1G-11 (red y luego redirige).
+- Los demás de ATQ-1G-11 a ATQ-1G-13 siguen en verde, como deben: cubren estados que el remedio no cambia.
+
+**Conteo de `*.ataque`:**
+- `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da `332`.
+- Hay 2 archivos nuevos sin seguimiento, los míos de r1 y r2, así que el total es **334**.
+- Ningún `*.ataque` existente se modificó: `git diff --name-only` muestra solo C-27 y C-28 de la ronda 0, con `9296ed6e…0e7a` y `06e8f189…2f53` sin cambio.
+
+### No atacado y por qué
+- **Los reintentos de TanStack ante un código que redirige:** `retry: 1` en `app/providers.tsx` vuelve a pedir y llama a `irA` dos veces. Es una conducta global de la app, anterior a 01g1 y fuera de "Se toca"; no la reporto como hallazgo del encargo.
+- **La entrada a una clase o a una sala con un código que redirige:** ya la cubren ATQ-1G-07 y VIVO-1G04 y el remedio no la toca. Mi corrida completa la repitió en verde.
+
+## ENVIVO-01g1 · Ronda 3 (2026-11-25)
+**Veredicto: RESISTE.** No hay hallazgos nuevos. T-41 queda cerrado como «no es hallazgo» por el arbitraje del manager (`revision.md`, «Arbitraje de T-41»).
+
+Verificación propia, desde `frontend/` y con una sola corrida a la vez:
+- **lint:** `npm run lint` da exit 0. Antes sale `All matched files use Prettier code style!` y la última línea es `> tsc -b`.
+- **test:** `npx vitest run src/features/clases src/features/envivo src/components/en-vivo src/app` da `Test Files  183 passed (183)` y `Tests  4220 passed (4220)`.
+  - Son los 4215 de la ronda 2 más mis 5 casos nuevos.
+  - Los dos casos de ATQ-1G-09 cambian de aserciones, pero no de número.
+
+### 1. Ajuste de ATQ-1G-09 (mi archivo `proximas-01g1-r2.ataque.test.tsx`)
+**Motivo:** el manager arbitró T-41 como no hallazgo (decisión (b)).
+- `irA` es una recarga completa.
+- Que vuelvan las filas de la última respuesta con datos no afirma nada falso ni mueve el foco.
+- §E7.4 («Redirige: sin nada») pide que el bloque no agregue un aviso ni un error propio, no que conserve G-03.
+
+Es el mismo mecanismo con que corregí ATQ-VIVO-B02b en 01b. Solo cambió ATQ-1G-09. No toqué `proximas-01g1-r1.ataque.test.tsx` ni ningún otro `*.ataque`.
+
+Ahora el caso afirma, con los dos códigos:
+- `irA` se llama **dos veces, siempre con su destino** (`[[destino], [destino]]`), no «una vez» como escribió el manager. Con `retry: 1` de `app/providers.tsx`, que repliqué en el `QueryClient` de la prueba, la consulta se pide dos veces y `apiClient` llama a `irA` en cada intento. Lo comprobé en la corrida: con una sola llamada esperada, el caso no cuadraría. Afirmo lo que ocurre y dejo el motivo en el comentario del caso.
+- No sale ningún aviso (`toast` ni `toast.error`).
+- No aparece G-04, ni un G-03 nuevo: después de la redirección, G-03 o no está o es el mismo nodo de antes.
+- El foco nunca queda en `<body>`. El caso pone el foco en «Entrar a Clase en vivo 1»; con el `404` va a la `section`, y después del código que redirige el elemento activo no es `<body>` y sigue en el documento.
+
+Ya no afirma que G-03 se quede ni que las filas no vuelvan.
+
+Diff de ATQ-1G-09 contra la copia previa (los casos de la ronda 3 se agregaron al final del archivo y no están aquí):
+```diff
+ describe("ATQ-1G-09 · el bloque en G-03 por un 4xx con filas guardadas y luego un código que redirige", () => {
+-  // El bloque reemplazó las filas por G-03 (§E7.4: «otro error: G-03 en lugar de las filas»). Un código
+-  // que redirige no dice nada sobre la lista: no debe volver a pintar como vigentes las filas que G-03
+-  // reemplazó (con sus botones activos), mientras apiClient saca a la persona.
++  // Ronda 3 (arbitraje de T-41 del manager, revision.md, 2026-11-25: no es hallazgo). Un código que
++  // redirige no agrega nada propio: ni aviso, ni un G-03 nuevo, ni G-04, y el foco nunca cae en <body>.
++  // Que vuelvan las filas guardadas se acepta (irA es una recarga completa). Ya no se afirma que G-03 se
++  // quede ni que las filas no vuelvan. irA: con retry: 1 de app/providers.tsx, la consulta se pide dos
++  // veces y apiClient llama a irA en cada intento; se afirma lo que ocurre (dos veces, siempre con su
++  // destino), no «una vez».
+   it.each(REDIRIGEN)(
+-    "ATQ-1G-09 (%s): G-03 se queda; las filas reemplazadas no vuelven",
++    "ATQ-1G-09 (%s): un código que redirige no agrega aviso, G-03 nuevo ni G-04; irA siempre con su destino y el foco nunca en body",
+     async (codigo, estadoHttp, destino) => {
+       const { estado } = crearServidor("estudiante")
+       const cliente = nuevoCliente()
+       await montar([INICIO.estudiante], cliente)
+       await esperarBloque()
+-      expect(filaDe("Clase en vivo 1")).toBeInTheDocument()
++      botonDe("Clase en vivo 1").focus()
+       estado.falla = responderEnProximas(() => errorJson(404, "NO_ENCONTRADO", "x"))
+       await recargar(cliente)
+-      expect(await within(bloque()).findByText(G03, undefined, ESPERA)).toBeInTheDocument()
+-      expect(within(bloque()).queryByRole("listitem")).toBeNull()
++      const g03Previo = await within(bloque()).findByText(G03, undefined, ESPERA)
++      await waitFor(() => expect(document.activeElement).toBe(bloque()))
+       estado.falla = responderEnProximas(() => errorJson(estadoHttp, codigo, "x"))
+       await recargar(cliente)
+       await waitFor(() => expect(irA).toHaveBeenCalledWith(destino), ESPERA)
+-      await reposar(300)
+-      expect(within(bloque()).queryByRole("listitem")).toBeNull()
+-      expect(within(bloque()).queryByRole("button", { name: /Entrar a/ })).toBeNull()
+-      expect(screen.queryByText(G04)).toBeNull()
++      await reposar(1500)
++      expect(vi.mocked(irA).mock.calls).toEqual([[destino], [destino]])
+       expect(aviso.error).not.toHaveBeenCalled()
++      expect(aviso).not.toHaveBeenCalled()
++      expect(screen.queryByText(G04)).toBeNull()
++      const g03Despues = within(bloque()).queryByText(G03)
++      expect(g03Despues === null || g03Despues === g03Previo).toBe(true)
++      expect(document.activeElement).not.toBe(document.body)
++      expect(document.activeElement?.isConnected).toBe(true)
+     },
+   )
+ })
+```
+
+**Comprobé que el caso ajustado sigue vigilando T-40** con la mutación K5. Repetí K4 en `features/clases/lib.ts`: `return redirige || consulta.data.proximas.length === 0 ? "nada" : "datos"`. ATQ-1G-09 ×2 dio `2 failed`, porque reaparece G-04. Restauré y `cmp` dio «restaurado idéntico».
+
+### 2. Lo nuevo de la ronda 3 (5 casos, en el mismo archivo)
+| Id | Qué ataca | Resultado |
+|---|---|---|
+| ATQ-1G-14 (×3) | La frase G-03 del **maestro** en la primera carga (`500`), por sus tres caminos: pulsar «Inicio», ir a una clase y volver, atrás y adelante. Con `Providers` real. Nadie lo cubría: VIVO-1G12 es del alumno y mi ATQ-1G-05 es G-03 en una recarga con filas | En los tres se pide de nuevo, G-03 desaparece y aparece «Iniciar Clase en vivo 1», sin aviso |
+| ATQ-1G-15 | Dos pulsaciones de «Inicio» con la primera carga de «Próximas» en vuelo | Una sola petición antes y después de soltar la respuesta |
+| ATQ-1G-16 | Unirse a una clase que falla (el servidor doble responde `500`) | No se pide «Próximas» de nuevo y las filas siguen |
+
+**Mutaciones** (con `mutar3.sh` en el scratchpad: copia previa, ancla única contada con node, restauración y `cmp`; todas dieron «restaurado idéntico» y fueron sobre archivos de "Se toca"):
+
+| Id | Archivo y cambio | Resultado |
+|---|---|---|
+| K5 | `features/clases/lib.ts`: deshacer T-40 | ATQ-1G-09 `2 failed` |
+| K6 | `features/clases/hooks.ts`: en `useUnirseAClase`, `onSuccess` pasa a `onSettled` | ATQ-1G-16 `1 failed` |
+| K7 | `features/clases/components/proximas-clases-en-vivo.tsx`: `useRecargarAlPulsarLaSeccion(proximas)` pasa a `void proximas` | ATQ-1G-14 (pulsar «Inicio») `1 failed`. Los otros dos caminos siguen en verde, porque una consulta sin datos se pide al montar. ATQ-1G-15 también sigue en verde (ver abajo) |
+
+**Sobre ATQ-1G-15:** no vigila el cableado del bloque. Vigila la guarda `if (consulta.isFetching) continue` de `useRecargarAlPulsarLaSeccion`, que vive en `components/seccion/hooks.ts`, archivo de "No se toca". No la muté. Si el humano quiere esa mutación, el ancla es `if (consulta.isFetching) continue`.
+
+### Conteo de `*.ataque` y SHA-256
+- `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da `332`.
+- Hay 2 archivos nuevos sin seguimiento, los míos de r1 y r2, así que el total es **334**.
+- Ningún `*.ataque` ajeno cambió. `git diff --name-only` muestra solo C-27 y C-28 de la ronda 0, sin cambio.
+
+| Archivo | SHA-256 |
+|---|---|
+| `frontend/src/features/clases/proximas-01g1-r2.ataque.test.tsx` | `4e7eec76b5f9cf33c972fc538fdc5544f32dea28bc46fbede36939e019aa693f` |
+| `frontend/src/features/clases/proximas-01g1-r1.ataque.test.tsx` (sin cambio) | `6966f869937663a19ae5d000c42f578ba9b753b2ec45b83d81459cf4f559944f` |
+| `frontend/src/features/clases/inicio-sin-datos-02c-r1.ataque.test.tsx` (C-27, sin cambio) | `9296ed6eb5c8a7761fe8f6ce74d124755d38e5b41cedf55c4e4adb189d570e7a` |
+| `frontend/src/features/clases/inicio-sin-datos-r2.ataque.test.tsx` (C-28, sin cambio) | `06e8f18915fd0ba9e8be656cb3cef8cd7d24a93b78e63b9806b36f319c8c2f53` |
+
+### Observación (sin prueba que falle; el plan lo fija así)
+**Carrera de `cancelRefetch: false` al unirse a una clase.** Si «Próximas» está en vuelo cuando la unión termina, `invalidateQueries({ queryKey: CLAVE_PROXIMAS }, { cancelRefetch: false })` no manda otra petición: reutiliza la que ya vuela.
+- Esa respuesta se calculó antes de la unión y queda como fresca 30 s, sin las clases en vivo de la clase nueva.
+- Lo mismo vale para `renovarProximasTrasLaEntrada`.
+- §E7.1 manda `{ cancelRefetch: false }` y es la convención del proyecto (CHORE-04). La ventana es estrecha, así que no lo reporto como hallazgo; queda para que el manager decida si vale anotarlo.
+
+### No atacado y por qué
+- **Comprobación visual a 360 px y en el navegador:** no abrí navegadores. Queda para la comprobación humana (punto 4 de ENVIVO).
+- **Mutar las guardas de `BotonEntrar` y de `useRecargarAlPulsarLaSeccion`:** los dos archivos son de "No se toca" y no pedí autorización (anclas arriba y en la ronda 1).

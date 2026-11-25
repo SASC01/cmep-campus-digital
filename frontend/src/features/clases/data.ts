@@ -945,3 +945,21 @@ export const CLASES_DEL_CUADRO_DE_ENTREGA = {
   "entregado-con-retraso": { cuadro: "bg-warning-soft text-warning", estado: "text-warning" },
   "sin-entregar": { cuadro: "bg-danger-soft text-danger", estado: "text-danger" },
 } as const
+
+// ENVIVO-01g1 (§E7.6, G-01 a G-04): «Próximas clases en vivo» de los inicios. Mientras carga (G-05), el
+// bloque no se pinta. Los textos de la entrada (botones, fecha, insignia y motivos) viven en
+// components/en-vivo/data.ts.
+export const TEXTOS_PROXIMAS = {
+  titulo: "Próximas clases en vivo",
+  sala: "Sala de la administración",
+  error: "No pudimos cargar tus próximas clases en vivo. Revisa tu conexión e inténtalo de nuevo.",
+  vacio: "No tienes clases en vivo en los próximos 7 días.",
+} as const
+
+// Los errores de una entrada que dicen que la fila ya no está como «Próximas» la muestra.
+export const CODIGOS_QUE_RENUEVAN_PROXIMAS: readonly string[] = [
+  "SESION_NO_ENCONTRADA",
+  "CLASE_ARCHIVADA",
+  "SIN_ACCESO_A_LA_CLASE",
+  "SIN_ACCESO_A_LA_SALA",
+]

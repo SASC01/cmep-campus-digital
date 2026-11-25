@@ -2379,3 +2379,277 @@ No toqué ninguna `*.ataque`.
 - Me aparté de la sugerencia en un punto: no recibo «si la vista sigue montada» como argumento de la función pura. Esa decisión queda en el manejador (`soloLectura || !montado.current`), porque con la vista montada y la clase activa el error va al formulario o a la confirmación, no a un aviso. La función pura recibe la acción, el error y si la clase está ahora en solo lectura.
 - La decisión 9 cambia otra vez: ya no se usa `useGeneracionDeSoloLectura` en 01f. El foco sigue a cargo de `useFocoDeLaLista` y de `ClaseLayout`, sin cambios.
 - La observación del tester sobre dos acciones en vuelo con la clase archivada (dos avisos sin promesa, uno por acción) queda como está: son dos fallos de dos acciones.
+
+
+## ENVIVO-01g1 · Implementación (2026-11-25)
+
+Plan: `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md` (2226 líneas, SHA-256 `ca50cc67…be36`). Manda §E7 (Enmienda 7). Base: `75dc22e`. Hice los pasos (2) y (3) de §E7.7 en su orden. Sin PARADA.
+
+**Primero las pruebas, vistas en rojo:**
+- `traduccion-01g1.test.ts` falló al importar `@/components/en-vivo/data`, que no existía.
+- `proximas-01g1` y `caminos-01g1` dieron `Tests  61 failed | 2 passed (63)` antes del bloque. Los dos que pasaban fueron VIVO-1G14 (el administrador) y VIVO-1G02 (a) (cargando y vacío no pintan), porque ya se cumplían sin el bloque.
+
+### Archivos contra "Se toca" (§E7.2, 19)
+Los 16 que me tocan, todos cambiados:
+- **Nuevos:**
+  - `frontend/src/components/en-vivo/data.ts`;
+  - `frontend/src/features/clases/components/proximas-clases-en-vivo.tsx`;
+  - `frontend/src/features/clases/{proximas-01g1.test.tsx,caminos-01g1.test.tsx,traduccion-01g1.test.ts}`.
+- **Cambiados:**
+  - `frontend/src/components/en-vivo/lib.ts`;
+  - `frontend/src/features/envivo/{lib,data}.ts`;
+  - `frontend/src/features/clases/{hooks,lib,data,types}.ts`;
+  - `frontend/src/features/clases/{inicio-estudiante-view,inicio-maestro-view}.tsx`.
+- **Lista cerrada:**
+  - `frontend/src/features/envivo/estatico-01f.test.ts`: `ESPERADOS` suma `"/src/components/en-vivo/data.ts"` y el título pasa a «los trece archivos de producción de 01f y 01g1»; ninguna otra aserción cambió.
+  - `frontend/src/features/clases/consultas-ch3.test.tsx`: la rama `if (pathname === "/api/envivo/proximas") return respuestaJson(200, { proximas: [] })` va después de la de `/api/clases/impartidas`; no toqué las aserciones de `inesperadas`.
+
+`git status --short frontend` muestra esos 16 archivos más C-27 y C-28 (`inicio-sin-datos-02c-r1` e `inicio-sin-datos-r2`, del tester). No toqué `docs/DESIGN.md`, ninguna `*.ataque` ni ningún archivo fuera de la lista.
+
+### Lo que hice
+- **Paso (2): la subida a `components/en-vivo/`.**
+  - `components/en-vivo/lib.ts` recibe tal cual `esHoy`, `textoDeLaInsignia` y `textoDeFechaDeLaSesion`, con `FORMATO_DE_HORA` y `horaDe`, que quedan privados.
+  - `rutaDeEntradaDeSesion` arma ahora la ruta completa, y se suma `rutaDeEntradaDeSala`. Sigue un solo `_blank`.
+  - `components/en-vivo/data.ts` trae `TEXTOS_DE_LA_ENTRADA` y `MENSAJES_DE_LA_ENTRADA` (`clase` y `sala`, cada uno con `mensajesPorCodigo` y `textosPorCampo`).
+  - `features/envivo/lib.ts` reexporta las cuatro funciones. `features/envivo/data.ts` toma de ahí los mismos valores: `TEXTOS_EN_VIVO.entrar/iniciar/entrarOculto/fechaYHora/insignia`, `GENERICOS_POR_ACCION.entrar` y `TRADUCCION_DE_ERRORES_EN_VIVO` (con `...MENSAJES_DE_LA_ENTRADA.clase.mensajesPorCodigo` y sus `textosPorCampo`).
+  - `npx vitest run src/features/envivo src/components/en-vivo` → `Test Files  10 passed (10)` · `Tests  305 passed (305)`.
+- **Paso (3): `features/clases`.**
+  - En `hooks.ts`:
+    - `useProximasClasesEnVivo` (consulta con `CLAVE_PROXIMAS`);
+    - en `useUnirseAClase`, `CLAVE_PROXIMAS` se marca vieja con `{ cancelRefetch: false }`;
+    - dos funciones: `renovarProximasTrasLaEntrada(queryClient, error)` y `marcarViejasLasSesionesDeLaClase(queryClient, claseId)`.
+  - En `lib.ts`: `mensajeDeEntradaDesdeProximas`, `rutaDeEntradaDeProxima`, `renuevaProximas` y `estadoDeProximas` (con su regla «red o `5xx`» de una línea).
+  - En `data.ts`: `TEXTOS_PROXIMAS` (G-01 a G-04) y `CODIGOS_QUE_RENUEVAN_PROXIMAS`.
+  - En `types.ts`: `ProximaClaseEnVivo` y `EstadoDeProximas`.
+  - El bloque y los dos inicios.
+
+### Decisiones que el plan no fijaba
+1. **Por qué el bloque no usa un gancho propio para renovar.** C-27 y C-28 doblan `./hooks` con una fábrica que solo trae `useProximasClasesEnVivo`; con Vitest 4, leer cualquier otro export del doble lanza un error. Por eso el bloque solo llama ese gancho de `./hooks`:
+   - las renovaciones son funciones de `hooks.ts` que reciben el `QueryClient`, y el bloque las llama solo dentro de los callbacks de `BotonEntrar`, que nunca corren en esas pruebas;
+   - el `QueryClient` sale de `useQueryClient()` dentro del componente de la fila.
+
+   No hay precedente de `useQueryClient` en un componente de `features/`. Lo anoto para el manager; la alternativa era un tercer C-n en las dos `*.ataque`.
+2. **`estadoDeProximas` da `"nada"` ante los códigos que redirigen el cliente.** Así, VIVO-1G13 no pinta G-03 mientras `apiClient` saca a la persona. El plan solo decía «sin G-03».
+3. **G-04 depende de la memoria del montaje.** «Haber tenido filas en este montaje» es un estado `huboFilas`, ajustado en el render; no se guarda por consulta.
+4. **G-03 y G-04 son párrafos en `--text-small`, sin `role="alert"`.** G-04 va en `--muted-foreground`.
+5. **La fila lleva la clase o G-02 en un renglón y la fecha en otro.** El plan decía «debajo el nombre de la clase o G-02 y la fecha».
+
+### Lo que no pude comprobar como pide el plan
+VIVO-1G07 pide «la guarda se comprueba quitándola». Esa guarda vive en `components/en-vivo/boton-entrar.tsx`, que es de "No se toca" en 01g1, así que no la muté.
+- La guarda ya se comprobó en 01f (VIVO-1F15 (Entrar): sin la guarda completa, `1 failed`).
+- Aquí, VIVO-1G07 afirma una sola petición con el doble clic y con el bloque montado de nuevo.
+- Para mutarla en 01g1 hace falta la autorización del humano, con el archivo, el ancla `if (entrandoRef.current || entrada.sigueEnVuelo()) return` y el caso VIVO-1G07.
+
+### Verificación (frontend; nadie más corría suites)
+- **lint:** `npm run lint` → exit 0, última línea `> tsc -b`.
+- **build:** `npm run build` → `✓ built in 939ms`.
+- **test:** `npx vitest run src/features/clases src/features/envivo src/components/en-vivo src/app` → `Test Files  181 passed (181)` · `Tests  4177 passed (4177)`. Incluye la lista cerrada, C-27 y C-28.
+
+### Conteos
+Con `npx vitest list src/features/clases/traduccion-01g1.test.ts src/features/clases/proximas-01g1.test.tsx src/features/clases/caminos-01g1.test.tsx` y `grep -ac "VIVO-1G"`: **76 casos**. Los 15 ids, de VIVO-1G01 a 1G15, tienen al menos un caso.
+
+| Archivo | Casos |
+|---|---|
+| `traduccion-01g1` | 13 |
+| `proximas-01g1` | 44 |
+| `caminos-01g1` | 19 |
+
+### Pruebas requeridas (archivo y título exacto; de los casos parametrizados se listan hasta seis)
+- **VIVO-1G01** (3 casos):
+  - `src/features/clases/proximas-01g1.test.tsx`:
+    - «VIVO-1G01 (a, estudiante): entre el bloque destacado y «Mis clases», con su h2; las filas en el orden del servidor con título, clase o «Sala de la administración», fecha y hora, e insignia solo hoy; ninguna primary; el título no es encabezado»
+    - «VIVO-1G01 (a, maestro): entre el bloque destacado y «Mis clases», con su h2; las filas en el orden del servidor con título, clase o «Sala de la administración», fecha y hora, e insignia solo hoy; ninguna primary; el título no es encabezado»
+    - «VIVO-1G01 (b): la insignia a las 23:59 de hoy sí y a las 00:00 de mañana no (reloj fijo)»
+- **VIVO-1G02** (9 casos):
+  - `src/features/clases/proximas-01g1.test.tsx`:
+    - «VIVO-1G02 (a): mientras carga y vacío, el bloque no se pinta»
+    - «VIVO-1G02 (b): sin datos y con un 500, el bloque dice G-03 sin role=alert ni aviso»
+    - «VIVO-1G02 (b): sin datos y con la red caída, el bloque dice G-03 sin role=alert ni aviso»
+    - «VIVO-1G02 (b): sin datos y con un 403, el bloque dice G-03 sin role=alert ni aviso»
+    - «VIVO-1G02 (c): con datos, una recarga que falla con la red caída: () => Promise.reject(new TypeError("Failed to fetch")), sin aviso»
+    - «VIVO-1G02 (c): con datos, una recarga que falla con un 502: () => errorJson(502, "ERROR_INTERNO", "x"), sin aviso»
+    - … y 3 casos más parametrizados del mismo título.
+- **VIVO-1G03** (4 casos):
+  - `src/features/clases/proximas-01g1.test.tsx`:
+    - «VIVO-1G03 (estudiante, Clase en vivo 1): «Entrar a Clase en vivo 1» pide /api/clases/2a2b3c4d-1c1f-4b8e-9a1e-0f2a3b4c5d01/sesiones-en-vivo/5a5b3c4d-1c1f-4b8e-9a1e-000000000001/entrada; la pestaña recibe el enlace con opener en null y el enlace nunca va al DOM»
+    - «VIVO-1G03 (maestro, Clase en vivo 1): «Iniciar Clase en vivo 1» pide /api/clases/2a2b3c4d-1c1f-4b8e-9a1e-0f2a3b4c5d01/sesiones-en-vivo/5a5b3c4d-1c1f-4b8e-9a1e-000000000001/entrada; la pestaña recibe el enlace con opener en null y el enlace nunca va al DOM»
+    - «VIVO-1G03 (estudiante, Sala 2): «Entrar a Sala 2» pide /api/envivo/salas/6a6b3c4d-1c1f-4b8e-9a1e-000000000002/entrada; la pestaña recibe el enlace con opener en null y el enlace nunca va al DOM»
+    - «VIVO-1G03 (maestro, Sala 2): «Entrar a Sala 2» pide /api/envivo/salas/6a6b3c4d-1c1f-4b8e-9a1e-000000000002/entrada; la pestaña recibe el enlace con opener en null y el enlace nunca va al DOM»
+- **VIVO-1G04** (15 casos):
+  - `src/features/clases/proximas-01g1.test.tsx`:
+    - «VIVO-1G04 (clase, CLASE_EN_VIVO_NO_INICIADA): un solo aviso con su texto, aunque el servidor mande otro; la pestaña cerrada»
+    - «VIVO-1G04 (clase, SALA_LLENA): un solo aviso con su texto, aunque el servidor mande otro; la pestaña cerrada»
+    - «VIVO-1G04 (clase, SESION_NO_ENCONTRADA): un solo aviso con su texto, aunque el servidor mande otro; la pestaña cerrada»
+    - «VIVO-1G04 (clase, CLASE_ARCHIVADA): un solo aviso con su texto, aunque el servidor mande otro; la pestaña cerrada»
+    - «VIVO-1G04 (clase, SIN_ACCESO_A_LA_CLASE): un solo aviso con su texto, aunque el servidor mande otro; la pestaña cerrada»
+    - «VIVO-1G04 (clase, ENVIVO_NO_DISPONIBLE): un solo aviso con su texto, aunque el servidor mande otro; la pestaña cerrada»
+    - … y 9 casos más parametrizados del mismo título.
+- **VIVO-1G05** (5 casos):
+  - `src/features/clases/proximas-01g1.test.tsx`:
+    - «VIVO-1G05 (SESION_NO_ENCONTRADA): «Próximas» se pide otra vez, la fila sale y el foco va a la section del bloque»
+    - «VIVO-1G05 (CLASE_ARCHIVADA): «Próximas» se pide otra vez, la fila sale y el foco va a la section del bloque»
+    - «VIVO-1G05 (SIN_ACCESO_A_LA_CLASE): «Próximas» se pide otra vez, la fila sale y el foco va a la section del bloque»
+    - «VIVO-1G05 (SIN_ACCESO_A_LA_SALA): «Próximas» se pide otra vez, la fila sale y el foco va a la section del bloque»
+    - «VIVO-1G05 (la última): con la última fila, G-04 y el foco en la section»
+- **VIVO-1G06** (2 casos):
+  - `src/features/clases/proximas-01g1.test.tsx`:
+    - «VIVO-1G06: al abrir «Clases en vivo» de la clase antes de 30 s, sus listas se piden otra vez»
+    - «VIVO-1G06 (control): «Entrar» del alumno no la deja vieja»
+- **VIVO-1G07** (1 casos):
+  - `src/features/clases/proximas-01g1.test.tsx`:
+    - «VIVO-1G07: dos clics mandan una entrada; con el bloque montado de nuevo mientras vuela, tampoco sale otra»
+- **VIVO-1G08** (2 casos):
+  - `src/features/clases/proximas-01g1.test.tsx`:
+    - «VIVO-1G08 (éxito): se navega a la clase con la entrada en vuelo; la pestaña recibe el enlace o, si falla, se cierra con un aviso»
+    - «VIVO-1G08 (error): se navega a la clase con la entrada en vuelo; la pestaña recibe el enlace o, si falla, se cierra con un aviso»
+- **VIVO-1G09** (1 casos):
+  - `src/features/clases/proximas-01g1.test.tsx`:
+    - «VIVO-1G09: con éxito, «Próximas» se pide otra vez (una petición)»
+- **VIVO-1G10** (3 casos):
+  - `src/features/clases/caminos-01g1.test.tsx`:
+    - «VIVO-1G10 ('programar'): al volver al inicio antes de 30 s, «Próximas» se pide otra vez»
+    - «VIVO-1G10 ('editar'): al volver al inicio antes de 30 s, «Próximas» se pide otra vez»
+    - «VIVO-1G10 ('cancelar'): al volver al inicio antes de 30 s, «Próximas» se pide otra vez»
+- **VIVO-1G11** (10 casos):
+  - `src/features/clases/traduccion-01g1.test.ts`:
+    - «VIVO-1G11 (a, clase): cada código da su texto fijo aunque el servidor mande otro o nada visible; otro error, el genérico T-29»
+    - «VIVO-1G11 (a, sala): cada código da su texto fijo aunque el servidor mande otro o nada visible; otro error, el genérico T-29»
+    - «VIVO-1G11 (b): los textos de una sala no se cruzan con los de una clase»
+    - «VIVO-1G11 (c, clase): recorre ENTRADAS_FUERA_DE_CONTRATO; los VALIDACION de los ids dan su texto fijo»
+    - «VIVO-1G11 (c, sala): recorre ENTRADAS_FUERA_DE_CONTRATO; los VALIDACION de los ids dan su texto fijo»
+    - «VIVO-1G11 (d): null solo ante los tres códigos que redirigen»
+    - … y 4 casos más parametrizados del mismo título.
+- **VIVO-1G12** (16 casos):
+  - `src/features/clases/caminos-01g1.test.tsx`:
+    - «VIVO-1G12 (G-03, pulsar «Inicio»): vuelve a pedir «Próximas» y el texto desaparece»
+    - «VIVO-1G12 (G-03, ir a una clase y volver): vuelve a pedir «Próximas» y el texto desaparece»
+    - «VIVO-1G12 (G-03, atrás y adelante): vuelve a pedir «Próximas» y el texto desaparece»
+    - «VIVO-1G12 ('Tu maestro todavía no inicia esta cla…', 'la misma fila'): otra entrada (nunca una guardada) lleva la pestaña al aula, sin aviso»
+    - «VIVO-1G12 ('Tu maestro todavía no inicia esta cla…', 'desde «Clases en vivo» de la clase'): otra entrada (nunca una guardada) lleva la pestaña al aula, sin aviso»
+    - «VIVO-1G12 ('Tu maestro todavía no inicia esta cla…', 'otra sección y vuelta'): otra entrada (nunca una guardada) lleva la pestaña al aula, sin aviso»
+    - … y 10 casos más parametrizados del mismo título.
+- **VIVO-1G13** (1 casos):
+  - `src/features/clases/proximas-01g1.test.tsx`:
+    - «VIVO-1G13: 403 ACCESO_RESTRINGIDO en «Próximas»: sin G-03 ni aviso; apiClient lo lleva al acceso restringido»
+- **VIVO-1G14** (1 casos):
+  - `src/features/clases/proximas-01g1.test.tsx`:
+    - «VIVO-1G14: en /admin no se monta el bloque y nada pide /api/envivo/proximas»
+- **VIVO-1G15** (3 casos):
+  - `src/features/clases/traduccion-01g1.test.ts`:
+    - «VIVO-1G15 (a): features/clases no importa de @/features/envivo»
+    - «VIVO-1G15 (b): esHoy, textoDeLaInsignia, textoDeFechaDeLaSesion, rutaDeEntradaDeSesion y rutaDeEntradaDeSala se definen una sola vez, en components/en-vivo/lib.ts»
+    - «VIVO-1G15 (c): los textos de la entrada se escriben una sola vez, en components/en-vivo/data.ts»
+
+### Matriz de avisos y recargas del bloque (lo que hace el código)
+Un aviso es un `toast`. El foco lo cuida `useFocoAlPerderseElControl(section, clave de los ids de las filas)`. Si desaparece el control que tenía el foco dentro del bloque, el foco va a la `section` (`tabIndex={-1}`), nunca a `<body>`. Si nada del bloque tenía el foco, no se mueve.
+
+**«Próximas», primera carga**
+- **Reemplaza (otro error, también un 4xx):** G-03 en el bloque, como nota, sin `role="alert"` ni aviso. El resto del inicio sigue.
+- **Redirige** (`ACCESO_RESTRINGIDO`, `CAMBIO_DE_CONTRASENA_REQUERIDO`, `NO_AUTENTICADO`): el bloque no se pinta y no hay aviso; `apiClient` saca a la persona (VIVO-1G13).
+- **`409` / `404` / `403`:** G-03.
+- **5xx o red:** G-03, tras el reintento.
+- **En vuelo a la vez:** una sola petición; las recargas usan `cancelRefetch: false`.
+- **Vista desmontada:** no aplica.
+
+**«Próximas», recarga con datos** (pulsar «Inicio», volver antes de 30 s, `staleTime`, una invalidación)
+- **Reemplaza (otro error):** G-03 en lugar de las filas, sin aviso; si un botón tenía el foco, el foco va a la `section`.
+- **Redirige:** el bloque se oculta (o G-04 si ya mostró filas), sin aviso; `apiClient` redirige.
+- **`409` / `404` / `403`:** G-03, con el mismo foco.
+- **5xx o red:** conserva las filas, sin aviso.
+- **En vuelo a la vez:** nada se duplica.
+- **Vista desmontada:** sin aviso. Al volver, una petición si está vieja (y `useMarcarViejaSiQuedoEnError` la deja vieja si salió en error).
+
+**Las filas cambian en una recarga correcta**
+- Una fila que sale (se canceló, empezó y terminó, o se archivó): si su botón tenía el foco, el foco va a la `section`.
+- Con la última fila fuera, G-04, con la `section` y el foco.
+- Si el bloque nunca tuvo filas, no se pinta.
+
+**«Entrar» / «Iniciar» de una clase en vivo**
+- **Redirige:** sin aviso; la pestaña se cierra.
+- **`CLASE_EN_VIVO_NO_INICIADA`:** T-30. **`SALA_LLENA`:** T-31.
+- **`SESION_NO_ENCONTRADA`, `CLASE_ARCHIVADA` o `SIN_ACCESO_A_LA_CLASE`:** T-35, T-36 o T-37 y se pide otra vez «Próximas». La fila sale y el foco va a la `section`; con la última, G-04.
+- En todos estos casos hay un aviso y la pestaña se cierra.
+- **5xx o red:** `ENVIVO_NO_DISPONIBLE` da T-32 y cualquier otro error T-29; la pestaña se cierra.
+- **En vuelo a la vez:** la guarda con ref y la caché de mutaciones por ruta dejan una sola entrada y una sola pestaña, también con el bloque montado de nuevo (VIVO-1G07).
+- **Vista desmontada:** la pestaña recibe el enlace; si falla, se cierra y hay un aviso (VIVO-1G08).
+
+**«Entrar» de una sala** (alumno o maestro)
+- **Redirige:** igual que la clase.
+- **`CLASE_EN_VIVO_NO_INICIADA`:** G-06. **`SALA_LLENA`:** G-07.
+- **`SESION_NO_ENCONTRADA` o `SIN_ACCESO_A_LA_SALA`:** G-08 o G-09 y se renueva «Próximas».
+- En todos estos casos hay un aviso y la pestaña se cierra.
+- **5xx o red:** igual que la clase (T-32 o T-29).
+- **En vuelo a la vez** y **vista desmontada:** igual que la clase.
+
+**«Iniciar» con éxito** (maestro, clase): la pestaña va al aula, sin aviso. La lista de sesiones de esa clase se marca vieja (VIVO-1G06), también con la vista desmontada.
+
+**Unirse a una clase** (alumno, con éxito): se marca vieja `CLAVE_PROXIMAS`, que se pide una vez si está activa (VIVO-1G09).
+
+**Programar, editar o cancelar en «Clases en vivo»** (01f): marcan vieja `CLAVE_PROXIMAS`; al volver al inicio, una petición (VIVO-1G10).
+
+Nota: el aviso de la entrada es **completo, sin filtro** (§E7.4). El inicio no sabe si la clase se archivó; el servidor lo dice con T-36 o T-35, que no prometen nada.
+
+### Mutaciones (mutar.sh: copia, ancla única, restauración y `cmp` → «restaurado idéntico» en todas)
+
+| Id | Cambio | Resultado |
+|---|---|---|
+| G1 | `useUnirseAClase` sin marcar vieja `CLAVE_PROXIMAS` | VIVO-1G09 `1 failed` |
+| G2 | `renovarProximasTrasLaEntrada` que nunca renueva | VIVO-1G05 `5 failed` |
+| G3 | «Iniciar» sin marcar viejas las sesiones | VIVO-1G06 `1 failed` |
+| G4 | `estadoDeProximas` sin conservar ante la red | `3 failed` (1G02 y 1G11) |
+| G5 | Sin G-04 (el bloque se oculta al quedarse sin filas) | `2 failed` |
+| G6 | La clave del foco fija | VIVO-1G05 `5 failed` |
+| G7 | `estadoDeProximas` sin la regla de los códigos que redirigen | `1 failed` (VIVO-1G11) |
+
+**Sobre G7:** VIVO-1G13 siguió en verde. Esa prueba no distingue el bloque vacío porque `irA` está doblado y la página no se va. La regla queda vigilada por VIVO-1G11 (f), que sí cayó.
+
+**La guarda de `BotonEntrar`** es de "No se toca": no la muté (arriba).
+
+
+## ENVIVO-01g1 · Corrección de T-40 (2026-11-25)
+
+**T-40: corregido.** No toqué la `*.ataque` del tester (`proximas-01g1-r1.ataque.test.tsx`).
+
+**Causa.** Ante un código de `CODIGOS_QUE_REDIRIGE_EL_CLIENTE`, `estadoDeProximas` daba `"nada"` aunque la consulta tuviera filas. Con `huboFilas` en verdadero, el bloque pintaba G-04, y la clave del foco pasaba de los ids a `"nada"`, así que el foco iba a la `section`.
+
+**Remedio.** Lo apliqué en `frontend/src/features/clases/lib.ts`, `estadoDeProximas` (líneas 935 a 951 aprox.; la función empieza en la línea 940). Ahora un código que redirige no dice nada propio:
+- **Sin datos:** `"nada"`, igual que antes.
+- **Con datos:** el estado de las filas (`"datos"`, o `"nada"` si la lista guardada está vacía), nunca `"error"` ni G-04. La clave del foco no cambia, así que el foco no se mueve.
+- `apiClient` saca a la persona, como antes.
+
+Primero escribí mis casos y los vi en rojo. `-t "f2|ATQ-1G-01"` dio `4 failed`: los 3 de ATQ-1G-01 y mi VIVO-1G11 (f2). Después cambié el código.
+
+**Casos nuevos (míos):**
+- `frontend/src/features/clases/traduccion-01g1.test.ts`: «VIVO-1G11 (f2, T-40): con filas, un código que redirige conserva las filas; sin filas, nada; nunca el error».
+- `frontend/src/features/clases/proximas-01g1.test.tsx`: «VIVO-1G13 (b, ACCESO_RESTRINGIDO): las filas siguen, sin G-03 ni G-04 ni aviso, y el foco se queda en el botón de la fila» y «VIVO-1G13 (b, CAMBIO_DE_CONTRASENA_REQUERIDO): …», con el mismo título.
+  - Los dos de `proximas-01g1.test.tsx` los agregué después del remedio y los vi en rojo con la mutación M1, abajo.
+
+### Hermanos y estados vecinos del mecanismo (un código que redirige en «Próximas» o en su entrada)
+
+| Estado | ¿Aplica el remedio? | ¿Se aplicó? | Qué pasa ahora |
+|---|---|---|---|
+| Primera carga con un código que redirige | Ya estaba bien | No hizo falta | Sin datos: `"nada"`, el bloque no se pinta y no hay aviso (VIVO-1G13 (a) y VIVO-1G11 (f)) |
+| Recarga con datos | Sí, es el hallazgo | Sí | Las filas siguen, sin G-03, sin G-04 ni aviso (ATQ-1G-01 ×3, VIVO-1G11 (f2) y VIVO-1G13 (b)) |
+| Recarga sin filas previas (la lista guardada está vacía) | Sí | Sí, misma regla | `"nada"`: el bloque sigue sin pintarse. Si en ese montaje ya hubo filas que salieron, sigue G-04, que la API sí dijo en la respuesta anterior (VIVO-1G11 (f2), caso de la lista vacía) |
+| El bloque ya en G-03 (error sin datos) y llega un código que redirige | Sí | Sí | Sin datos, `"nada"`: G-03 desaparece y el bloque no dice nada propio. Si ya había mostrado filas en este montaje, queda G-04, que viene de la última respuesta con datos, no del código que redirige |
+| El bloque ya en G-03 (error con datos, por un `4xx`) y llega un código que redirige | Sí | Sí | El código que redirige no es `"error"`: vuelve a las filas guardadas, sin aviso |
+| El bloque ya en G-04 | Sí | Sí | La lista guardada está vacía, así que `"nada"`: sigue G-04, que dijo la API antes; el código que redirige no agrega nada |
+| Vista desmontada | No aplica | — | Nadie pinta. Al volver, la consulta en error se pide otra vez (`useMarcarViejaSiQuedoEnError`) y `apiClient` ya redirigió |
+| El foco en un botón de una fila | Sí | Sí | La clave del foco (los ids) no cambia y el foco se queda en el botón (VIVO-1G13 (b)) |
+| La entrada a una clase con un código que redirige | No aplica (otro mecanismo) | — | `mensajeDeEntradaDesdeProximas` da `null`: sin aviso, la pestaña se cierra, `apiClient` redirige y la lista no se renueva (`renuevaProximas` no incluye esos códigos). VIVO-1G04 (redirige) y VIVO-1G11 (d) |
+| La entrada a una sala con un código que redirige | No aplica (otro mecanismo) | — | Igual que la clase (VIVO-1G11 (d), para los dos tipos) |
+| `NO_AUTENTICADO` con el refresco fallido | Sí | Sí | Lo mismo que los otros dos códigos (ATQ-1G-01 (NO_AUTENTICADO) y VIVO-1G11 (f2)) |
+
+### Mutaciones (mutar.sh: copia, ancla única, restauración y `cmp`; las dos dieron «restaurado idéntico»)
+
+| Id | Cambio | Resultado |
+|---|---|---|
+| M1 | `return redirige \|\| consulta.data.proximas.length === 0 ? "nada" : "datos"` (deshace T-40) | `6 failed`: ATQ-1G-01 ×3, VIVO-1G11 (f2) y VIVO-1G13 (b) ×2. **ATQ-1G-01 vigila el remedio** |
+| M2 | El error con datos sin excluir lo que redirige | `3 failed` |
+
+### Verificación (desde `frontend/`, una corrida a la vez)
+- **lint:** `npm run lint` → exit 0, última línea `> tsc -b`.
+- **test:** `npx vitest run src/features/clases src/features/envivo src/components/en-vivo src/app` → `Test Files  182 passed (182)` · `Tests  4201 passed (4201)`. Son los 4177 de la implementación, más los 21 del tester y mis 3 nuevos.
+
+### `git status --short frontend`
+Los mismos 16 archivos de 01g1, más C-27 y C-28 y la `*.ataque` del tester. En esta corrección cambié solo `features/clases/lib.ts` y mis pruebas `traduccion-01g1.test.ts` y `proximas-01g1.test.tsx`, todos de "Se toca".

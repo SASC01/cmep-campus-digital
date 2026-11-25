@@ -972,3 +972,120 @@ Sigue la revisión final del manager, con la suite completa del frontend.
 - **El commit de 01f:** `git add -n -A -- frontend docs/DESIGN.md docs/ESTADO.md docs/trabajo/ENVIVO-01-clases-en-vivo` da 41 rutas: 33 de `frontend/` (25 del programador, 5 C-n y 3 `*.ataque` del tester), `docs/DESIGN.md`, `docs/ESTADO.md` y 6 de la carpeta del encargo. `docs/trabajo/DEPLOY-investigacion-vps.md` queda fuera.
 
 Sigue el commit del humano; después, la enmienda corta de arranque de 01g1.
+
+## Commit de 01f (2026-11-25)
+
+- El humano avisó "commit realizado". Leído con `git log`: **`75dc22e`** (`feat(envivo): ENVIVO-01f, la página «Clases en vivo» de la clase`), 41 archivos, sobre `c4b0c03`. Es la base de 01g1.
+- **Sigue:** la enmienda corta de arranque de 01g1 (arquitecto; con las notas del manager de "Revisión final — ENVIVO-01f", punto 5, y la fila de `ESTADO.md` §3), su verificación por el manager y la aprobación del humano (textos nuevos). Copia previa del plan: `envivo01/plan-antes-arranque-01g1.md` (`27e55c57…39d0`).
+
+## Enmienda 7 del plan (2026-11-25), del arquitecto: arranque de 01g1
+
+- **Entregó:** `plan.md` con `## §E7. Enmienda 7 (2026-11-25)` (líneas 14 a 140), antes de §E6. 2222 líneas, SHA-256 `f8a8e4540427f1f4a313285bfb42517dcc2d8eab1d2fe8fddcabf1e2eaa5dc4b`. Copia previa: `envivo01/plan-antes-arranque-01g1.md` (`27e55c57…39d0`). Estado: LISTO para 01g1 y 01h.
+- **Diseño:** el bloque «Próximas clases en vivo» vive en `features/clases`; lo compartido con `features/envivo` sube a `components/en-vivo/` (`lib.ts` y un `data.ts` nuevo con los textos de la entrada por tipo); «Iniciar» solo para el maestro en sus clases, «Entrar» en los demás casos; sin «Ver más» ni botón propio; mientras carga o vacío no se pinta; si falla, G-03 en línea, sin `role="alert"`.
+- **"Se toca": 18 archivos**, sin partir (14 del programador, 1 de la lista cerrada —`features/envivo/estatico-01f.test.ts`—, 2 C-n y `docs/DESIGN.md`). **C-27** (`features/clases/inicio-sin-datos-02c-r1.ataque.test.tsx`) y **C-28** (`features/clases/inicio-sin-datos-r2.ataque.test.tsx`), ronda 0: suman un doble inerte de `useProximasClasesEnVivo`.
+- **Decisiones técnicas** (según el arquitecto, no cambian lo decidido por el humano): el aviso tardío en los inicios, completo y sin filtro; marcar vieja «Próximas» solo al unirse a una clase (al archivar o restaurar no: lo hace el admin, que no tiene «Próximas»; corrige §E6.B.11); filas sin duración ni agrupación por fecha (corrige N-21); el foco a la `section` del bloque y G-04 si se queda sin filas mientras se ve.
+- **Textos para el humano:** G-01 a G-04 nuevos y G-06 a G-09 (los textos de la sala que ya da el servidor de 01c, copiados como fijos); y el texto literal para `docs/DESIGN.md` (§7.35 y §7.5). Pruebas VIVO-1G01 a 1G15; 01g1 habilita el punto 2 de la comprobación humana y la otra mitad del 4.
+
+Sigue la verificación del manager y la aprobación del humano.
+
+## Verificación de la Enmienda 7 por el manager (2026-11-25): CAMBIOS REQUERIDOS (L-01)
+
+- `revision.md`, "## Verificación de la Enmienda 7 — ENVIVO-01 (2026-11-25)": 2848 líneas, SHA-256 `b2a5dad45957e5b73e95850c715db84ab1f54011f517a675e3300760e1b4a20b`.
+- **L-01:** el plan no inventaría `features/clases/consultas-ch3.test.tsx`: monta los dos inicios con un `fetch` falso que anota toda ruta desconocida y afirma que no hay ninguna (líneas 449 y 462); `GET /api/envivo/proximas` pondría en rojo 4 casos (CH3-B09 en cada inicio). Entra a la lista cerrada ("Se toca" pasa a 19), con una rama en `respuestaNormal` (línea 86) que responda `{ proximas: [] }`.
+- **Lo demás, bien:** el diff trae solo §E7 y sus marcas; mover funciones y textos a `components/en-vivo/` no rompe C-26 ni las pruebas de 01f; la ruta 12 es para estudiante y maestro (el admin recibe 403). **Las tres decisiones técnicas, aceptadas** (el aviso completo en los inicios no choca con la decisión del humano, que aplica cuando la página ya sabe que la clase está archivada; no marcar vieja «Próximas» al archivar es correcto: quien tenga el inicio abierto la ve renovada a los 30 s, al volver o al pulsar «Inicio», o recibe T-36 si entra antes; sin duración ni agrupación). Inventarios, caminos, matriz, textos y `DESIGN.md`, correctos.
+- **Nota para el humano:** en G-07 sonaría mejor «Avisa a la administración.» que «Avisa a administración.».
+- Copia previa del plan para la corrección: `envivo01/plan-antes-l01.md`.
+
+## Corrección de L-01 por el arquitecto (2026-11-25)
+
+- El arquitecto sumó `frontend/src/features/clases/consultas-ch3.test.tsx` a la lista cerrada de §E7.2 (rama `/api/envivo/proximas` → `{ proximas: [] }` en `respuestaNormal`, sin tocar las aserciones de las líneas 449 y 462); "Se toca" pasa a 19; inventarios (1) y (2) y paso (3) de §E7.7 actualizados. Cruzó los 49 archivos con `inesperadas` contra los que montan los inicios: ningún otro con el mismo patrón.
+- La marca de §E6.1 (línea 168) pasó de «con 18 archivos» a «con 19 archivos», con autorización del orquestador por ser marca de la Enmienda 7.
+- Plan tras la corrección: 2226 líneas (`wc -l`), SHA-256 `ca50cc67510483f0f39ec6f03a39103253d34ff75116bd75378044f21b0cbe36`; copia previa `envivo01/plan-antes-l01.md` (SHA-256 `f8a8e454…dc4b`); `git diff --no-index -U0`: 7 hunks.
+
+## Verificación de la corrección L-01 por el manager (2026-11-25): APROBADO
+
+- `revision.md`, "## Verificación de la corrección L-01 — ENVIVO-01 (2026-11-25)": 2874 líneas, SHA-256 `f0ba7679d3bb99f31867c598e626ce43a0098847a05967c3b6bf8dc20a5e24f9`.
+- Recalculó 2226 líneas, SHA-256 `ca50cc67…be36`, 7 hunks, todos de L-01; su grep de `inesperadas` (49 archivos) coincide con el del arquitecto. **La Enmienda 7 queda lista para el humano.**
+
+## Aprobación de la Enmienda 7 por el humano (2026-11-25)
+
+Por escrito, con `AskUserQuestion` (pregunta autocontenida con el texto del manager):
+- «Apruebo la Enmienda 7 (Recomendada)» — plan vigente: 2226 líneas, SHA-256 `ca50cc67510483f0f39ec6f03a39103253d34ff75116bd75378044f21b0cbe36`.
+- Textos G-01 a G-04 y G-06 a G-09 en bloque: «Apruebo tal cual (Recomendada)». G-07 queda «La sala está llena. Avisa a administración.», igual que el servidor; **pendiente** (para ESTADO §3 al cerrar 01g1): corregir juntos, en pantalla y servidor, a «Avisa a la administración.» más adelante (nota del manager).
+- `docs/DESIGN.md` (§7.35 viñeta nueva y §7.5 "Reglas"), literal de §E7.6: «Autorizo el texto (Recomendada)». Lo transcribe el orquestador con cotejo al cerrar 01g1.
+- 01g1 es solo frontend: no necesita Docker ni red.
+
+## ENVIVO-01g1 · Ronda 0 del tester (2026-11-25)
+
+- C-27 y C-28 aplicados sin PARADA (anclas únicas, líneas citadas coinciden); `reporte-tester.md`, "## ENVIVO-01g1 · Ronda 0 (2026-11-25)". SHA-256: `inicio-sin-datos-02c-r1.ataque.test.tsx` `9296ed6e…0e7a`; `inicio-sin-datos-r2.ataque.test.tsx` `06e8f189…2f53` (cotejados por el orquestador). 2 pruebas en verde, `lint` exit 0, 332 `*.ataque`.
+- **Observación de forma:** la línea literal del plan pasaba de 100 columnas; el tester corrió `npx prettier --write` solo sobre esos dos archivos, dentro de `frontend/` (mismos tokens, una propiedad por línea), con el precedente de "con el formato de Prettier que dé la herramienta del paquete" de enmiendas anteriores. El orquestador lo acepta como forma, no contenido; lo verifica el manager en la revisión final.
+
+## ENVIVO-01g1 · Implementación del programador (2026-11-25)
+
+- `resumen-programador.md`, "## ENVIVO-01g1 · Implementación (2026-11-25)" (línea 2384). Sin PARADA. Declara: 16 archivos de "Se toca" (con los dos de la lista cerrada); `lint` exit 0; `build` en verde; `npx vitest run src/features/clases src/features/envivo src/components/en-vivo src/app`: 181 archivos, 4177 casos; 76 casos VIVO-1G en tres archivos nuevos; 7 mutaciones restauradas.
+- Dos puntos para el manager: (1) no mutó la guarda de `BotonEntrar` (VIVO-1G07), porque `boton-entrar.tsx` es de "No se toca"; si se exige, hace falta la autorización del humano. (2) Las renovaciones van como funciones de `hooks.ts` que reciben el `QueryClient`, porque las fábricas de C-27 y C-28 solo doblan `useProximasClasesEnVivo`.
+- Pasa a la verificación del manager antes del ataque.
+
+## ENVIVO-01g1 · Verificación del resumen por el manager (2026-11-25): APROBADO para el ataque
+
+- `revision.md`, "## Verificación del resumen — ENVIVO-01g1 (2026-11-25)": 2929 líneas, SHA-256 `3c52912beeb60bbf1809a79788bf4fda66f54d3e135dba8d7988e623e8764dbb`.
+- Cifras propias iguales: `lint` y `build` exit 0; 181 archivos y 4177 casos; 76 VIVO-1G. "Se toca" y "No se toca" correctos (incluido `boton-entrar.tsx` sin cambios); su mutación (VIVO-1G03) restaurada idéntica.
+- La guarda de `BotonEntrar`: basta VIVO-1F15 de 01f; no se pide autorización al humano. `useQueryClient` en el componente con las renovaciones en `hooks.ts`: aceptado, sin C-n.
+- Observación para el tester: con filas mostradas, una recarga con un código que redirige deja G-04 un instante mientras `apiClient` saca a la persona.
+- V-01 de la ronda 1: `envivo01/v01-envivo-01g1-r1.txt` (332 `*.ataque`).
+
+## ENVIVO-01g1 · Ronda 1 del tester (2026-11-25): ROTO (T-40)
+
+- `reporte-tester.md`, "## ENVIVO-01g1 · Ronda 1 (2026-11-25)". Archivo nuevo `features/clases/proximas-01g1-r1.ataque.test.tsx` (21 casos, SHA-256 `6966f869…944f`, cotejado). 333 `*.ataque` con él.
+- **T-40 (media):** con filas mostradas, una recarga de «Próximas» que responde un código que redirige (`ACCESO_RESTRINGIDO`, `CAMBIO_DE_CONTRASENA_REQUERIDO`, `NO_AUTENTICADO`) pinta G-04 y mueve el foco a la `section`; §E7.4 pide «sin nada». Causa: `estadoDeProximas` devuelve `"nada"` y el bloque cae en `TEXTOS_PROXIMAS.vacio`. ATQ-1G-01 (3 casos) en rojo.
+- Resistió ATQ-1G-02 a 1G-08. K3 (sin `useMarcarViejaSiQuedoEnError`) no lo vigilan sus pruebas: el tester lo declara redundante en esos caminos.
+- Observaciones sin hallazgo: el esquema de `shared/` no impide `tipo: "clase"` con `clase: null`; «En vivo hoy» no se renueva sola a medianoche.
+- Pasa al programador para corregir T-40 con sus hermanos.
+
+## ENVIVO-01g1 · Corrección de T-40 por el programador (2026-11-25)
+
+- `resumen-programador.md`, "## ENVIVO-01g1 · Corrección de T-40 (2026-11-25)" (línea 2609). Remedio en `estadoDeProximas` (`features/clases/lib.ts`): un código que redirige con datos conserva el estado de las filas. Casos nuevos VIVO-1G11 (f2) y VIVO-1G13 (b) ×2; mutaciones M1 y M2 restauradas. Declara `lint` exit 0 y 182 archivos, 4201 casos. La `*.ataque` del tester sigue con su hash (`6966f869…944f`, cotejado).
+- Pasa a la verificación del manager antes de la ronda 2.
+
+## ENVIVO-01g1 · Verificación de la corrección de T-40 por el manager (2026-11-25): APROBADO para la ronda 2
+
+- `revision.md`, "## Verificación de la corrección de T-40 — ENVIVO-01g1 (2026-11-25)": 2957 líneas, SHA-256 `0b128dc5f401d9de68e5ef99e38ee9c3412d64897695b75f8b6756bd8268d025`.
+- Cifras propias iguales (lint exit 0; 182 archivos, 4201 casos); remedio y tabla de vecinos coinciden con el código; su mutación tumba 3 casos y quedó restaurada; la `*.ataque` del tester sin cambios; nada fuera de "Se toca".
+
+## ENVIVO-01g1 · Ronda 2 del tester (2026-11-25): ROTO (T-41, baja)
+
+- `reporte-tester.md`, "## ENVIVO-01g1 · Ronda 2 (2026-11-25)". Archivo nuevo `features/clases/proximas-01g1-r2.ataque.test.tsx` (14 casos, SHA-256 `79cd858e…d560`, cotejado); 334 `*.ataque` con r1 y r2. T-40 queda corregido (ATQ-1G-01 en verde).
+- **T-41 (baja):** filas → recarga `404` (G-03, sin filas) → recarga con un código que redirige: reaparecen las filas guardadas con «Entrar» activo. ATQ-1G-09 ×2 en rojo. El remedio de T-40 lo hace a propósito (tabla del programador: «vuelve a las filas guardadas»); el tester deja al manager decidir si es hallazgo. Vecino del mismo mecanismo.
+- Sin hallazgo: con `retry: 1` global, un código que redirige se pide dos veces e `irA` se llama dos veces (anterior a 01g1, fuera de "Se toca").
+- Va al manager para arbitrar T-41 antes de la corrección (ronda 3 sería la última).
+
+## ENVIVO-01g1 · Arbitraje de T-41 por el manager (2026-11-25): no es hallazgo
+
+- `revision.md`, "## Arbitraje de T-41 — ENVIVO-01g1 (2026-11-25)": 2980 líneas, SHA-256 `c4a308f57a7252d429f1e5af9d25698d1b17603f4688bbcf7ad804285458a325`.
+- (b): el código queda igual. Las filas guardadas que reaparecen son la última respuesta con datos de la API, sin aviso, sin G-04 y sin mover el foco, solo mientras el navegador sale; §E7.4 no pide conservar G-03. El tester ajusta su propia ATQ-1G-09 al empezar la ronda 3 (como ATQ-VIVO-B02b en 01b): `irA` con su destino, sin aviso, sin G-03 nuevo ni G-04, foco nunca en `<body>`.
+- El orquestador pasa al tester la nota de que `retry: 1` global llama a `irA` dos veces (su propia observación de la ronda 2), para que la aserción «una vez» no choque con eso sin decirlo.
+
+## ENVIVO-01g1 · Ronda 3 del tester (2026-11-25): RESISTE
+
+- `reporte-tester.md`, "## ENVIVO-01g1 · Ronda 3 (2026-11-25)". ATQ-1G-09 ajustada por el tester según el arbitraje (`irA` dos veces con su destino por `retry: 1`, sin aviso, sin G-03 nuevo ni G-04, foco nunca en `<body>`); 5 casos nuevos (ATQ-1G-14 ×3, 1G-15, 1G-16); mutaciones K5–K7 restauradas. `proximas-01g1-r2.ataque.test.tsx` SHA-256 `4e7eec76…693f` (cotejado); r1 sin cambio. Declara 183 archivos y 4220 casos; 334 `*.ataque` con r1 y r2.
+- Observación sin hallazgo: con `cancelRefetch: false`, si «Próximas» está en vuelo al unirse a una clase, la respuesta anterior queda fresca 30 s (lo fija §E7.1).
+
+## ENVIVO-01g1 · Transcripción de `docs/DESIGN.md` por el orquestador (2026-11-25)
+
+- Texto literal de §E7.6 del plan (líneas 118 y 119), autorizado por el humano («Autorizo el texto (Recomendada)»): la regla al final de "Reglas" de §7.5 y la viñeta al final de §7.35. Script `envivo01/design_01g1.py` (anclas únicas; ensayo y luego `--aplicar`), copia previa `envivo01/DESIGN-antes-01g1.md`.
+- `git diff -U0 docs/DESIGN.md`: 2 hunks (§7.5 "Reglas" y §7.35), una línea agregada en cada uno. 1054 → 1056 líneas; SHA-256 `251dc938…a740` → `bb73bea652a2ead6d95e6f78d7bc701b07945c520be3c422da63d491b573569f`.
+
+## Interrupción por límite de uso durante la revisión final de 01g1 (2026-11-25)
+
+- El manager se detuvo por el límite de 5 horas mientras corría la suite completa del frontend. Comprobación del orquestador al reanudar: el árbol es el esperado (18 archivos de frontend de "Se toca" más `DESIGN.md`); `revision.md` sin sección nueva (2980 líneas, `c4a308f5…a325`); `DESIGN.md` `bb73bea6…569f`, r1 `6966f869…944f` y r2 `4e7eec76…693f` sin cambios; ningún proceso de vitest vivo. Se reanuda al manager con SendMessage.
+
+## ENVIVO-01g1 · Revisión final del manager (2026-11-25): APROBADO
+
+- `revision.md`, "## Revisión final — ENVIVO-01g1 (2026-11-25)" (desde la línea 2982): 3096 líneas, SHA-256 `f84598b330b39a579c20246cd8743d5167a58669f9ddf4002d0a133f37959170`.
+- Suite completa del frontend: 397 archivos y 9432 casos; `lint` y `build` exit 0; backend, `shared/`, `infra/` y `.claude/` sin cambios frente a `75dc22e`; "Se toca" 19; 334 `*.ataque` con sus cuatro hashes; `DESIGN.md` literal de §E7.6. Aceptadas como desviaciones de forma: Prettier en C-27/C-28 y ATQ-1G-09 con `irA` dos veces.
+- Sin verificar (navegador): el bloque a 360 px, la pestaña nueva real y el foco con teclado → comprobación humana al cerrar 01h.
+
+## Cierre de 01g1 en `docs/ESTADO.md` (2026-11-25)
+
+- Script `envivo01/cierre_estado_envivo01g1.py` (anclas únicas; textos de §3 y §6 citados de `revision.md` 3050, 3053–3056 y 3082–3092), ensayo y luego `--aplicar`; copia previa `envivo01/ESTADO-antes-cierre-01g1.md`. 6 cambios: encabezado, sección 2, destino de la fila de notas de 01g1, 4 filas nuevas en §3, decisiones del humano en §4 y la medición en §6. 1024 → 1043 líneas; SHA-256 `b7de8ee0…8698` → `c5b3293c1d02dea72ba8465dc0dac4cfc739b71711359a544cfcaadea5478f08`.
+- Bloque de commit entregado al humano.

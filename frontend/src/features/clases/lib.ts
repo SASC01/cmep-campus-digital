@@ -18,12 +18,15 @@ import {
   mensajeDeErrorDeApi,
   mensajeDeErrorDeConsulta,
 } from "@/lib/errores-de-api"
+import { MENSAJES_DE_LA_ENTRADA, TEXTOS_DE_LA_ENTRADA } from "@/components/en-vivo/data"
+import { rutaDeEntradaDeSala, rutaDeEntradaDeSesion } from "@/components/en-vivo/lib"
 import { estadoDeEntregaVisible, TEXTOS_ESTADO_DE_ENTREGA } from "@/lib/estado-de-entrega"
 import { vencimientoDe } from "@/lib/vencimiento"
 import { CODIGOS_QUE_REDIRIGE_EL_CLIENTE, esApiError } from "@/services/apiClient"
 
 import {
   CAMPOS_PINTADOS_DE_LA_CLASE,
+  CODIGOS_QUE_RENUEVAN_PROXIMAS,
   CAMPOS_PINTADOS_DE_LA_DUDA,
   CAMPOS_PINTADOS_DE_LA_PUBLICACION,
   CAMPOS_PINTADOS_DE_LA_RESPUESTA,
@@ -50,6 +53,8 @@ import {
 } from "./data"
 import type {
   CamposDelRecurso,
+  EstadoDeProximas,
+  ProximaClaseEnVivo,
   Categoria,
   ClaseDetalle,
   ConFechaDeArchivado,
@@ -897,3 +902,50 @@ export const esClaseQueYaNoExiste = (error: unknown): boolean =>
 // recuperación.
 export const esClaseNoArchivada = (error: unknown): boolean =>
   esCodigo(error, ["CLASE_NO_ARCHIVADA"])
+
+// ENVIVO-01g1 (§E7.1, §E7.4): la entrada desde «Próximas clases en vivo». null ante lo que redirige el
+// cliente (no se avisa); si no, el texto fijo del tipo (clase o sala) o el genérico T-29. Aviso completo,
+// sin filtro: el inicio no sabe si la clase se archivó, y el servidor lo dice con un texto sin promesa.
+export const mensajeDeEntradaDesdeProximas = (
+  error: unknown,
+  tipo: ProximaClaseEnVivo["tipo"],
+): string | null => {
+  if (errorQueRedirigeElCliente(error)) return null
+  return mensajeDeErrorDeApi(error, {
+    generico: TEXTOS_DE_LA_ENTRADA.generico,
+    mensajesPorCodigo: MENSAJES_DE_LA_ENTRADA[tipo].mensajesPorCodigo,
+    codigosConMensajeDelServidor: [],
+    textosPorCampo: MENSAJES_DE_LA_ENTRADA[tipo].textosPorCampo,
+  })
+}
+
+// La ruta de la entrada de una fila: la de su clase en vivo o la de su sala.
+export const rutaDeEntradaDeProxima = (proxima: ProximaClaseEnVivo): string =>
+  proxima.tipo === "clase" && proxima.clase !== null
+    ? rutaDeEntradaDeSesion(proxima.clase.id, proxima.id)
+    : rutaDeEntradaDeSala(proxima.id)
+
+// La entrada fallida con estos códigos dice que la fila ya no está como la lista la muestra.
+export const renuevaProximas = (error: unknown): boolean =>
+  esApiError(error) && CODIGOS_QUE_RENUEVAN_PROXIMAS.includes(error.codigo)
+
+const esFalloDeRedOServidorDeProximas = (error: unknown): boolean =>
+  !esApiError(error) || error.codigo === "SIN_CONEXION" || error.estado >= 500
+
+// Lo que pinta el bloque, leído solo de su consulta: nada mientras carga o si está vacía; su error sin
+// datos o con un error que no es de la red ni del servidor; sus filas, también si una recarga falló por la
+// red o el servidor. T-40 (ronda 1 de 01g1): un código con que apiClient redirige no dice nada propio:
+// sin datos, nada; con datos, las filas siguen como estaban (ni el error ni el vacío G-04, y el foco no se
+// mueve), mientras apiClient saca a la persona.
+export const estadoDeProximas = (consulta: {
+  data: { proximas: readonly unknown[] } | undefined
+  isError: boolean
+  error: unknown
+}): EstadoDeProximas => {
+  const redirige = consulta.isError && errorQueRedirigeElCliente(consulta.error)
+  if (consulta.data === undefined) return consulta.isError && !redirige ? "error" : "nada"
+  if (consulta.isError && !redirige && !esFalloDeRedOServidorDeProximas(consulta.error)) {
+    return "error"
+  }
+  return consulta.data.proximas.length === 0 ? "nada" : "datos"
+}

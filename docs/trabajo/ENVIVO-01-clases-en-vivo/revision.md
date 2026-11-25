@@ -2777,3 +2777,320 @@ C-22 a C-26. Tester: r1 ROTO (T-12, T-13), r2 ROTO (T-14 a T-16), r3 RESISTE.
 ### Lo que no pude verificar
 - **Lo que exige un navegador:** la página a 360 px, la apertura real de la pestaña nueva (y con el bloqueador activo), el foco con teclado y lo que se ve del aula. Va a la comprobación humana del cierre de 01h (puntos 1, 3, 4 y 5).
 - **La conducta del proveedor al entrar:** las pruebas usan un `fetch` falso y no llaman a la API real.
+
+## Verificación de la Enmienda 7 — ENVIVO-01 (2026-11-25)
+Veredicto: **CAMBIOS REQUERIDOS (al arquitecto), por un punto de inventario que pondría en rojo una prueba normal no listada (L-01).** La corrección es corta.
+- El diseño, las decisiones técnicas, los textos y el texto de `DESIGN.md` están bien.
+- Con L-01 corregido, verifico solo ese diff y queda **APROBADO PARA EL HUMANO**.
+- Lo verifiqué solo leyendo, sin suites, con la exclusión de §E1.4.
+- `plan.md` mide 2222 líneas, SHA-256 `f8a8e454…dc4b`, sobre `75dc22e`.
+
+### 1. El diff contra la copia previa
+`git diff --no-index` contra `envivo01/plan-antes-arranque-01g1.md` (`27e55c57…39d0`, 2094 líneas) da 132 inserciones y 4 eliminaciones:
+- la línea de estado;
+- §E7 entera (líneas 14 a 140);
+- 4 marcas: §E6.1 (01g1), §E6.B.11 (01g1), "Subentregas" y la fila «Próximas (01g)» de la "Matriz".
+
+**Solo §E7 y sus marcas.**
+
+### 2. El diseño contra `75dc22e`
+- **La ruta 12:** `protegido({ roles: ["estudiante", "maestro"] })`, así que el administrador recibe `403 ROL_NO_PERMITIDO`. `proximaClaseEnVivoSchema` trae `id`, `tipo`, `titulo`, `inicio`, `duracionMinutos` y `clase` (`{ id, nombre }` o `null` en una sala), con un máximo de 20. El diseño usa `clase.id` y `tipo`, que existen.
+- **Subir funciones y textos a `components/en-vivo/`:** `esHoy`, `textoDeLaInsignia`, `textoDeFechaDeLaSesion` y `rutaDeEntradaDeSesion` (que ya armaba la ruta completa) pasan a `lib.ts`, y un `data.ts` nuevo recibe los textos. Lo comprobé:
+  - **C-26 sigue en verde** si `lib.ts` conserva un solo `_blank` y ningún comentario lo nombra, como pide §E7.1.
+  - **`estatico-01f` es la única prueba que se rompe por la lista de archivos (`ESPERADOS`),** y entra a la lista cerrada.
+  - **`refactor-01c-r1:427` no se afecta:** su tabla no incluye esos símbolos.
+  - **Las `*.ataque` del tester de 01f** importan de `features/envivo/lib`, y la reexportación conserva los nombres.
+  - **VIVO-1G11 y 1G15** fijan que la función es la misma y que se define una sola vez.
+
+### 3. Las decisiones técnicas
+- **(a) El aviso completo, sin filtro, en los inicios: es técnica.** No contradice la decisión del humano («aviso sin pedir repetir»), que aplica cuando la página ya sabe que la clase está archivada. El inicio no lo sabe: no tiene contexto de solo lectura y «Próximas» no lista archivadas. Si la clase se archivó, reintentar da `409 CLASE_ARCHIVADA` (T-36) y la fila sale.
+- **(b) No marcar vieja «Próximas» al archivar o restaurar: es técnica, y correcta.**
+  - El administrador es el único que archiva, y su caché no tiene esa clave (la ruta 12 le responde 403).
+  - Cada pestaña tiene su propio `QueryClient`, así que invalidar en la del administrador no llegaría a la del maestro ni a la del alumno, ni siquiera en el mismo navegador.
+  - No hay maestros con permisos de administrador: el rol es único.
+  - La persona afectada ve la lista renovada con `staleTime` (30 s; `refetchOnWindowFocus` está en `false`) al volver al inicio o al pulsar «Inicio». Si intenta entrar antes, recibe T-36 o T-35 y la fila sale (`renuevaProximas`).
+  - Corrige §E6.B.11, que sugería sumarlo.
+- **(c) Quitar la duración y la agrupación por fecha (N-21): lo acepto.** El texto de cada fila ya lleva la fecha larga con año y la hora, y el bloque tiene hasta 20 filas, de la más cercana a la más lejana. La duración vive en la página de la clase. Es un ajuste de diseño de un bloque de resumen y queda escrito en el texto de `DESIGN.md` que aprueba el humano.
+
+### 4. Inventarios, frases de recuperación y matriz
+- **(1) Pruebas que leen el código:** correcto. Solo cambia `estatico-01f`, más C-27 y C-28 por los dobles de `./hooks`.
+- **(2) Conducta con la vista desmontada o por conteo de peticiones: falta una prueba (L-01, abajo).** Las demás que montan los inicios reciben un `500` por omisión, y el bloque responde con G-03 sin `role="alert"` ni aviso. Comprobé que ninguna afirma un texto que coincida con G-03 ni tiene una consulta `getBy` que choque con él.
+- **(3) Mutaciones de otros módulos:**
+  - las de 01f (programar, «Iniciar ahora», editar y cancelar) ya marcan viejo `CLAVE_PROXIMAS`;
+  - unirse a una clase lo suma 01g1;
+  - las salas de 01h, inscribir, dar de baja y restringir las hace otra persona, en otra caché (punto 3 (b)).
+
+  La lista es correcta.
+- **(4) a (6):** sin claves nuevas y sin paginación. El foco va a la `section` y nunca a `<body>`. G-04 se recuerda por montaje, a propósito: si la vista se monta de nuevo sin filas, el bloque no se pinta.
+- **Las frases de recuperación tienen sus caminos:** G-03 (pulsar «Inicio», volver antes de 30 s y el historial) y los de la entrada.
+- **La matriz y los `VALIDACION` de los ids** son coherentes con 01f.
+
+### 5. Textos y `DESIGN.md`
+- **G-01 a G-04 siguen el tono de §9.** G-03 tiene la misma forma que T-16, y G-04 dice el dato.
+- **G-06 a G-09 son literales los del servidor de 01c:** `core/envivo/entrada.ts` y el `403` de `requireInvitacion`.
+- **Detalle para el humano:** G-07 («La sala está llena. Avisa a administración.») suena mejor con artículo: «Avisa a la administración.». Si lo cambia, el texto de la interfaz se aparta del del servidor. Da igual, porque la interfaz usa sus textos fijos.
+- **El texto de `DESIGN.md` se puede transcribir literalmente:** la viñeta nueva al final de §7.35 y la regla de §7.5. No contradice nada de §7.35: usa el mismo `BotonEntrar`, la misma insignia y la misma fecha.
+
+### 6. Hallazgos
+**Bloquea:**
+- **L-01. `features/clases/consultas-ch3.test.tsx` no está en el inventario y se pondría en rojo.**
+  - Monta `InicioEstudianteView` e `InicioMaestroView` (las listas «"Ver más clases" del inicio», líneas 393 a 410) con un `fetch` falso que anota en `inesperadas` toda ruta que su `respuestaNormal` (línea 86) no conoce.
+  - Afirma `expect(inesperadas).toEqual([])` en las líneas 449 y 462. El `GET /api/envivo/proximas` nuevo es una inesperada, así que **caen 4 casos de CH3-B09** (dos por inicio).
+  - Es una prueba normal: va a la **lista cerrada**, y "Se toca" pasa a 19.
+  - El cambio literal que se espera: en `respuestaNormal`, una rama `if (pathname === "/api/envivo/proximas") return respuestaJson(200, { proximas: [] })`, con un comentario de ENVIVO-01g1. Las demás aserciones no cambian.
+  - La afirmación de §E7.3 (2) («ninguna de esas pruebas cuenta todas las peticiones») debe nombrarla.
+
+**No bloquean:** el detalle de G-07 (arriba).
+
+### 7. Para el humano, en llano (vale con L-01 corregido)
+> En el inicio del alumno y del maestro aparece «Próximas clases en vivo»: las clases en vivo y las salas de la administración de hoy y los próximos 7 días, cada una con su fecha y hora, la marca «En vivo hoy» y el botón para entrar (el maestro, «Iniciar» en sus clases). Si no hay ninguna, el bloque no aparece; si no se pudo cargar, lo dice en el bloque. Apruebas sus textos en bloque. No hay decisiones nuevas.
+
+**Los textos que debe ver:** G-01 a G-04 y G-06 a G-09, con la nota de G-07 (si prefiere «Avisa a la administración.»).
+
+## Verificación de la corrección L-01 — ENVIVO-01 (2026-11-25)
+Veredicto: **APROBADO.** Con esto, la Enmienda 7 queda **APROBADA PARA EL HUMANO**: el texto en llano y la lista de textos de mi verificación anterior siguen valiendo.
+
+- **El cotejo:**
+  - Copia previa: `f8a8e454…dc4b`.
+  - `plan.md`: 2226 líneas, SHA-256 `ca50cc67…be36`.
+  - `git diff --no-index -U0`: **7 hunks**, todos de L-01:
+    - la tabla de §E7, con 19 archivos;
+    - el conteo de "Se toca" con su `rg`;
+    - la lista, con `consultas-ch3.test.tsx` como número 16 y C-27, C-28 y `DESIGN.md` renumerados;
+    - "No se toca" («las cuatro de arriba»);
+    - los inventarios (1) y (2);
+    - el paso (3) de §E7.7;
+    - la marca de §E6.1 de «18» a «19», con la autorización del orquestador.
+
+  Nada más cambia. La cuenta da: 14 del programador, 2 de la lista cerrada, 2 C-n y `DESIGN.md` = 19.
+- **El cambio de `consultas-ch3.test.tsx` es exacto y basta.** Agrega una rama `GET /api/envivo/proximas` → `200 { proximas: [] }` en `respuestaNormal` (línea 86), después de la de `/api/clases/impartidas`, sin tocar las aserciones de las líneas 449 y 462. Con la lista vacía, el bloque no se pinta y ninguna petición queda como inesperada.
+- **Mi propio cruce coincide con el del arquitecto.**
+  - Busqué `inesperadas` en `frontend/src`, con la exclusión de §E1.4, y da **49 archivos**.
+  - De ellos, solo 5 nombran los inicios o las rutas `/estudiante` y `/maestro`:
+    - **`consultas-ch3`:** es el único que monta los inicios y exige la lista vacía.
+    - **`recargas-ch6b-r1.ataque`:** monta `/estudiante` y `/maestro`, pero `inesperadas` solo aparece en los títulos de ATQ-CH6-44, y sus conteos filtran por la ruta de cada lista (`deLaLista`, línea 652).
+    - **`recursos-03d-r1`, `-r2` y `-r3.ataque`:** `/maestro` es solo el valor que devuelve `rutaActual` en el doble; no montan los inicios.
+  - Los `*-ch3` de `features/auth` que exigen `inesperadas` vacío montan solo los formularios, o el router real con `/api/me` de administrador (que termina en `/admin`, sin «Próximas»).
+  - No hay otro archivo con el mismo patrón.
+
+## Verificación del resumen — ENVIVO-01g1 (2026-11-25)
+Veredicto: **APROBADO para el ataque.** Las cifras coinciden con mi corrida, el mapeo está completo, la matriz coincide con el código y los dos puntos que deja el programador se aceptan.
+- Nadie más corría pruebas (sin procesos de `vitest`).
+- Sin backend, navegador ni API real. Búsquedas con la exclusión de §E1.4.
+
+### Comandos y cifras (`frontend/`)
+| Qué | Salida | Última línea | Resumen |
+|---|---|---|---|
+| `npm run lint` | 0 | `> tsc -b` | igual |
+| `npm run build` | 0 | `✓ built in 873ms` | igual (el tiempo varía) |
+| `npx vitest run src/features/clases src/features/envivo src/components/en-vivo src/app` | 0 | `Test Files  181 passed (181)` · `Tests  4177 passed (4177)` | igual |
+| `npx vitest list` de los tres archivos nuevos, con `grep -ac "VIVO-1G"` | 0 | 76: `traduccion-01g1` 13, `proximas-01g1` 44, `caminos-01g1` 19; los 15 ids tienen caso | igual |
+
+### Contraste
+- **"Se toca":** los 18 archivos de `frontend/` que hay coinciden con §E7.2 (19 con `DESIGN.md`, que transcribe el orquestador).
+  - El programador cambió 16: 5 nuevos, 9 cambiados y las 2 pruebas de la lista cerrada.
+  - Las otras 2 son C-27 y C-28, del tester: 13 líneas cada una, porque Prettier partió la línea literal en varias. Es la observación de la ronda 0, sin efecto.
+- **"No se toca":** `git diff --quiet 75dc22e` sobre `components/en-vivo/boton-entrar.tsx` y `hooks.ts`, `services/`, `components/seccion/`, `components/foco/`, `app/` y `components/ui/` sale sin cambios. Backend, `shared/` e `infra/` tampoco cambian.
+- **Las dos pruebas de la lista cerrada traen exactamente lo previsto:**
+  - `consultas-ch3`: la rama de `/api/envivo/proximas`, sin tocar las aserciones;
+  - `estatico-01f`: la entrada en `ESPERADOS` y el título.
+- **`components/en-vivo/lib.ts` sigue con un solo `_blank`.**
+- **El código del bloque sigue §E7.1:**
+  - el título es un `p` en negrita, no un encabezado;
+  - la clase o G-02 van en una línea y la fecha en otra;
+  - la insignia sale solo hoy;
+  - es «Iniciar» solo para el maestro en una clase, y «Entrar» en una sala;
+  - G-03 y G-04 son notas sin `alert`;
+  - `useRecargarAlPulsarLaSeccion`, `useMarcarViejaSiQuedoEnError` y `useFocoAlPerderseElControl` llevan la clave de los ids;
+  - cada manejador tiene nombre.
+- **La matriz del resumen coincide con el código,** también el foco cuando una fila desaparece: va a la `section` con `tabIndex={-1}`, y con la última fila sale G-04 en la `section`.
+- **Mi mutación K1** («Iniciar» para el maestro también en una sala) tumba VIVO-1G03 (maestro, Sala 2). Quedó restaurada idéntica con `cmp`.
+
+### Los dos puntos del programador
+1. **La guarda de `BotonEntrar`: basta lo de 01f; no hace falta mutarla ni pedir autorización.**
+   - El archivo es idéntico a `75dc22e`, que es de "No se toca".
+   - Esa misma guarda ya se comprobó quitándola en 01f: VIVO-1F15 cae sin ella, y mi propia F-serie lo confirmó.
+   - VIVO-1G07 es una prueba de uso: una petición con el doble clic y con el bloque montado de nuevo. La redundancia queda declarada con su mecanismo, como pide la regla.
+2. **Las renovaciones como funciones de `hooks.ts` que reciben el `QueryClient`, y `useQueryClient()` dentro del componente de la fila: se acepta, sin C-n.**
+   - `useQueryClient` es un gancho de la librería, no un `fetch` ni un gancho propio en línea (las reglas 4 y 8 de `CLAUDE.md` no lo prohíben).
+   - Evita un tercer C-n en dos `*.ataque` solo por una forma de organizar el código.
+   - Las mutaciones G1 a G3 y G6 del programador muestran que las renovaciones están vigiladas.
+
+### Hallazgos
+Ninguno que devuelva el resumen.
+- **Observación para el tester:** según la matriz, con filas ya mostradas, una recarga que responde un código que redirige deja G-04 («No tienes clases en vivo en los próximos 7 días.») mientras `apiClient` saca a la persona. Es un instante y no hay nada que hacer en la página, pero conviene verlo.
+
+### Puntos de ataque para el tester (acotados a 01g1)
+1. **G-04 y la memoria del montaje:** la última fila que sale por una recarga, por un `404` de la entrada o por un código que redirige; montar de nuevo sin filas (no se pinta); y una recarga con filas después de G-04.
+2. **El foco:** una fila sale con el foco en su botón, con el foco fuera del bloque y con dos filas que salen a la vez.
+3. **La entrada por tipo:** los códigos de sala y de clase sin cruzarse; «Iniciar» frente a «Entrar» por rol y tipo; el doble clic en dos filas distintas (dos rutas).
+4. **Las invalidaciones:** unirse a una clase; programar, editar o cancelar en «Clases en vivo» y volver; «Iniciar» con éxito y las listas de la clase.
+5. **G-03 y sus caminos** (pulsar «Inicio», ir a una clase y volver, el historial) y que el resto del inicio siga a la vista.
+6. **El aviso completo sin filtro** (§E7.4): una clase archivada mientras la entrada vuela da T-36 y la fila sale.
+
+## Verificación de la corrección de T-40 — ENVIVO-01g1 (2026-11-25)
+Veredicto: **APROBADO para la ronda 2.**
+
+- **Cifras (`frontend/`, una corrida a la vez):** coinciden con el resumen.
+
+  | Qué | Salida | Última línea |
+  |---|---|---|
+  | `npm run lint` | 0 | `> tsc -b` |
+  | `npx vitest run src/features/clases src/features/envivo src/components/en-vivo src/app` | 0 | `Test Files  182 passed (182)` · `Tests  4201 passed (4201)` |
+
+  4177 + 21 de `proximas-01g1-r1.ataque` + 3 nuevos = 4201, y la `*.ataque` tiene 21 casos.
+- **El remedio** (`features/clases/lib.ts:940-951`):
+  - un código que redirige (`errorQueRedirigeElCliente`) no cuenta como error;
+  - sin datos da `"nada"`;
+  - con datos, el estado de las filas guardadas.
+
+  Así nunca sale G-03 ni un G-04 que el código no dijo, y la clave del foco (los ids) no cambia. La tabla de hermanos y estados vecinos coincide con el código:
+  - G-03 sin datos desaparece;
+  - G-03 con datos por un `4xx` vuelve a las filas;
+  - G-04 sigue, porque lo dijo la respuesta anterior;
+  - la entrada es otro mecanismo y ya da `null`;
+  - también para `NO_AUTENTICADO`.
+- **Mi mutación** (la rama del error con datos sin excluir lo que redirige) tumba 3 casos: VIVO-1G11 (f2) y VIVO-1G13 (b) ×2. ATQ-1G-01 no cae con ella, porque con esa mutación sale G-03 y no G-04; lo vigila la M1 del programador. Quedó restaurada idéntica con `cmp`.
+- **La `*.ataque` del tester no cambió:** `proximas-01g1-r1.ataque.test.tsx` sigue en `6966f869…944f`.
+- **Nada fuera de "Se toca" cambió.**
+  - `git diff --quiet 75dc22e` sobre `components/en-vivo/boton-entrar.tsx` y `hooks.ts`, `services/`, `components/seccion/`, `components/foco/`, `app/`, `components/ui/`, `backend/`, `shared/`, `infra/` y `.claude/` sale sin cambios.
+  - En `frontend/` están los mismos 16 archivos del programador, C-27, C-28 y la `*.ataque` del tester.
+
+## Arbitraje de T-41 — ENVIVO-01g1 (2026-11-25)
+Decisión: **(b), no es hallazgo.** La conducta del código se acepta, y ATQ-1G-09 pide más de lo que fijan el plan y el remedio de T-40.
+
+**Por qué:**
+- **`irA` es una recarga completa** (`services/navegacion.ts`: `window.location.assign`, «limpia todo el estado en memoria»). Con un código que redirige, la página entera se reemplaza. Lo que el bloque pinta en ese instante dura lo que tarda el navegador en salir.
+  - En T-40 el defecto era real: el bloque **afirmaba algo falso** (G-04, «No tienes clases en vivo…») y **movía el foco**.
+  - En T-41 vuelven las filas que la API dio en su última respuesta con datos, sin aviso, sin G-04 y sin mover el foco. Si alguien alcanza a pulsar «Entrar» en ese instante, la entrada recibe el mismo código y `apiClient` vuelve a redirigir. No hay nada falso ni nada que se pierda.
+- **§E7.4, «Redirige: sin nada; `apiClient` saca a la persona»,** pide que el bloque no agregue un aviso ni un error propio. No pide conservar G-03.
+- **El remedio de T-40 (con datos, el estado de las filas guardadas)** está escrito así a propósito en la tabla de hermanos del programador, y lo aprobé.
+- **Lo que pide ATQ-1G-09 cuesta y no da nada.** Conservar «lo que el bloque decía antes» exige una memoria del último estado pintado, por montaje o por consulta, solo para un instante antes de una recarga completa. Sería la tercera ronda sobre el mismo mecanismo, sin beneficio para la persona.
+
+**Quién ajusta la prueba y cómo.** El programador no toca una `*.ataque`. La ajusta **el tester, en su archivo `proximas-01g1-r2.ataque.test.tsx`, al empezar la ronda 3**, con el motivo escrito en su reporte. Ese archivo es suyo y la ronda 2 ya cerró; es el mismo mecanismo con que el tester corrigió su ATQ-VIVO-B02b en 01b.
+
+**Qué debe afirmar ATQ-1G-09 (los dos códigos)** después del `404` (G-03) y del código que redirige:
+- `irA` se llama **una vez**, con su destino;
+- **ningún aviso** (`toast`);
+- **ni G-03 nuevo ni G-04** con un texto propio del código que redirige: el bloque no dice «No tienes clases en vivo…»;
+- el foco **no va a `<body>`**.
+
+No debe afirmar que G-03 se queda ni que las filas no vuelven. El título queda, por ejemplo: «ATQ-1G-09 (%s): un código que redirige no agrega aviso ni G-04, irA una vez y el foco nunca en body».
+
+**La ronda 3** (la última) ataca con ese ajuste y con lo demás de 01g1. Si sale RESISTE, sigue mi revisión final.
+
+## Revisión final — ENVIVO-01g1 (2026-11-25)
+Veredicto: **APROBADO.** Nada bloquea el commit de 01g1.
+
+**La corrida:**
+- Hice `lint`, `build` y la suite completa una sola vez, antes del corte por el límite de uso. La suite terminó y su salida quedó guardada (abajo), así que no hacía falta repetir nada.
+- No quedó ninguna mutación mía a medias: en esta revisión no muté nada, y mi última mutación (la de T-40) se restauró y se comparó con `cmp`.
+- Sin backend, navegador ni API real. Búsquedas con la exclusión de §E1.4.
+
+### 1. Cifras (`frontend/`)
+| Qué | Salida | Última línea |
+|---|---|---|
+| `npm run lint` | 0 | `> tsc -b` |
+| `npm run build` | 0 | `✓ built in 951ms` |
+| `npm run test` (suite completa) | 0 | `Test Files  397 passed (397)` · `Tests  9432 passed (9432)` · `Duration  568.26s` |
+
+**La diferencia con el cierre de 01f** (392 / 9313) son **+5 archivos y +119 casos**:
+- los tres del programador: `proximas-01g1`, `caminos-01g1` y `traduccion-01g1`;
+- las dos `*.ataque` del tester: `proximas-01g1-r1` y `-r2`.
+
+`npx vitest list` de esos cinco archivos da 119. C-27, C-28 y la lista cerrada cambian líneas, no la cantidad de casos.
+
+### 2. Verificación final
+- **Backend, `shared/`, `infra/` y `.claude/`:** sin cambios. `git diff --stat 75dc22e` sale vacío.
+- **"Se toca" (19):** 18 archivos de `frontend/` más `docs/DESIGN.md`. En `git status` hay 20 entradas de `frontend/`: los 18 y las 2 `*.ataque` del tester. Nada fuera de la lista.
+- **`*.ataque`:** son **334**, las 332 en git más r1 y r2 sin seguimiento. Los SHA-256 coinciden: r1 `6966f869…944f`, r2 `4e7eec76…693f`, C-27 `9296ed6e…0e7a` y C-28 `06e8f189…2f53`. Frente a `75dc22e`, solo cambian C-27 y C-28.
+- **El formato de C-27 y C-28 se acepta como desviación de forma.** La línea literal del plan medía más de 100 columnas, y el tester corrió `prettier --write` solo sobre esos dos archivos, dentro del paquete y con el contenido igual (13 líneas cada uno).
+- **`docs/DESIGN.md`** (`bb73bea6…569f`, 1056 líneas): frente a `75dc22e` tiene 2 hunks, la regla al final de "Reglas" de §7.5 y la viñeta al final de §7.35. Las dos son **el texto literal de §E7.6**: lo comprobé por programa contra el plan.
+  - El patrón nuevo (el bloque de los inicios) queda documentado.
+  - El texto de G-07 en `DESIGN.md` y en `components/en-vivo/data.ts` es el aprobado «… Avisa a administración.».
+- **El ajuste del tester a ATQ-1G-09 (`irA` dos veces) se acepta, y corrige el «una vez» de mi arbitraje.**
+  - Con `retry: 1` de `app/providers.tsx`, la consulta se pide dos veces y `apiClient` llama a `irA` en cada intento.
+  - En el navegador, el primer `window.location.assign` ya sacó a la persona antes del segundo intento, así que no se nota.
+  - El tester afirma lo que ocurre y deja el motivo en el comentario del caso.
+  - Su mutación K5 muestra que el caso sigue vigilando T-40.
+- **Las mutaciones que no se hicieron por ser de "No se toca"** (la guarda de `BotonEntrar` y `if (consulta.isFetching) continue` de `useRecargarAlPulsarLaSeccion`) ya están cubiertas: la primera en 01f (VIVO-1F15) y la segunda en CHORE-06b. No hace falta pedir autorización.
+
+### 3. Definición de terminado de 01g1
+- **El requisito:** «Próximas clases en vivo» en los inicios del alumno y del maestro (ruta 12), con la entrada a clases y salas (rutas 5 y 11).
+- **Estructura:**
+  - el bloque vive en `features/clases`;
+  - lo compartido subió a `components/en-vivo/` (`lib.ts` y `data.ts`), con reexportación en `features/envivo`;
+  - ningún módulo importa de otro (VIVO-1G15 y `refactor-01c-r1`).
+- **Textos:** G-01 a G-04 y G-06 a G-09, aprobados en bloque. Los de 01f se reutilizan con el mismo valor.
+- **Tokens y `DESIGN.md`:** al día. No hay `primary` nueva, la insignia es la `evento` y no hay `enEspera=` nuevo (V-06 sin cambio).
+- **Errores, foco y matriz:**
+  - G-03 y G-04 son notas sin `alert`, y el foco va a la `section` y nunca a `<body>`.
+  - Un código que redirige no agrega nada (T-40, cerrado).
+  - El aviso de la entrada es el completo (§E7.4).
+  - La matriz se contrastó en la verificación del resumen.
+- **Frases de recuperación:** las de G-03 tienen sus caminos, para el alumno (VIVO-1G12) y para el maestro (ATQ-1G-14), y la entrada tiene los suyos.
+- **`lint`, `build` y `test`:** en verde. Sin endpoint, sin migración y sin cambio de infraestructura.
+
+### 4. Arbitraje de lo pendiente
+| Pendiente | Arbitraje y destino |
+|---|---|
+| G-07 «Avisa a administración.» | Decisión del humano (2026-11-25): queda así en pantalla y en el servidor, y se corrigen juntos más adelante. Fila de `ESTADO.md` §3 |
+| `proximaClaseEnVivoSchema` no ata `tipo` con `clase` (`tipo: "clase"` con `clase: null` mandaría la entrada a la ruta de la sala) | El servidor nunca lo manda (`handlers/envivo/salas.ts` arma `clase` desde `claseId`). Fila de `ESTADO.md` §3: convertirlo en una unión por `tipo` la próxima vez que se toque `shared/src/envivo.ts` (01d) |
+| «En vivo hoy» con el inicio abierto al pasar la medianoche | Se recalcula en el siguiente render, que llega con cualquier recarga o al volver al inicio. Conducta conocida. Fila de `ESTADO.md` §3, de baja prioridad |
+| `retry: 1` global con códigos que redirigen (`irA` dos veces) | Es anterior a 01g1, de toda la app y sin efecto visible. Fila de `ESTADO.md` §3: no reintentar ante `CODIGOS_QUE_REDIRIGE_EL_CLIENTE` |
+| `cancelRefetch: false` al unirse a una clase con «Próximas» en vuelo | La respuesta anterior queda fresca hasta 30 s. La ventana es estrecha, y es la convención del proyecto (CHORE-04) que fija §E7.1. Se acepta, sin destino |
+| T-41 | No es hallazgo (arbitraje). ATQ-1G-09 quedó ajustada |
+
+**La comprobación humana:** 01g1 deja listos el **punto 2** (el alumno entra desde «Próximas clases en vivo») y la otra mitad del **punto 4** (el bloque a 360 px), para la tanda que se hará al cerrar 01h (DH-19 a).
+
+### 5. Para el cierre: textos listos para copiar
+
+#### (a) `docs/ESTADO.md` §3
+**Fila que cambia.** En la fila que empieza con «| ENVIVO-01f: notas para la enmienda de arranque de 01g1», la celda de "Destino" pasa a ser:
+> **01g1, hecho (Enmienda 7 y ENVIVO-01g1, 2026-11-25):** el bloque usa `BotonEntrar`, `useEntrarAlAula` y `CLAVE_PROXIMAS`; la traducción de la entrada vive en `features/clases` y da `null` solo ante lo que redirige; los textos de la sala y sus estados (G-01 a G-09); el aviso completo, sin filtro; los caminos de G-03 y de la entrada; V-06 sin cambio. Archivar y restaurar **no** marcan viejo «Próximas» (§E7.3 (3): lo hace el administrador, que no tiene «Próximas»)
+
+**Filas nuevas** (al final de la tabla):
+> | ENVIVO-01g1 (G-07, decisión del humano del 2026-11-25): «La sala está llena. Avisa a administración.» queda así en pantalla y en el servidor (`core/envivo/entrada.ts`); corregir los dos juntos a «Avisa a la administración.» | La enmienda que vuelva a tocar los textos de la entrada a una sala (01h) o el retiro de compatibilidad antes de DEPLOY | `docs/trabajo/ENVIVO-01-clases-en-vivo/aprobacion.md`; `revision.md`, "Revisión final — ENVIVO-01g1" |
+> | ENVIVO-01g1 (observación del tester): `proximaClaseEnVivoSchema` (`shared/src/envivo.ts`) no ata `tipo` con `clase`; con `tipo: "clase"` y `clase: null`, la interfaz mandaría la entrada a la ruta de la sala. El servidor nunca lo manda. Convertirlo en una unión por `tipo` | La próxima subentrega que toque `shared/src/envivo.ts` (01d) | ídem |
+> | ENVIVO-01g1 (observación del tester): la insignia «En vivo hoy» se calcula en cada render; con el inicio abierto al pasar la medianoche no cambia hasta el siguiente render (una recarga o volver al inicio) | El retiro de compatibilidad e higiene antes de DEPLOY, de baja prioridad | ídem |
+> | ENVIVO-01g1 (observación del tester): `retry: 1` de `app/providers.tsx` reintenta una consulta que respondió un código de `CODIGOS_QUE_REDIRIGE_EL_CLIENTE`, y `apiClient` llama a `irA` dos veces. Sin efecto visible, porque el primero ya recarga la página; no reintentar ante esos códigos | El retiro de compatibilidad e higiene antes de DEPLOY | ídem |
+
+#### (b) Mensaje de commit propuesto
+```
+feat(envivo): ENVIVO-01g1, «Próximas clases en vivo» en los inicios
+
+El bloque en los inicios del alumno y del maestro (ruta 12): las clases en vivo y las salas de hoy
+y los próximos 7 días, con la fecha, la insignia «En vivo hoy» y «Entrar» o «Iniciar» con
+BotonEntrar. G-03 si no se pudo cargar, G-04 si se queda sin filas, sin aviso; un código que
+redirige no agrega nada. Lo compartido con features/envivo sube a components/en-vivo (lib y data,
+reexportados). Unirse a una clase marca vieja «Próximas». DESIGN.md §7.35 y §7.5. C-27 y C-28;
+consultas-ch3 y estatico-01f en la lista cerrada. Tester: r1 ROTO (T-40), r2 ROTO (T-41, no es
+hallazgo por arbitraje), r3 RESISTE.
+```
+
+#### (c) Resumen para el humano (máximo 15 líneas)
+> **ENVIVO-01g1, cerrada (manager: APROBADO).**
+> 1. Los inicios del alumno y del maestro muestran «Próximas clases en vivo»: clases en vivo y salas de hoy y los próximos 7 días, con «Entrar» (o «Iniciar» para el maestro en sus clases).
+> 2. Si no hay ninguna, el bloque no aparece; si no se pudo cargar, lo dice en el bloque.
+> 3. El tester hizo tres rondas. Encontró un caso en que el bloque decía «No tienes clases en vivo…» mientras la plataforma sacaba a la persona; quedó corregido.
+> 4. Suite completa del frontend en verde: 397 archivos y 9432 casos. El backend no cambió.
+> 5. «Avisa a administración.» queda como aprobaste; se corrige junto con el servidor más adelante.
+> 6. Tu revisión en el navegador de este bloque va en la tanda que se hará al cerrar las salas (01h).
+> 7. Sigue 01h, las salas del administrador, con su enmienda corta de arranque.
+
+#### (d) La medición de la subentrega (para `docs/ESTADO.md` §6)
+| Concepto | Valor |
+|---|---|
+| Rondas del tester | r0 (C-27 y C-28, con `prettier --write` sobre esos dos archivos), r1 **ROTO** (T-40 media), r2 **ROTO** (T-41 baja, que el arbitraje declaró no hallazgo) y r3 **RESISTE**. Son 3 rondas de ataque |
+| Rondas extra por hermanos o estados vecinos | 0. T-41 tocaba el mismo mecanismo de T-40, pero no fue hallazgo; la r3 solo ajustó esa prueba y atacó caminos nuevos |
+| Resúmenes devueltos | 0 de 2 (la implementación y la corrección de T-40) |
+| PARADAS | 0 |
+| Decisiones llevadas al humano | la Enmienda 7 y los textos G-01 a G-09 en bloque («Apruebo tal cual»), con G-07 a corregir con el servidor más adelante; la transcripción de `DESIGN.md` §7.35 y §7.5 |
+| Enmiendas del plan | la Enmienda 7, con su corrección L-01 (`consultas-ch3` en la lista cerrada; "Se toca" pasó de 18 a 19) |
+| Interrupciones | el límite de uso cortó al manager durante la suite completa de esta revisión; la suite ya había terminado y no se perdió nada |
+| Desviaciones de proceso | **Del tester:** el formato de C-27 y C-28 (forma, no contenido). **Del manager:** mi arbitraje de T-41 decía «`irA` una vez»; el tester afirmó dos, por `retry: 1`, y lo dejó explicado |
+| Incidentes | ninguno |
+
+### Lo que no pude verificar
+- **Lo que exige un navegador:** el bloque a 360 px, la pestaña nueva real y el foco con teclado. Va a la comprobación humana del cierre de 01h (puntos 2 y 4).
+- **Las dos guardas de "No se toca"** (`BotonEntrar` y `useRecargarAlPulsarLaSeccion`) no se mutaron en 01g1. Ya estaban vigiladas en 01f y en CHORE-06b.

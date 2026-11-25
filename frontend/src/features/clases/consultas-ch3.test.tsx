@@ -101,6 +101,9 @@ const respuestaNormal = ({ metodo, url }: Llamada, rol: string): Response | null
       siguienteCursor: CURSOR,
     })
   }
+  // ENVIVO-01g1 (§E7.2, L-01): los inicios piden «Próximas clases en vivo»; con la lista vacía el bloque
+  // no se pinta. Las aserciones de inesperadas no cambian.
+  if (pathname === "/api/envivo/proximas") return respuestaJson(200, { proximas: [] })
   if (pathname === RUTA_CLASE) {
     return respuestaJson(200, {
       clase: {

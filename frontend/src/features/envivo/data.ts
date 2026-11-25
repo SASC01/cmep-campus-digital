@@ -1,6 +1,6 @@
 import { CODIGOS_ENVIVO, DURACION_POR_OMISION_MINUTOS } from "@campus/shared"
 
-import { TEXTOS_DE_LA_CLASE } from "@/components/clase/data"
+import { MENSAJES_DE_LA_ENTRADA, TEXTOS_DE_LA_ENTRADA } from "@/components/en-vivo/data"
 import type { TraduccionDeErrores } from "@/lib/errores-de-api"
 
 import type { AccionEnVivo, OpcionDeDuracion, ValoresDelFormularioDeSesion } from "./types"
@@ -91,12 +91,14 @@ export const TEXTOS_EN_VIVO = {
     "Las clases en vivo cambiaron mientras las veías. Vuelve a abrir Clases en vivo para verlas completas.",
   verMasProximas: "Ver más clases próximas",
   verMasAnteriores: "Ver más clases anteriores",
-  fechaYHora: (fecha: string, hora: string) => `${fecha}, ${hora}`,
+  // ENVIVO-01g1 (§E7.1): los textos de la entrada y de la fecha se escriben en
+  // components/en-vivo/data.ts; aquí se toman los mismos valores.
+  fechaYHora: TEXTOS_DE_LA_ENTRADA.fechaYHora,
   detalleDeLaFila: (fechaYHora: string, duracion: string) => `${fechaYHora} · ${duracion}`,
-  insignia: (hora: string) => `En vivo hoy · ${hora}`,
-  entrar: "Entrar",
-  entrarOculto: (titulo: string) => `a ${titulo}`,
-  iniciar: "Iniciar",
+  insignia: TEXTOS_DE_LA_ENTRADA.insignia,
+  entrar: TEXTOS_DE_LA_ENTRADA.entrar,
+  entrarOculto: TEXTOS_DE_LA_ENTRADA.entrarOculto,
+  iniciar: TEXTOS_DE_LA_ENTRADA.iniciar,
   editar: "Editar",
   cancelarClase: "Cancelar clase",
   confirmacion: "Nadie podrá entrar a esta clase en vivo y saldrá de la lista.",
@@ -114,7 +116,7 @@ export const TEXTOS_EN_VIVO = {
 export const GENERICOS_POR_ACCION: Readonly<Record<AccionEnVivo, string>> = {
   guardar: "No pudimos guardar la clase en vivo. Inténtalo de nuevo.",
   cancelar: "No pudimos cancelar la clase en vivo. Inténtalo de nuevo.",
-  entrar: "No pudimos abrir el aula. Inténtalo de nuevo.",
+  entrar: TEXTOS_DE_LA_ENTRADA.generico,
 }
 
 // Decisión del humano (2026-11-24, "Aviso sin pedir repetir"): con la clase ya en solo lectura, un fallo
@@ -130,23 +132,14 @@ export const GENERICOS_SIN_PROMESA: Readonly<Record<AccionEnVivo, string>> = {
 // genérico lo pone cada acción (GENERICOS_POR_ACCION).
 export const TRADUCCION_DE_ERRORES_EN_VIVO: Omit<TraduccionDeErrores, "generico"> = {
   mensajesPorCodigo: {
-    [CODIGOS_ENVIVO.CLASE_EN_VIVO_NO_INICIADA]:
-      "Tu maestro todavía no inicia esta clase en vivo. Inténtalo en unos minutos.",
-    [CODIGOS_ENVIVO.SALA_LLENA]: "La clase en vivo está llena. Avisa a tu maestro.",
-    [CODIGOS_ENVIVO.ENVIVO_NO_DISPONIBLE]:
-      "Las clases en vivo no están disponibles en este momento. Inténtalo de nuevo en unos minutos.",
+    // ENVIVO-01g1 (§E7.1): T-30 a T-32 y T-35 a T-37, desde components/en-vivo/data.ts.
+    ...MENSAJES_DE_LA_ENTRADA.clase.mensajesPorCodigo,
     [CODIGOS_ENVIVO.SESION_YA_INICIADA]:
       "Esta clase en vivo ya se impartió: no se puede cambiar ni cancelar.",
     [CODIGOS_ENVIVO.SESION_MODIFICADA]:
       "Otra persona cambió esta clase en vivo. Revisa los datos y vuelve a guardar.",
-    [CODIGOS_ENVIVO.SESION_NO_ENCONTRADA]: "Esa clase en vivo ya no existe.",
-    CLASE_ARCHIVADA: TEXTOS_DE_LA_CLASE.archivada,
-    SIN_ACCESO_A_LA_CLASE: TEXTOS_DE_LA_CLASE.sinAcceso,
     ROL_NO_PERMITIDO: "No tienes permiso para hacer esto.",
   },
   codigosConMensajeDelServidor: [],
-  textosPorCampo: {
-    claseId: TEXTOS_DE_LA_CLASE.sinAcceso,
-    sesionEnVivoId: "Esa clase en vivo ya no existe.",
-  },
+  textosPorCampo: MENSAJES_DE_LA_ENTRADA.clase.textosPorCampo,
 }

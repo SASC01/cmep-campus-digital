@@ -8,7 +8,6 @@ import {
   mensajeDeErrorDeConsulta,
 } from "@/lib/errores-de-api"
 import { fechaLocalAIso, isoAFechaLocal } from "@/lib/fecha-local"
-import { formatearFechaLargaConAno } from "@/lib/format"
 import { CODIGOS_QUE_REDIRIGE_EL_CLIENTE, esApiError } from "@/services/apiClient"
 
 import {
@@ -148,9 +147,6 @@ export const rutaDeLasSesiones = (claseId: string): string =>
 export const rutaDeLaSesion = (claseId: string, sesionEnVivoId: string): string =>
   `${rutaDeLasSesiones(claseId)}/${sesionEnVivoId}`
 
-export const rutaDeEntradaDeSesion = (claseId: string, sesionEnVivoId: string): string =>
-  `${rutaDeLaSesion(claseId, sesionEnVivoId)}/entrada`
-
 export const rutaDeLaListaDeSesiones = (
   claseId: string,
   momento: MomentoDeSesiones,
@@ -242,33 +238,16 @@ export const textoDeDuracion = (minutos: number): string =>
   OPCIONES_DE_DURACION.find((opcion) => opcion.minutos === minutos)?.texto ??
   TEXTOS_EN_VIVO.otraDuracion(minutos)
 
-// ---------- Fechas (en la hora local del navegador) ----------
+// ---------- Fechas ----------
 
-const FORMATO_DE_HORA = new Intl.DateTimeFormat("es-MX", {
-  hour: "2-digit",
-  minute: "2-digit",
-  hourCycle: "h23",
-})
-
-const horaDe = (fecha: Date): string => FORMATO_DE_HORA.format(fecha)
-
-export const esHoy = (iso: string, ahora: Date): boolean => {
-  const fecha = new Date(iso)
-  if (Number.isNaN(fecha.getTime())) return false
-  return (
-    fecha.getFullYear() === ahora.getFullYear() &&
-    fecha.getMonth() === ahora.getMonth() &&
-    fecha.getDate() === ahora.getDate()
-  )
-}
-
-export const textoDeLaInsignia = (iso: string): string =>
-  TEXTOS_EN_VIVO.insignia(horaDe(new Date(iso)))
-
-export const textoDeFechaDeLaSesion = (iso: string): string => {
-  const fecha = new Date(iso)
-  return TEXTOS_EN_VIVO.fechaYHora(formatearFechaLargaConAno(fecha), horaDe(fecha))
-}
+// ENVIVO-01g1 (§E7.1): esHoy, textoDeLaInsignia y textoDeFechaDeLaSesion (y rutaDeEntradaDeSesion,
+// arriba) subieron a components/en-vivo/lib.ts; se reexportan con el mismo nombre.
+export {
+  esHoy,
+  rutaDeEntradaDeSesion,
+  textoDeFechaDeLaSesion,
+  textoDeLaInsignia,
+} from "@/components/en-vivo/lib"
 
 // ---------- Foco ----------
 

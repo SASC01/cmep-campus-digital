@@ -27,6 +27,7 @@ const DE_01F = deProduccion.filter(
 
 const ESPERADOS = [
   "/src/components/en-vivo/boton-entrar.tsx",
+  "/src/components/en-vivo/data.ts",
   "/src/components/en-vivo/hooks.ts",
   "/src/components/en-vivo/lib.ts",
   "/src/features/envivo/components/fila-de-sesion.tsx",
@@ -51,7 +52,7 @@ const fallasDe = (
   )
 
 describe("VIVO-1F27 · revisión estática de lo nuevo de 01f", () => {
-  it("VIVO-1F27 (precondición): el glob ve los doce archivos de producción de 01f", () => {
+  it("VIVO-1F27 (precondición): el glob ve los trece archivos de producción de 01f y 01g1", () => {
     expect(DE_01F.map(([ruta]) => ruta).sort()).toEqual(ESPERADOS)
   })
 

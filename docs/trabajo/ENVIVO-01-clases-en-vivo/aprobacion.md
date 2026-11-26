@@ -1202,3 +1202,21 @@ Por escrito, con `AskUserQuestion` (preguntas autocontenidas; la tabla S-01 a S-
   - `docs/PRD.md`: 1 hunk (§6, «Desde ENVIVO-01 (primera parte…)»). 421 → 427; `f644e602…` → `aad180013f55872d56c85beb1e20cb2616ef3d2f30a2076def9e32c956666cf5`.
 - `docs/ESTADO.md`: script `envivo01/cierre_estado_envivo01h.py` (textos de 5 (a) y (d); las celdas de varias líneas del manager se unieron en una sola, sin cambiar palabras, porque una tabla no admite saltos). 9 cambios: encabezado, sección 2, cuatro destinos de §3 (notas de 01c y de 01f para 01h, `CLAUDE.md` al cierre y G-07), 4 filas nuevas, decisiones en §4 y la medición en §6. 1045 → 1064 líneas; `189f29fa…` → `6a8bec0cd99c960b92f8b26e86b8fe688624b7d539b358e47ea843cb0e7acaa8`; copia previa `envivo01/ESTADO-antes-cierre-01h.md`.
 - Bloque de commit entregado al humano.
+
+## Commit de 01h (2026-11-25)
+
+- `git log -1`: `b4e0493d5421c2ce0847d18db5922b172e4ce990` «feat(envivo): ENVIVO-01h, «En vivo» del administrador: sus salas», 37 archivos. Árbol limpio salvo `docs/trabajo/DEPLOY-investigacion-vps.md` (ajeno al encargo). Siguen las dos comprobaciones humanas en navegador y el PR intermedio (DH-23 a).
+
+## Segunda respuesta del proveedor (2026-11-25)
+
+El humano pegó, «sin interrumpir 01h», la segunda respuesta del proveedor sobre su futura API del MP4 (mismo ticket de soporte; el número no se escribe en el repositorio): autenticación con token Bearer, distinto del secreto de BigBlueButton; solo entregará un enlace de descarga, sin enviar archivos a nuestro almacenamiento; el aviso del MP4 traerá el id de la grabación y el enlace, sin confirmar que venga firmado; `deleteRecordings` borra todos los archivos de la grabación, incluido el MP4; la API funciona igual en cualquier cuenta.
+
+Decisiones del humano, literales («para la próxima enmienda (sin interrumpir 01h)»):
+> 1. La futura llave va en backend/.env como una variable más (por ejemplo, BBB_MP4_TOKEN), con su nombre vacío en .env.example. Misma regla que las otras: nunca en código ni pruebas.
+> 2. El aviso del MP4 no se toma como fuente de verdad mientras no esté firmado: solo dispara la consulta. La plataforma pide el enlace a la API del proveedor con su token, por el id de la grabación, y descarga desde ahí. El enlace que trae el aviso se ignora.
+> 3. La limpieza de la copia del proveedor a los 30 días usa deleteRecordings, que también borra el MP4; por eso corre solo después de verificar nuestra copia (tamaño y tipo).
+> 4. Si el proveedor no ofrece una llamada para pedir el enlace por id, eso es PARADA cuando llegue su API, porque el punto 2 depende de ella. Ya se la pregunté.
+>
+> Regístralo en ESTADO.
+
+- `docs/ESTADO.md`: viñeta en §4 con las decisiones literales y una fila en §3 (destino: la enmienda de arranque de 01d). Script `envivo01/estado_respuesta_proveedor_2.py`, copia previa `envivo01/ESTADO-antes-respuesta-proveedor-2.md`; 1064 → 1066 líneas, SHA-256 `6a8bec0c…acaa8` → `3979322cc3e64fbe555b7906a176eb08a5f6bbdc2196c0c7399b26814cb8a280`. Queda sin commit hasta el siguiente (va con el arranque de 01d o con el PR, lo que llegue primero).

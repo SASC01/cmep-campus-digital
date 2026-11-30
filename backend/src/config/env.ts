@@ -24,6 +24,45 @@ const VARIABLES_DEL_ALMACEN = [
   "STORAGE_SECRET_KEY",
 ] as const
 
+// ENVIVO-01a (DH-18 a): la cuenta de BigBlueButton va junta o no va, en cualquier entorno. Sin ella la
+// API arranca y las clases en vivo responden 503.
+const VARIABLES_DE_LA_CUENTA_DE_ENVIVO = ["BBB_URL", "BBB_SECRET"] as const
+
+const LONGITUD_MINIMA_BBB_SECRET = 16
+
+// Solo dígitos (O-03 de la ronda 1): z.coerce aceptaba 0x10, 1e2 y blancos alrededor, y un valor
+// fraccionario daba el mismo mensaje dos veces. Una sola comprobación, un solo mensaje.
+const enteroOpcionalEntre = (minimo: number, maximo: number) => {
+  const mensaje = `debe ser un entero entre ${minimo} y ${maximo}`
+  return z.preprocess(
+    vacioComoAusente,
+    z
+      .string({ error: mensaje })
+      .refine(
+        (valor) => /^\d{1,9}$/u.test(valor) && Number(valor) >= minimo && Number(valor) <= maximo,
+        mensaje,
+      )
+      .transform(Number)
+      .optional(),
+  )
+}
+
+const MENSAJE_URL_BBB = "debe ser una URL que empiece con http:// o https://"
+const MENSAJE_FORMA_URL_BBB =
+  "debe ser la dirección de la API, sin consulta, fragmento, usuario ni espacios"
+
+// T-03 de la ronda 1: el adaptador firma y envía lo que arma con esta URL; una consulta, un fragmento,
+// credenciales o blancos (que new URL recorta en silencio) la rompen. Se rechazan, no se corrigen.
+const problemaDeUrlBbb = (valor: string): string | null => {
+  if (!URL.canParse(valor)) return MENSAJE_URL_BBB
+  const url = new URL(valor)
+  if (url.protocol !== "https:" && url.protocol !== "http:") return MENSAJE_URL_BBB
+  if (/[\s?#@]/u.test(valor) || url.username !== "" || url.password !== "") {
+    return MENSAJE_FORMA_URL_BBB
+  }
+  return null
+}
+
 const envSchema = z
   .object({
     NODE_ENV: z
@@ -87,6 +126,41 @@ const envSchema = z
       vacioComoAusente,
       z.string({ error: "debe ser un texto" }).default("campus-privado"),
     ),
+    // Clases en vivo (ENVIVO-01a). Sin default en el esquema: los valores por omisión los pone
+    // config/envivo.ts. https en production (superRefine); los mensajes no llevan valores.
+    BBB_URL: z.preprocess(
+      vacioComoAusente,
+      z
+        .string({ error: MENSAJE_URL_BBB })
+        .superRefine((valor, ctx) => {
+          const problema = problemaDeUrlBbb(valor)
+          if (problema !== null) ctx.addIssue({ code: "custom", message: problema })
+        })
+        .optional(),
+    ),
+    // O-04 de la ronda 1: el secreto entra tal cual en la firma; un blanco al borde la rompe en
+    // silencio.
+    BBB_SECRET: z.preprocess(
+      vacioComoAusente,
+      z
+        .string({ error: "debe ser un texto" })
+        .min(
+          LONGITUD_MINIMA_BBB_SECRET,
+          `debe tener al menos ${LONGITUD_MINIMA_BBB_SECRET} caracteres`,
+        )
+        .refine((valor) => valor === valor.trim(), "no puede empezar ni terminar con espacios")
+        .optional(),
+    ),
+    BBB_CHECKSUM: z.preprocess(
+      vacioComoAusente,
+      z
+        .enum(["sha1", "sha256", "sha384", "sha512"], {
+          error: "debe ser sha1, sha256, sha384 o sha512",
+        })
+        .optional(),
+    ),
+    ENVIVO_CUPO_POR_SALA: enteroOpcionalEntre(2, 300),
+    GRABACION_TAMANO_MAXIMO_MB: enteroOpcionalEntre(1, 20_480),
   })
   .superRefine((env, ctx) => {
     const definidas = VARIABLES_DEL_ALMACEN.filter((nombre) => env[nombre] !== undefined)
@@ -107,6 +181,22 @@ const envSchema = z
         ctx.addIssue({ code: "custom", path: [nombre], message: "obligatoria en production" })
       }
     }
+  })
+  .superRefine((env, ctx) => {
+    const [url, secreto] = VARIABLES_DE_LA_CUENTA_DE_ENVIVO
+    if (env[url] !== undefined && env[secreto] === undefined) {
+      ctx.addIssue({ code: "custom", path: [secreto], message: `debe definirse junto con ${url}` })
+    }
+    if (env[secreto] !== undefined && env[url] === undefined) {
+      ctx.addIssue({ code: "custom", path: [url], message: `debe definirse junto con ${secreto}` })
+    }
+    if (env.NODE_ENV !== "production" || env.BBB_URL === undefined) return
+    if (new URL(env.BBB_URL).protocol === "https:") return
+    ctx.addIssue({
+      code: "custom",
+      path: ["BBB_URL"],
+      message: "en production debe empezar con https://",
+    })
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== "production") return

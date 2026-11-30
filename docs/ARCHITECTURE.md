@@ -8,7 +8,7 @@
 ## 1. Principios
 
 1. **Sin AWS y sin ataduras.** Ningún servicio de AWS. Todo proveedor externo debe poder sustituirse cambiando configuración, no código. Proveedores aprobados: **DigitalOcean** (servidor), **Cloudflare** (DNS, frontend y archivos), **Resend** (correo) y, para clases en vivo, **un proveedor alojado de BigBlueButton** que el humano aprueba por escrito al contratarlo (D-33). Cualquier otro requiere aprobación explícita.
-2. **El núcleo es portátil.** API, worker y base de datos corren en Docker Compose: lo mismo en el Droplet y, mañana, en un servidor del colegio. En `dev` la API y el worker corren en el anfitrión con `npm run dev` / `npm run dev:worker`, y solo PostgreSQL y MinIO se usan en Compose (el servicio `livekit` sigue en el archivo, sin uso, hasta que ENVIVO lo retire).
+2. **El núcleo es portátil.** API, worker y base de datos corren en Docker Compose: lo mismo en el Droplet y, mañana, en un servidor del colegio. En `dev` la API y el worker corren en el anfitrión con `npm run dev` / `npm run dev:worker`, y solo PostgreSQL y MinIO se usan en Compose.
 3. **Piso fijo pequeño, pago por uso en lo que varía.** Un servidor mínimo de costo fijo; archivos y frontend solo cuestan si se usan; el video, un plan mensual por capacidad que se sube o se baja entre periodos sin cambiar código.
 4. **Monolito modular.** Una sola API con módulos por dominio.
 5. **Autorización en el backend, en un solo lugar.**
@@ -109,7 +109,7 @@ Frontend y API comparten dominio registrable, condición para que la cookie de s
 
 ### Contenedores
 Producción (`infra/docker-compose.prod.yml`, pendiente de escribir): `caddy` · `api` · `worker` · `postgres`.
-Desarrollo (`infra/docker-compose.yml`, proyecto `campus-dev`): `postgres` · `minio` · `minio-init` (efímero: crea los buckets y termina) · `livekit` (modo dev; ya no se usa: lo retira ENVIVO, D-33). La API y el worker no van en contenedor en `dev`: corren en el anfitrión con `npm run dev` y `npm run dev:worker` desde `backend/`; el frontend, con `npm run dev` desde `frontend/`.
+Desarrollo (`infra/docker-compose.yml`, proyecto `campus-dev`): `postgres` · `minio` · `minio-init` (efímero: crea los buckets y termina). La API y el worker no van en contenedor en `dev`: corren en el anfitrión con `npm run dev` y `npm run dev:worker` desde `backend/`; el frontend, con `npm run dev` desde `frontend/`.
 
 ### Entornos
 | Entorno | Dónde | Notas |
@@ -118,7 +118,7 @@ Desarrollo (`infra/docker-compose.yml`, proyecto `campus-dev`): `postgres` · `m
 | `prod` | Droplet + Cloudflare + proveedor alojado de BigBlueButton | Despliegue aprobado por un humano |
 
 Configuración en variables de entorno: `.env` fuera del repositorio, `.env.example` versionado. En `dev` hay un `.env` por paquete, cada uno con su `.env.example`, donde se consultan los nombres y los valores de desarrollo:
-- `infra/.env`: lo lee Docker Compose; credenciales y puertos de PostgreSQL y MinIO en local (el bloque `LIVEKIT_*` sigue, sin uso, hasta que ENVIVO lo retire).
+- `infra/.env`: lo lee Docker Compose; credenciales y puertos de PostgreSQL y MinIO en local.
 - `backend/.env`: lo cargan la API y el worker al arrancar y lo valida `config/env.ts`; el CLI de Prisma lo lee vía `prisma.config.ts`. Arranque de la API y conexión a la base. Debe apuntar a la base que levanta `infra/.env`: los dos archivos tienen que coincidir.
 - `frontend/.env`: lo lee Vite; dirección de la API. Ninguna variable `VITE_*` puede llevar un secreto: todas terminan en el bundle público.
 
@@ -134,7 +134,7 @@ Configuración en variables de entorno: `.env` fuera del repositorio, `.env.exam
 │       ├── features/       un módulo por dominio: types, data, lib, hooks, components/, *-view.tsx
 │       ├── components/     ui/ (shadcn reestilizado) y layout/
 │       ├── lib/            utilidades compartidas por 2+ módulos
-│       ├── services/       authService, apiClient, liveService
+│       ├── services/       authService, apiClient
 │       ├── styles/         index.css (entrada de Tailwind) y tokens.css (tokens de diseño)
 │       └── test/           configuración de Vitest (jsdom)
 ├── backend/
@@ -152,7 +152,7 @@ Configuración en variables de entorno: `.env` fuera del repositorio, `.env.exam
 │       ├── server.ts       arranque de la API
 │       └── worker.ts       arranque del worker
 ├── shared/                 tipos y esquemas zod comunes
-├── infra/                  docker-compose de desarrollo, postgres/init/ y livekit/ (sin uso; lo retira ENVIVO); Caddyfile, Compose de prod y scripts de respaldo, pendientes
+├── infra/                  docker-compose de desarrollo y postgres/init/; Caddyfile, Compose de prod y scripts de respaldo, pendientes
 └── docs/                   PRD, arquitectura, operación y trabajo/<RF>/
 ```
 
@@ -163,7 +163,7 @@ handlers ──► middleware ──► core ──► (interfaces) ◄── ad
 ```
 
 - `core/` no importa nada de `adapters/` ni librerías de infraestructura. Recibe sus dependencias por parámetro.
-- `adapters/` es el **único** lugar donde se importa `@prisma/client`, `@prisma/adapter-pg`, `pg`, el cliente generado por Prisma (`adapters/db/generated/`, no versionado; lo produce `prisma generate`), `pg-boss`, `minio`, `resend`, `argon2`, `jose` o `livekit-server-sdk`.
+- `adapters/` es el **único** lugar donde se importa `@prisma/client`, `@prisma/adapter-pg`, `pg`, el cliente generado por Prisma (`adapters/db/generated/`, no versionado; lo produce `prisma generate`), `pg-boss`, `minio`, `resend`, `argon2`, `jose` o `fast-xml-parser`.
 - `handlers/` son delgados: validar entrada → llamar a `core` → responder.
 
 | Adaptador | Implementación | Responsabilidad |
@@ -352,7 +352,7 @@ El identificador se guarda en `trabajo_id`. **Editar o borrar la fecha obliga a 
 - **Lo que no cambia:** la API emite la entrada de cada persona tras toda la cadena de middleware y la pertenencia a la clase; el secreto vive solo en el `.env` del backend, nunca en el frontend ni en los logs; un alumno restringido no recibe entrada ni grabaciones; una clase archivada no abre sesiones; el trabajo diferido `CLASE_POR_COMENZAR` (§10), cuyo aviso llega con NOTIFICACIONES, que se publica después de DEPLOY (`docs/ESTADO.md` 2b): la plataforma sale a producción sin ese aviso.
 - **El aula es de BigBlueButton.** El navegador abre el cliente de BigBlueButton con el enlace firmado que responde la API (`join`, con nuestro id, el nombre y el rol `MODERATOR` o `VIEWER`). Chat, pizarra, láminas, encuestas y grupos son suyos; no hay canales de datos nuestros. Nuestra interfaz es la antesala: programar, entrar y la lista de grabaciones.
 - **Grabaciones** (decisiones del humano y del dueño, 2026-11-11): se copian a nuestro almacenamiento y quedan ligadas a su clase, si el proveedor entrega el video por API; un solo objeto, que las clases vinculadas muestran por referencia y reciben en cuanto está listo; nada se borra automáticamente y solo el administrador las borra (§11, punto 10). El aviso de grabación lista (`meta_bbb-recording-ready-url`: un POST con un JWT HS256 firmado con el secreto compartido) encola `GRABACION_LISTA`; necesita una URL pública, así que se conecta en DEPLOY. Hasta entonces, las grabaciones se recuperan por sondeo (`getRecordings`, paginado) (hoja de ruta del 2026-11-11).
-- **Desarrollo:** sin servidor local de video. Se desarrolla contra el plan gratuito con API del proveedor (una sala y pocos usuarios bastan hasta la subentrega de grabaciones) y las pruebas usan un doble del adaptador, sin llamar al proveedor. El servicio `livekit` de `infra/docker-compose.yml` y `infra/livekit/` siguen en el repositorio, sin uso, hasta que ENVIVO los retire.
+- **Desarrollo:** sin servidor local de video. Se desarrolla contra el plan gratuito con API del proveedor (una sala y pocos usuarios bastan hasta la subentrega de grabaciones) y las pruebas usan un doble del adaptador, sin llamar al proveedor.
 - **Cupo:** el plan se elige por el pico de personas conectadas a la vez, sin confirmar todavía (PRD, pregunta 7); algunos proveedores limitan también las salas a la vez. El cupo por sala y lo que ve el alumno con la sala llena los decide ENVIVO (RNF-06).
 - **Previsto (DOCS-05), no decidido: lo fija el plan de ENVIVO** (entrada de la investigación, §4): un puerto propio en `core/` con tres operaciones (crear o reabrir la sala de una sesión, emitir la entrada de una persona con su rol, resolver una grabación lista), sin que `core/` conozca a BigBlueButton; `adapters/live` con la firma de las llamadas, el XML de respuesta y la verificación del aviso; `meetingID` propio y no adivinable; `create` idempotente; la entrada emitida justo al pulsar «Entrar», sin mostrarla, como mitigación del enlace reenviable.
 - **Abierto (PRD, preguntas 18 a 22):** pestaña nueva o aula embebida; grabación automática o controlada por el maestro (RF-41); modo webinar o dar la palabra; cupo por sala; para qué son las salas del administrador y quién entra; las preguntas de clases vinculadas; cómo llega una grabación a nuestro almacenamiento, si cabe en §11 punto 3 o necesita una excepción que decide el humano; y las preguntas al proveedor.

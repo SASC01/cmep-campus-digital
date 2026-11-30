@@ -3,6 +3,7 @@ import type { FastifyRequest } from "fastify"
 import type { PerfilAutenticado } from "../core/auth/autorizacion.js"
 import { AppError } from "../core/errores.js"
 import type { ClaseDeLaRuta } from "./pertenencia.js"
+import type { SalaDeLaRuta } from "./require-invitacion.js"
 
 // Decoraciones que la cadena deja en la petición (DEC-09). Se inicializan en null con
 // decorateRequest (registrarMiddleware) y las rellenan authenticate, withProfile y (el sexto paso)
@@ -12,6 +13,8 @@ declare module "fastify" {
     usuarioId: string | null
     perfil: PerfilAutenticado | null
     clase: ClaseDeLaRuta | null
+    // ENVIVO-01c: la sala de la ruta, que deja requireInvitacion.
+    sala: SalaDeLaRuta | null
   }
 }
 
@@ -39,4 +42,13 @@ export const claseDe = (request: FastifyRequest): ClaseDeLaRuta => {
     )
   }
   return request.clase
+}
+
+// Único acceso a la sala de la ruta desde un handler (ENVIVO-01c, §E4.5). Si falta, la ruta no pasó
+// por requireInvitacion: error de programación (500), igual que claseDe.
+export const salaDe = (request: FastifyRequest): SalaDeLaRuta => {
+  if (!request.sala) {
+    throw new AppError("SALA_AUSENTE", "La ruta no pasó por requireInvitacion.", 500)
+  }
+  return request.sala
 }

@@ -4,6 +4,7 @@ import type { FastifyInstance, preHandlerAsyncHookHandler } from "fastify"
 import type { PoliticaDeClaseArchivada } from "../core/clases/archivada.js"
 import { authenticate } from "./authenticate.js"
 import { marcarPasoDeLaCadena, registrarGuardaDeRutas } from "./guarda-de-rutas.js"
+import { requireInvitacion } from "./require-invitacion.js"
 import { requireMembership } from "./require-membership.js"
 import { requireOwnership } from "./require-ownership.js"
 import { requireRole } from "./require-role.js"
@@ -15,7 +16,8 @@ export interface OpcionesProtegido {
   roles?: readonly Rol[]
   permitirRestringido?: boolean
   permitirCambioPendiente?: boolean
-  pertenencia?: "inscripcion" | "propiedad"
+  // ENVIVO-01c (§E4.5): "invitacion" es el sexto paso de las rutas con :salaId (requireInvitacion).
+  pertenencia?: "inscripcion" | "propiedad" | "invitacion"
   // ADMIN-01a (§D-1, DH-01): qué hace la ruta con una clase archivada. Sin declararlo, la ruta queda
   // cerrada en una archivada: 409 CLASE_ARCHIVADA para todos.
   enClaseArchivada?: PoliticaDeClaseArchivada
@@ -39,6 +41,9 @@ const pasoDePertenencia = (
       marcarPasoDeLaCadena(requireOwnership({ admiteAdmin, enClaseArchivada }), "requireOwnership"),
     ]
   }
+  if (pertenencia === "invitacion") {
+    return [marcarPasoDeLaCadena(requireInvitacion({ admiteAdmin }), "requireInvitacion")]
+  }
   return []
 }
 
@@ -49,6 +54,10 @@ const comprobarPoliticaDeClaseArchivada = (opciones: OpcionesProtegido): void =>
   if (opciones.enClaseArchivada === undefined) return
   if (opciones.pertenencia === undefined) {
     throw new Error("protegido(): enClaseArchivada exige pertenencia.")
+  }
+  // ENVIVO-01c: una sala no tiene clase; la política de la clase archivada no se aplica.
+  if (opciones.pertenencia === "invitacion") {
+    throw new Error("protegido(): enClaseArchivada no aplica a pertenencia «invitacion».")
   }
   if (opciones.enClaseArchivada !== "gestion") return
   const roles = opciones.roles ?? []
@@ -92,10 +101,12 @@ export const registrarMiddleware = (app: FastifyInstance): void => {
   app.decorateRequest("usuarioId", null)
   app.decorateRequest("perfil", null)
   app.decorateRequest("clase", null)
+  app.decorateRequest("sala", null)
   registrarGuardaDeRutas(app)
 }
 
-export { claseDe, perfilDe } from "./tipos.js"
+export { claseDe, perfilDe, salaDe } from "./tipos.js"
 export { RUTAS_PUBLICAS } from "./rutas-publicas.js"
 export type { PerfilAutenticado } from "../core/auth/autorizacion.js"
 export type { ClaseDeLaRuta } from "./pertenencia.js"
+export type { SalaDeLaRuta } from "./require-invitacion.js"

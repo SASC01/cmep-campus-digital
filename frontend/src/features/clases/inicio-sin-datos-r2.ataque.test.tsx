@@ -36,6 +36,10 @@ const estado = vi.hoisted(() => ({
 // la política de recarga vienen de @/components/seccion/hooks, que no se dobla y pide un
 // QueryClientProvider. Ninguna aserción cambia. Sigue protegiendo lo mismo: los inicios sin error, sin
 // carga y sin datos no afirman vacío ni total.
+// ENVIVO-01g1 ronda 0 (C-28, §E7.2): el inicio pinta «Próximas clases en vivo», que llama a
+// useProximasClasesEnVivo de ./hooks; la fábrica suma un doble inerte sin datos ni error (el bloque no
+// se pinta). Ninguna aserción cambia. Sigue protegiendo lo mismo: los inicios sin error, sin carga y
+// sin datos no afirman vacío ni total.
 vi.mock("./hooks", () => ({
   useNombreDeSesion: () => ({ data: "Ana López" }),
   useClasesInscritas: () => estado.consulta,
@@ -44,6 +48,15 @@ vi.mock("./hooks", () => ({
   useFocoAlCargarMas: () => ({ current: null }),
   useAvisoDeRecargaFallida: () => undefined,
   useListaConservadaTrasLaPagina: () => false,
+  useProximasClasesEnVivo: () => ({
+    data: undefined,
+    error: null,
+    isError: false,
+    isLoading: false,
+    isFetching: false,
+    isStale: false,
+    refetch: () => Promise.resolve(),
+  }),
 }))
 
 const TEXTOS_QUE_AFIRMAN_DATOS = [

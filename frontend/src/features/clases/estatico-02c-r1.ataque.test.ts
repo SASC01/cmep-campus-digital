@@ -129,6 +129,9 @@ describe("ataque CLASES-02c r1: reglas de 02c en el código fuente", () => {
     // prefijo.
     // FORO-01c1 ronda 0 (C-10, §E8.2; §D-8.2): foros-view.tsx la llama como dudas-view.tsx. Sigue
     // protegiendo que nadie más la llame ni compare el pathname con un prefijo.
+    // ENVIVO-01f ronda 0 (C-24, §E6.B.3): en-vivo-view.tsx la llama como foros-view.tsx, para decidir
+    // si pinta el formulario de programar; sus componentes reciben lo que necesitan por props. Sigue
+    // protegiendo que nadie más la llame ni compare el pathname con un prefijo.
     expect(rutasCon(/perspectivaDeRuta\(/)).toEqual([
       "/src/features/clases/categorias-view.tsx",
       "/src/features/clases/clase-layout.tsx",
@@ -139,6 +142,7 @@ describe("ataque CLASES-02c r1: reglas de 02c en el código fuente", () => {
       "/src/features/clases/personas-view.tsx",
       "/src/features/clases/recursos-view.tsx",
       "/src/features/clases/trabajo-view.tsx",
+      "/src/features/envivo/en-vivo-view.tsx",
       "/src/features/tareas/hooks.ts",
     ])
   })

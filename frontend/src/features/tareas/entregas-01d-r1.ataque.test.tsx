@@ -893,7 +893,7 @@ describe("ataque ENTREGAS-01d r1: revisión estática de lo nuevo", () => {
     expect(hallados).toEqual([])
   })
 
-  it("fetch( solo en services/apiClient.ts y services/almacenService.ts; target=_blank solo en lista-de-enlaces.tsx, en todo src/", () => {
+  it("fetch( solo en services/apiClient.ts y services/almacenService.ts; _blank solo en lista-de-enlaces.tsx y en components/en-vivo/lib.ts, que anula opener, en todo src/", () => {
     const deProduccion = Object.entries(fuentes).filter(([ruta]) => !/\.test\.tsx?$/.test(ruta))
     expect(deProduccion.length).toBeGreaterThan(100)
     expect(
@@ -902,9 +902,23 @@ describe("ataque ENTREGAS-01d r1: revisión estática de lo nuevo", () => {
         .map(([ruta]) => ruta)
         .sort(),
     ).toEqual(["/src/services/almacenService.ts", "/src/services/apiClient.ts"])
-    expect(deProduccion.filter(([, texto]) => /_blank/.test(texto)).map(([ruta]) => ruta)).toEqual([
+    // ENVIVO-01f ronda 0 (C-26, §E6.B.3; DH-01): components/en-vivo/lib.ts abre la pestaña del aula
+    // en el mismo clic, antes de pedir la entrada, le anula opener y le asigna el enlace con
+    // location.replace; no es un enlace con target. Sigue protegiendo lo mismo: cada apertura de una
+    // ventana nueva está en esta lista revisada, con el opener cortado, y ningún otro archivo de
+    // producción escribe _blank, tampoco en un comentario.
+    expect(
+      deProduccion
+        .filter(([, texto]) => /_blank/.test(texto))
+        .map(([ruta]) => ruta)
+        .sort(),
+    ).toEqual([
+      "/src/components/en-vivo/lib.ts",
       "/src/features/tareas/components/lista-de-enlaces.tsx",
     ])
+    const pestanaDelAula = fuentes["/src/components/en-vivo/lib.ts"] ?? ""
+    expect(pestanaDelAula.match(/_blank/g), "un solo _blank en la pestaña del aula").toHaveLength(1)
+    expect(pestanaDelAula).toMatch(/\.opener = null/)
   })
 
   it("features/tareas no importa de features/clases y viceversa; los componentes nuevos solo declaran interfaces de Props", () => {

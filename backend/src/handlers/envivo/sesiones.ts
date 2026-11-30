@@ -1,0 +1,209 @@
+import { randomUUID } from "node:crypto"
+
+import {
+  editarSesionSchema,
+  entradaAlAulaSchema,
+  listaDeSesionesConsultaSchema,
+  listaDeSesionesRespuestaSchema,
+  programarSesionSchema,
+  sesionEnVivoIdParamSchema,
+  sesionEnVivoRespuestaSchema,
+} from "@campus/shared"
+import type { FastifyPluginAsync } from "fastify"
+
+import {
+  cancelarSesion,
+  editarSesion,
+  leerSesionParaEntrar,
+  listarSesiones,
+  marcarSesionAbierta,
+  programarSesion,
+} from "../../adapters/db/index.js"
+import { cancelar, encolar } from "../../adapters/queue/index.js"
+import {
+  decidirEntradaDeAsistente,
+  exigirSesionAbierta,
+  nombreEnElAula,
+  rolEnElAula,
+} from "../../core/envivo/entrada.js"
+import type { ProveedorDeAula } from "../../core/envivo/proveedor.js"
+import { errorSesionNoEncontrada, vistaDeSesion } from "../../core/envivo/sesiones.js"
+import { COLA_CLASE_POR_COMENZAR, type DatosClasePorComenzar } from "../../core/eventos/envivo.js"
+import { claseDe, perfilDe, protegido } from "../../middleware/index.js"
+import { validarCuerpo, validarParametros } from "../validacion.js"
+
+export interface OpcionesDeEnVivo {
+  proveedor: ProveedorDeAula
+  // Alumnos e invitados por sala (DH-04); el margen de los moderadores lo suma el adaptador.
+  cupoPorSala: number
+}
+
+// Rutas 1 a 5 de ENVIVO-01b (§D-3). Ningún handler verifica rol, propiedad ni inscripción a mano: todo
+// pasa por protegido() y por claseDe(request) (sexto paso); quién modera lo decide core/ con la
+// relación que dejó el sexto paso. CLASE_POR_COMENZAR se encola y se cancela en la misma transacción
+// que la sesión: este handler solo pasa `sql` a encolar o cancelar. La entrada no encola nada.
+export const sesionesEnVivoHandler: FastifyPluginAsync<OpcionesDeEnVivo> = async (
+  app,
+  { proveedor, cupoPorSala },
+) => {
+  app.get(
+    "/clases/:claseId/sesiones-en-vivo",
+    protegido({
+      roles: ["estudiante", "maestro", "admin"],
+      pertenencia: "inscripcion",
+      enClaseArchivada: "lectura",
+    }),
+    async (request, reply) => {
+      const { id: claseId, relacion } = claseDe(request)
+      const consulta = validarParametros(listaDeSesionesConsultaSchema, request.query)
+      const lista = await listarSesiones({
+        claseId,
+        momento: consulta.momento,
+        cursor: consulta.cursor,
+        cursorInicio: consulta.cursorInicio,
+        limite: consulta.limite,
+        ahora: new Date(),
+      })
+      return reply.send(
+        listaDeSesionesRespuestaSchema.parse({
+          sesiones: lista.sesiones.map((sesion) => vistaDeSesion(sesion, relacion)),
+          siguienteCursor: lista.siguienteCursor,
+          siguienteCursorInicio: lista.siguienteCursorInicio?.toISOString() ?? null,
+        }),
+      )
+    },
+  )
+
+  app.post(
+    "/clases/:claseId/sesiones-en-vivo",
+    protegido({ roles: ["maestro", "admin"], pertenencia: "propiedad" }),
+    async (request, reply) => {
+      const { id: claseId, relacion } = claseDe(request)
+      const datos = validarCuerpo(programarSesionSchema, request.body)
+      // Los ids nacen aquí: el de la sesión y el del trabajo CLASE_POR_COMENZAR.
+      const id = randomUUID()
+      const sesion = await programarSesion(
+        {
+          id,
+          claseId,
+          creadoPor: perfilDe(request).id,
+          trabajoId: randomUUID(),
+          ahora: new Date(),
+          titulo: datos.titulo,
+          inicio: datos.inicio === null ? null : new Date(datos.inicio),
+          duracionMinutos: datos.duracionMinutos,
+        },
+        async (sql, aviso) => {
+          const datosDelAviso: DatosClasePorComenzar = { sesionEnVivoId: aviso.sesionEnVivoId }
+          await encolar(COLA_CLASE_POR_COMENZAR, datosDelAviso, {
+            id: aviso.trabajoId,
+            sql,
+            inicio: aviso.inicio,
+          })
+        },
+      )
+      return reply
+        .status(201)
+        .send(sesionEnVivoRespuestaSchema.parse({ sesion: vistaDeSesion(sesion, relacion) }))
+    },
+  )
+
+  app.put(
+    "/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId",
+    protegido({ roles: ["maestro", "admin"], pertenencia: "propiedad" }),
+    async (request, reply) => {
+      const { id: claseId, relacion } = claseDe(request)
+      const { sesionEnVivoId } = validarParametros(sesionEnVivoIdParamSchema, request.params)
+      const datos = validarCuerpo(editarSesionSchema, request.body)
+      const sesion = await editarSesion(
+        {
+          claseId,
+          sesionEnVivoId,
+          idTrabajoNuevo: randomUUID(),
+          ahora: new Date(),
+          titulo: datos.titulo,
+          inicio: new Date(datos.inicio),
+          duracionMinutos: datos.duracionMinutos,
+          version: datos.version,
+        },
+        async (sql, plan) => {
+          if (plan.cancelar !== null)
+            await cancelar(COLA_CLASE_POR_COMENZAR, plan.cancelar, { sql })
+          if (plan.programar === null) return
+          const datosDelAviso: DatosClasePorComenzar = { sesionEnVivoId }
+          // Siempre un id nuevo: pg-boss ignora un send con un id que ya usó.
+          await encolar(COLA_CLASE_POR_COMENZAR, datosDelAviso, {
+            id: plan.programar.trabajoId,
+            sql,
+            inicio: plan.programar.inicio,
+          })
+        },
+      )
+      return reply.send(
+        sesionEnVivoRespuestaSchema.parse({ sesion: vistaDeSesion(sesion, relacion) }),
+      )
+    },
+  )
+
+  app.delete(
+    "/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId",
+    protegido({ roles: ["maestro", "admin"], pertenencia: "propiedad" }),
+    async (request, reply) => {
+      const { id: claseId } = claseDe(request)
+      const { sesionEnVivoId } = validarParametros(sesionEnVivoIdParamSchema, request.params)
+      await cancelarSesion({ claseId, sesionEnVivoId }, async (sql, trabajoId) => {
+        if (trabajoId !== null) await cancelar(COLA_CLASE_POR_COMENZAR, trabajoId, { sql })
+      })
+      return reply.status(204).send()
+    },
+  )
+
+  // La entrada (§D-0, §D-6, §E3.1): se firma por persona y por petición, con el nombre y el id del
+  // servidor, nunca del cuerpo. El moderador abre el aula (create idempotente) y después marca
+  // abierta_en; si la sesión se canceló mientras se abría, 404 sin firmar (N-09). El asistente entra
+  // solo si un moderador la abrió y el aula existe en el proveedor, con lugar (DH-04).
+  app.post(
+    "/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId/entrada",
+    protegido({ roles: ["estudiante", "maestro", "admin"], pertenencia: "inscripcion" }),
+    async (request, reply) => {
+      const { id: claseId, relacion } = claseDe(request)
+      const { sesionEnVivoId } = validarParametros(sesionEnVivoIdParamSchema, request.params)
+      const perfil = perfilDe(request)
+      const sesion = await leerSesionParaEntrar({ claseId, sesionEnVivoId })
+      if (sesion === null) throw errorSesionNoEncontrada()
+
+      const rol = rolEnElAula(relacion)
+      let createTime: string
+      if (rol === "moderador") {
+        const apertura = await proveedor.abrirSala({
+          meetingId: sesion.meetingId,
+          nombre: sesion.titulo,
+          cupo: cupoPorSala,
+        })
+        const marcada = await marcarSesionAbierta({ claseId, sesionEnVivoId, ahora: new Date() })
+        if (!marcada) throw errorSesionNoEncontrada()
+        createTime = apertura.createTime
+      } else {
+        // Sin abierta_en, 409 sin preguntar al proveedor.
+        exigirSesionAbierta(sesion.abiertaEn, "clase")
+        const estado = await proveedor.estadoDeLaSala(sesion.meetingId)
+        createTime = decidirEntradaDeAsistente({
+          abiertaEn: sesion.abiertaEn,
+          estado,
+          cupo: cupoPorSala,
+          tipo: "clase",
+        }).createTime
+      }
+
+      const url = proveedor.enlaceDeEntrada({
+        meetingId: sesion.meetingId,
+        nombreVisible: nombreEnElAula(perfil),
+        usuarioId: perfil.id,
+        rol,
+        createTime,
+      })
+      reply.header("Cache-Control", "no-store")
+      return reply.send(entradaAlAulaSchema.parse({ url }))
+    },
+  )
+}

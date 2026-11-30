@@ -17,6 +17,7 @@ import {
 import { BloqueDestacado } from "./components/bloque-destacado"
 import { FormularioUnirseClase, ID_CAMPO_CODIGO_CLASE } from "./components/formulario-unirse-clase"
 import { PanelMisClases } from "./components/panel-mis-clases"
+import { ProximasClasesEnVivo } from "./components/proximas-clases-en-vivo"
 import { TarjetaClase } from "./components/tarjeta-clase"
 import {
   useAvisoDeRecargaFallida,
@@ -80,6 +81,9 @@ export function InicioEstudianteView() {
       >
         <FormularioUnirseClase />
       </BloqueDestacado>
+
+      {/* ENVIVO-01g1 (§E7.1): entre el bloque destacado y «Mis clases»; sin elementos no se pinta. */}
+      <ProximasClasesEnVivo rol="estudiante" />
 
       <PanelMisClases
         isError={errorALaVista}

@@ -19,4 +19,18 @@ if (problema !== null) {
   throw new Error(`Guarda de la base de pruebas: ${problema}. No se ejecutó ninguna prueba.`)
 }
 
+// ENVIVO-01a (N-15): la cuenta de BigBlueButton que venga de la terminal no llega a ninguna prueba ni a
+// los procesos hijos que heredan process.env (api-real, logs, arranque): sin ella, ninguna prueba
+// puede llamar al proveedor (las que lo necesitan usan el doble o un fetch falso). También las
+// opcionales (O-02 de la ronda 1): una heredada e inválida tumbaría a los hijos que validan el entorno.
+for (const nombre of [
+  "BBB_URL",
+  "BBB_SECRET",
+  "BBB_CHECKSUM",
+  "ENVIVO_CUPO_POR_SALA",
+  "GRABACION_TAMANO_MAXIMO_MB",
+]) {
+  delete process.env[nombre]
+}
+
 Object.assign(process.env, variablesDeEntorno(entorno))

@@ -237,6 +237,8 @@ describe("ataque (AUTH-03b r1): /admin/maestros en el marco del admin", () => {
     // ADMIN-01g ronda 0 (C-48, §D-R0 01g, Enmienda 15; ADM-1G13): la nav final del admin tiene seis
     // destinos, en el orden Inicio, Usuarios, Estado de pago, Clases, Maestros y Movimientos. Sigue
     // protegiendo que en /admin/maestros solo "Maestros" lleve aria-current.
+    // ENVIVO-01h ronda 0 (C-30, §E8.2): la nav del admin suma «En vivo» al final. Sigue protegiendo
+    // que en /admin/maestros solo "Maestros" lleve aria-current.
     expect(enlaces.map((a) => [a.textContent, a.getAttribute("aria-current")])).toEqual([
       ["Inicio", null],
       ["Usuarios", null],
@@ -244,6 +246,7 @@ describe("ataque (AUTH-03b r1): /admin/maestros en el marco del admin", () => {
       ["Clases", null],
       ["Maestros", "page"],
       ["Movimientos", null],
+      ["En vivo", null],
     ])
     expect(screen.getByRole("heading", { level: 1, name: "Maestros" })).toBeVisible()
     const controles = [

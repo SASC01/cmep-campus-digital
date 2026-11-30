@@ -60,7 +60,10 @@ describe("ataque CHORE-03 03b r1 · N-46", () => {
   // features/admin/lib.ts gana errorQueRedirigeElCliente con la misma forma que clases, así que también
   // importa la lista de @/services/apiClient. Sigue protegiendo que nadie más la importe, la declare ni
   // copie sus tres códigos.
-  it("fuera de services/apiClient ningún archivo de producción repite los tres códigos juntos (con otro nombre) y solo admin, tareas, calificaciones y clases importan la lista, de @/services/apiClient", () => {
+  // ENVIVO-01f ronda 0 (C-23, §E6.B.3): features/envivo/lib.ts importa la lista para no avisar de lo
+  // que redirige el cliente (mensajeDeEntradaEnVivo). Sigue protegiendo que nadie más la importe, la
+  // declare ni copie sus tres códigos.
+  it("fuera de services/apiClient ningún archivo de producción repite los tres códigos juntos (con otro nombre) y solo admin, tareas, calificaciones, clases y envivo importan la lista, de @/services/apiClient", () => {
     const conLosTres = deProduccion
       .filter(([, texto]) =>
         ["ACCESO_RESTRINGIDO", "CAMBIO_DE_CONTRASENA_REQUERIDO", "NO_AUTENTICADO"].every((codigo) =>
@@ -84,6 +87,7 @@ describe("ataque CHORE-03 03b r1 · N-46", () => {
       ["/src/features/admin/lib.ts", true, false],
       ["/src/features/calificaciones/lib.ts", true, false],
       ["/src/features/clases/lib.ts", true, false],
+      ["/src/features/envivo/lib.ts", true, false],
       ["/src/features/tareas/lib.ts", true, false],
     ])
   })

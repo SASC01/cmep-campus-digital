@@ -16,6 +16,7 @@ import {
   mensajeDeErrorDeConsulta,
 } from "@/lib/errores-de-api"
 import type { EstadoDeEntregaVisible } from "@/lib/estado-de-entrega"
+import { fechaLocalAIso, isoAFechaLocal } from "@/lib/fecha-local"
 import { formatearFechaLarga } from "@/lib/format"
 import { CODIGOS_QUE_REDIRIGE_EL_CLIENTE, esApiError } from "@/services/apiClient"
 import { claveForo, claveTarea } from "@/services/trabajoService"
@@ -72,26 +73,10 @@ import type {
   TotalDelPanel,
 } from "./types"
 
-const dosDigitos = (n: number): string => String(n).padStart(2, "0")
-
-// `datetime-local` da "2026-10-06T14:30" sin zona: es la hora del navegador (RNF-07). Se manda al
-// servidor en UTC ISO 8601 (regla 7). Una cadena vacía o que no es una fecha da "", que el esquema
-// rechaza con "Elige la fecha límite".
-export const fechaLocalAIso = (valor: string): string => {
-  if (valor.trim() === "") return ""
-  const fecha = new Date(valor)
-  if (Number.isNaN(fecha.getTime())) return ""
-  return fecha.toISOString()
-}
-
-// Lo contrario, para cargar una tarea en el formulario: la fecha UTC del servidor, en la hora local
-// del navegador y con la forma que pide `datetime-local`.
-export const isoAFechaLocal = (iso: string): string => {
-  const fecha = new Date(iso)
-  if (Number.isNaN(fecha.getTime())) return ""
-  const dia = `${fecha.getFullYear()}-${dosDigitos(fecha.getMonth() + 1)}-${dosDigitos(fecha.getDate())}`
-  return `${dia}T${dosDigitos(fecha.getHours())}:${dosDigitos(fecha.getMinutes())}`
-}
+// ENVIVO-01f (§E6.B.1, S-1F1, K-07): la conversión de la fecha y hora local a UTC ISO 8601 y de vuelta
+// subió a lib/fecha-local.ts (la usa también features/envivo); se importa para el uso de aquí y se
+// reexporta con los mismos nombres, así que sus importadores no cambian.
+export { fechaLocalAIso, isoAFechaLocal } from "@/lib/fecha-local"
 
 // Un entero escrito en un campo: solo dígitos. Cualquier otra cosa ("10,5", "1e3", "-0", "") da NaN
 // y el esquema la rechaza con su mensaje (los puntos nunca se coaccionan desde texto).

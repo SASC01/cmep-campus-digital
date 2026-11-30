@@ -183,15 +183,8 @@ export interface SeccionDeClase {
 
 // CLASES-03 (§D-7.2, DH-03): lo que se mide de una opción de las secciones y de su panel, y lo que
 // lleva el indicador (en px).
-export interface MedidaDeOpcion {
-  offsetLeft: number
-  offsetWidth: number
-}
-
-export interface MedidaDelPanel {
-  scrollLeft: number
-  clientWidth: number
-}
+// ENVIVO-01h2 (§E9.1): las dos medidas subieron a lib/ con desplazamientoParaVer.
+export type { MedidaDelPanel, MedidaDeOpcion } from "@/lib/desplazamiento-horizontal"
 
 export interface MedidaDelIndicador {
   x: number
@@ -368,3 +361,8 @@ export type ModoDelRecurso = "crear" | "editar"
 // nuevos se suman al subirlos).
 export type EnvioDelRecurso =
   { modo: "crear"; datos: CrearRecurso } | { modo: "editar"; datos: RecursoEditado }
+
+// ENVIVO-01g1 (§E7.1): «Próximas clases en vivo» de los inicios. La fila sale de shared/; lo que pinta el
+// bloque según su consulta, aquí: nada (cargando, o vacío sin haber tenido filas), su error o sus filas.
+export type { ProximaClaseEnVivo } from "@campus/shared"
+export type EstadoDeProximas = "nada" | "error" | "datos"

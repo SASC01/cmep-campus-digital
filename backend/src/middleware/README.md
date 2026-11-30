@@ -99,6 +99,29 @@ y **sin** `:claseId` sigue arrancando (no la toca esta regla); en una petición 
 **CLASES-02:** las rutas `/api/admin/clases/:claseId…` llevan el sexto paso y pasan la regla sin
 excepción.
 
+### Regla de `:salaId` y el sexto paso `requireInvitacion` (ENVIVO-01c, §E4.5)
+
+`protegido({ roles, pertenencia: "invitacion" })` pone `requireInvitacion` como sexto paso
+(`require-invitacion.ts`): valida `:salaId` (`400 VALIDACION` «salaId: debe ser un identificador
+válido»), pide `buscarDatosDeInvitacion` (`adapters/db/salas.ts`, una consulta) y decide con
+`evaluarInvitacion` (`core/envivo/salas.ts`). Deja pasar al admin si la ruta lo nombra en `roles`, y a
+quien está invitado directamente o por una clase activa donde está inscrito o es maestro; una sala
+inexistente, ajena o el id de una sesión de una clase responden el mismo `403 SIN_ACCESO_A_LA_SALA`.
+Deja `request.sala = { id, relacion: "admin" | "invitado" }`, que el handler lee con `salaDe(request)`
+(`500 SALA_AUSENTE` si la ruta no pasó por el paso). `enClaseArchivada` no aplica a esta pertenencia:
+la cadena no se construye.
+
+La guarda aplica las mismas tres reglas que a `:claseId`:
+
+- una ruta con `:salaId` en cualquier posición, o con un comodín bajo `/salas`, sin `requireInvitacion`
+  como sexto paso no arranca (`... tiene :salaId y no pasa por requireInvitacion`);
+- bajo `/salas/`, el segmento siguiente que empieza con `:` solo puede ser `:salaId`
+  (`... nombra el parámetro de sala distinto de :salaId`, aunque lleve el sexto paso);
+- `requireInvitacion` no cuenta como pertenencia a una clase: una ruta con `:claseId` y `:salaId` a la
+  vez nunca arranca.
+
+`GET` y `POST /api/admin/salas` y `GET /api/envivo/proximas` llevan `protegido` sin sexto paso.
+
 ### Parámetros y comodines en los dos primeros segmentos (CHORE-02)
 
 Ninguna ruta no pública puede tener un parámetro (`:`) o un comodín (`*`) en sus dos primeros

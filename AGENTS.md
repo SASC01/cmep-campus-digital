@@ -42,10 +42,11 @@ npx prisma migrate dev   # crea y aplica una migración en local
 npx prisma generate
 npm run seed:admin       # crea la cuenta única de administrador con ADMIN_EMAIL, ADMIN_PASSWORD (≥ 10) y ADMIN_NOMBRE de backend/.env; falla si ya existe
 npm run reset:admin      # cambia la contraseña del administrador a ADMIN_PASSWORD y cierra sus sesiones; no activa el cambio obligatorio; nunca imprime la contraseña
+npm run envivo:comprobar -- <version|firma|crear|grabaciones|video|borrar>   # comprobaciones con la cuenta de BigBlueButton (llama al proveedor con BBB_URL y BBB_SECRET de backend/.env; `crear` lo corre solo el humano e imprime un enlace de moderador para su navegador; `borrar <recordID>` borra del proveedor solo una grabación de una sala de prueba y se niega con NODE_ENV=production; nunca corre en las pruebas)
 
 # Servicios locales (desde /infra)
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }   # crea tu configuración local sin sobrescribirla
-docker compose up -d     # PostgreSQL y MinIO; también levanta el LiveKit de desarrollo, que ya no se usa y retira ENVIVO
+docker compose up -d     # PostgreSQL y MinIO
 docker compose down
 ```
 
@@ -55,13 +56,13 @@ frontend/src/{app,features,components,lib,services,styles}
 backend/src/{core,adapters,middleware,handlers,workers}
 backend/prisma/   schema.prisma y migraciones
 shared/        tipos y esquemas zod comunes
-infra/         docker-compose, Caddyfile, respaldos (y livekit/, sin uso hasta que ENVIVO lo retire)
+infra/         docker-compose, Caddyfile, respaldos
 docs/          PRD, arquitectura, diseño (DESIGN.md y design/), operación y trabajo/<RF>/ (planes, reportes, revisiones)
 .claude/agents/ arquitecto, programador, tester, manager
 ```
 
 ## Reglas que no se rompen
-1. **Capas.** `core/` no importa librerías de infraestructura ni `adapters/`. Solo `adapters/` importa `@prisma/client`, `@prisma/adapter-pg`, `pg`, el cliente generado por Prisma (`adapters/db/generated/`), `pg-boss`, `minio`, `resend`, `argon2`, `jose` o `livekit-server-sdk`. Los handlers son delgados.
+1. **Capas.** `core/` no importa librerías de infraestructura ni `adapters/`. Solo `adapters/` importa `@prisma/client`, `@prisma/adapter-pg`, `pg`, el cliente generado por Prisma (`adapters/db/generated/`), `pg-boss`, `minio`, `resend`, `argon2`, `jose` o `fast-xml-parser`. Los handlers son delgados.
 2. **Autorización.** Todo endpoint pasa por la cadena de middleware en su orden. Ninguna verificación de rol, propiedad o inscripción se escribe a mano dentro de un handler. Nada de seguridad solo en el frontend.
 3. **Estado de pago.** Nunca devolver el estado de pago de un alumno a otro estudiante. En respuestas para estudiantes el campo se omite.
 4. **Consultas sanas.** Sin N+1 (ninguna consulta dentro de un ciclo), toda consulta filtra por columna indexada, toda lista se pagina, y el SQL crudo va siempre parametrizado. Si una consulta no encaja en un índice existente, detente y propón el índice.

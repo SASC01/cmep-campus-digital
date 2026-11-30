@@ -8,7 +8,7 @@ Plataforma educativa web del CMEP. Fase experimental.
 
 ## Entorno de desarrollo local (Windows + PowerShell)
 
-Levanta en tu máquina PostgreSQL, MinIO y LiveKit en modo de desarrollo, publicados solo en `127.0.0.1`. Los comandos están escritos para Windows PowerShell 5.1 y se ejecutan desde la raíz del repositorio.
+Levanta en tu máquina PostgreSQL y MinIO, publicados solo en `127.0.0.1`. Los comandos están escritos para Windows PowerShell 5.1 y se ejecutan desde la raíz del repositorio.
 
 ### 1. Requisitos
 
@@ -30,14 +30,15 @@ docker compose up -d
 docker compose ps -a
 ```
 
-Resultado esperado: `postgres`, `minio` y `livekit` en `running (healthy)`, y `minio-init` en `exited (0)`. Eso último es lo correcto: `minio-init` solo crea los buckets `campus-privado` y `campus-publico` y termina.
+Resultado esperado: `postgres` y `minio` en `running (healthy)`, y `minio-init` en `exited (0)`. Eso último es lo correcto: `minio-init` solo crea los buckets `campus-privado` y `campus-publico` y termina.
+
+Si ya tenías el entorno levantado, el contenedor `livekit` queda huérfano: retíralo con `docker compose up -d --remove-orphans` desde `infra/` (no borra volúmenes). Ningún agente lo hace por ti.
 
 | Servicio | Dirección con los valores por defecto | De dónde sale el puerto |
 |---|---|---|
 | PostgreSQL | `127.0.0.1:5433` | Valor de `POSTGRES_PORT` en `infra/.env` (5433 por defecto) |
 | API de MinIO (S3) | `http://127.0.0.1:9000` | Valor de `MINIO_API_PORT` en `infra/.env` (9000 por defecto) |
 | Consola de MinIO | `http://127.0.0.1:9001` (usuario y contraseña: los valores de `STORAGE_ACCESS_KEY` y `STORAGE_SECRET_KEY` en `infra/.env`) | Valor de `MINIO_CONSOLE_PORT` en `infra/.env` (9001 por defecto) |
-| LiveKit | `ws://127.0.0.1:7880` | Fijo: no se cambia |
 
 Los puertos de PostgreSQL y de MinIO no son fijos: si cambias la variable en `infra/.env`, la dirección cambia con ella. PostgreSQL usa el 5433 y no el 5432 para no chocar con un PostgreSQL instalado directamente en Windows, que ocupa el 5432.
 
@@ -51,16 +52,14 @@ Desde la carpeta `infra`:
 docker compose ps -a
 docker compose logs --tail 50 postgres
 docker compose logs minio-init
-docker compose logs -f livekit
+docker compose logs -f minio
 docker compose exec postgres psql -U campus -d campus_dev -c "SELECT extname, extversion FROM pg_extension ORDER BY extname;"
 curl.exe -s -o NUL -w "%{http_code}" http://127.0.0.1:9000/minio/health/live
-curl.exe -s http://127.0.0.1:7880/
 ```
 
 - `logs -f` sigue los logs en vivo; sal con Ctrl+C.
 - La consulta debe listar `pg_trgm` y `unaccent`.
 - MinIO responde `200`.
-- LiveKit responde `OK`.
 - Los buckets se ven en la consola de MinIO.
 
 ### 4. Apagar
@@ -93,7 +92,7 @@ docker compose exec postgres psql -U campus -d campus_dev -c "CREATE EXTENSION I
   netsh interface ipv4 show excludedportrange protocol=tcp
   ```
 
-  Cambia `POSTGRES_PORT`, `MINIO_API_PORT` o `MINIO_CONSOLE_PORT` en `infra/.env` y ajusta `DATABASE_URL` o `STORAGE_ENDPOINT` para que coincidan. Los puertos de LiveKit (7880, 7881 y 7882/udp) no se cambian.
+  Cambia `POSTGRES_PORT`, `MINIO_API_PORT` o `MINIO_CONSOLE_PORT` en `infra/.env` y ajusta `DATABASE_URL` o `STORAGE_ENDPOINT` para que coincidan.
 - **Error de variable faltante** ("Falta ... Copia infra/.env.example a infra/.env"). No existe `infra/.env`. Repite el paso de copia de la sección 2.
 - **`error during connect`.** Docker Desktop está cerrado. Ábrelo y espera a que termine de iniciar.
 - **Las extensiones no aparecen.** El volumen ya existía, y el script de inicio solo corre con el volumen vacío. Usa la alternativa de la sección 5.
@@ -145,6 +144,16 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 Las variables de correo (`RESEND_API_KEY`, `CORREO_REMITENTE`, `CORREO_RESPONDER_A`, `URL_PUBLICA_FRONTEND`) solo las lee el worker (paso 8); la API no las necesita. En `development` y en `test` no hace falta tocarlas: tienen valores por defecto y, **aunque pongas una llave real en `RESEND_API_KEY`, el worker nunca llama a Resend fuera de `NODE_ENV=production`**: escribe cada correo como HTML en `backend/tmp/correos/`. En `production`, el remitente de ejemplo de `.env.example` (dominio `campus.local`) se rechaza: hace falta un dominio propio verificado en Resend.
 
 Si tu `backend/.env` es anterior a CLASES-d, copia a mano las cinco variables `STORAGE_*` de `backend/.env.example`: sin ellas la API arranca, pero subir y descargar archivos responde 503. Para subir archivos en local, MinIO tiene que estar levantado (sección "Entorno de desarrollo local"). Con las variables y MinIO apagado, la API firma igual (es un cálculo local), pero la subida falla en el navegador y publicar con archivos responde 503.
+
+Las clases en vivo usan BigBlueButton por su API, con un proveedor alojado (ENVIVO-01). La URL del servidor (`BBB_URL`) y el secreto (`BBB_SECRET`) los da el proveedor y se escriben **solo en tu `backend/.env`**, que no se versiona: nunca en `backend/.env.example`, en otro archivo del repositorio, en el frontend ni en un mensaje o un documento. Abre `backend/.env` en tu editor y llena las dos líneas `BBB_URL=` y `BBB_SECRET=` (si tu `backend/.env` es anterior a ENVIVO-01, copia antes el bloque de clases en vivo de `backend/.env.example`). Van juntas o ninguna: sin ellas la API arranca y las clases en vivo responden 503. `BBB_CHECKSUM`, `ENVIVO_CUPO_POR_SALA` y `GRABACION_TAMANO_MAXIMO_MB` tienen valores por omisión. Las pruebas nunca usan la cuenta: `backend/test/setup.ts` borra `BBB_URL` y `BBB_SECRET` antes de cada archivo.
+
+Para comprobar la cuenta, desde `backend`:
+
+```powershell
+npm run envivo:comprobar -- <version|firma|crear|grabaciones|video|borrar>
+```
+
+Llama al proveedor con `BBB_URL` y `BBB_SECRET` de `backend/.env`. `crear` lo corre solo el humano e imprime un enlace de moderador para su navegador; ningún otro subcomando imprime una URL, y nunca corre en las pruebas. `grabaciones` lleva el `meetingID` que imprimió `crear` y `video`, el `recordID` de una grabación; `borrar <recordID>` borra del proveedor solo una grabación de una sala de prueba (`campus-prueba-…`) y se niega con `NODE_ENV=production`.
 
 ### 4. Migraciones y cliente de Prisma
 

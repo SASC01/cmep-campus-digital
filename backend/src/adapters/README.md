@@ -2,11 +2,48 @@
 
 Único lugar del backend que importa `@prisma/client`, `@prisma/adapter-pg`, `pg`, el cliente
 generado por Prisma (`db/generated/`, no versionado; lo crea `prisma generate`), `pg-boss`, `minio`,
-`resend`, `argon2`, `jose` y `livekit-server-sdk` (AGENTS.md, regla 1; ESLint lo vigila con
+`resend`, `argon2`, `jose` y `fast-xml-parser` (AGENTS.md, regla 1; ESLint lo vigila con
 `no-restricted-imports`).
 
 Módulos: `db`, `auth`, `storage`, `notifier`, `queue` (cola y trabajos diferidos de pg-boss, con su única instancia; no hay un módulo `scheduler` aparte, TAREAS-01), `live`. Cada uno traduce los
 errores de su proveedor a `AppError`; nadie fuera de `adapters/db` conoce los códigos de Prisma.
+
+## `live` (ENVIVO-01a, §D-0 y §D-6)
+
+BigBlueButton por su API, detrás del puerto `ProveedorDeAula` de `core/envivo/proveedor.ts` (hoy
+`abrirSala`, `enlaceDeEntrada` y `estadoDeLaSala`; las grabaciones llegan en 01d). Único importador
+de `fast-xml-parser`, con límites de entidades: una bomba de entidades no se expande y `createTime`
+solo se acepta como número. `index.ts` (`crearProveedorDeAula`) devuelve, sin la cuenta
+(`opcionesDeEnVivo` de `config/envivo.ts` da `null`), un proveedor que responde 503
+`ENVIVO_NO_DISPONIBLE` en toda operación (DH-18 a).
+
+- **Firma:** `${base}/api/${llamada}?${consulta}&checksum=${hash(llamada + consulta + secreto)}`,
+  con el algoritmo de `BBB_CHECKSUM`. La consulta se firma tal como se envía: los valores se
+  codifican también con `!'()*`, que `encodeURIComponent` deja pasar y que `fetch` o el navegador
+  volverían a codificar, y el espacio como `+` (ENVIVO-01c2). `BBB_URL` puede terminar en `/bigbluebutton` o `/bigbluebutton/api`, con o
+  sin barra.
+- **La entrada (`join`) se firma en local**, sin red, con `createTime` (N-22).
+- `pedir` acepta como raíz `response` o `root` (el proveedor de desarrollo responde `getRecordings`
+  con `<root>`); cualquier otra forma es 503.
+- **Fallas:** red, tiempo agotado (5 s por llamada), HTTP, XML ilegible y `returncode=FAILED` se
+  traducen a 503 `ENVIVO_NO_DISPONIBLE`; ni el mensaje ni la causa llevan la URL, el secreto o el
+  `checksum`: la causa dice solo la llamada y el `messageKey`. Las llamadas a la API no siguen
+  redirecciones (`redirect: "error"`). `notFound` de `getMeetingInfo` es una sala cerrada.
+- **Corrección de la ronda 1 (T-01 a T-03):** la causa lleva solo la llamada, un motivo fijo nuestro
+  (`FAILED`, `returncode no reconocido`, `HTTP <n>`, `sin respuesta`…) y un `messageKey` con forma
+  de identificador camelCase que no repite el secreto ni el host; nunca el `returncode` crudo.
+  `getMeetingInfo` exige `running`, `participantCount` y `moderatorCount` legibles (y `createTime` si
+  la sala está abierta): si no, 503, nunca una sala vacía. La base se arma con la URL analizada
+  (origen y ruta), y `config/env.ts` rechaza una `BBB_URL` con consulta, fragmento, usuario o blancos.
+- **Corrección de la ronda 2 (T-05):** el `messageKey` pasa a la causa solo si está en la lista
+  cerrada `CLAVES_CONOCIDAS` de `bbb.ts`, y además no repite el secreto, el host ni una firma que el
+  cliente mandó (`repiteUnDatoSensible`: sin distinguir mayúsculas, con trozos de 6 y ventanas de 8).
+  El script usa la misma lista y la misma barrera, con listas cerradas o formas exactas para cada dato
+  que imprime y la ruta por su forma (segmentos conocidos, `recordID`, archivo conocido u «(otro)»).
+- `crearComprobacionesBbb` (version, firma, `getRecordings` y `deleteRecordings`) es interna del
+  adaptador: la usa solo `scripts/comprobar-bbb.ts` (`npm run envivo:comprobar`), no el puerto.
+- Las pruebas nunca llaman al proveedor: `bbb.test.ts` usa un `fetch` falso y las demás, el doble
+  `test/proveedor-de-aula-en-memoria.ts`. `test/setup.ts` borra `BBB_URL` y `BBB_SECRET` heredadas.
 
 ## `queue` (AUTH-02)
 
@@ -761,3 +798,60 @@ siempre).
 
 **Gradebook (FORO-01b, §D-6):** `SELECT_TAREA` lee también `publicaciones.tipo` y `ColumnaDelGradebookDb`
 gana `tipo` (`"tarea"` o `"foro"`); ninguna consulta cambia.
+
+## Las clases en vivo de una clase en `db/sesiones-en-vivo.ts` y `CLASE_POR_COMENZAR` en `queue` (ENVIVO-01b, §D-4 y §E2.2)
+
+- **Sin SQL propio** (E6 no cambia): programar, editar y cancelar toman la fila de la clase con
+  `bloquearClase` (`db/bloqueo-clase.ts`) y después leen la sesión con Prisma dentro de la clase de la
+  ruta; una sesión de otra clase es `404 SESION_NO_ENCONTRADA`, sin escribir ni encolar. Con la clase
+  bloqueada, dos ediciones con la misma versión quedan en serie: una 200 y otra `409 SESION_MODIFICADA`.
+- **`meeting_id`:** lo genera el adaptador al insertar, `randomBytes(16).toString("base64url")` (128
+  bits, S-05); nunca sale en una respuesta.
+- **`termina_en`:** `core/envivo/sesiones.ts` la calcula (`terminaEn`) y el adaptador la escribe al
+  programar y la recalcula al editar, en la misma transacción; la ata el `CHECK`
+  `sesiones_en_vivo_termina_en`. Próximas es `termina_en >= ahora` (por inicio e id ascendentes) y
+  pasadas, `termina_en < ahora` (descendentes).
+- **El trabajo diferido (regla 8):** el adaptador no importa `queue`; el handler pasa callbacks que
+  reciben el `sql` de la transacción. Programar encola `CLASE_POR_COMENZAR` (15 minutos antes, o ya si
+  ese momento pasó) con su id en `trabajo_id`. Editar el inicio lo cancela y encola otro con un id
+  nuevo; editar solo el título o la duración no lo toca. Cancelar borra la fila con `deleteMany` y
+  cancela el trabajo vigente. Una sesión abierta no se edita ni se cancela (`409 SESION_YA_INICIADA`).
+- **La entrada:** `leerSesionParaEntrar` (lectura simple dentro de la clase) y, después de que el
+  proveedor abrió el aula, `marcarSesionAbierta` (un `updateMany` de `abierta_en`; `false` si la sesión
+  ya no existe, y el handler responde `404` sin firmar, N-09).
+- **La lista** (`listarSesiones`) corre en la instantánea única: la fila del cursor (con su posición,
+  `cursorInicio`, comparada como texto) y la página.
+- **`queue/colas.ts`:** `CLASE_POR_COMENZAR` (`core/eventos/envivo.ts`, datos `{ sesionEnVivoId }`)
+  con la política de los avisos: 3 reintentos, 7 días y la cola de fallidos de los avisos. Sin
+  consumidor hasta NOTIFICACIONES.
+
+## Las salas del administrador en `db/salas.ts` y «Próximas» en `db/proximas.ts` (ENVIVO-01c, §D-4 y §E4.3)
+
+- **`db/salas.ts`, sin SQL propio** (E6 solo suma `proximas.ts`): una sala es una fila de
+  `sesiones_en_vivo` con `clase_id` nulo; toda consulta lo exige, así que el id de una sesión de una
+  clase no es una sala. El `meeting_id` se genera aquí, `randomBytes(16).toString("base64url")`.
+- **El candado de la sala:** `bloquearSala` es un `updateMany` de `actualizado_en` sobre la fila de la
+  sala (`FOR NO KEY UPDATE`, como `bloquearClase`). Editar y borrar lo toman **antes** de leer el
+  `trabajo_id`, `abierta_en` y la versión; la entrada del admin (`marcarSalaAbierta`) espera ese mismo
+  candado, así que editar, borrar y abrir la misma sala quedan en serie. Orden de bloqueo: la sala,
+  después sus invitaciones (y en 01d, su grabación). Si el `updateMany` o el `deleteMany`
+  condicionado no toca filas, se relee la sala y `motivoSinFilasAfectadas(fila, "sala")` decide.
+- **Los invitados:** una consulta cuenta las clases activas y otra las personas activas que no son el
+  admin; `validarInvitados` (`core/envivo/salas.ts`) decide. Si una clase invitada se borra entre la
+  validación y el `createMany`, la llave foránea se traduce con `traducirErrorPrisma(...,
+{ alFaltarReferencia })` al mismo `400 VALIDACION` (H-02). Editar reemplaza las invitaciones por
+  diferencia (`reemplazarInvitaciones`, con `diferenciaDeInvitados` de `core/envivo/salas.ts`), en la
+  misma transacción y con la sala ya bloqueada: se crean primero las que entran (`createMany`), se
+  borran después, por id, las que salen (`deleteMany`), y las que se conservan no se tocan. Así la
+  edición nunca toma la fila de una invitación a una clase y después pide esa clase por la llave
+  foránea, el orden inverso al del borrado definitivo de una clase (T-10).
+- **El sexto paso:** `buscarDatosDeInvitacion(salaId, usuarioId)`, un `findFirst` con filtros de
+  relación: la sala con `clase_id` nulo y, si existe, si la persona está invitada directamente o por
+  una clase activa donde está inscrita o es maestra.
+- **Las lecturas:** `leerSala` (la sala con sus invitados) y `listarSalas` (por momento, con la fila
+  del cursor leída con `clase_id` nulo y comprobada con el filtro del momento) corren en la instantánea
+  única.
+- **`db/proximas.ts`:** `listarProximas` es una sola consulta `$queryRaw` parametrizada con
+  `UNION ALL`: las sesiones de las clases activas de la persona (inscrita o maestra) y las salas que la
+  invitan (directo o por una de esas clases), con `termina_en >= ahora AND inicio <= ahora + 7 días`,
+  ordenadas por inicio e id, con `LIMIT`.

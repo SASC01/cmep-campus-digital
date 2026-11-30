@@ -3,12 +3,14 @@ import Fastify, { LogController, type FastifyInstance } from "fastify"
 
 import { inicializarAuth } from "./adapters/auth/index.js"
 import { cerrarConexion, inicializarDb } from "./adapters/db/index.js"
+import { crearProveedorDeAula } from "./adapters/live/index.js"
 import { detenerCola, iniciarCola } from "./adapters/queue/index.js"
 import { crearAlmacen } from "./adapters/storage/index.js"
 import { opcionesDeAlmacen } from "./config/almacen.js"
 import { opcionesDeAuth } from "./config/auth.js"
 import { opcionesDeCola } from "./config/cola.js"
 import type { Env } from "./config/env.js"
+import { CUPO_POR_SALA_POR_OMISION, opcionesDeEnVivo } from "./config/envivo.js"
 import { opcionesDeLogger } from "./config/logger.js"
 import type { Almacen } from "./core/archivos/almacen.js"
 import { adminHandler } from "./handlers/admin.js"
@@ -23,6 +25,8 @@ import { gestionDeClasesHandler } from "./handlers/clases/gestion.js"
 import { dudasHandler } from "./handlers/clases/dudas.js"
 import { muroHandler } from "./handlers/clases/muro.js"
 import { recursosHandler } from "./handlers/clases/recursos.js"
+import { salasEnVivoHandler } from "./handlers/envivo/salas.js"
+import { sesionesEnVivoHandler, type OpcionesDeEnVivo } from "./handlers/envivo/sesiones.js"
 import { erroresDeEnrutamiento, manejoDeErrores } from "./handlers/errores.js"
 import { forosHandler } from "./handlers/foros.js"
 import { saludHandler } from "./handlers/salud.js"
@@ -39,18 +43,33 @@ const almacenDeLaConfiguracion = (env: Env): Almacen | null => {
   return opciones === null ? null : crearAlmacen(opciones)
 }
 
+// ENVIVO-01b (§E3.1): sin la cuenta del proveedor (BBB_*), el proveedor responde 503 en cada operación
+// y el cupo es el de omisión, que no llega a importar.
+const envivoDeLaConfiguracion = (env: Env): OpcionesDeEnVivo => {
+  const opciones = opcionesDeEnVivo(env)
+  return {
+    proveedor: crearProveedorDeAula(opciones),
+    cupoPorSala: opciones?.cupoPorSala ?? CUPO_POR_SALA_POR_OMISION,
+  }
+}
+
 // Construye la aplicación sin escuchar: server.ts llama a listen y las pruebas usan inject.
 // `almacen`: si no llega, se construye con STORAGE_* o queda en null (subir y descargar responden
 // 503). Las pruebas pasan un doble en memoria, o null para probar la ausencia.
+// `envivo` (ENVIVO-01b): el proveedor del aula y el cupo; si no llega, se arma con BBB_*. Las pruebas
+// pasan el doble en memoria.
 export const construirApp = async ({
   env,
   almacen,
+  envivo,
 }: {
   env: Env
   almacen?: Almacen | null
+  envivo?: OpcionesDeEnVivo
 }): Promise<FastifyInstance> => {
   inicializarDb({ connectionString: env.DATABASE_URL })
   const almacenDeLaApp = almacen === undefined ? almacenDeLaConfiguracion(env) : almacen
+  const envivoDeLaApp = envivo ?? envivoDeLaConfiguracion(env)
   await inicializarAuth(opcionesDeAuth(env))
 
   const app = Fastify({
@@ -93,6 +112,8 @@ export const construirApp = async ({
   await app.register(hiloPrivadoHandler, { prefix: "/api" })
   await app.register(calificacionesHandler, { prefix: "/api", almacen: almacenDeLaApp })
   await app.register(forosHandler, { prefix: "/api", almacen: almacenDeLaApp })
+  await app.register(sesionesEnVivoHandler, { prefix: "/api", ...envivoDeLaApp })
+  await app.register(salasEnVivoHandler, { prefix: "/api", ...envivoDeLaApp })
   await app.register(adminHandler, {
     prefix: "/api/admin",
     limiteDiarioInvitaciones: env.INVITACIONES_LIMITE_DIARIO,

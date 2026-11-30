@@ -1,3 +1,4 @@
+import { Video } from "lucide-react"
 import type { RefObject } from "react"
 import { Link } from "react-router"
 
@@ -72,6 +73,15 @@ export function EncabezadoClase({ clase, perspectiva, tituloRef }: EncabezadoCla
             errorMensaje={codigo.isError ? mensajeDeConsultaClases(codigo.error) : ""}
           />
         )}
+        {/* ENVIVO-01f (§E6.B.2, S-1F8): en las tres perspectivas y también en una archivada (es lectura),
+            antes de «Editar clase»; no es una sección y no lleva aria-current. */}
+        <Link
+          to={`${baseDeClase(perspectiva, clase.id)}/en-vivo`}
+          className={buttonVariants({ variant: "link", size: "enlace" })}
+        >
+          <Video aria-hidden="true" />
+          {TEXTOS_CLASE.enVivo}
+        </Link>
         {capacidades.editar && !soloLectura && (
           <Link
             to={`${baseDeClase(perspectiva, clase.id)}/editar`}

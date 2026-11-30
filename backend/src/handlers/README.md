@@ -262,3 +262,39 @@ claseId }`. La firma del autor y `propio` vienen armadas del adaptador; ninguna 
 - `calificaciones.ts`, desde FORO-01b: el gradebook y "Mis calificaciones" aceptan `?conTipo=si`
   (`gradebookQuerySchema`, `misCalificacionesQuerySchema`); con él, cada columna lleva `tipo` (`tarea` o
   `foro`) y sin él la respuesta es la de antes (DH-09 a). La exportación nunca lo lleva.
+- `envivo/sesiones.ts` (prefijo `/api`, ENVIVO-01b, `sesionesEnVivoHandler`, registrado después de
+  `forosHandler`): las rutas 1 a 5 del `plan.md` de ENVIVO-01 (§D-3), con el parámetro
+  `:sesionEnVivoId` (N-23). Recibe de `construirApp` el proveedor del aula y el cupo
+  (`envivo: { proveedor, cupoPorSala }`; sin él, `crearProveedorDeAula(opcionesDeEnVivo(env))` y
+  `CUPO_POR_SALA_POR_OMISION`, §E3.1).
+  - Listar (`GET /clases/:claseId/sesiones-en-vivo?momento=proximas|pasadas&cursor=&cursorInicio=&limite=`):
+    estudiante, maestro y admin (`inscripcion`, `enClaseArchivada: "lectura"`). Cursor con posición,
+    como ADMIN-01. `vistaDeSesion` (`core/envivo/sesiones.ts`) decide `puedeGestionar`, `puedeIniciar`
+    y `version`: el alumno no recibe la versión y sus permisos son falsos.
+  - Programar, editar y cancelar (`POST …/sesiones-en-vivo`, `PUT` y `DELETE …/:sesionEnVivoId`):
+    maestro y admin (`propiedad`; cerradas en una archivada). Encolan o cancelan `CLASE_POR_COMENZAR`
+    en la misma transacción que la sesión (callbacks del adaptador con `sql`). `inicio: null` es
+    «Iniciar ahora». Una sesión de otra clase responde `404 SESION_NO_ENCONTRADA`.
+  - Entrar (`POST …/:sesionEnVivoId/entrada`, sin cuerpo): estudiante, maestro y admin (`inscripcion`;
+    cerrada en una archivada). El rol en el aula y el nombre los deciden `rolEnElAula` y
+    `nombreEnElAula` (el admin, «Administración»). El moderador abre el aula con `abrirSala` y después
+    marca `abierta_en` (si la sesión ya no existe, `404` sin firmar); el asistente pasa por
+    `exigirSesionAbierta` (sin preguntar al proveedor) y `decidirEntradaDeAsistente` (§E3.1). Responde
+    `200 { url }` con `Cache-Control: no-store` y no encola nada. Ninguna respuesta lleva el
+    `meetingID`, el id del trabajo, correos, estado de pago ni restricción.
+- `envivo/salas.ts` (prefijo `/api`, ENVIVO-01c, `salasEnVivoHandler`, registrado después de
+  `sesionesEnVivoHandler`): las rutas 6 a 12 del `plan.md` de ENVIVO-01 (§D-3), con las mismas
+  `OpcionesDeEnVivo` (proveedor y cupo).
+  - Salas del admin (`GET` y `POST /admin/salas`; `GET`, `PUT` y `DELETE /admin/salas/:salaId`): solo
+    el admin; las de `:salaId`, con `pertenencia: "invitacion"` (`requireInvitacion`). La lista lleva
+    `momento` y el cursor con posición, como la de una clase. Crear, editar y borrar encolan o cancelan
+    `CLASE_POR_COMENZAR` en la misma transacción (callbacks con `sql`). Una sala ya abierta no se
+    edita ni se borra (`409 SESION_YA_INICIADA`, «Esta sala ya se abrió: no se puede cambiar ni
+    borrar.»). La sala sale con `vistaDeSala` (`core/envivo/salas.ts`): sus invitados llevan nombre y
+    rol, nunca correo.
+  - Entrar a una sala (`POST /envivo/salas/:salaId/entrada`, sin cuerpo): estudiante, maestro y admin
+    (`invitacion`). El admin modera (`rolEnLaSala`), abre el aula y marca `abierta_en` (404 sin firmar
+    si la sala ya no existe); el invitado pasa por `exigirSesionAbierta` y `decidirEntradaDeAsistente`
+    con `tipo: "sala"`. `200 { url }` con `Cache-Control: no-store`.
+  - «Próximas» (`GET /envivo/proximas`): estudiante y maestro (el admin, `403 ROL_NO_PERMITIDO`). Las
+    de hoy y los próximos 7 días, hasta 20, de sus clases activas y de las salas que lo invitan.

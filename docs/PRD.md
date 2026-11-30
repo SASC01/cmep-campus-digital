@@ -325,6 +325,12 @@ Total: 25 vistas de rol + 3 compartidas ("Crear/editar clase" del Maestro pasó 
 - Total previsto: 35 vistas de rol (estudiante 16, maestro 13 y administrador 6, que ve las secciones de la clase dentro de "Gestión de clases"; cada sección cuenta como una vista) + 3 compartidas. Las vistas de examen (hito 3) no se cuentan hasta confirmarlas.
 - **Desde DOCS-05 (2026-11-12).** "Clase en vivo (anfitrión)" del maestro pasa a ser la antesala desde la que programa la clase (RF-40) y entra al aula de BigBlueButton; "Clase en vivo" del estudiante, la antesala desde la que entra. El aula, con su video, pantalla compartida y chat, es la de BigBlueButton. La lista de grabaciones sigue donde ya está ("Grabaciones" del estudiante); dónde la ve el maestro lo fija ENVIVO. El Administrador suma sus salas (RF-75). Estas vistas se cuentan cuando el plan de ENVIVO las fije.
 
+**Desde ENVIVO-01 (primera parte, sin grabaciones; hecha, 2026-11-25).** Lo que quedó en cada rol:
+- **Estudiante:** «Clases en vivo» de cada clase, con las próximas y las anteriores y «Entrar» (RF-41), y «Próximas clases en vivo» en su inicio. El aula es la de BigBlueButton, en una pestaña nueva.
+- **Maestro:** «Clases en vivo» de cada clase, donde programa, edita, cancela e inicia (RF-40, la antigua "Clase en vivo (anfitrión)"), y «Próximas clases en vivo» en su inicio.
+- **Administrador:** «Clases en vivo» de cualquier clase dentro de «Gestión de clases», como el maestro, y «En vivo» con sus salas (RF-75): la lista, «Nueva sala» y «Editar sala».
+- Las grabaciones (la vista "Grabaciones" del estudiante y su lugar para el maestro) y las clases vinculadas (RF-76 y RF-77) llegan con la segunda parte, y con ella se cuentan las vistas.
+
 ## 7. Experiencia y marca
 
 - **Personalidad:** calmada, confiable y cercana, con un toque técnico y moderno. Seriedad educativa sin frialdad corporativa.

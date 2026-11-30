@@ -15,6 +15,7 @@ import {
 } from "./data"
 import { BloqueDestacado } from "./components/bloque-destacado"
 import { PanelMisClases } from "./components/panel-mis-clases"
+import { ProximasClasesEnVivo } from "./components/proximas-clases-en-vivo"
 import { TarjetaClase } from "./components/tarjeta-clase"
 import {
   useAvisoDeRecargaFallida,
@@ -74,6 +75,9 @@ export function InicioMaestroView() {
         esError={errorALaVista}
         errorTitular={TEXTOS_PANEL.error}
       />
+
+      {/* ENVIVO-01g1 (§E7.1): entre el bloque destacado y «Mis clases»; sin elementos no se pinta. */}
+      <ProximasClasesEnVivo rol="maestro" />
 
       <PanelMisClases
         isError={errorALaVista}

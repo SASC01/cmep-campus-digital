@@ -41,6 +41,7 @@ import {
   type ReemplazarCategorias,
   type SeccionDeTemas,
   type Unirse,
+  proximasRespuestaSchema,
 } from "@campus/shared"
 import {
   hashKey,
@@ -52,6 +53,7 @@ import {
   useQueryClient,
   type InfiniteData,
   type Query,
+  type QueryClient,
   type QueryKey,
 } from "@tanstack/react-query"
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react"
@@ -63,6 +65,7 @@ import { useFocoAlPerderseElControl } from "@/components/foco/hooks"
 import { consultaMe } from "@/services/sesionService"
 import { api, esApiError } from "@/services/apiClient"
 import { clavePrefijoDeCalificaciones } from "@/services/calificacionesService"
+import { CLAVE_PROXIMAS, clavePrefijoDeSesiones } from "@/services/envivoService"
 import {
   claveCategorias,
   claveForo,
@@ -168,6 +171,7 @@ import {
   temasEnElOrdenDe,
   terminoDeBusquedaValido,
   tiempoFrescoDelMuro,
+  renuevaProximas,
 } from "./lib"
 import type {
   AccionDeFilaDeClase,
@@ -767,8 +771,36 @@ export const useUnirseAClase = () => {
   return useMutation({
     mutationFn: (datos: Unirse) =>
       api("/api/clases/unirse", { method: "POST", body: datos, schema: unirseRespuestaSchema }),
-    onSuccess: () => invalidarListasDeClases(queryClient),
+    // ENVIVO-01g1 (§E7.3 (3)): la clase nueva puede traer clases en vivo a «Próximas» del inicio.
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: CLAVE_PROXIMAS }, { cancelRefetch: false })
+      return invalidarListasDeClases(queryClient)
+    },
   })
+}
+
+// ENVIVO-01g1 (§E7.1): «Próximas clases en vivo» de los inicios del alumno y del maestro (ruta 12, hasta 20).
+export const useProximasClasesEnVivo = () =>
+  useQuery({
+    queryKey: CLAVE_PROXIMAS,
+    queryFn: ({ signal }) =>
+      api("/api/envivo/proximas", { schema: proximasRespuestaSchema, signal }),
+  })
+
+// ENVIVO-01g1 (§E7.3 (3), §E7.4): una entrada fallida que dice que la fila ya no está (inexistente,
+// clase archivada, sin acceso) vuelve a pedir «Próximas»; «Iniciar» con éxito deja vieja la lista de
+// clases en vivo de esa clase (pasó a abierta). Funciones, no ganchos: el bloque las llama con su
+// QueryClient desde los callbacks de BotonEntrar.
+export const renovarProximasTrasLaEntrada = (queryClient: QueryClient, error: unknown) => {
+  if (!renuevaProximas(error)) return
+  void queryClient.invalidateQueries({ queryKey: CLAVE_PROXIMAS }, { cancelRefetch: false })
+}
+
+export const marcarViejasLasSesionesDeLaClase = (queryClient: QueryClient, claseId: string) => {
+  void queryClient.invalidateQueries(
+    { queryKey: clavePrefijoDeSesiones(claseId) },
+    { cancelRefetch: false },
+  )
 }
 
 // CLASES-b (§D-B5).

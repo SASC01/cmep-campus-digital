@@ -55,22 +55,6 @@ services:
         mc mb --ignore-existing campus/campus-publico
         mc anonymous set download campus/campus-publico
 
-  livekit:
-    image: livekit/livekit-server:v1.9.1
-    command: ["--config", "/etc/livekit.yaml", "--dev", "--bind", "0.0.0.0", "--node-ip", "127.0.0.1"]
-    ports:
-      - "127.0.0.1:7880:7880"
-      - "127.0.0.1:7881:7881"
-      - "127.0.0.1:7882:7882/udp"
-    volumes:
-      - ./livekit/livekit.dev.yaml:/etc/livekit.yaml:ro
-    healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7880/"]
-      interval: 5s
-      timeout: 3s
-      retries: 12
-      start_period: 10s
-
 volumes:
   postgres-data:
     name: campus-dev-postgres-data

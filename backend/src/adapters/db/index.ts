@@ -276,3 +276,30 @@ export {
   type ParticipacionPublicadaDb,
   type ReplicaDb,
 } from "./foros.js"
+export {
+  cancelarSesion,
+  editarSesion,
+  leerSesionParaEntrar,
+  listarSesiones,
+  marcarSesionAbierta,
+  programarSesion,
+  type AvisoDeSesion,
+  type ListaDeSesionesDb,
+  type ReprogramacionDeSesion,
+  type SesionEnVivoDb,
+  type SesionParaEntrarDb,
+} from "./sesiones-en-vivo.js"
+export {
+  borrarSala,
+  buscarDatosDeInvitacion,
+  crearSala,
+  editarSala,
+  leerSala,
+  leerSalaParaEntrar,
+  listarSalas,
+  marcarSalaAbierta,
+  type InvitadosDb,
+  type ListaDeSalasDb,
+  type SalaParaEntrarDb,
+} from "./salas.js"
+export { listarProximas, type ProximaDb } from "./proximas.js"

@@ -334,6 +334,9 @@ describe("ataque (DESIGN-01b-1 r1): marco de cada rol", () => {
       // finales del admin, en este orden: "Inicio", "Usuarios", "Estado de pago", "Clases",
       // "Maestros" y "Movimientos". Sigue protegiendo que cada destino sea una ruta existente y
       // enfocable, en su orden, y que solo el de la ruta actual quede activo.
+      // ENVIVO-01h ronda 0 (C-29, §E8.2): el admin suma «En vivo» (/admin/en-vivo) al final. Sigue
+      // protegiendo que cada destino sea una ruta existente y enfocable, en su orden, y que solo el de
+      // la ruta actual quede activo.
       destinos: [
         "/admin",
         "/admin/usuarios",
@@ -341,8 +344,17 @@ describe("ataque (DESIGN-01b-1 r1): marco de cada rol", () => {
         "/admin/clases",
         "/admin/maestros",
         "/admin/movimientos",
+        "/admin/en-vivo",
       ],
-      textos: ["Inicio", "Usuarios", "Estado de pago", "Clases", "Maestros", "Movimientos"],
+      textos: [
+        "Inicio",
+        "Usuarios",
+        "Estado de pago",
+        "Clases",
+        "Maestros",
+        "Movimientos",
+        "En vivo",
+      ],
     },
   ])(
     "$rol: una nav con sus destinos existentes, solo el de la ruta actual activo, un banner, un pie, un 'Cerrar sesión'",

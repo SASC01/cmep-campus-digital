@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 
-import { TEXTOS_EN_VIVO, VALORES_INICIALES } from "../data"
+import { ORDEN_DE_LOS_CAMPOS_DE_LA_SESION, TEXTOS_EN_VIVO, VALORES_INICIALES } from "../data"
 import {
   useClaseEnSoloLecturaAhora,
   useEditarSesion,
@@ -28,6 +28,7 @@ import {
   hayErrores,
   mensajeDeEntradaSegunLaClase,
   opcionesDeDuracion,
+  primerCampoConError,
   rutaDeEntradaDeSesion,
   validarFormularioDeSesion,
   valoresDeLaSesion,
@@ -80,6 +81,11 @@ export function FormularioSesion({
   const idFechaHora = useId()
   const idDuracion = useId()
   const tituloRef = useRef<HTMLInputElement>(null)
+  const fechaHoraRef = useRef<HTMLInputElement>(null)
+  const duracionRef = useRef<HTMLSelectElement>(null)
+  // ENVIVO-01h2 (B7): el campo al que va el foco tras un envío con errores de campo (la validación local
+  // o un VALIDACION de un campo pintado); se decide después del render, con su contador.
+  const campoConFocoRef = useRef<string | null>(null)
   const enviandoRef = useRef(false)
   const iniciandoRef = useRef(false)
   const [valores, setValores] = useState<ValoresDelFormularioDeSesion>(() =>
@@ -98,6 +104,7 @@ export function FormularioSesion({
   const [versionEditada, setVersionEditada] = useState(esEditar ? sesion.version : undefined)
   const [recargaFallida, setRecargaFallida] = useState(false)
   const [focoAlTitulo, setFocoAlTitulo] = useState(0)
+  const [focoAlError, setFocoAlError] = useState(0)
 
   const llegoOtraVersion = conflicto !== null && esEditar && sesion.version !== conflicto.version
   if (llegoOtraVersion) {
@@ -120,6 +127,20 @@ export function FormularioSesion({
     tituloRef.current?.focus()
   }, [esEditar, focoAlTitulo])
 
+  useEffect(() => {
+    if (focoAlError === 0) return
+    const campo = campoConFocoRef.current
+    if (campo === "titulo") tituloRef.current?.focus()
+    if (campo === "inicio") fechaHoraRef.current?.focus()
+    if (campo === "duracionMinutos") duracionRef.current?.focus()
+  }, [focoAlError])
+
+  const llevarElFocoAlPrimerError = (conError: ErroresFormulario) => {
+    campoConFocoRef.current = primerCampoConError(conError, ORDEN_DE_LOS_CAMPOS_DE_LA_SESION)
+    if (campoConFocoRef.current === null) return
+    setFocoAlError((anterior) => anterior + 1)
+  }
+
   const cambiar = (campo: keyof ValoresDelFormularioDeSesion, valor: string) => {
     setValores((actuales) => ({ ...actuales, [campo]: valor }))
   }
@@ -137,6 +158,7 @@ export function FormularioSesion({
     if (destino.tipo === "ninguno") return
     if (destino.tipo === "campos") {
       setErrores(destino.errores)
+      llevarElFocoAlPrimerError(destino.errores)
       return
     }
     if (destino.tipo === "general") {
@@ -164,7 +186,10 @@ export function FormularioSesion({
     setErrorGeneral(null)
     const locales = validarFormularioDeSesion(valores, "programar", new Date())
     setErrores(locales)
-    if (hayErrores(locales)) return
+    if (hayErrores(locales)) {
+      llevarElFocoAlPrimerError(locales)
+      return
+    }
     enviandoRef.current = true
     try {
       await programar.mutateAsync(cuerpoDeProgramar(valores, { ahora: false }))
@@ -189,7 +214,10 @@ export function FormularioSesion({
     setErrorGeneral(null)
     const locales = validarFormularioDeSesion(valores, "editar", new Date())
     setErrores(locales)
-    if (hayErrores(locales)) return
+    if (hayErrores(locales)) {
+      llevarElFocoAlPrimerError(locales)
+      return
+    }
     enviandoRef.current = true
     try {
       await editar.mutateAsync(cuerpoDeEditar(valores, versionEditada))
@@ -213,7 +241,10 @@ export function FormularioSesion({
       inmediata: true,
     })
     setErrores(locales)
-    if (hayErrores(locales)) return
+    if (hayErrores(locales)) {
+      llevarElFocoAlPrimerError(locales)
+      return
+    }
     iniciandoRef.current = true
     setIniciando(true)
     const pestana = abrirPestanaDelAula()
@@ -278,6 +309,7 @@ export function FormularioSesion({
         <div className="flex flex-1 flex-col gap-2">
           <Label htmlFor={idFechaHora}>{TEXTOS_EN_VIVO.campoFechaHora}</Label>
           <Input
+            ref={fechaHoraRef}
             id={idFechaHora}
             name="fechaHora"
             type="datetime-local"
@@ -294,6 +326,7 @@ export function FormularioSesion({
         <div className="flex flex-1 flex-col gap-2">
           <Label htmlFor={idDuracion}>{TEXTOS_EN_VIVO.campoDuracion}</Label>
           <NativeSelect
+            ref={duracionRef}
             id={idDuracion}
             name="duracionMinutos"
             autoComplete="off"

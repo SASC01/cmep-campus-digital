@@ -159,6 +159,20 @@ export const LIMITE_DE_PERSONAS_INVITABLES = 20
 export const ID_DEL_AVISO_DE_RECARGA_DE_SALAS = "envivo-salas-recarga"
 
 // Los campos que pinta el formulario de una sala.
+// ENVIVO-01h2 (§E9.4, B7): el orden en que se pintan los campos de cada formulario; el foco va al
+// primero con error.
+export const ORDEN_DE_LOS_CAMPOS_DE_LA_SALA: readonly string[] = [
+  "titulo",
+  "inicio",
+  "duracionMinutos",
+  "invitados",
+]
+export const ORDEN_DE_LOS_CAMPOS_DE_LA_SESION: readonly string[] = [
+  "titulo",
+  "inicio",
+  "duracionMinutos",
+]
+
 export const CAMPOS_PINTADOS_DE_LA_SALA: readonly string[] = [
   "titulo",
   "inicio",

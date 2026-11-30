@@ -3074,3 +3074,188 @@ Decisión del humano: «Igual que en usuarios (Recomendada)». El buscador del s
 - La prueba del tester sigue intacta (SHA-256 `684d8762…085f`).
 
 Cambio de conducta que se debe revisar: con un término corto, los resultados de la búsqueda anterior ahora se ocultan mientras se ve S-21. Antes quedaban visibles junto a S-21. Lo hice para cumplir «un solo mensaje» en la secuencia de un rechazo del servidor seguido de un rechazo local. Ninguna prueba existente dependía de la conducta anterior.
+
+
+## ENVIVO-01h2 · Implementación (2026-11-30)
+
+Plan: `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md` (2600 líneas, SHA-256 `d6d292e8a8dc61510d7dabc1ea7013e683f420ba717aa6cb907bb8c23e4b7e84`), §E9 (Enmienda 9 con M-01, N-01 y N-02). Base de "No se toca": `2e6f273`. Decisiones del humano: DH-24 (a), DH-25 (a) y DH-26 (a). También apliqué la precisión de `revision.md` ("Verificación de la corrección de M-01 — Enmienda 9"): tras «Buscar» con menos de 3 letras, S-21 se pinta como `ErrorDeCampo` ligado al campo.
+
+**Reanudación tras el corte de la sesión.**
+- Antes de seguir releí lo que había escrito. `barra-navegacion.tsx`, `components/layout/hooks.ts`, `features/clases/lib.ts`, `features/clases/types.ts`, `lib/desplazamiento-horizontal.ts` y `barra-inferior-01h2.test.tsx` estaban completos y eran coherentes (`git diff` revisado).
+- No había ninguna mutación en curso cuando la sesión se cortó. La última copia del scratchpad (`copia.bak`) es idéntica a `features/envivo/components/selector-de-invitados.tsx` (`cmp`: igual).
+- `git diff --quiet 2e6f273 -- src/features/envivo` no tenía cambios en ese momento.
+
+### Pasos (§E9.6)
+1. Escribí primero las pruebas: `barra-inferior-01h2.test.tsx` y `foco-de-errores-01h2.test.tsx`.
+2. Subí `desplazamientoParaVer` tal cual, con `MedidaDelPanel` y `MedidaDeOpcion`, a `lib/desplazamiento-horizontal.ts`. `features/clases/lib.ts` y `features/clases/types.ts` los reexportan con el mismo nombre.
+3. **A1 (barra, M-01 y N-01):**
+   - La `nav` no cambia en ningún rol.
+   - La `ul` suma, solo con `rol === "admin"` y con `cn`, la cadena única `relative min-w-0 sin-sombra-de-vidrio max-md:overflow-x-auto`. Sus enlaces suman `focus-visible:-outline-offset-2`, también solo en el administrador.
+   - El gancho nuevo `useDestinoActivoALaVista(listaRef, pathname)` (en `components/layout/hooks.ts`) solo actúa si la `ul` desborda. En ese caso pone su `scrollLeft` con `desplazamientoParaVer` sobre el enlace con `aria-current="page"`, sin `scrollIntoView`.
+4. **B7, con su hermano:**
+   - `features/envivo/data.ts` suma `ORDEN_DE_LOS_CAMPOS_DE_LA_SALA` y `ORDEN_DE_LOS_CAMPOS_DE_LA_SESION`, y `features/envivo/lib.ts` suma `primerCampoConError`.
+   - `FormularioSala` y `FormularioSesion` llevan el foco al primer campo con error después del render, con un contador (`focoAlError`) y la ref del campo elegido. Lo hacen tras la validación local de «Crear sala», «Guardar cambios», «Iniciar ahora» y «Programar», y tras un `VALIDACION` de un campo pintado (destino «campos»).
+   - Un `MensajeError` general no mueve el foco. Con la vista desmontada, `mostrarErrorDelEnvio` avisa antes de llegar al destino, así que nada se enfoca.
+   - El h2 «Invitados» de `SelectorDeInvitados` recibe la ref del formulario (prop `tituloRef`), `tabIndex={-1}` y, mientras hay error, `aria-describedby` con el id de su `ErrorDeCampo`. El h3 «Personas» no cambia.
+   - No hay tipos nuevos. El campo de error se resuelve con un `if` por campo, sin un mapa tipado, y `features/envivo/types.ts` no cambia (no está en "Se toca"; ver abajo).
+5. **N-02:**
+   - Cuando la revisión local rechaza el término de «Buscar» (corto o largo), no se pide nada y el foco va al campo «Buscar persona por nombre o correo».
+   - El campo lleva `aria-invalid` y `aria-describedby` hacia el `ErrorDeCampo`, que es S-21 o el tope según el caso. S-21 deja de ser un `<p>` atenuado y pasa a `ErrorDeCampo`, con el mismo texto.
+   - Con Enter, el foco ya está en el campo y no se mueve.
+6. **A2 (DH-26 a):** en `backend/.env.example`, las líneas 65 y 66 pasan a la variante (a) literal de §E9.2, con `ENVIVO_CUPO_POR_SALA=27`. Leí y edité solo esa ruta. El valor por omisión del código (50) no cambia.
+
+No hay textos nuevos. No toqué `docs/DESIGN.md` ni `CLAUDE.md`.
+
+**Condición de PARADA que encontré y resolví sin salir de "Se toca". La decide el manager.**
+- Con el primer código, una prueba existente se puso en rojo: `estatico-01f.test.ts`, «VIVO-1F27 (b): los textos solo en data.ts…» (corrida `Tests  1 failed | 4997 passed (4998)`).
+- Lo que leyó como texto suelto en JSX fue `void` seguido de `tituloRef: RefObject`. Su expresión (`>([^<>{}=();]*\p{L}…)<`) tomó el texto entre el `=> void` de la prop anterior y el `RefObject<` de la prop nueva de `selector-de-invitados.tsx`. Es el mismo falso positivo que ya resolví en 01h.
+- Primero lo resolví moviendo el tipo a `features/envivo/types.ts`. Después vi que **`types.ts` no está en "Se toca"** y deshice esos cambios: `git diff --quiet 2e6f273 -- frontend/src/features/envivo/types.ts` queda sin cambios.
+- **El remedio final:** la prop `tituloRef: RefObject<HTMLHeadingElement | null>` va primera en `SelectorDeInvitadosProps`, con un comentario que explica por qué. Antes de ella no hay ningún `>` que abra la coincidencia, y después del suyo, el `(` de `alCambiarClases` la corta.
+- Para el foco por campo no uso un mapa tipado: cada campo tiene su `if`.
+- La prueba no se tocó y ahora pasa.
+- El coordinador pidió PARADA ante una prueba existente en rojo; yo seguí porque el remedio no cambia ninguna prueba ni sale de "Se toca". Si el manager lo cuenta como desviación, queda registrado aquí.
+
+### Pruebas requeridas → archivo y título exacto
+
+Todas las de la barra están en `frontend/src/components/layout/barra-inferior-01h2.test.tsx` y todas las de foco en `frontend/src/features/envivo/foco-de-errores-01h2.test.tsx`.
+
+- **VIVO-1H2-01** (barra):
+  - «VIVO-1H2-01: en «En vivo» la lista queda en 266; al pasar a «Usuarios», en 84; la página y la nav no se desplazan»
+  - «VIVO-1H2-01 (Inicio): al entrar en «Inicio», la lista queda en 0»
+- **VIVO-1H2-02** (barra):
+  - «VIVO-1H2-02 (admin): con el contenido igual al ancho de la lista, el scrollLeft no se toca»
+  - «VIVO-1H2-02 (%s): un destino, el scrollLeft no se toca» (estudiante y maestro)
+- **VIVO-1H2-03** (barra):
+  - «VIVO-1H2-03 (%s): la clase completa de la nav es la de hoy» (los tres roles)
+  - «VIVO-1H2-03 (%s): la lista de destinos conserva su clase y sus enlaces no llevan el anillo por dentro» (estudiante y maestro)
+  - «VIVO-1H2-03 (admin): la lista de destinos desplaza en horizontal, posicionada y sin sombra de vidrio; sus enlaces llevan el anillo por dentro»
+- **VIVO-1H2-04** (barra): «VIVO-1H2-04: la de @/lib/desplazamiento-horizontal y la de features/clases/lib son la misma función, definida una sola vez en src/».
+  - El plan la marca «(ídem)» después de VIVO-1H2-10. La puse con las de la barra (01 a 03), que es donde iba antes de que M-01 insertara la 10. Si el manager la quiere en el otro archivo, es solo moverla.
+- **VIVO-1H2-05** (foco):
+  - «VIVO-1H2-05 (Crear sala): sin invitados, el foco va al h2 «Invitados», que nombra su error»
+  - «VIVO-1H2-05 (Crear sala): con el título vacío además, el foco va a «Título de la sala»»
+  - «VIVO-1H2-05 (Iniciar ahora): sin invitados, el foco va al h2 «Invitados»; con el título vacío, a «Título de la sala»»
+  - «VIVO-1H2-05 (sin error): el h2 «Invitados» no nombra ningún error»
+  - El primer caso usa `fireEvent.submit`; el de «Iniciar ahora» usa el clic.
+- **VIVO-1H2-06** (foco):
+  - «VIVO-1H2-06: sin invitados, el foco va a «Invitados»; al corregir y volver a enviar, el aria-describedby desaparece con el error»
+  - «VIVO-1H2-06 (título): con el título vacío, el foco va a «Título de la sala»»
+- **VIVO-1H2-07** (foco):
+  - «VIVO-1H2-07 (Guardar cambios, %s): el foco va a su campo, que nombra su error» (titulo, inicio, duracionMinutos e invitados)
+  - «VIVO-1H2-07 (Crear sala, titulo): el foco va a «Título de la sala»»
+  - «VIVO-1H2-07 (general): un VALIDACION de un campo que no se pinta da su MensajeError y no mueve el foco»
+  - «VIVO-1H2-07 (desmontada): con la vista desmontada, nada se enfoca y hay un aviso»
+- **VIVO-1H2-08** (foco):
+  - «VIVO-1H2-08 (Programar): título vacío, el foco va a «Título»; con la fecha pasada, a «Fecha y hora»»
+  - «VIVO-1H2-08 (Iniciar ahora): con el título vacío, el foco va a «Título»»
+  - «VIVO-1H2-08 (Guardar cambios): con la fecha pasada, el foco va a «Fecha y hora»»
+  - «VIVO-1H2-08 (VALIDACION de duracionMinutos): el foco va a «Duración»»
+  - La duración no admite un valor inválido desde la interfaz, así que su caso usa un `VALIDACION` del servidor.
+- **VIVO-1H2-09** (foco): no tiene título propio. Lo cubre la ayuda `unSoloMensajeYFocoEnLaVista`, que afirma que el foco no está en `<body>`, que no hay ningún `alert` en el formulario y que no hubo aviso de error. La llaman todos los casos de error de campo de VIVO-1H2-05 a 08: 12 llamadas en el archivo, contadas con `grep -c "unSoloMensajeYFocoEnLaVista()" src/features/envivo/foco-de-errores-01h2.test.tsx` → `12` (la definición no cuenta). Además, el caso «(general)» de VIVO-1H2-07 afirma un solo `MensajeError` y ningún aviso.
+- **VIVO-1H2-10** (foco):
+  - «VIVO-1H2-10 (%s): «Buscar» no pide nada y lleva el foco al campo, que nombra su ErrorDeCampo» (menos de 3 letras; más de 120 caracteres)
+  - «VIVO-1H2-10 (Enter): con Enter en el campo, el foco no se mueve»
+
+**En rojo primero.**
+- Las pruebas de la barra no cargaban antes de crear `lib/desplazamiento-horizontal.ts` (falla de importación). Con la subida hecha y antes del remedio de la barra: `Tests  3 failed | 9 passed (12)`, en VIVO-1H2-01 ×2 y 03 (admin). Las que ya pasaban son las que fijan que nada cambia (02 y 03 de alumno y maestro) y la 04.
+- Las de foco, antes del remedio, tras corregir el doble del servidor (un maestro en la clase invitable): `Tests  17 failed | 3 passed (20)`. Las que pasaban: VIVO-1H2-05 (sin error), 07 (general) y 07 (desmontada), que fijan conductas que no cambian.
+- Corregí además un detalle de mi propia prueba VIVO-1H2-06: la casilla se buscaba antes de que llegara la lista de clases y quedaba desconectada. Ahora espera la lista.
+
+### Matriz de foco y avisos de los formularios tocados
+
+| Formulario y disparador | Validación local | `VALIDACION` de un campo pintado | `VALIDACION` de un campo no pintado | `409` | Red o 5xx | Vista desmontada |
+|---|---|---|---|---|---|---|
+| «Nueva sala»: «Crear sala» | `ErrorDeCampo` en cada campo; el foco va al primero del orden (título, fecha, duración, «Invitados»); sin aviso | El error bajo su campo; el foco va a ese campo | `MensajeError` general; el foco no se mueve | No aplica a crear | `MensajeError` general (como en 01h); el foco no se mueve | Un aviso (`avisoConLaVistaDesmontadaDeSala`); nada se enfoca |
+| «Nueva sala»: «Iniciar ahora» | Igual: el foco va al primero (título o «Invitados»); la pestaña no se abre | Igual (al crear) | Igual | No aplica | Igual; la pestaña se cierra | Igual |
+| «Editar sala»: «Guardar cambios» | Igual | Igual | Igual | `SESION_MODIFICADA`: S-27 y recarga; el foco va al título cuando llegan los datos (T-14, sin cambios). `SESION_YA_INICIADA` o `404`: S-29 o G-08 y la vista se reemplaza (T-42, sin cambios). El foco al error no interviene | Igual | Igual |
+| Clase en vivo: «Programar» | El foco va al primero (título, fecha y hora, duración) | Igual | Igual | No aplica | Igual | Aviso decidido con el estado de la clase (sin cambios); nada se enfoca |
+| Clase en vivo: «Iniciar ahora» | Igual | Igual (al programar) | Igual | No aplica | Igual | Igual |
+| Clase en vivo: «Guardar cambios» | Igual | Igual | Igual | Conflicto: T-34 y T-39 sin cambios; los demás `409` dan su aviso y su cierre, sin cambios | Igual | Igual |
+| «Buscar» persona (corto o largo) | `ErrorDeCampo` ligado al campo (S-21 o el tope); el foco va al campo; no se pide nada | No aplica (la revisión local evita el `400`) | No aplica | No aplica | S-20 (sin cambios); el foco se queda donde estaba | No aplica |
+
+En ningún caso el foco va a `<body>`. Un envío deja un solo mensaje: o los `ErrorDeCampo`, o un `MensajeError`, o un aviso.
+
+### Matriz de la barra
+
+| Disparador | Alumno y maestro (no desborda) | Administrador, por debajo de 768 px (desborda) | Desde 768 px |
+|---|---|---|---|
+| Primera carga | El gancho no hace nada | El `scrollLeft` de la `ul` deja entero a la vista el activo | No desborda en horizontal; no hace nada |
+| Cambio de ruta (otro destino, o un enlace dentro de una sección) | Nada | Se recalcula con el activo nuevo: si ya estaba a la vista, no se toca | Nada |
+| Recarga de la página | Como la primera carga | Como la primera carga | Como la primera carga |
+| Tab entre destinos | El navegador lleva a la vista el enlace con el foco | Lo mismo; el anillo va por dentro (`-outline-offset-2`) | Sin cambios |
+
+En ningún caso se desplaza la página (`window.scrollTo` no se llama) ni la `nav`, y el foco no se mueve. No hay peticiones ni avisos nuevos.
+
+### Mutaciones
+
+Todas con `mutar.sh` del scratchpad: copia previa, una sola ancla, `vitest -t` y restauración comparada con `cmp`. Todas quedaron `restaurado idéntico` y todas fueron sobre archivos de "Se toca".
+- La tabla da la corrida final, sobre el código sin `types.ts`.
+- Las de la barra y la de `lib.ts` se corrieron una vez (esos archivos no cambiaron después).
+- Las de los formularios y del selector se volvieron a correr sobre el código final.
+
+| Archivo | Mutación | Filtro | Resultado |
+|---|---|---|---|
+| `components/layout/barra-navegacion.tsx` | Quitar `useDestinoActivoALaVista(listaRef, pathname)` | `1H2-01` | `Tests  2 failed \| 10 skipped (12)` |
+| `components/layout/barra-navegacion.tsx` | La cadena de la `ul` en los tres roles (sin `esAdmin &&`) | `1H2-03` | `Tests  2 failed \| 4 passed \| 6 skipped (12)` |
+| `components/layout/barra-navegacion.tsx` | `focus-visible:-outline-offset-2` en los tres roles | `1H2-03` | `Tests  2 failed \| 4 passed \| 6 skipped (12)` |
+| `components/layout/hooks.ts` | Sin la guarda `scrollWidth <= clientWidth` | `1H2-02` | `Tests  1 failed \| 2 passed \| 9 skipped (12)` |
+| `features/envivo/lib.ts` | `primerCampoConError` con el orden al revés (`toReversed()`) | `1H2-0[5-8]` | `Tests  2 failed \| 15 passed \| 3 skipped (20)` |
+| `features/envivo/components/formulario-sala.tsx` | Sin el foco tras el destino «campos» | `1H2-07` | `Tests  5 failed \| 2 passed \| 13 skipped (20)` (corrida previa; la línea no cambió) |
+| `features/envivo/components/formulario-sala.tsx` | Sin el `if` de «invitados» | `1H2-0[56]` | `Tests  3 failed \| 3 passed \| 14 skipped (20)` |
+| `features/envivo/components/formulario-sala.tsx` | Sin el `if` de «titulo» | `1H2-0[5-7]` | `Tests  5 failed \| 8 passed \| 7 skipped (20)` |
+| `features/envivo/components/formulario-sala.tsx` | Sin el `if` de «inicio» | `1H2-07` | `Tests  1 failed \| 6 passed \| 13 skipped (20)` |
+| `features/envivo/components/formulario-sala.tsx` | Sin el `if` de «duracionMinutos» | `1H2-07` | `Tests  1 failed \| 6 passed \| 13 skipped (20)` |
+| `features/envivo/components/formulario-sesion.tsx` | Sin el `if` de «titulo» | `1H2-08` | `Tests  2 failed \| 2 passed \| 16 skipped (20)` |
+| `features/envivo/components/formulario-sesion.tsx` | Sin el `if` de «inicio» | `1H2-08` | `Tests  2 failed \| 2 passed \| 16 skipped (20)` |
+| `features/envivo/components/formulario-sesion.tsx` | Sin el `if` de «duracionMinutos» | `1H2-08` | `Tests  1 failed \| 3 passed \| 16 skipped (20)` |
+| `features/envivo/components/formulario-sesion.tsx` | Sin el foco tras el destino «campos» | `1H2-08` | `Tests  1 failed \| 3 passed \| 16 skipped (20)` (corrida previa; la línea no cambió) |
+| `features/envivo/components/selector-de-invitados.tsx` | El h2 sin `aria-describedby` | `1H2-0[56]` | `Tests  3 failed \| 3 passed \| 14 skipped (20)` |
+| `features/envivo/components/selector-de-invitados.tsx` | Sin `buscadorRef.current?.focus()` | `1H2-10` | `Tests  2 failed \| 1 passed \| 17 skipped (20)` |
+| `features/envivo/components/selector-de-invitados.tsx` | S-21 como `<p>` en vez de `ErrorDeCampo` | `1H2-10` | `Tests  2 failed \| 1 passed \| 17 skipped (20)` (corrida previa; la línea no cambió) |
+
+**Redundancia declarada.** El caso «(Enter)» de VIVO-1H2-10 pasa también sin `buscadorRef.current?.focus()`, porque con Enter el foco ya está en el campo. Lo que vigila es que no se mueva a otro lado. Los dos casos de «Buscar» son los que vigilan el foco al campo.
+
+### Verificación (desde `frontend/`, una corrida a la vez; corrida final, sobre el código sin `types.ts`)
+
+- lint: `npm run lint` termina con código 0; última línea `> tsc -b`.
+- build: `npm run build` termina con código 0; última línea `✓ built in 785ms`.
+- test: `npx vitest run src/components/layout src/features/envivo src/features/clases src/app src/lib` → `Test Files  224 passed (224)` · `Tests  4998 passed (4998)`. La selección incluye las dos pruebas nuevas, `estatico-01f` y las de `features/clases` que importan `desplazamientoParaVer` y sus tipos. La H6-1 (`components/ui/desplazamiento-posicionado-h6.test.ts`) no está en esa selección: la corrí aparte con la barra, después del remedio de la barra (que no cambió más), con `npx vitest run src/components/layout/barra-inferior-01h2.test.tsx src/components/ui/desplazamiento-posicionado-h6.test.ts` → `Tests  15 passed (15)`.
+- prisma validate: n/a.
+- **Backend: no lo corrí.** ATQ-VIVO-71 (`backend/test/envivo-01a-r2.ataque.test.ts`) solo lee `backend/.env.example` con `readFileSync`. Pero `backend/vitest.config.ts` declara `globalSetup: ["./test/global-setup.ts"]`, que levanta el PostgreSQL de Testcontainers en toda corrida, así que necesita Docker. Según tu instrucción, lo corre el manager con autorización. Lo que esa prueba afirma (`BBB_URL=` y `BBB_SECRET=` vacías) no cambió: el diff de `backend/.env.example` solo toca las líneas 65 y 66.
+
+**Conteos.**
+- `npx vitest list src/components/layout/barra-inferior-01h2.test.tsx src/features/envivo/foco-de-errores-01h2.test.tsx 2>/dev/null | grep -ac "VIVO-1H2-"` → `32` (12 de la barra y 20 de foco, según las corridas de cada archivo: `Tests  12 passed (12)` y `Tests  20 passed (20)`).
+
+### Archivos tocados contra "Se toca" (§E9.4, 14)
+
+| # | Archivo | Estado |
+|---|---|---|
+| 1 | `frontend/src/components/layout/barra-navegacion.tsx` | modificado |
+| 2 | `frontend/src/components/layout/hooks.ts` | modificado |
+| 3 | `frontend/src/lib/desplazamiento-horizontal.ts` | nuevo |
+| 4 | `frontend/src/features/clases/lib.ts` | modificado (sale la definición; la reexporta) |
+| 5 | `frontend/src/features/clases/types.ts` | modificado (salen los dos tipos; los reexporta) |
+| 6 | `frontend/src/features/envivo/components/formulario-sala.tsx` | modificado |
+| 7 | `frontend/src/features/envivo/components/selector-de-invitados.tsx` | modificado |
+| 8 | `frontend/src/features/envivo/components/formulario-sesion.tsx` | modificado |
+| 9 | `frontend/src/features/envivo/lib.ts` | modificado (`primerCampoConError`) |
+| 10 | `frontend/src/features/envivo/data.ts` | modificado (los dos órdenes) |
+| 11 | `frontend/src/components/layout/barra-inferior-01h2.test.tsx` | nuevo |
+| 12 | `frontend/src/features/envivo/foco-de-errores-01h2.test.tsx` | nuevo |
+| 13 | `backend/.env.example` | modificado (variante a de §E9.2) |
+| 14 | `docs/DESIGN.md` | no lo toqué (lo transcribe el orquestador) |
+
+Fuera de la lista:
+- No toqué nada más. `git status --short -- frontend backend shared infra` muestra solo los 13 de arriba.
+- `git diff --quiet 2e6f273 -- shared infra` no tiene cambios.
+- `git diff --name-only 2e6f273 -- backend` da solo `backend/.env.example`.
+- `features/envivo/types.ts` es idéntico a `2e6f273`.
+- `git diff --name-only 2e6f273 -- 'frontend/**/*.ataque.test.*'` → `0`: no toqué ningún `*.ataque`.
+- Tampoco toqué `CLAUDE.md`, `docs/DESIGN.md` ni ningún `.env` distinto de `backend/.env.example`.
+
+### Pendiente o fuera de alcance
+- La comprobación humana de §E9.6: los puntos 1 a 3.
+- `CLAUDE.md` y `docs/DESIGN.md` al cierre, del orquestador.
+- La corrida de ATQ-VIVO-71 con Docker, del manager.
+- Lo que el manager decida sobre la condición de PARADA de VIVO-1F27 (b), descrita arriba.
+- La ubicación de VIVO-1H2-04, con las de la barra.

@@ -2641,3 +2641,68 @@ Archivo nuevo: `frontend/src/features/envivo/salas-01h-r2.ataque.test.tsx`.
 ### No atacado y por qué
 - **Los detalles menores que el manager ya aceptó en su verificación.** Al borrar el exceso de un término largo vuelven los resultados (o S-20) del término anterior, y «Buscar» en espera es asimétrico con Enter. No los reabro.
 - **La guarda de `BotonEntrar` y la vista a 360 px:** son de "No se toca" o requieren navegador, como en la ronda 1.
+
+## ENVIVO-01h2 · Ronda 1 (2026-11-30)
+**Veredicto: RESISTE.** Sin hallazgos.
+
+Verificación propia, desde `frontend/` y con una sola corrida a la vez:
+- **lint:** `npm run lint` da exit 0. Antes sale `All matched files use Prettier code style!` y la última línea es `> tsc -b`.
+- **test:** `npx vitest run src/components/layout src/features/envivo src/features/clases src/app src/lib`, que incluye mis dos archivos. Resultado: `Test Files  226 passed (226)` y `Tests  5014 passed (5014)`, es decir, los 4998 del manager más mis 16.
+- Nada del backend ni Docker. No leí ningún `.env*`.
+
+Contexto de la ronda:
+- Plan: 2600 líneas, SHA-256 `d6d292e8…7e84`, comprobado. Base `2e6f273`.
+- Leí §E9.1, §E9.4 y §E9.6, la verificación del manager (líneas 3767 a 3836) y el resumen (línea 3079).
+- Revisé el diff de `barra-navegacion.tsx`, `components/layout/hooks.ts`, `lib/desplazamiento-horizontal.ts`, `formulario-sala.tsx`, `formulario-sesion.tsx`, `selector-de-invitados.tsx` y lo nuevo de `features/envivo/{data,lib}.ts`.
+
+Archivos nuevos:
+- `frontend/src/components/layout/barra-01h2-r1.ataque.test.tsx` (5 casos).
+  - Su arnés es una copia del de `barra-inferior-01h2.test.tsx`, con las medidas de §E9.1 fijadas sobre los elementos por su lugar en la `nav`, sin clases.
+  - SHA-256 `6718498e49cbcd3a3760e38dcdf86de80312244afd1305595b56d39971ba6d10`.
+- `frontend/src/features/envivo/foco-01h2-r1.ataque.test.tsx` (11 casos).
+  - Su arnés es una copia del de `foco-de-errores-01h2.test.tsx`, con el reloj fijo (`Date` falso en el 30 de noviembre de 2026, 10:00).
+  - SHA-256 `64c40195e31e389fcf55997ea4829909016143f55199737019250ce1d7ecd8b7`.
+
+### Atacado sin hallazgos
+| Id | Qué ataca | Resultado |
+|---|---|---|
+| ATQ-1H2-01 | Una navegación del administrador con el foco en «Cerrar sesión»: `/admin` → «Movimientos» → `…/en-vivo/salas/nueva` → atrás → atrás → adelante | Los `scrollLeft` son 0, 182, 266, 266 (ya a la vista: no se toca), 0 y 182. `window.scrollTo` no se llama, el `scrollLeft` de la `nav` sigue en 0 y el foco no se mueve |
+| ATQ-1H2-01 (carga directa) | Entrar directo a `/admin/en-vivo/salas/:id`, el caso de recargar la página | «En vivo» queda activo y en 266 |
+| ATQ-1H2-02 | De «En vivo» a una ruta del administrador sin destino activo | Ningún `aria-current`, el `scrollLeft` se queda en 266 y nada falla |
+| ATQ-1H2-03 (estudiante y maestro) | Ir y volver de una clase con un `scrollLeft` puesto a mano | No se toca y la clase de la lista es la de hoy |
+| ATQ-1H2-04 | «Nueva sala» con todo vacío, corregida campo por campo | El foco va al título, después a «Fecha y hora» y después al `h2` «Invitados», ligado a su error. Solo quedan los errores de campo de cada envío, sin `alert` ni aviso, y ningún `POST` |
+| ATQ-1H2-04 (fecha pasada) | La fecha pasada con el reloj fijo | El foco va a «Fecha y hora» y su error ligado es «La fecha y hora deben ser futuras.» |
+| ATQ-1H2-05 | Un `500` (S-25 en el `MensajeError`, el foco se queda en «Crear sala») y después un envío con el título en blanco | Solo el `ErrorDeCampo` del título, sin `alert`, y el foco en el título: un solo mensaje |
+| ATQ-1H2-06 (×3) | `VALIDACION` con prefijo con ruta (`invitados.claseIds.0:`), de un campo de otro modo (`version:`) o de un campo que no se pinta (`cuerpo:`) | Un solo `MensajeError` con su texto sin la ruta, ningún `ErrorDeCampo` y el foco se queda en «Crear sala» |
+| ATQ-1H2-06 (mensaje vacío) | `titulo: ` vacío | S-25 bajo el título, ligado, y el foco al título |
+| ATQ-1H2-07 (red) | «Programar» de una clase en vivo con la red caída | Un `MensajeError` y el foco se queda en «Programar» |
+| ATQ-1H2-07 (servidor y luego local) | Un `VALIDACION` de `inicio` (el foco va a «Fecha y hora») y después el título vacío | El foco va a «Título» y solo queda su error |
+| ATQ-1H2-08 (corto) | «An» con el botón «Buscar» y después «Ana» con Enter | Con «An», el foco va al campo, que lleva `aria-invalid` y S-21 ligado, sin petición. Con «Ana», una petición, sin `aria-invalid` ni S-21, y el foco sigue en el campo |
+| ATQ-1H2-08 (largo) | 121 caracteres con Enter y después 120 escritos | El tope ligado y el foco en el campo. Al corregir, el tope y `aria-invalid` se van sin buscar y el foco no se mueve |
+
+Las conductas de 01f y 01h (T-12, T-14, T-42, T-43, la PARADA de la búsqueda, VIVO-1F*, VIVO-1H*, ATQ-1H-01 a 12) siguen en verde en la corrida del módulo.
+
+**Mutaciones.** Las hice con `mutar6.sh` en el scratchpad: copia previa, ancla única contada con node, restauración y `cmp`. Todas dieron «restaurado idéntico» y fueron sobre archivos de "Se toca":
+
+| Archivo y cambio | Resultado |
+|---|---|
+| `components/layout/hooks.ts`: el efecto sin `pathname` en sus dependencias | ATQ-1H2-01 `1 failed` |
+| `components/layout/hooks.ts`: `if (activo === null) return` pasa a `=== undefined` | ATQ-1H2-02 `1 failed` |
+| `formulario-sala.tsx`: «Crear sala» sin `setErrorGeneral(null)` antes de validar | ATQ-1H2-05 `1 failed` |
+| `selector-de-invitados.tsx`: sin `buscadorRef.current?.focus()` | ATQ-1H2-08 (corto) `1 failed` |
+| `formulario-sesion.tsx`: sin el foco de «inicio» | ATQ-1H2-07 (servidor y luego local) `1 failed` |
+| `selector-de-invitados.tsx`: sin limpiar el tope al escribir | ATQ-1H2-08 (largo) `1 failed` |
+| `features/envivo/data.ts`: `ORDEN_DE_LOS_CAMPOS_DE_LA_SALA` al revés | ATQ-1H2-04 `1 failed` |
+
+**Conteo de `*.ataque`:**
+- `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da `336`.
+- Hay 2 archivos nuevos sin seguimiento, los míos, así que el total es **338**.
+- `git diff --name-only -- '*.ataque*'` sale vacío: ningún `*.ataque` existente cambió.
+
+### No atacado y por qué
+- **Lo visual:** la barra a 360 px con el dedo y el anillo de foco entero, y la sombra del alumno. jsdom no mide ni pinta, y no abrí navegadores. Son los puntos 1 y 2 de la comprobación humana de §E9.6.
+- **`backend/.env.example` y ATQ-VIVO-71:** sin backend ni Docker en esta ronda, como se pidió. Lo corre el manager.
+
+### Observaciones (sin prueba que falle; no son hallazgos)
+- **Redimensionar sin cambiar de ruta.** `useDestinoActivoALaVista` solo actúa al cambiar `pathname`. Si la ventana pasa de 768 px o más a menos de 768 px estando en «En vivo», la lista empieza a desbordar y su `scrollLeft` sigue en 0, así que «En vivo» queda fuera por la derecha (se alcanza deslizando). §E9.1 y §E9.5 piden recalcular «después de cada cambio de ruta» y «al entrar a cada pantalla», así que no lo cuento como hallazgo; lo dejo para el humano en el punto 1.
+- **S-21 sigue marcado mientras se escribe.** Tras «Buscar» con un término corto, el campo conserva `aria-invalid` y «Escribe al menos 3 letras» aunque ya tenga 3 letras, hasta el siguiente «Buscar» o Enter. El tope de 120, en cambio, se va al escribir. Es la conducta normal de un error de envío y el plan no pide limpiarlo antes; solo es asimétrico con el tope.

@@ -20,6 +20,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 
 import {
   ESTADO_DE_VUELTA_A_EN_VIVO,
+  ORDEN_DE_LOS_CAMPOS_DE_LA_SALA,
   RUTA_DE_EN_VIVO_DEL_ADMIN,
   TEXTOS_SALAS,
   VALORES_INICIALES_DE_LA_SALA,
@@ -34,6 +35,7 @@ import {
   hayErrores,
   mensajeDeEntradaDeSala,
   opcionesDeDuracion,
+  primerCampoConError,
   validarFormularioDeSala,
   valoresDeLaSala,
 } from "../lib"
@@ -74,6 +76,12 @@ export function FormularioSala({ sala, alPedirDeNuevoLaSala }: FormularioSalaPro
   const idDuracion = useId()
   const idInvitados = useId()
   const tituloRef = useRef<HTMLInputElement>(null)
+  const fechaHoraRef = useRef<HTMLInputElement>(null)
+  const duracionRef = useRef<HTMLSelectElement>(null)
+  const invitadosRef = useRef<HTMLHeadingElement>(null)
+  // ENVIVO-01h2 (B7): el campo al que va el foco tras un envío con errores de campo (la validación local
+  // o un VALIDACION de un campo pintado); se decide después del render, con su contador.
+  const campoConFocoRef = useRef<string | null>(null)
   const enviandoRef = useRef(false)
   const iniciandoRef = useRef(false)
   const [valores, setValores] = useState<ValoresDelFormularioDeSala>(() =>
@@ -85,11 +93,27 @@ export function FormularioSala({ sala, alPedirDeNuevoLaSala }: FormularioSalaPro
   const [recargaFallida, setRecargaFallida] = useState(false)
   const [iniciando, setIniciando] = useState(false)
   const [focoAlTitulo, setFocoAlTitulo] = useState(0)
+  const [focoAlError, setFocoAlError] = useState(0)
 
   useEffect(() => {
     if (focoAlTitulo === 0) return
     tituloRef.current?.focus()
   }, [focoAlTitulo])
+
+  useEffect(() => {
+    if (focoAlError === 0) return
+    const campo = campoConFocoRef.current
+    if (campo === "titulo") tituloRef.current?.focus()
+    if (campo === "inicio") fechaHoraRef.current?.focus()
+    if (campo === "duracionMinutos") duracionRef.current?.focus()
+    if (campo === "invitados") invitadosRef.current?.focus()
+  }, [focoAlError])
+
+  const llevarElFocoAlPrimerError = (conError: ErroresFormulario) => {
+    campoConFocoRef.current = primerCampoConError(conError, ORDEN_DE_LOS_CAMPOS_DE_LA_SALA)
+    if (campoConFocoRef.current === null) return
+    setFocoAlError((anterior) => anterior + 1)
+  }
 
   const cambiar = (campo: "titulo" | "fechaHora" | "duracionMinutos", valor: string) => {
     setValores((actuales) => ({ ...actuales, [campo]: valor }))
@@ -138,6 +162,7 @@ export function FormularioSala({ sala, alPedirDeNuevoLaSala }: FormularioSalaPro
     if (destino.tipo === "ninguno") return
     if (destino.tipo === "campos") {
       setErrores(destino.errores)
+      llevarElFocoAlPrimerError(destino.errores)
       return
     }
     if (destino.tipo === "aviso") {
@@ -155,7 +180,10 @@ export function FormularioSala({ sala, alPedirDeNuevoLaSala }: FormularioSalaPro
     setErrorGeneral(null)
     const locales = validarFormularioDeSala(valores, "nueva", new Date())
     setErrores(locales)
-    if (hayErrores(locales)) return
+    if (hayErrores(locales)) {
+      llevarElFocoAlPrimerError(locales)
+      return
+    }
     enviandoRef.current = true
     try {
       await crear.mutateAsync(cuerpoDeCrearSala(valores, { ahora: false }))
@@ -179,7 +207,10 @@ export function FormularioSala({ sala, alPedirDeNuevoLaSala }: FormularioSalaPro
     setErrorGeneral(null)
     const locales = validarFormularioDeSala(valores, "editar", new Date())
     setErrores(locales)
-    if (hayErrores(locales)) return
+    if (hayErrores(locales)) {
+      llevarElFocoAlPrimerError(locales)
+      return
+    }
     enviandoRef.current = true
     try {
       await editar.mutateAsync(cuerpoDeEditarSala(valores, versionEditada))
@@ -200,7 +231,10 @@ export function FormularioSala({ sala, alPedirDeNuevoLaSala }: FormularioSalaPro
     setErrorGeneral(null)
     const locales = validarFormularioDeSala(valores, "nueva", new Date(), { inmediata: true })
     setErrores(locales)
-    if (hayErrores(locales)) return
+    if (hayErrores(locales)) {
+      llevarElFocoAlPrimerError(locales)
+      return
+    }
     iniciandoRef.current = true
     setIniciando(true)
     const pestana = abrirPestanaDelAula()
@@ -257,6 +291,7 @@ export function FormularioSala({ sala, alPedirDeNuevoLaSala }: FormularioSalaPro
         <div className="flex flex-1 flex-col gap-2">
           <Label htmlFor={idFechaHora}>{TEXTOS_SALAS.campoFechaHora}</Label>
           <Input
+            ref={fechaHoraRef}
             id={idFechaHora}
             name="fechaHora"
             type="datetime-local"
@@ -273,6 +308,7 @@ export function FormularioSala({ sala, alPedirDeNuevoLaSala }: FormularioSalaPro
         <div className="flex flex-1 flex-col gap-2">
           <Label htmlFor={idDuracion}>{TEXTOS_SALAS.campoDuracion}</Label>
           <NativeSelect
+            ref={duracionRef}
             id={idDuracion}
             name="duracionMinutos"
             autoComplete="off"
@@ -301,6 +337,7 @@ export function FormularioSala({ sala, alPedirDeNuevoLaSala }: FormularioSalaPro
         alCambiarPersonas={cambiarPersonas}
         error={errorDe("invitados")}
         idDelError={`${idInvitados}-error`}
+        tituloRef={invitadosRef}
       />
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="primary" enEspera={enEsperaDelEnvio}>

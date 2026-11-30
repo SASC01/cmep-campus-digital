@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { useEffect, useRef, type RefObject } from "react"
 
+import { desplazamientoParaVer } from "@/lib/desplazamiento-horizontal"
 import { consultaClasesDeLaBarra } from "@/services/clasesService"
 
 import type { RolConClases } from "./types"
@@ -81,4 +82,22 @@ export const useFocoDeLaLista = (navRef: RefObject<HTMLElement | null>) => {
     teniaFoco.current = destino !== null && estaEnLaLista(destino)
     destino?.focus()
   })
+}
+
+// ENVIVO-01h2 (§E9.1, A1): por debajo de 768 px, la lista de destinos del administrador desplaza en
+// horizontal. Después de cada cambio de ruta, si desborda, se deja entero a la vista el destino activo
+// moviendo solo su scrollLeft (sin scrollIntoView, que podría mover la página). Si cabe (el alumno, el
+// maestro o desde 768 px), no hace nada.
+export const useDestinoActivoALaVista = (
+  listaRef: RefObject<HTMLElement | null>,
+  pathname: string,
+) => {
+  useEffect(() => {
+    const lista = listaRef.current
+    if (lista === null || lista.scrollWidth <= lista.clientWidth) return
+    const activo = lista.querySelector<HTMLElement>('[aria-current="page"]')
+    if (activo === null) return
+    const destino = desplazamientoParaVer(lista, activo)
+    if (destino !== null) lista.scrollLeft = destino
+  }, [listaRef, pathname])
 }

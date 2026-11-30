@@ -78,7 +78,6 @@ import type {
   MedidaDeOpcion,
   OrdenEnVuelo,
   MedidaDelIndicador,
-  MedidaDelPanel,
   PaginaDelMuro,
   PosicionDelPanel,
   RolDeClases,
@@ -139,19 +138,8 @@ export const medidaDelIndicador = (opcion: MedidaDeOpcion): MedidaDelIndicador =
   ancho: opcion.offsetWidth,
 })
 
-// El scrollLeft que deja la opción entera a la vista dentro de su panel, o null si ya lo está. Si la
-// opción es más ancha que el panel, se alinea su inicio.
-export const desplazamientoParaVer = (
-  panel: MedidaDelPanel,
-  opcion: MedidaDeOpcion,
-): number | null => {
-  const inicio = opcion.offsetLeft
-  const fin = opcion.offsetLeft + opcion.offsetWidth
-  if (inicio < panel.scrollLeft) return inicio
-  if (fin <= panel.scrollLeft + panel.clientWidth) return null
-  if (opcion.offsetWidth >= panel.clientWidth) return inicio
-  return fin - panel.clientWidth
-}
+// ENVIVO-01h2 (§E9.1): subió a lib/ (la usa también la barra inferior del marco).
+export { desplazamientoParaVer } from "@/lib/desplazamiento-horizontal"
 
 // CLASES-03c1 (T-02 de la ronda 1): la opción en las coordenadas del área desplazable del panel, la que
 // usa desplazamientoParaVer. Su offsetLeft se mide desde la lista, y la lista empieza dentro del panel

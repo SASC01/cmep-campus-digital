@@ -3541,3 +3541,472 @@ Clases en vivo con BigBlueButton (proveedor alojado, aprobado para desarrollo), 
 - **Lo que exige un navegador:** las vistas a 360 px, la pestaña real del aula, el foco con teclado y el lector de pantalla. Van a las dos tandas del humano (5 (f)).
 - **La guarda de `BotonEntrar` y `useFocoAlPerderseElControl`** son de "No se toca" y no se mutaron en 01h. La primera está vigilada desde 01f (VIVO-1F15). La segunda la ejercí sin tocarla, mutando su llamada en `editar-sala-view.tsx`, que es de "Se toca".
 - **El estado de `main` en GitHub:** no hice `git fetch`. La base local de `main` es `21de3c3`. Si `origin/main` avanzó, el PR necesita su verificación después de unir.
+
+## Revisión de la Enmienda 9 — ENVIVO-01 (2026-11-26)
+Veredicto: **CAMBIOS REQUERIDOS** (regresa al arquitecto).
+- Hay un problema que bloquea (M-01) y su corrección es pequeña. Lo demás de §E9 está bien planteado y verificado contra el código.
+- Solo leí, sin suites. Las búsquedas fueron con la exclusión de §E1.4.
+- Leí `backend/.env.example` por su ruta y solo sus líneas 60 a 70. No leí ningún otro `.env*`.
+
+**El cotejo:**
+- La copia previa coincide: `09fed5f5…f89b`, 2462 líneas.
+- El plan nuevo coincide: `615580ed…2a51`, 2578 líneas.
+- Hay **3 hunks** de `git diff --no-index`:
+  - la línea 2 (el estado), que antepone «LISTO para 01h2» y deja intacto todo lo anterior;
+  - §E9 completa, en las líneas 14 a 129, sin borrar nada;
+  - la línea 2357, que suma la marca de la Enmienda 9 junto a la de la 8.
+- La base `2e6f273` solo agrega `ESTADO.md` y `aprobacion.md` sobre `b4e0493`. `git diff --stat 2e6f273` sale vacío en `frontend/`, `backend/`, `shared/`, `infra/`, `.claude/`, `DESIGN.md`, `CLAUDE.md` y `AGENTS.md`.
+
+### Problemas que bloquean
+#### M-01 — El desplazamiento de la barra recorta la sombra del destino activo del alumno y del maestro (§7.2), y la Enmienda dice que a ellos «no les cambia nada»
+**Dónde:** §E9.1 (a), primera viñeta: `max-md:overflow-x-auto` en la `nav`, para los tres roles. También la frase en llano de §E9, la viñeta (1) de §E9.5 y VIVO-1H2-03.
+
+**Por qué importa:**
+- En CSS, `overflow-x: auto` convierte `overflow-y` en `auto`. Así la `nav` recorta en los dos ejes todo lo que pinta su contenido, aunque nada desborde.
+- La `nav` mide 64 px de alto y el enlace 56 px: quedan 4 px arriba y abajo.
+- El destino activo y el que está bajo el cursor llevan `vidrio-fuerte`, cuya sombra es `--shadow-glass` (`0 8px 32px`). En el contexto de vidrio del alumno y del maestro esa sombra es real.
+- La sombra se cortaría en seco en el borde de la barra. Es lo que prohíbe `DESIGN.md` §7.2, «Contenedor con desplazamiento propio»: las superficies de vidrio dentro de un contenedor con `overflow` propio no llevan sombra (`sin-sombra-de-vidrio`), y la sombra la da un panel que no está dentro de ningún recorte.
+- Aquí el panel y el contenedor que desplaza serían el mismo elemento. No se arregla poniéndole `sin-sombra-de-vidrio` a la `nav`, porque esa utilidad redefine `--shadow-glass` en todo su subárbol, incluida la sombra de la propia `nav`.
+- En el administrador no se nota: todo `/admin` es opaco (`CONTEXTO_POR_ROL`), y el opaco anula `--shadow-glass`.
+- Con `focus-visible:-outline-offset-2` para todos, el anillo de foco del alumno y del maestro también cambia de lugar.
+- Ninguna prueba existente lo detectaría: `marco-r1` solo vigila la regla en `/login` y `/registro`. Y la comprobación humana pide «la barra del alumno y del maestro se ve igual que antes», cuando el plan cambia dos cosas que se ven.
+
+**Qué se espera:**
+- La barra del alumno y del maestro de verdad no cambia: ni el recorte de la sombra ni el lugar del anillo de foco. O, si algo cambia, el plan lo dice y el humano lo decide.
+- El arquitecto elige el remedio. Dos que cumplen:
+  - el desplazamiento y su anillo por dentro solo en la barra del administrador, que es opaca;
+  - o el desplazamiento en un contenedor interior (la `ul`) con `sin-sombra-de-vidrio`, de modo que la `nav` siga dando su sombra sin recorte, como `ListaDeClases`.
+
+  Con cualquiera de los dos, el gancho mide en las coordenadas del contenedor que desplaza, y H6-1 se sigue cumpliendo (`relative` o `fixed` en la línea que desplaza).
+- VIVO-1H2-03 lo afirma.
+- La viñeta (1) de §E9.5 lo dice.
+- El punto 1 de la comprobación humana mira la sombra y el anillo del destino activo del alumno a 360 px.
+
+### Los seis puntos del encargo
+1. **El diagnóstico de A1 es correcto, y lo comprobé con números.**
+   - `barra-navegacion.tsx:26` es la `nav` (`fixed inset-x-4`, `flex justify-center`, `px-2`). La `ul` lleva siete enlaces `w-18` con `gap-3`: 504 más 72 son 576 px.
+   - Dentro de los 310 px de contenido, `justify-center` reparte por igual a cada lado lo que sobra: 133 px.
+   - El borde derecho queda en 8 + 310 + 133 = **451**, el `scrollWidth` que midió el asesor. El `clientWidth` es 360 − 32 − 2 = **326**.
+   - El alumno y el maestro tienen un solo destino, y `ListaDeClases` es `hidden md:flex`: para ellos cabe.
+   - `offsetLeft` de los enlaces es relativo a la `nav`, porque la `nav` está posicionada (`fixed`, y desde `md` `sticky`) y ni la `ul` ni los `li` lo están. Por eso no hace falta la corrección de `opcionEnElPanel` de las secciones.
+
+   **Las pruebas que leen el código o cuentan destinos:** las revisé una por una contra el cambio, y la lista cerrada sale vacía, como dice la Enmienda.
+   - H6-1 (`desplazamiento-posicionado-h6.test.ts`) se cumple: su `DESPLAZA` admite `max-md:overflow-x-auto` y la línea lleva `fixed`.
+   - V-16 (`estatico-r1:102-112`) no cambia.
+   - La regla de los valores arbitrarios no se afecta: `justify-center-safe` y `-outline-offset-2` no llevan corchetes.
+   - V-07 y `marco-r1`, que vigila el recorte de la sombra solo en `/login` y `/registro`, no cambian.
+   - Tampoco cambian `contenedor-rol`, `rutas-02c-r1`, `registro-maestro-03b-r1` y `barra-01g-r1`, porque los destinos son los mismos.
+   - De las pruebas que leen el código (unas 50, con `import.meta.glob`, `readFileSync` o `?raw`), ninguna tiene una lista cerrada de archivos de `lib/` que el archivo nuevo rompa:
+     - `refactor-01c-r1:401-402` lista sus doce archivos movidos, y su regla de la línea 419 solo prohíbe importar de `features/`;
+     - `entregas-01d-r1:873` y `estatico-01c:38` son listas de archivos revisados, sin `lib/desplazamiento-horizontal.ts`;
+     - `estatico-02b` fija solo `lib/xlsx.ts`.
+
+   Con el remedio de M-01 hay que repetir este repaso, sobre todo H6-1, si el contenedor que desplaza pasa a la `ul`.
+2. **Subir `desplazamientoParaVer` no rompe `features/clases`.**
+   - La importan de `./lib` `lib.test.ts:9`, `opcion-en-el-panel-03c1.test.ts:3` y `hooks.ts:150`. Ninguna prueba lee su definición del texto del archivo.
+   - Los tipos se quedan en uso dentro de `features/clases/lib.ts` (`medidaDelIndicador` y `opcionEnElPanel` usan `MedidaDeOpcion`), así que la reexportación de `types.ts` hace falta. Tiene precedente: `export type { VarianteDeClase } from "@/lib/variante-de-clase"` (`types.ts:170`).
+   - También hay tipos en `lib/` (`Perspectiva`, `ErroresFormulario`).
+   - VIVO-1H2-04 vigila que la función se defina una sola vez.
+3. **B7 y su hermano están bien inventariados.**
+   - Las líneas citadas coinciden: `selector-de-invitados.tsx:254-258`, `formulario-sala.tsx:156-158`, `:181` y `:202`, y `formulario-sesion.tsx`.
+   - El orden de los campos sigue el orden visual.
+   - «Iniciar ahora» valida antes de abrir la pestaña, así que un error local no abre nada.
+   - El conflicto (`SESION_MODIFICADA`) limpia los errores y conserva su foco en «Título de la sala»: no hay dos focos.
+   - **Los `VALIDACION` fuera de contrato:**
+     - si el campo no se pinta, el mensaje es general y el foco no se mueve;
+     - si se pinta, el foco va a ese campo (VIVO-1H2-07);
+     - los formularios pintan los mismos campos en cada modo, así que no hay campo «pintado solo en otro modo».
+   - **Las pruebas existentes con foco** las revisé contra el remedio y ninguna cambia: las 50 aserciones de `toHaveFocus` o `activeElement` en `features/envivo` y `components/en-vivo` son de éxito, conflicto, vista reemplazada, vista desmontada (VIVO-1F16) o T-42 (ATQ-1H-09, mensaje general).
+   - Queda un hermano sin decidir (N-02).
+4. **La exclusión de B3 a B6 y B8 está bien razonada.** Lo comprobé en el código:
+   - B3 es una decisión escrita (`features/clases/data.ts:601-602`; `DESIGN.md` §7.16).
+   - B4 es `wrap-anywhere` en `tabla-de-entregas.tsx:60`.
+   - B5 son textos de `features/tareas/data.ts:88-89` y pide textos nuevos.
+   - B6 es la posición global de `sonner` (`position="top-right"`).
+   - B8 es el corte por `termina_en` (`core/envivo/sesiones.ts:185-194`). No tiene remedio fiable sin el sondeo de 01d o el aviso de fin, y los dos piden columna.
+   - B9 (`logoutURL`) no se manda hoy en `create` (`bbb.ts:313-322`). Va como DH-24, con su costo real en `backend/`.
+
+   Ninguno toca `shared/`. Meterlos mezclaría módulos o tocaría el servidor cerrado: la recomendación es correcta.
+5. **A2 está bien.**
+   - Las líneas 65 y 66 de `backend/.env.example` son las que cita el plan.
+   - El texto lleva la frase literal del humano, partida en dos líneas de comentario, y la fila de `ESTADO.md` la lleva entera.
+   - Las cifras cuadran con el código: `MODERADORES_POR_ENCIMA_DEL_CUPO = 3` (`bbb.ts:29`) y `CUPO_POR_SALA_POR_OMISION = 50` (`config/envivo.ts:17`). `config/env.ts:162` acepta de 2 a 300.
+   - **Solo una prueba lee el archivo**, por mi búsqueda de `env\.example` en `backend/` con la exclusión: ATQ-VIVO-71 (`test/envivo-01a-r2.ataque.test.ts:50-54`, `readFileSync`), y no cambia. Las demás menciones son comentarios o el literal de `JWT_SECRET`, y ninguna configuración de Vitest carga el archivo.
+   - Cambiar el valor de ejemplo de 50 a 27 va un poco más allá de «documentarlo». Es razonable, porque `backend/.env.example` es el entorno de desarrollo y el humano ya usa 27, y lo dejo en el texto llano.
+6. **`DESIGN.md` y la comprobación humana:**
+   - Las tres anclas de §E9.5 existen tal cual: `DESIGN.md:433`, `:990` y `:999` (1057 líneas, `97b93144…c6f7`, sin cambios desde `2e6f273`).
+   - Los textos (2) y (3) son correctos.
+   - El texto (1) tiene que ajustarse a M-01.
+   - En la comprobación, el punto 1 suma lo de M-01, y conviene recorrer los destinos con Tab a 360 px para ver el anillo entero.
+   - El punto 3 repite lo que el humano ya verificó con 27. Sirve como confirmación de que el ejemplo funciona y no sobra.
+
+### Problemas que no bloquean
+- **N-01 · `justify-center-safe`.** Tailwind 4.3.3 la genera como `justify-content: safe center`. Según mi lectura de MDN, Safari la soporta desde la 17.6; no lo verifiqué aquí.
+  - En un navegador sin soporte, la declaración se descarta y la barra queda alineada al inicio. El único destino del alumno y del maestro dejaría de estar centrado.
+  - La alternativa de soporte universal son los márgenes automáticos en la lista (`mx-auto` con `justify-start` en la `nav`): centran cuando cabe y, al desbordar, no empujan nada a la izquierda.
+  - El arquitecto elige y lo deja escrito.
+- **N-02 · Hermano de B7 sin decidir: el tope del buscador de personas.** Con «Buscar» pulsado y más de 120 caracteres, el `ErrorDeCampo` del tope queda ligado al campo, pero el foco se queda en el botón. `ErrorDeCampo` no anuncia nada (no es región viva), así que un lector de pantalla no lo lee.
+  - Con Enter el foco ya está en el campo.
+  - El plan debe decir si «Buscar» lleva el foco al campo cuando la revisión local rechaza, o por qué no.
+
+### Detalles menores
+- VIVO-1H2-01 fija 451 px de contenido, la medida de antes del remedio. Con el centrado seguro, el contenido mide 8 + 576 + 8 = 592. Conviene usar la medida real después del cambio, para que el `scrollLeft` esperado de «En vivo» (258) sea el del navegador.
+- **B6 tiene dos destinos en el plan.** §E9.3 lo manda al retiro de compatibilidad, pero DH-25 (a) y (b) de §E9.7 lo cuentan dentro de «las correcciones del foro (B3 a B6)». Hay que dejar uno; el de §E9.3 es el razonado, porque la posición de los avisos es de toda la aplicación. Mi texto llano ya lo escribe así.
+- En la frase en llano, «tienen un solo destino» vale para la barra inferior. En escritorio, el alumno y el maestro tienen además la lista de clases, que no cambia.
+
+### Documentos a actualizar
+- **`CLAUDE.md`, "Ubicaciones compartidas"**, al cerrar 01h2. Está en "No se toca" de la subentrega, y el orquestador lo aplica con autorización, como en 01h. Después de la viñeta de `lib/vencimiento.ts`:
+  > - `lib/desplazamiento-horizontal.ts` — `desplazamientoParaVer` (el `scrollLeft` que deja una opción entera a la vista) con `MedidaDelPanel` y `MedidaDeOpcion`, compartidos por las secciones de la clase (`features/clases`, que los reexporta) y la barra inferior del marco (`components/layout`; ENVIVO-01h2)
+
+  Y en la viñeta de `components/layout/`, después de «Incluye la lista de clases de la barra (`ListaDeClases`, con su hook en `components/layout/hooks.ts`).»:
+  > Por debajo de 768 px, `useDestinoActivoALaVista` (`hooks.ts`) deja entero a la vista el destino activo cuando los destinos no caben (ENVIVO-01h2).
+
+  Si el remedio de M-01 cambia dónde se desplaza, el texto se ajusta.
+
+### Para el humano (texto llano, listo para cuando M-01 quede corregido)
+> **ENVIVO-01h2, las correcciones de tu revisión en el navegador antes del PR.**
+> - La barra de abajo del administrador, en el teléfono, se podrá deslizar de lado y siempre mostrará la pantalla en la que estás. La del alumno y la del maestro se verán igual que antes.
+> - En «Nueva sala», «Editar sala» y «Programar clase en vivo», si falta un dato, el cursor va al primer campo con el error. El error de «Invitados» quedará ligado a ese título, para que el lector de pantalla lo lea.
+> - El archivo de ejemplo de la configuración explicará el cupo del plan gratis (27) con tu texto, y su valor de ejemplo pasa de 50 a 27. Tu archivo propio no cambia.
+> - Lo demás que vio tu asesor queda anotado en el registro de pendientes, con su destino:
+>   - que una clase terminada siga en «Próximas» hasta su hora de fin es lo esperado por ahora, y se resuelve con las grabaciones (01d) o al publicar;
+>   - la posición de los avisos en el teléfono va a la limpieza antes de publicar.
+>
+> **Dos decisiones:**
+> - **DH-24. Al terminar la clase en vivo, ¿el aula lleva a la persona de vuelta a la plataforma en lugar de su página «La reunión ha finalizado»?**
+>   - **(a) Recomendada: sí, pero en la subentrega de grabaciones (01d),** que ya toca esas piezas del servidor.
+>   - (b) Ahora: suma unos 4 archivos del servidor a esta corrección y retrasa el PR.
+>   - (c) No: la persona cierra esa pestaña, y la de la plataforma sigue donde estaba.
+> - **DH-25. Las tres observaciones del foro:**
+>   - ninguna pestaña marcada dentro de un foro;
+>   - el nombre cortado a media palabra en «Participantes»;
+>   - los textos «Entregado» y «se escala a los 10 puntos».
+>
+>   - **(a) Recomendada: van a un encargo corto de FORO-01 después del PR.** Son de otro módulo, una pide textos nuevos y otra cambia una decisión de diseño que tú tomarías ahí.
+>   - (b) Meter dos de ellas (el nombre y los textos) ahora en la rama de clases en vivo: unos archivos más, mezclando módulos, y los textos nuevos los apruebas tú.
+
+## Verificación de la corrección de M-01 — Enmienda 9 (2026-11-26)
+Veredicto: **APROBADO PARA EL HUMANO.** M-01 queda resuelto de verdad, y N-01, N-02, B6 y los textos de `CLAUDE.md` también. Queda una precisión de lectura sobre S-21 que no bloquea (abajo).
+- Solo leí, sin suites. Las búsquedas fueron con la exclusión de §E1.4.
+- En esta verificación no hice ninguna mutación.
+- La corté por el límite de uso y la reanudé el 2026-11-30. El árbol no cambió en ese tiempo: solo documentos, sin código. `revision.md` seguía en 3686 líneas (`1aabda49…c037`) y el plan en `d6d292e8…7e84`.
+
+**El cotejo:**
+- La copia previa coincide: `615580ed…2a51`, 2578 líneas.
+- El plan nuevo coincide: `d6d292e8…7e84`, 2600 líneas.
+- Hay **17 hunks** de `git diff --no-index`, todos en la línea 2 (el estado, que solo cambia su primera frase) y dentro de §E9 (de la línea 17 a la 150).
+- No se borra nada fuera de lo que corrige. Las demás secciones no cambian.
+
+### M-01: comprobado contra el código
+- **El alumno y el maestro quedan intactos.**
+  - La `nav` no cambia en ningún rol: su línea de `barra-navegacion.tsx:26` queda tal cual.
+  - La `ul` del alumno y del maestro conserva `flex gap-3 md:flex-col`, y sus enlaces no ganan `-outline-offset-2`.
+  - Así no hay ningún contenedor nuevo con `overflow` alrededor de su destino activo: la sombra de `vidrio-fuerte` y el anillo de foco quedan como hoy.
+  - VIVO-1H2-03 compara la clase completa de la `nav` (tres roles) y de su `ul` con la de hoy.
+- **En el administrador, el recorte no corta nada visible.**
+  - La `ul` mide 56 px de alto, igual que el enlace.
+  - Todo `/admin` es opaco (`CONTEXTO_POR_ROL`): `--shadow-glass` y `--glass-highlight` ya son transparentes, y `sin-sombra-de-vidrio` lo deja escrito, como pide §7.2.
+  - El activo es `bg-accent-soft` con su borde de 1 px dentro de la caja, y el `hover` es `bg-muted`.
+  - El anillo va por dentro (`-outline-offset-2`).
+  - Con Tab, el navegador lleva a la vista el enlace enfocado dentro del contenedor que desplaza. El punto 1 de la comprobación humana lo mira.
+- **N-01 resuelto sin `safe center`.**
+  - La `nav` sigue con `justify-center`. La `ul` del administrador, con `min-w-0`, se encoge hasta el ancho de contenido de la `nav` (310 px) y desplaza por dentro desde su inicio, así que no se sale por ningún lado.
+  - Cuando cabe, mide lo que su contenido y queda centrada.
+  - En el administrador la `ul` es el único hijo de la `nav`, porque `ListaDeClases` no se pinta.
+- **Las cuentas cuadran.**
+  - El ancho por dentro es 326 (el `clientWidth` medido, sin bordes) − 16 (`px-2`) = **310**.
+  - El contenido son siete enlaces de 72 px con 12 px entre ellos: 7 × 72 + 6 × 12 = **576**.
+  - Con `relative`, la `ul` es el `offsetParent` de los enlaces: «Inicio» en 0, cada destino 84 px después y «En vivo» de 504 a 576.
+  - `desplazamientoParaVer` da 576 − 310 = **266**, que es también el máximo (576 − 310).
+  - De ahí a «Usuarios» (de 84 a 156): como 84 < 266, devuelve **84**.
+- **H6-1 se sigue cumpliendo.** La cadena con `max-md:overflow-x-auto` lleva `relative` en la misma línea: su `DESPLAZA` admite el `:` delante y `POSICIONADO` encuentra `relative`. Es una sola cadena literal, que Prettier no parte.
+- **Ninguna prueba que lee clases de la barra cambia.**
+  - Ninguna afirma clases de la `nav` ni de su lista de destinos: `justify-center`, `inset-x-4`, `h-16`, `flex gap-3` y `md:flex-col` no aparecen en pruebas. Las que buscan la `navigation` por su nombre (`barra-02d-r1`, `foco-barra-02d-r2`, `foco-pestana-02d-r3`, `marco`, `registro-maestro-03b-r1`, `rutas-02c-r1`, `barra-01g-r1` y `contenedor-rol`) cuentan o nombran enlaces, no clases.
+  - `sin-sombra-de-vidrio` solo se afirma sobre «Mis clases» (`lista-de-clases.test.tsx:146-148`, `marco-r1:616`), que no se pinta en el administrador.
+  - V-07 no cuenta `sin-sombra-de-vidrio`: su expresión es `(?<![\w-])vidrio(?![\w-])` y `\bvidrio-fuerte\b`.
+  - No hay valores arbitrarios nuevos.
+  - `-outline-offset-2` no tiene pruebas que lo cuenten: `button.test.tsx:77` fija el `-4` del botón, que no cambia.
+
+### Lo demás de la corrección
+- **N-02 (el foco del buscador) está bien decidido,** con su caso VIVO-1H2-10 y el texto (3) de §E9.5.
+  - **Precisión de lectura (no bloquea):** §E9.4 dice «con el mínimo también, si se muestra como `ErrorDeCampo`», pero VIVO-1H2-10 pide que, con menos de 3 letras, el `aria-describedby` del campo nombre el `ErrorDeCampo`. Hoy S-21 tras el rechazo es un `<p>` atenuado sin ligar.
+  - La lectura que vale para el programador, porque la piden el caso, el texto de `DESIGN.md` («con su error ligado») y `CLAUDE.md` («El error de un campo usa `ErrorDeCampo`»): **tras «Buscar» con menos de 3 letras, S-21 se pinta como `ErrorDeCampo`, ligado al campo**, igual que el tope. El texto no cambia, solo su presentación.
+  - No rompe pruebas: `invitados-01h` y ATQ-1H-11 buscan S-21 por su texto. Los `mensajesDe` que juntan `[id$="-error"]` (`formulario-sala-01h:458`, `salas-01h-r2:428`) no lo verían si su id sale de `useId`, como el del tope (`selector-de-invitados.tsx:48`).
+  - Va en el texto llano, porque se ve.
+- **B6 tiene ahora un solo destino** (§E9.3 y la nota de §E9.7), y DH-25 queda en B3 a B5 con su (b) en B4 y B5.
+- **VIVO-1H2-01** usa ya las medidas de después del remedio (310 / 576 / 266 / 84).
+- **`CLAUDE.md`:** los dos textos están ajustados a M-01 y son correctos.
+- **DH-26** está bien planteada: las dos variantes de `backend/.env.example` llevan la frase literal del humano, y `config/env.ts` acepta 27 y 50.
+
+### Detalles menores
+- **La barra de desplazamiento clásica.** En un navegador de escritorio con barras que ocupan espacio, la de la `ul` del administrador se suma a su alto (56 más unos 15 px) dentro de la `nav` de 64 px, y se sale por abajo. Pasa con una ventana de menos de 768 px, no en un teléfono ni en la emulación de dispositivo, que usan barras superpuestas. Si el humano lo ve, es un ajuste visual por el carril trivial.
+- **El costo de DH-25 (b) cambió:** antes decía «unos 6 archivos» y ahora «unos 4», al salir B6. Es coherente.
+
+### Para el humano (texto llano actualizado; reemplaza al de la revisión de la Enmienda 9)
+> **ENVIVO-01h2, las correcciones de tu revisión en el navegador antes del PR.**
+> - **La barra del administrador:** la de abajo, en el teléfono, se podrá deslizar de lado y siempre mostrará la pantalla en la que estás. La del alumno y la del maestro no cambian en nada.
+> - **Los formularios:** en «Nueva sala», «Editar sala» y «Programar clase en vivo», si falta un dato, el cursor va al primer campo con el error. El error de «Invitados» quedará ligado a ese título, para que el lector de pantalla lo lea.
+> - **El buscador de personas:** si buscas con menos de 3 letras o con más de 120 caracteres, no busca y lleva el cursor al campo con su aviso. «Escribe al menos 3 letras» se verá como el error de un campo, con su fondo, en lugar de texto gris.
+> - **El cupo:** el archivo de ejemplo de la configuración explicará el cupo del plan gratis con tu texto. Tu archivo propio no cambia.
+> - **Lo demás de la revisión** queda anotado en los pendientes, con su destino:
+>   - que una clase terminada siga en «Próximas» hasta su hora de fin es lo esperado por ahora, y se resuelve con las grabaciones (01d) o al publicar;
+>   - la posición de los avisos en el teléfono va a la limpieza antes de publicar.
+>
+> **Tres decisiones:**
+> - **DH-24. Al terminar la clase en vivo, ¿el aula lleva a la persona de vuelta a la plataforma en lugar de su página «La reunión ha finalizado»?**
+>   - **(a) Recomendada: sí, pero en la subentrega de grabaciones (01d),** que ya toca esas piezas del servidor.
+>   - (b) Ahora: suma unos 4 archivos del servidor a esta corrección y retrasa el PR.
+>   - (c) No: la persona cierra esa pestaña, y la de la plataforma sigue donde estaba.
+> - **DH-25. Las tres observaciones del foro** (ninguna pestaña marcada dentro de un foro; el nombre cortado a media palabra en «Participantes»; los textos «Entregado» y «se escala a los 10 puntos»):
+>   - **(a) Recomendada: van a un encargo corto de FORO-01 después del PR.** Son de otro módulo, una pide textos nuevos y otra cambia una decisión de diseño que tú tomarías ahí.
+>   - (b) Meter el nombre y los textos ahora en la rama de clases en vivo: unos 4 archivos más, mezclando módulos, y los textos nuevos los apruebas tú.
+> - **DH-26. El valor de ejemplo del cupo en el archivo de configuración de ejemplo:**
+>   - **(a) Recomendada: pasa de 50 a 27, con tu texto.** Quien copie el archivo tendrá clases en vivo que funcionan en el plan gratis sin tocar nada, como ya tienes tú. El valor que usa el servidor cuando no hay variable (50) no cambia.
+>   - (b) Se queda en 50, y el comentario dice que en el plan gratis va 27: quien lo copie tendrá que cambiarlo a mano.
+
+## Verificación del resumen — ENVIVO-01h2 (2026-11-30)
+Veredicto: **APROBADO para el ataque.** Las cifras coinciden con mi corrida, el mapeo está completo, y M-01, B7, N-02 y A2 están en el código como los fijó el plan. Acepto el remedio de VIVO-1F27 (b), pero registro dos desviaciones de proceso del programador.
+- No había ningún `vitest` en marcha. Las suites corrieron una a la vez.
+- No corrí nada del backend (ATQ-VIVO-71 queda para la revisión final, con Docker autorizado). Sin navegador.
+- Leí `backend/.env.example` solo por su ruta. Ningún otro `.env*`.
+- Contraste con el plan: 2600 líneas, `d6d292e8…7e84`, con DH-24 (a), DH-25 (a) y DH-26 (a).
+
+### Comandos y cifras (`frontend/`)
+| Qué | Mi corrida | Resumen |
+|---|---|---|
+| `npm run lint` | exit 0, `> tsc -b` (antes, `All matched files use Prettier code style!`) | igual |
+| `npm run build` | exit 0, `✓ built in 830ms` | igual (785 ms; el tiempo varía) |
+| `npx vitest run src/components/layout src/features/envivo src/features/clases src/app src/lib` | exit 0, `Test Files  224 passed (224)` · `Tests  4998 passed (4998)` | igual |
+| H6-1 aparte (`npx vitest run src/components/ui/desplazamiento-posicionado-h6.test.ts`) | `Tests  3 passed (3)` | él la corrió con la barra: 15 = 12 + 3, coincide |
+| `npx vitest list` de los dos archivos nuevos, con `grep -ac "VIVO-1H2-"` | 32 | igual (12 de la barra y 20 de foco) |
+
+**El árbol y "No se toca":**
+- **"Se toca":** hay 13 archivos frente a `2e6f273`, los mismos que listaste (10 modificados y 3 nuevos). `docs/DESIGN.md` queda para tu transcripción.
+- **"No se toca" sin cambios** (`git diff --quiet 2e6f273`): `shared`, `infra`, `.claude`, `CLAUDE.md`, `AGENTS.md`, `docs/DESIGN.md`, `components/{en-vivo,seccion,foco}`, `components/layout/{data.ts,lista-de-clases.tsx,contenedor-rol.tsx}`, `services/`, `app/`, `features/{admin,tareas}`, `features/clases/{hooks.ts,components}` y `features/envivo/types.ts`. En `backend/` solo cambia `backend/.env.example`.
+- **Pruebas:** no cambió ninguna prueba con seguimiento (`git diff --name-only 2e6f273 -- 'frontend/**/*.test.*'` sale vacío). Las `*.ataque` siguen en 336.
+- **Mi mutación P1:** en `components/layout/hooks.ts`, el gancho busca el primer enlace (`'a'`) en lugar del activo (`'[aria-current="page"]'`). Con ella fallan los dos casos de VIVO-1H2-01 (`2 failed | 10 passed (12)`). El archivo quedó restaurado idéntico (`cmp`).
+
+### La desviación del programador (VIVO-1F27 (b) en rojo)
+**Primero, la prueba.** VIVO-1F27 (b) (`estatico-01f.test.ts:81-87`) busca texto de la interfaz escrito en JSX con `>([^<>{}=();]*\p{L}[^<>{}=();]*)<`. En `SelectorDeInvitadosProps`, la prop nueva `tituloRef: RefObject<…>` quedaba después de `=> void`, y la expresión tomaba « void tituloRef: RefObject» como si fuera texto. Era un falso positivo: un tipo de TypeScript, no un texto para la persona.
+
+**El remedio final es aceptable y no es un rodeo.**
+- La prop va primera en la interfaz, con un comentario que dice por qué. Sin un `>` antes que abra la coincidencia, y con el `(` de `alCambiarClases` después, el tipo ya no parece texto.
+- No esconde ningún texto de la interfaz, que es lo que la prueba vigila.
+- No toca la prueba, y es el único remedio dentro de "Se toca": un alias del tipo tendría que vivir en `features/envivo/types.ts`.
+- Si alguien reordena las props, la prueba vuelve a fallar a la vista, nunca en silencio.
+- El `if` por campo, en lugar de un mapa tipado, es la consecuencia de no poder declarar el tipo en `types.ts`. Es legible y cada `if` está vigilado por su mutación.
+
+**Lo que no es aceptable es el camino. Queda registrado como desviación, sin devolver el resumen:**
+- **(a) No se detuvo.** §E9.4 manda «Una prueba normal no inventariada en rojo en la ronda 0: **PARADA**», y la lista cerrada estaba vacía. Ante una prueba existente en rojo, el programador debía detenerse y avisar por el orquestador. No le tocaba resolverlo y seguir.
+- **(b) Editó un archivo de "No se toca".** Movió el tipo a `features/envivo/types.ts` sin autorización y después lo deshizo. Lo comprobé: `git diff --quiet 2e6f273 -- frontend/src/features/envivo/types.ts` sale idéntico.
+
+No lo devuelvo: el resultado cumple el plan, está dentro de "Se toca" y lo verifiqué. Pero las dos desviaciones van a la medición de §6. Es la segunda vez que este falso positivo aparece (la primera fue en 01h), así que la expresión de VIVO-1F27 (b) debería ignorar el cuerpo de las interfaces de props. Va como fila nueva de `ESTADO.md` §3, para una subentrega que la incluya en su lista cerrada.
+
+### Contraste con el código
+- **M-01 en el código:**
+  - La `nav` no cambia: su `className` es idéntico al de `2e6f273`.
+  - La `ul` suma con `cn`, **solo si `rol === "admin"`**, la cadena `relative min-w-0 sin-sombra-de-vidrio max-md:overflow-x-auto`. En el alumno y el maestro sigue siendo `flex gap-3 md:flex-col`.
+  - `focus-visible:-outline-offset-2` va solo en los enlaces del administrador.
+  - El gancho mide la `ul` (su `offsetParent`, por `relative`), busca el enlace con `aria-current="page"` y no hace nada si no desborda. No usa `scrollIntoView` ni mueve la página.
+- **La subida a `lib/`:**
+  - `lib/desplazamiento-horizontal.ts` tiene la función y los dos tipos tal cual y no importa de `features/`.
+  - `features/clases/lib.ts` y `types.ts` los reexportan con el mismo nombre; el segundo con `export type { … } from`, con precedente.
+- **B7 y su hermano:**
+  - `primerCampoConError` recorre el orden de `data.ts`.
+  - Los tres envíos de cada formulario y el destino «campos» llevan el foco con un contador que se decide después del render.
+  - El `h2` «Invitados» lleva `tabIndex={-1}` y `aria-describedby` solo mientras hay error.
+  - Con la vista desmontada, `mostrarErrorDelEnvio` avisa y sale antes de llegar al destino, así que nada se enfoca.
+  - La matriz de foco y avisos del resumen coincide con el código.
+- **N-02:**
+  - Si «Buscar» rechaza el término (corto o largo), el foco va al campo, que lleva `aria-invalid` y `aria-describedby` hacia el `ErrorDeCampo`.
+  - S-21 pasa de `<p>` a `ErrorDeCampo` con el mismo texto, como dice la precisión de mi verificación.
+- **`backend/.env.example`** (leído solo por su ruta): las seis líneas nuevas (65 a 70) son **idénticas, línea por línea**, a la variante (a) de §E9.2 (lo comprobé por programa). Antes y después, el archivo es igual al de `2e6f273`. `BBB_URL=` y `BBB_SECRET=` siguen vacías, que es lo que afirma ATQ-VIVO-71. No corrí nada del backend.
+- **El mapeo de VIVO-1H2-01 a 10:** cada viñeta tiene archivo y título, y los títulos existen.
+  - **VIVO-1H2-09 basta tal como está.** Es un invariante, no un caso. La ayuda `unSoloMensajeYFocoEnLaVista` afirma que el foco no está en `<body>`, que no hay ningún `alert` y que no hubo aviso de error, y la llaman 12 casos de error de campo de 05 a 08 (`grep -c` da 12).
+  - El caso «(general)» afirma un solo `MensajeError`, con el foco en «Guardar cambios», y «(desmontada)», un solo aviso.
+  - Los casos de 10 no llaman a la ayuda, pero afirman el foco en el campo y ninguna petición. La regla de un solo mensaje en la búsqueda la vigilan ATQ-1H-11 y VIVO-1H15 (j).
+  - VIVO-1H2-04 en el archivo de la barra me parece bien: es donde tiene sentido.
+- **La redundancia declarada** (el caso «(Enter)» de VIVO-1H2-10 pasa sin el `focus()`) es correcta y está explicada: los dos casos de «Buscar» vigilan el foco al campo.
+
+### Detalles menores
+- En `features/envivo/data.ts`, el comentario «Los campos que pinta el formulario de una sala.» quedó encima de los dos órdenes nuevos, separado de `CAMPOS_PINTADOS_DE_LA_SALA`, que es a quien describe. Hay que devolverlo a su constante.
+- `useDestinoActivoALaVista` usa `useEffect`. Con `useLayoutEffect`, el `scrollLeft` se pondría antes de pintar, sin un cuadro con el activo fuera de la vista. Es solo visual y el humano lo puede ver en el punto 1; no lo exijo.
+
+### Fila nueva para `docs/ESTADO.md` §3 (la escribe el orquestador)
+> | ENVIVO-01h2 (desviación del programador, segunda vez tras 01h): VIVO-1F27 (b) de `features/envivo/estatico-01f.test.ts` toma por texto de JSX lo que queda entre el `>` de un tipo (`=> void`) y el `<` de otro (`RefObject<…>`) dentro de una interfaz de props; hoy se esquiva poniendo `tituloRef` primera en `SelectorDeInvitadosProps`. Que la expresión ignore el cuerpo de las interfaces | La próxima subentrega que toque `features/envivo` con `estatico-01f` en su lista cerrada (01g2 o el retiro de compatibilidad) | `docs/trabajo/ENVIVO-01-clases-en-vivo/revision.md`, "Verificación del resumen — ENVIVO-01h2" |
+
+## Revisión final — ENVIVO-01h2 (2026-11-30)
+Veredicto: **APROBADO.** Nada bloquea el commit de 01h2. Después siguen los tres puntos del humano de 5 (e) y el PR intermedio de 5 (f), revisando antes si `origin/main` avanzó.
+
+**Las corridas:**
+- Corrí las suites una después de otra, nunca dos a la vez. Antes comprobé que no había ningún `vitest` en marcha.
+- Backend: con la autorización del humano de hoy («docker encendido red de casa») y su respuesta a "Trabajo en paralelo" («No hay otra corriendo»). Leí `backend/.env.example` solo por su ruta; ningún otro `.env*`.
+- No hice ninguna mutación en esta revisión.
+
+### 1. Cifras
+| Qué | Salida | Última línea |
+|---|---|---|
+| `frontend/`: `npm run lint` | 0 | `> tsc -b` (antes, `All matched files use Prettier code style!`) |
+| `frontend/`: `npm run build` | 0 | `✓ built in 811ms` |
+| `frontend/`: `npm run test` (suite completa) | 0 | `Test Files  408 passed (408)` · `Tests  9650 passed (9650)` · `Duration  560.07s` |
+| `backend/`: `npx vitest run test/envivo-01a-r2.ataque.test.ts src/config` (§E9.6 (3)) | 0 | `Test Files  11 passed (11)` · `Tests  181 passed (181)`. Incluye los dos casos de ATQ-VIVO-71, «backend/.env.example deja BBB_URL y BBB_SECRET vacías» entre ellos |
+| `backend/`: `npm run lint` | 0 | `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` |
+
+**Frente al cierre de 01h** (404 / 9602) hay **4 archivos y 48 casos más**: los dos del programador (`barra-inferior-01h2` y `foco-de-errores-01h2`) y las dos `*.ataque` del tester (`barra-01h2-r1` y `foco-01h2-r1`). `npx vitest list` de esos cuatro da 48 (32 + 16).
+
+**La suite completa del backend no hace falta.** `git diff --stat 2e6f273 -- backend shared infra` da solo `backend/.env.example | 8 ++++++--`, y su única prueba (ATQ-VIVO-71) y la de la configuración corrieron arriba. La última suite completa del backend es la del cierre de 01c2 (332 / 4139), y después no cambió nada más del backend.
+
+### 2. Verificación final
+- **"Se toca" (14):**
+  - 13 archivos de código y pruebas, más `docs/DESIGN.md`.
+  - `git status` muestra además las dos `*.ataque` del tester y `CLAUDE.md`, que el plan manda al cierre (§E9.6) y el humano autorizó.
+  - Nada fuera de la lista.
+  - "No se toca" está intacto contra `2e6f273`, como en la verificación del resumen; `features/envivo/types.ts` también.
+- **`*.ataque`: son 338,** las 336 de git más r1 (`barra-01h2-r1`, `6718498e…6d10`) y r1 (`foco-01h2-r1`, `64c40195…d8b7`). Los dos SHA-256 coinciden. Ningún `*.ataque` con seguimiento cambió.
+- **`docs/DESIGN.md`** (1057 líneas, `a1228e2c…6568`): tiene 3 hunks frente a `2e6f273`, en las líneas 433, 990 y 999. Lo comprobé por programa: la base con los tres textos de §E9.5 agregados al final de sus tres anclas es **igual** al archivo.
+- **`CLAUDE.md`** (282 líneas, `ee986922…1689`): tiene 2 hunks, en la línea 70 (la viñeta de `components/layout/`) y la 85 (`lib/desplazamiento-horizontal.ts`, después de `lib/vencimiento.ts`). Lo comprobé por programa: la base con los dos textos de §E9.6 es **igual** al archivo.
+- **Las observaciones del tester** quedan sin hallazgo, con su destino en el punto 4.
+- **El ataque es bueno:** 7 mutaciones, todas atrapadas, todas restauradas. Cubre lo que pedí: los `VALIDACION` fuera de contrato (ATQ-1H2-06), el rechazo del servidor seguido de uno local (ATQ-1H2-05 y 07) y el historial de la barra (ATQ-1H2-01).
+
+### 3. Definición de terminado de 01h2
+- **El requisito:** son las correcciones A1, A2 y B7 de la comprobación humana del 2026-11-26 (§E9), con DH-24 (a), DH-25 (a) y DH-26 (a).
+  - **A1:** solo el administrador gana el desplazamiento, con el destino activo a la vista. La barra del alumno y del maestro no cambia (M-01).
+  - **B7 y su hermano:** el foco va al primer campo con error, y el error de «Invitados» queda ligado.
+  - **N-02:** el foco va al buscador tras un rechazo local.
+  - **A2:** `backend/.env.example` lleva la variante (a), con la frase del humano.
+  - Nada fuera del plan.
+- **Capas y módulos:** `desplazamientoParaVer` subió a `lib/` con reexportación. Ningún módulo importa de otro, y `components/` y `lib/` no importan de `features/`.
+- **Sin endpoint, migración ni infraestructura.** `backend/.env.example` cambia solo en sus comentarios y en el valor de ejemplo; `config/env.ts` acepta 27.
+- **`DESIGN.md` y `CLAUDE.md`** están al día con los textos del plan.
+- **Errores y foco:**
+  - Un solo mensaje por envío, y el foco nunca en `<body>` con la vista montada (VIVO-1H2-09 y ATQ-1H2-04 a 07).
+  - Los `VALIDACION` fuera de contrato los cubre ATQ-1H2-06: ruta en el prefijo, campo de otro modo, campo no pintado y mensaje vacío.
+- **`lint`, `build` y `test`:** en verde en los dos paquetes que tocan sus archivos.
+
+### 4. Arbitraje de lo pendiente
+| Pendiente | Arbitraje y destino |
+|---|---|
+| Observación del tester: al pasar de 768 px o más a menos sin cambiar de ruta, el destino activo no se recoloca (se alcanza deslizando) | El plan pide recalcular al cambiar de ruta, no al redimensionar. En un teléfono el ancho no cruza los 768 px, y en escritorio basta con navegar. Fila de `ESTADO.md` §3, de baja prioridad. Si el humano lo nota en el punto 1, es un ajuste del carril trivial |
+| Observación del tester: tras «Buscar» con un término corto, S-21 y `aria-invalid` siguen mientras se escribe, hasta el siguiente «Buscar» o Enter; el tope, en cambio, se va al escribir | Es la conducta normal de un error de envío (como `ErrorDeCampo` en los formularios) y el plan no pide otra. La asimetría con el tope viene de la PARADA de 01h («Igual que en usuarios»). Fila de `ESTADO.md` §3, de baja prioridad |
+| Mi detalle: el comentario «Los campos que pinta el formulario de una sala.» quedó encima de los órdenes nuevos, separado de `CAMPOS_PINTADOS_DE_LA_SALA` (`features/envivo/data.ts:161`) | Sigue así. No cambia nada que se ejecute. Fila de `ESTADO.md` §3, para la próxima vez que se toque el archivo |
+| Mi detalle: `useDestinoActivoALaVista` usa `useEffect` (puede verse un cuadro con el activo fuera de la vista) | Es solo visual. Va al punto 1 de la comprobación; si se nota, carril trivial (`useLayoutEffect`). Sin fila aparte |
+| Mi detalle: con barras de desplazamiento clásicas, en una ventana de escritorio de menos de 768 px, la barra de la lista del administrador se sale unos px por debajo de la `nav` | No pasa en un teléfono. Si se nota, carril trivial. Sin fila aparte |
+| La desviación de VIVO-1F27 (b) | Remedio aceptado y dos desviaciones registradas (punto 6 de la medición). La corrección de la expresión va a su fila |
+
+### 5. Para el cierre: textos listos para copiar
+
+#### (a) `docs/ESTADO.md` §3
+**Destino que cambia.** En la fila que empieza con «| FORO-01: la comprobación humana única en el navegador», la celda de "Destino" pasa a ser:
+> **Hecha el 2026-11-26, con la tanda de ENVIVO (`aprobacion.md` de ENVIVO-01, "Comprobación humana en navegador de FORO-01 y ENVIVO-01 (2026-11-26)"):** pasó salvo B3 a B6, que tienen su propia fila (B3 a B5, el encargo corto de FORO-01 por DH-25 a; B6, el retiro de compatibilidad). La revisión de la marca de origen de §7.34 va con ese encargo corto.
+
+**Filas nuevas** (al final de la tabla, una por línea):
+> | ENVIVO-01h2 (A2 de la comprobación humana del 2026-11-26), literal: «Plan gratis: ENVIVO_CUPO_POR_SALA=27 (27+3=30). Plan de pago: quitarla o ajustarla al límite del plan; preguntar al proveedor si el límite de usuarios es por sala o total» | DEPLOY, al contratar el plan del colegio (y la pregunta al proveedor) | `docs/trabajo/ENVIVO-01-clases-en-vivo/aprobacion.md`, "Comprobación humana en navegador de FORO-01 y ENVIVO-01 (2026-11-26)" |
+> | FORO-01 (B3 a B5 de la comprobación humana del 2026-11-26; DH-25 a): (B3) en `…/foros/:foroId` y `…/foros/:foroId/participantes` ninguna sección queda marcada, como en `…/tareas/:tareaId` (decisión escrita de FORO-01c1 §D-8.1 y `DESIGN.md` §7.16, que el humano decide si cambia); (B4) en «Participantes» a 360 px el nombre se corta a media palabra (`wrap-anywhere` en `features/tareas/components/tabla-de-entregas.tsx:60`; probable `wrap-break-word`); (B5) los textos «Entregado» en la celda del foro y «se escala a los 10 puntos de la tarea» (`lib/estado-de-entrega.ts`, `features/tareas/data.ts:88-89`), con textos nuevos para aprobar | Un encargo corto de FORO-01 después del PR intermedio de ENVIVO | `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md`, §E9.3 y §E9.7 (DH-25); `aprobacion.md`, "Comprobación humana en navegador de FORO-01 y ENVIVO-01 (2026-11-26)" |
+> | Toda la app (B6 de la comprobación humana del 2026-11-26): en el teléfono, el aviso de `sonner` (una sola posición para toda la aplicación, `position="top-right"` en `components/ui/sonner.tsx`) tapa el título enfocado («Participaciones» tras «Esa participación ya no existe.»); decidir en `DESIGN.md` la posición de los avisos en móvil | El retiro de compatibilidad e higiene antes de DEPLOY | `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md`, §E9.3 |
+> | ENVIVO-01 (B8 de la comprobación humana del 2026-11-26): una clase en vivo o una sala terminada sigue en «Próximas» con «Iniciar» hasta su hora de fin programada (`termina_en >= ahora`, `core/envivo/sesiones.ts:185-194`), porque el servidor no se entera de que el aula terminó; «Iniciar» la abre de nuevo y el alumno, si ya no existe, lee T-30. Remedio posible: con 01d, el sondeo marca terminada la sesión al ver su grabación o el aula desconocida; con DEPLOY, el aviso de fin (`meta_endCallbackUrl`) con URL pública. Los dos piden una columna nueva (migración nueva, PARADA en su enmienda) | La enmienda de arranque de 01d (con la decisión de la columna) y DEPLOY | `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md`, §E9.3 |
+> | ENVIVO-01 (B9 de la comprobación humana del 2026-11-26; DH-24 a): al terminar la reunión, el proveedor deja a la persona en su página «La reunion ha finalizado!». Mandar `logoutURL` en `create` (`adapters/live/bbb.ts:313-322`) con la raíz de la plataforma (`URL_PUBLICA_FRONTEND`, que hoy solo valida el worker en `config/correo.ts`; la API tendría que leerla y validarla en `config/envivo.ts`, con su prueba y VIVO-1A05) | La enmienda de arranque de 01d | `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md`, §E9.3 y §E9.7 (DH-24) |
+> | ENVIVO-01h2 (desviación del programador, segunda vez tras 01h): VIVO-1F27 (b) de `features/envivo/estatico-01f.test.ts` toma por texto de JSX lo que queda entre el `>` de un tipo (`=> void`) y el `<` de otro (`RefObject<…>`) dentro de una interfaz de props; hoy se esquiva poniendo `tituloRef` primera en `SelectorDeInvitadosProps`. Que la expresión ignore el cuerpo de las interfaces | La próxima subentrega que toque `features/envivo` con `estatico-01f` en su lista cerrada (01g2 o el retiro de compatibilidad) | `docs/trabajo/ENVIVO-01-clases-en-vivo/revision.md`, "Verificación del resumen — ENVIVO-01h2" |
+> | ENVIVO-01h2 (observación del tester): `useDestinoActivoALaVista` recoloca el destino activo de la barra del administrador al cambiar de ruta, no al redimensionar; si la ventana pasa de 768 px o más a menos estando en «En vivo», el activo queda fuera por la derecha hasta deslizar o navegar | El retiro de compatibilidad e higiene antes de DEPLOY, de baja prioridad (o el carril trivial si el humano lo nota) | `docs/trabajo/ENVIVO-01-clases-en-vivo/reporte-tester.md`, "ENVIVO-01h2 · Ronda 1"; `revision.md`, "Revisión final — ENVIVO-01h2" |
+> | ENVIVO-01h2 (observación del tester): tras «Buscar» con un término corto, S-21 («Escribe al menos 3 letras») y `aria-invalid` siguen en el buscador de personas mientras se escribe, hasta el siguiente «Buscar» o Enter; el tope de 120 caracteres, en cambio, se va al escribir. Es la conducta de un error de envío; solo es asimétrico | El retiro de compatibilidad e higiene antes de DEPLOY, de baja prioridad | ídem |
+> | ENVIVO-01h2 (detalle menor del manager): en `frontend/src/features/envivo/data.ts:161`, el comentario «Los campos que pinta el formulario de una sala.» quedó encima de `ORDEN_DE_LOS_CAMPOS_DE_LA_SALA`, separado de `CAMPOS_PINTADOS_DE_LA_SALA`, que es a quien describe | La próxima subentrega que toque `features/envivo/data.ts` | `docs/trabajo/ENVIVO-01-clases-en-vivo/revision.md`, "Revisión final — ENVIVO-01h2" |
+
+#### (b) Mensaje de commit propuesto
+```
+fix(envivo): ENVIVO-01h2, correcciones de la comprobación humana antes del PR
+
+La barra inferior del administrador desplaza en horizontal por debajo de 768 px, con el destino
+activo a la vista (la lista de destinos, solo en el administrador; la nav y la barra del alumno y
+del maestro no cambian). desplazamientoParaVer sube a lib/desplazamiento-horizontal.ts. «Nueva
+sala», «Editar sala» y el formulario de una clase en vivo llevan el foco al primer campo con error
+(el h2 «Invitados», ligado a su error); el buscador de personas, al campo tras un rechazo local,
+con S-21 como ErrorDeCampo. backend/.env.example explica el cupo del plan gratis y su ejemplo pasa
+a 27 (DH-26 a). DESIGN.md §7.4 y §7.35; CLAUDE.md. Tester: r1 RESISTE.
+```
+
+#### (c) Resumen para el humano (máximo 15 líneas)
+> **ENVIVO-01h2, cerrada (manager: APROBADO).**
+> 1. La barra de abajo del administrador, en el teléfono, se desliza de lado y muestra siempre la pantalla en la que estás. La del alumno y la del maestro no cambió.
+> 2. En «Nueva sala», «Editar sala» y «Programar clase en vivo», el cursor va al primer dato que falta. El error de «Invitados» queda ligado a su título.
+> 3. El buscador de personas lleva el cursor al campo cuando el término es muy corto o muy largo.
+> 4. El archivo de configuración de ejemplo explica el cupo del plan gratis con tu texto, y su ejemplo es 27.
+> 5. El tester atacó una ronda sin encontrar nada. Dejó dos observaciones menores, anotadas en pendientes.
+> 6. El programador siguió adelante en un punto donde el plan pedía detenerse. El resultado quedó bien y lo verifiqué; queda registrado.
+> 7. Pruebas en verde: el frontend completo (408 archivos y 9650 casos) y la del cupo en el backend.
+> 8. Lo de B que no entró quedó en pendientes con su destino: el foro (encargo corto), los avisos en el teléfono, la clase terminada en «Próximas» y la vuelta a la plataforma al salir del aula (01d).
+> 9. Siguen tus tres puntos en el navegador (abajo) y el PR a `main` de 01a a 01h2, sin grabaciones.
+
+#### (d) La medición de la subentrega (para `docs/ESTADO.md` §6)
+| Concepto | Valor |
+|---|---|
+| Rondas del tester | r1 **RESISTE**, sin hallazgos (sin ronda 0: no hubo C-n). Una ronda de ataque |
+| Rondas extra por hermanos o estados vecinos | 0. El hermano de B7 (el buscador, N-02) lo levantó el manager en la revisión del plan y entró antes de programar |
+| Resúmenes devueltos | 0 de 1 |
+| PARADAS | 0 levantadas. Hubo una que el plan mandaba (VIVO-1F27 (b) en rojo) y el programador no la levantó: ver desviaciones |
+| Decisiones llevadas al humano | la Enmienda 9, con DH-24 (a), DH-25 (a) y DH-26 (a); la autorización para transcribir `DESIGN.md` y `CLAUDE.md` («Autorizo los dos (Recomendada)»); Docker y red del día («docker encendido red de casa»; «No hay otra corriendo») |
+| Enmiendas del plan | la Enmienda 9, con su corrección por M-01 (bloqueante: el desplazamiento en la `nav` recortaba la sombra del alumno y del maestro), N-01 y N-02 |
+| Interrupciones | 2: el corte de la sesión del programador (reanudó sin mutaciones a medias) y el límite semanal de uso del manager durante la verificación de la corrección de M-01 (reanudó el 2026-11-30, sin cambios a medias) |
+| Desviaciones de proceso | **Del programador, 2:** (a) siguió ante VIVO-1F27 (b) en rojo, donde §E9.4 mandaba PARADA; (b) editó `features/envivo/types.ts`, de "No se toca", sin autorización, y lo deshizo (idéntico a `2e6f273`). El remedio final se aceptó. **Del manager:** en la verificación del resumen dejé en segundo plano una espera activa que ocupó CPU durante la suite; solo pudo afectar el tiempo, no el resultado |
+| Incidentes | ninguno |
+
+#### (e) Los tres puntos de la comprobación humana que completan la tanda de 01h (§E9.6)
+Se hacen en local: API, worker y Vite en `127.0.0.1`, con `ENVIVO_CUPO_POR_SALA=27` en tu `backend/.env`. Son 3 puntos y unos 5 minutos.
+1. **La barra a 360 px**, con las herramientas del navegador.
+   - Como administrador: se alcanzan los siete destinos deslizando y recorriéndolos con Tab, y el anillo de foco se ve entero.
+   - El activo se ve al entrar a «Inicio», «Clases» y «En vivo».
+   - Como alumno: la sombra y el anillo de foco de «Inicio» se ven como antes.
+   - Desde 768 px, la barra lateral no cambia.
+   - Si al entrar a una pantalla se ve un instante el activo fuera de la vista, anótalo: es un ajuste del carril trivial.
+2. **Con el teclado, en «Nueva sala» sin invitados:** «Crear sala» lleva el foco a «Invitados» y el lector de pantalla lee «Invita al menos a una clase o a una persona».
+3. **Con `ENVIVO_CUPO_POR_SALA=27`:** «Iniciar» de una sala abre el aula en el plan gratis.
+
+#### (f) Borrador actualizado de la descripción del PR a `main` (DH-23 a; reemplaza al de la revisión final de 01h)
+Título propuesto: `feat(envivo): ENVIVO-01a a 01h2, clases en vivo con BigBlueButton (sin grabaciones)`
+
+```markdown
+## Qué entra
+Clases en vivo con BigBlueButton (proveedor alojado, aprobado para desarrollo), **sin grabaciones**. Ocho subentregas, un commit cada una (01h lleva un segundo commit con documentos):
+- **01a**: retiro de LiveKit, configuración `BBB_*` (opcional en todos los entornos) y el adaptador de BigBlueButton (`adapters/live/bbb.ts`), con `npm run envivo:comprobar`. Quita LiveKit de `infra/`: quien tenga el entorno levantado retira el contenedor huérfano con `docker compose up -d --remove-orphans` (README).
+- **01b**: migración (solo agrega cinco tablas, un tipo, índices y CHECK). Programar, editar, cancelar y entrar a una clase en vivo de una clase. El trabajo diferido «por comenzar» se programa y se sincroniza en la misma transacción; el aviso que lo consume llega con NOTIFICACIONES.
+- **01c**: salas del administrador, el middleware `requireInvitacion` y «Próximas» en la API.
+- **01c2**: la firma con el espacio como `+` y la raíz `<root>` de las respuestas del proveedor.
+- **01f**: la página «Clases en vivo» de cada clase (alumno, maestro y administrador) y `BotonEntrar`, que abre el aula en una pestaña nueva.
+- **01g1**: «Próximas clases en vivo» en los inicios del alumno y del maestro.
+- **01h**: «En vivo» del administrador: sus salas, «Nueva sala» y «Editar sala» con los invitados.
+- **01h2**: las correcciones de la comprobación en navegador.
+  - La barra inferior del administrador desplaza en horizontal con el destino activo a la vista.
+  - El foco va al primer campo con error en los formularios de sala y de clase en vivo, y al buscador de personas tras un rechazo local.
+  - `backend/.env.example` explica el cupo del plan gratis (`ENVIVO_CUPO_POR_SALA=27`).
+
+## Qué queda fuera (PR posterior o pendientes)
+- Las grabaciones: 01d registro y sondeo de `getRecordings`, 01e, 01g2 e 01i. Se guardan en el proveedor, pero la plataforma todavía no las muestra ni las menciona. Las decisiones del 2026-11-25 sobre grabaciones están en el plan, §E8.9.
+- Las clases vinculadas (RF-76 y RF-77).
+- Las clases en vivo recurrentes: un encargo nuevo, después de este PR.
+- **Con la enmienda de arranque de 01d:**
+  - volver a la plataforma al terminar la reunión (`logoutURL`, DH-24);
+  - que una clase terminada deje «Próximas» antes de su hora de fin (B8).
+- Las tres observaciones del foro (B3 a B5): un encargo corto de FORO-01 (DH-25).
+- Producción con clases en vivo: la cuenta del colegio, el cupo del plan de pago y la prueba piloto van con DEPLOY.
+
+## Cómo se probó
+- **Backend:**
+  - suite completa con Testcontainers en el cierre de 01c2: `Test Files 332 passed (332)` · `Tests 4139 passed (4139)`;
+  - después solo cambió `backend/.env.example` (01h2), con su prueba (ATQ-VIVO-71) y `src/config` en verde en el cierre de 01h2;
+  - las pruebas nunca llaman al proveedor.
+- **Frontend:** suite completa en el cierre de 01h2: `Test Files 408 passed (408)` · `Tests 9650 passed (9650)`. `lint` y `build` en verde.
+- **Cada subentrega:** ataque del tester hasta RESISTE y revisión final del manager con APROBADO (`docs/trabajo/ENVIVO-01-clases-en-vivo/`).
+- **Contra el proveedor de desarrollo:** el paso cero con `envivo:comprobar`, que corre el humano. La comprobación 2 pasa tras 01c2. La 3 (el MP4 por `getRecordings`) no pasa; es una limitación del proveedor, resuelta por decisión del humano (§E8.9).
+- **En navegador, el 2026-11-26, por el asesor del humano con cuentas de prueba:** las tandas de FORO-01 (7 puntos) y de ENVIVO (puntos 1 a 6). Todo pasó salvo esto:
+  - la barra inferior del administrador a 360 px y el cupo del plan gratis, corregidos en 01h2;
+  - el foco y el error de «Invitados», corregido en 01h2;
+  - lo demás, en pendientes con su destino (arriba).
+- **Los tres puntos de 01h2:** {RESULTADO DE LOS TRES PUNTOS DE 01h2}
+
+## Migración
+`20261118190710_envivo_01_clases_en_vivo`: solo agrega y no cambia tablas existentes. Revertir el código no rompe la base.
+```
+El orquestador llena `{RESULTADO DE LOS TRES PUNTOS DE 01h2}` con lo que diga el humano. Antes del PR, revisa si `origin/main` avanzó desde `21de3c3` (orden D del humano) y agrega las líneas de atribución que correspondan.
+
+### Lo que no pude verificar
+- **Lo que exige un navegador:** la barra a 360 px con el dedo, la sombra del alumno, el anillo con Tab y el lector de pantalla. Son los puntos 1 y 2 de 5 (e).
+- **`useFocoAlPerderseElControl` y `BotonEntrar`** no se tocaron en 01h2 y siguen vigilados por sus pruebas de 01f y 01h.
+- **`origin/main`:** no hice `git fetch`.

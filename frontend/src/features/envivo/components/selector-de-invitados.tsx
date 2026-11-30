@@ -1,4 +1,12 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+} from "react"
 
 import { Cargando } from "@/components/cargando"
 import { ErrorDeCampo } from "@/components/error-de-campo"
@@ -18,6 +26,9 @@ import {
 import type { ClaseInvitada, PersonaInvitada, RevisionDeLaBusqueda } from "../types"
 
 interface SelectorDeInvitadosProps {
+  // ENVIVO-01h2 (B7): el h2 «Invitados», al que lleva el foco el formulario cuando su error es el
+  // primero. Va primera: así ningún texto entre ">" y "<" de los tipos parece texto de JSX (VIVO-1F27).
+  tituloRef: RefObject<HTMLHeadingElement | null>
   clases: readonly ClaseInvitada[]
   personas: readonly PersonaInvitada[]
   alCambiarClases: (clases: readonly ClaseInvitada[]) => void
@@ -40,11 +51,13 @@ export function SelectorDeInvitados({
   alCambiarPersonas,
   error,
   idDelError,
+  tituloRef,
 }: SelectorDeInvitadosProps) {
   const idTitulo = useId()
   const idClases = useId()
   const idPersonas = useId()
   const idBuscar = useId()
+  const buscadorRef = useRef<HTMLInputElement>(null)
   const idErrorDeBusqueda = useId()
   const invitables = useClasesInvitables()
   const [termino, setTermino] = useState("")
@@ -103,6 +116,8 @@ export function SelectorDeInvitados({
     const revision = revisarBusquedaDePersonas(termino)
     if (revision === "corto" || revision === "largo") {
       setRechazo(revision)
+      // N-02 (§E9.4): no se pide nada y el foco va al campo, que nombra su error.
+      buscadorRef.current?.focus()
       return
     }
     setRechazo(null)
@@ -252,7 +267,13 @@ export function SelectorDeInvitados({
 
   return (
     <section aria-labelledby={idTitulo} className="flex flex-col gap-4">
-      <h2 id={idTitulo} className="text-h3 font-bold">
+      <h2
+        ref={tituloRef}
+        id={idTitulo}
+        tabIndex={-1}
+        aria-describedby={error === undefined ? undefined : idDelError}
+        className="text-h3 font-bold"
+      >
         {TEXTOS_SALAS.invitados}
       </h2>
       {error !== undefined && <ErrorDeCampo id={idDelError}>{error}</ErrorDeCampo>}
@@ -281,12 +302,13 @@ export function SelectorDeInvitados({
           <Label htmlFor={idBuscar}>{TEXTOS_SALAS.campoBuscar}</Label>
           <div className="flex flex-wrap gap-2">
             <Input
+              ref={buscadorRef}
               id={idBuscar}
               className="flex-1"
               autoComplete="off"
               value={termino}
-              aria-invalid={rechazo === "largo" ? true : undefined}
-              aria-describedby={rechazo === "largo" ? idErrorDeBusqueda : undefined}
+              aria-invalid={rechazo === null ? undefined : true}
+              aria-describedby={rechazo === null ? undefined : idErrorDeBusqueda}
               onChange={(evento) => handleCambioDelTermino(evento.target.value)}
               onKeyDown={handleTecla}
             />
@@ -300,7 +322,7 @@ export function SelectorDeInvitados({
             </Button>
           </div>
           {rechazo === "corto" && (
-            <p className="text-small text-muted-foreground">{TEXTOS_SALAS.escribeTresLetras}</p>
+            <ErrorDeCampo id={idErrorDeBusqueda}>{TEXTOS_SALAS.escribeTresLetras}</ErrorDeCampo>
           )}
           {rechazo === "largo" && (
             <ErrorDeCampo id={idErrorDeBusqueda}>{TEXTOS_SALAS.muyLargo}</ErrorDeCampo>

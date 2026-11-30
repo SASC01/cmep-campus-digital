@@ -245,6 +245,12 @@ export const validarFormularioDeSesion = (
 export const hayErrores = (errores: ErroresFormulario): boolean =>
   Object.values(errores).some((mensaje) => mensaje !== undefined)
 
+// ENVIVO-01h2 (§E9.4, B7): el primer campo del orden con texto de error, o null si ninguno lo tiene.
+export const primerCampoConError = (
+  errores: ErroresFormulario,
+  orden: readonly string[],
+): string | null => orden.find((campo) => (errores[campo] ?? "") !== "") ?? null
+
 export const valoresDeLaSesion = (sesion: SesionEnVivo): ValoresDelFormularioDeSesion => ({
   titulo: sesion.titulo,
   fechaHora: isoAFechaLocal(sesion.inicio),

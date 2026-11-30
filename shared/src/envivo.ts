@@ -229,6 +229,104 @@ export const proximasRespuestaSchema = z.strictObject({
   proximas: z.array(proximaClaseEnVivoSchema).max(MAXIMO_PROXIMAS),
 })
 
+// ENVIVO-01d (§E-01d.2 y .3, rutas 13, 14, 15 y 17). Las grabaciones de una clase y las del
+// administrador. Ninguna respuesta lleva el recordID ni el meetingID del proveedor, la clave del objeto,
+// el tamaño ni el estado de pago; el recordID solo viaja dentro de la URL del reproductor del proveedor
+// (R-25, riesgo aceptado).
+export const grabacionIdSchema = z
+  .uuid("grabacionId: debe ser un identificador válido")
+  .transform((id) => id.toLowerCase())
+
+export const grabacionIdParamSchema = z.object({ grabacionId: grabacionIdSchema })
+
+// Cursor con posición, como ADMIN-01: el id de la última fila y su grabadaEn (el
+// siguienteCursorGrabadaEn recibido), que el servidor compara como texto. Sin prefijo literal en los
+// mensajes: validarParametros arma «cursor: no es válido» con el nombre del campo.
+const cursorDeGrabacionesSchema = {
+  cursor: z
+    .uuid({ error: MENSAJE_NO_VALIDO })
+    .transform((id) => id.toLowerCase())
+    .optional(),
+  cursorGrabadaEn: z.string({ error: MENSAJE_NO_VALIDO }).max(40, MENSAJE_NO_VALIDO).optional(),
+  limite: listaDeSesionesConsultaSchema.shape.limite,
+}
+
+export const listaDeGrabacionesConsultaSchema = z.object(cursorDeGrabacionesSchema)
+
+// provisional: todavía se reproduce con el reproductor del proveedor (sin copia nuestra).
+// descargable: hay copia nuestra (la descarga llega con la copia del MP4).
+export const grabacionDeClaseSchema = z.strictObject({
+  id: z.uuid(),
+  titulo: z.string(),
+  grabadaEn: z.iso.datetime(),
+  duracionSegundos: z.number().int().min(0).nullable(),
+  provisional: z.boolean(),
+  descargable: z.boolean(),
+})
+
+export const listaDeGrabacionesDeClaseRespuestaSchema = z.strictObject({
+  grabaciones: z.array(grabacionDeClaseSchema),
+  siguienteCursor: z.uuid().nullable(),
+  // La grabadaEn de la última grabación de la página cuando hay siguiente; null si no.
+  siguienteCursorGrabadaEn: z.iso.datetime().nullable(),
+})
+
+// La API decide cómo se reproduce (§E-01d.2): con el reproductor del proveedor mientras no hay copia
+// nuestra, y con la URL prefirmada de nuestro almacén cuando la hay. Solo http o https.
+const urlDeReproduccionSchema = z.url({
+  protocol: /^https?$/,
+  error: "La URL de la grabación debe ser http o https",
+})
+
+export const reproduccionDeGrabacionSchema = z.discriminatedUnion("tipo", [
+  z.strictObject({ tipo: z.literal("reproductor"), url: urlDeReproduccionSchema }),
+  z.strictObject({
+    tipo: z.literal("video"),
+    url: urlDeReproduccionSchema,
+    expiraEn: z.iso.datetime(),
+  }),
+])
+
+export const reproduccionDeGrabacionRespuestaSchema = z.strictObject({
+  reproduccion: reproduccionDeGrabacionSchema,
+})
+
+export const antiguedadDeGrabacionesSchema = z.enum(["todas", "mas-de-un-ano"], {
+  error: "debe ser todas o mas-de-un-ano",
+})
+
+export const listaDeGrabacionesAdminConsultaSchema = z.object({
+  antiguedad: antiguedadDeGrabacionesSchema.optional().default("todas"),
+  ...cursorDeGrabacionesSchema,
+})
+
+// "clase": su sesión existe y es de una clase; "sala": su sesión existe y es una sala del
+// administrador; "sin-sesion": su sesión ya no existe (el borrado definitivo de su clase).
+export const origenDeGrabacionSchema = z.enum(["clase", "sala", "sin-sesion"])
+
+export const grabacionAdminSchema = z.strictObject({
+  id: z.uuid(),
+  titulo: z.string(),
+  grabadaEn: z.iso.datetime(),
+  duracionSegundos: z.number().int().min(0).nullable(),
+  provisional: z.boolean(),
+  clases: z.array(z.strictObject({ id: z.uuid(), nombre: z.string() })),
+  origen: origenDeGrabacionSchema,
+})
+
+export const listaDeGrabacionesAdminRespuestaSchema = z.strictObject({
+  grabaciones: z.array(grabacionAdminSchema),
+  siguienteCursor: z.uuid().nullable(),
+  siguienteCursorGrabadaEn: z.iso.datetime().nullable(),
+})
+
+// Sin `confirmar`, el borrado responde 409 CONFIRMACION_REQUERIDA; con otro valor, 400 VALIDACION.
+export const CONFIRMAR_BORRADO_DE_GRABACION = "borrar"
+
+export const confirmarBorradoGrabacionSchema = z.object({
+  confirmar: z.literal(CONFIRMAR_BORRADO_DE_GRABACION, { error: MENSAJE_NO_VALIDO }).optional(),
+})
+
 export const CODIGOS_ENVIVO = {
   ENVIVO_NO_DISPONIBLE: "ENVIVO_NO_DISPONIBLE",
   CLASE_EN_VIVO_NO_INICIADA: "CLASE_EN_VIVO_NO_INICIADA",
@@ -237,6 +335,8 @@ export const CODIGOS_ENVIVO = {
   SESION_MODIFICADA: "SESION_MODIFICADA",
   SESION_NO_ENCONTRADA: "SESION_NO_ENCONTRADA",
   SIN_ACCESO_A_LA_SALA: "SIN_ACCESO_A_LA_SALA",
+  GRABACION_NO_ENCONTRADA: "GRABACION_NO_ENCONTRADA",
+  GRABACION_NO_DISPONIBLE: "GRABACION_NO_DISPONIBLE",
 } as const
 
 export type CodigoEnVivo = (typeof CODIGOS_ENVIVO)[keyof typeof CODIGOS_ENVIVO]
@@ -260,3 +360,21 @@ export type ListaDeSalasConsulta = z.infer<typeof listaDeSalasConsultaSchema>
 export type ListaDeSalasRespuesta = z.infer<typeof listaDeSalasRespuestaSchema>
 export type ProximaClaseEnVivo = z.infer<typeof proximaClaseEnVivoSchema>
 export type ProximasRespuesta = z.infer<typeof proximasRespuestaSchema>
+export type GrabacionIdParam = z.infer<typeof grabacionIdParamSchema>
+export type ListaDeGrabacionesConsulta = z.infer<typeof listaDeGrabacionesConsultaSchema>
+export type GrabacionDeClase = z.infer<typeof grabacionDeClaseSchema>
+export type ListaDeGrabacionesDeClaseRespuesta = z.infer<
+  typeof listaDeGrabacionesDeClaseRespuestaSchema
+>
+export type ReproduccionDeGrabacion = z.infer<typeof reproduccionDeGrabacionSchema>
+export type ReproduccionDeGrabacionRespuesta = z.infer<
+  typeof reproduccionDeGrabacionRespuestaSchema
+>
+export type AntiguedadDeGrabaciones = z.infer<typeof antiguedadDeGrabacionesSchema>
+export type ListaDeGrabacionesAdminConsulta = z.infer<typeof listaDeGrabacionesAdminConsultaSchema>
+export type OrigenDeGrabacion = z.infer<typeof origenDeGrabacionSchema>
+export type GrabacionAdmin = z.infer<typeof grabacionAdminSchema>
+export type ListaDeGrabacionesAdminRespuesta = z.infer<
+  typeof listaDeGrabacionesAdminRespuestaSchema
+>
+export type ConfirmarBorradoGrabacion = z.infer<typeof confirmarBorradoGrabacionSchema>

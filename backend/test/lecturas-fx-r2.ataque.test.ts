@@ -973,7 +973,7 @@ describe("ataque FIX-CLASES r2: las lecturas con cursor que quedan fuera (O-4 y 
   // participación o una réplica con participacionForo.deleteMany; las réplicas de una principal caen
   // en cascada. Lo que protege no cambia: sigue sin DELETE FROM ni TRUNCATE crudos y nada borra
   // enlaces_registro ni usuarios.
-  it("O-4: en backend/src solo se borran clases, movimientos de inscripción, inscripciones, asignaciones de maestro, publicaciones, comentarios, temas, categorías, criterios de rúbrica, puntajes de rúbrica, dudas, participaciones de foro, sesiones en vivo e invitaciones de sala; nada borra enlaces_registro ni usuarios", () => {
+  it("O-4: en backend/src solo se borran clases, movimientos de inscripción, inscripciones, asignaciones de maestro, publicaciones, comentarios, temas, categorías, criterios de rúbrica, puntajes de rúbrica, dudas, participaciones de foro, sesiones en vivo, invitaciones de sala y referencias de grabaciones; nada borra enlaces_registro ni usuarios", () => {
     const raiz = join(import.meta.dirname, "..", "src")
     const borrados = new Set<string>()
     const crudos: string[] = []
@@ -993,6 +993,8 @@ describe("ataque FIX-CLASES r2: las lecturas con cursor que quedan fuera (O-4 y 
       "criterioRubrica",
       // CLASES-03b, C-3 (§D-R0; §D-5): borrarDuda borra la duda (sus respuestas caen en cascada).
       "duda",
+      // ENVIVO-01d, C-35 (§E-01d.3): borrar una grabación deja su lápida y borra sus referencias con deleteMany.
+      "grabacionDeClase",
       "inscripcion",
       // ENVIVO-01c, C-7 (§D-4): editar una sala reemplaza sus invitaciones con deleteMany.
       "invitacionDeSala",

@@ -1,18 +1,20 @@
-import { randomBytes } from "node:crypto"
+import { randomBytes, randomUUID } from "node:crypto"
 
 import { errorApiSchema } from "@campus/shared"
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from "fastify"
 
 import { obtenerDb } from "../src/adapters/db/cliente.js"
 import { construirApp } from "../src/app.js"
-import { cargarEnv } from "../src/config/env.js"
+import { cargarEnv, type Env } from "../src/config/env.js"
 import { COLA_CLASE_POR_COMENZAR } from "../src/core/eventos/envivo.js"
-import { crearAlmacenEnMemoria } from "./almacen-en-memoria.js"
+import { crearAlmacenEnMemoria, type AlmacenEnMemoria } from "./almacen-en-memoria.js"
 import { crearUsuarioDePrueba, firmarTokenDePrueba, type UsuarioDePrueba } from "./ayudas-auth.js"
 import { crearClaseDePrueba, inscribirDePrueba, tokenDelAdminDePrueba } from "./ayudas-clases.js"
 import {
   crearProveedorDeAulaEnMemoria,
+  crearProveedorDeGrabacionesEnMemoria,
   type ProveedorDeAulaEnMemoria,
+  type ProveedorDeGrabacionesEnMemoria,
 } from "./proveedor-de-aula-en-memoria.js"
 
 // Ayudas de las pruebas de ENVIVO-01b (sesiones en vivo de una clase y entrada al aula). Como
@@ -402,9 +404,11 @@ export const salaValida = (
 // la llamada `modelo.metodo` dentro de las transacciones que el adaptador abra con ese ejecutor.
 type Funcion = (...argumentos: unknown[]) => unknown
 
+// ENVIVO-01d: el gancho recibe además el objeto envuelto (la transacción, dentro de una), para que la
+// prueba lea el pid de su conexión.
 const conGancho = <T extends object>(
   objetivo: T,
-  gancho: (llamada: string) => Promise<void>,
+  gancho: (llamada: string, envuelto: object) => Promise<void>,
 ): T => {
   const envolverModelo = (modelo: string, delegado: object): object =>
     new Proxy(delegado, {
@@ -414,7 +418,7 @@ const conGancho = <T extends object>(
         const original = valor as Funcion
         return async (...argumentos: unknown[]): Promise<unknown> => {
           const resultado: unknown = await original.apply(destino, argumentos)
-          await gancho(`${modelo}.${metodo}`)
+          await gancho(`${modelo}.${metodo}`, objetivo)
           return resultado
         }
       },
@@ -439,6 +443,9 @@ const conGancho = <T extends object>(
       ) {
         return envolverModelo(propiedad, valor)
       }
+      // ENVIVO-01d: $queryRaw y los demás métodos del cliente corren sobre el objeto real; si no, su
+      // `this` sería el Proxy y sus lecturas internas pasarían por este get.
+      if (typeof valor === "function") return (valor as Funcion).bind(destino)
       return valor
     },
   })
@@ -458,3 +465,135 @@ export const ejecutorConGancho = (
     disparado: () => disparado,
   }
 }
+
+// ENVIVO-01d: la pausa dentro de una transacción del adaptador. Corre `accion` una sola vez, justo
+// después de la llamada `modelo.metodo`, con el pid de la conexión de esa transacción: así la prueba
+// sabe qué proceso retiene la fila y puede esperar con formadasDetrasDe a que otro se forme detrás.
+export const ejecutorConPausa = (
+  llamada: string,
+  accion: (pid: number) => Promise<void>,
+): { ejecutor: ReturnType<typeof obtenerDb>; disparado: () => boolean } => {
+  let disparado = false
+  return {
+    ejecutor: conGancho(obtenerDb(), async (hecha, envuelto) => {
+      if (disparado || hecha !== llamada) return
+      disparado = true
+      const tx = envuelto as ReturnType<typeof obtenerDb>
+      const [fila] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`
+      if (fila === undefined) throw new Error("Precondición: el pid de la transacción pausada")
+      await accion(fila.pid)
+    }),
+    disparado: () => disparado,
+  }
+}
+
+// ENVIVO-01d (§E-01d.2 y .3): las grabaciones. La app recibe el doble del proveedor de grabaciones
+// (nunca el proveedor) y un almacén en memoria. Las grabaciones no caen con su clase (su sesión las
+// deja con sesion_id nulo): cada archivo las borra con borrarGrabacionesDePrueba por la marca de su
+// recordID, antes que las clases y los usuarios.
+
+export interface AppDeGrabaciones {
+  app: FastifyInstance
+  doble: ProveedorDeGrabacionesEnMemoria
+  almacen: AlmacenEnMemoria
+}
+
+export const construirAppDeGrabaciones = async (
+  doble: ProveedorDeGrabacionesEnMemoria = crearProveedorDeGrabacionesEnMemoria(),
+  env: Env = cargarEnv(),
+): Promise<AppDeGrabaciones> => {
+  const almacen = crearAlmacenEnMemoria()
+  const app = await construirApp({
+    env,
+    almacen,
+    envivo: { proveedor: crearProveedorDeAulaEnMemoria().proveedor, cupoPorSala: CUPO_DE_PRUEBA },
+    grabaciones: { proveedor: doble.proveedor, soloHttps: false },
+  })
+  await app.ready()
+  return { app, doble, almacen }
+}
+
+export const urlGrabaciones = (claseId: string): string => `/api/clases/${claseId}/grabaciones`
+export const urlReproduccion = (claseId: string, grabacionId: string): string =>
+  `${urlGrabaciones(claseId)}/${grabacionId}/reproduccion`
+export const urlGrabacionesAdmin = "/api/admin/grabaciones"
+export const urlGrabacionAdmin = (grabacionId: string): string =>
+  `${urlGrabacionesAdmin}/${grabacionId}`
+
+// Una marca por archivo de prueba: todo recordID que siembra o registra empieza con ella.
+export const marcaDeGrabaciones = (): string => `rec-${randomBytes(6).toString("hex")}`
+
+export interface OpcionesGrabacionDePrueba {
+  recordId: string
+  sesionId?: string | null
+  titulo?: string
+  grabadaEn?: Date
+  duracionSegundos?: number | null
+  estado?: "pendiente" | "lista" | "fallida" | "borrada"
+  // Las clases que la muestran (referencias de grabaciones_de_clase).
+  claseIds?: readonly string[]
+}
+
+// Una grabación sembrada directo en la base, con su clave fija y sus referencias.
+export const crearGrabacionDePrueba = async ({
+  recordId,
+  sesionId = null,
+  titulo = "Grabación de prueba",
+  grabadaEn = new Date(Date.now() - HORA_MS),
+  duracionSegundos = 600,
+  estado = "pendiente",
+  claseIds = [],
+}: OpcionesGrabacionDePrueba): Promise<{ id: string }> => {
+  const id = randomUUID()
+  await obtenerDb().grabacion.create({
+    data: {
+      id,
+      recordId,
+      sesionId,
+      titulo,
+      grabadaEn,
+      duracionSegundos,
+      ...(estado === "lista" ? { tamano: 1024n } : {}),
+      claveObjeto: `grabaciones/${id}.mp4`,
+      estado,
+      clases: { create: claseIds.map((claseId) => ({ claseId, grabadaEn })) },
+    },
+    select: { id: true },
+  })
+  return { id }
+}
+
+export const borrarGrabacionesDePrueba = async (marca: string): Promise<void> => {
+  await obtenerDb().grabacion.deleteMany({ where: { recordId: { startsWith: marca } } })
+}
+
+export const leerGrabacionPorRecordId = (recordId: string) =>
+  obtenerDb().grabacion.findUnique({
+    where: { recordId },
+    select: {
+      id: true,
+      sesionId: true,
+      titulo: true,
+      grabadaEn: true,
+      duracionSegundos: true,
+      claveObjeto: true,
+      estado: true,
+      clases: { select: { claseId: true }, orderBy: { claseId: "asc" } },
+    },
+  })
+
+export const contarGrabacionesPorRecordId = (recordId: string): Promise<number> =>
+  obtenerDb().grabacion.count({ where: { recordId } })
+
+export const vincularClasesDePrueba = async (claseId: string, origenId: string): Promise<void> => {
+  await obtenerDb().claseVinculada.create({
+    data: { claseId, origenId },
+    select: { claseId: true },
+  })
+}
+
+export const trabajosDeCopia = (cola: string, grabacionId: string) =>
+  obtenerDb().$queryRaw<{ id: string; datos: Record<string, unknown> }[]>`
+    SELECT id::text AS id, data AS datos
+    FROM pgboss.job
+    WHERE name = ${cola} AND id = ${grabacionId}::uuid`

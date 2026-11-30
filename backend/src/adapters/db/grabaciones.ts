@@ -1,0 +1,468 @@
+import { randomUUID } from "node:crypto"
+
+import type { AntiguedadDeGrabaciones } from "@campus/shared"
+
+import type { GrabacionDelProveedor } from "../../core/envivo/fuentes-de-grabaciones.js"
+import {
+  claveDeGrabacion,
+  depurarGrabacionesDelProveedor,
+  comprobarPosicionDeGrabacion,
+  cumpleAntiguedad,
+  cursorDeGrabaciones,
+  errorGrabacionNoEncontrada,
+  grabacionesParaRegistrar,
+  limiteDeAntiguedad,
+  type EstadoDeGrabacion,
+  type MarcadoraDelSondeo,
+  type SesionDeLaGrabacion,
+} from "../../core/envivo/grabaciones.js"
+import { paginar } from "../../core/paginacion.js"
+import {
+  ejecutorSqlDe,
+  enTransaccion,
+  obtenerDb,
+  type Ejecutor,
+  type EjecutorSql,
+} from "./cliente.js"
+import type { Prisma } from "./generated/client.js"
+
+// ENVIVO-01d (§E-01d.1 a .3). Las grabaciones: el registro del sondeo, la lista de una clase, la de
+// la administración y el borrado (la lápida). Nada aquí llama al proveedor ni importa la cola: el
+// worker pasa los callbacks que encolan con el ejecutor SQL de la transacción.
+
+// La transacción del registro espera, como mucho, la fila de una clase que se está borrando.
+const TIMEOUT_DEL_REGISTRO_MS = 15_000
+// Las copias pendientes se encolan de 100 en 100 (DH-27 a: solo con la fuente del MP4 disponible).
+const PENDIENTES_POR_PAGINA = 100
+
+// --- El sondeo ---------------------------------------------------------------------------------
+
+export interface SesionParaSondeo {
+  id: string
+  meetingId: string
+  abiertaEn: Date
+}
+
+// Una página del sondeo (N-02): las sesiones de clases y de salas abiertas dentro de la ventana, por
+// (abierta_en, id) ascendentes, después de la marcadora. Filtra por abierta_en (el índice parcial de
+// las abiertas).
+export const leerSesionesParaSondeo = async (
+  {
+    desde,
+    hasta,
+    despuesDe,
+    limite,
+  }: { desde: Date; hasta: Date; despuesDe: MarcadoraDelSondeo | null; limite: number },
+  ejecutor: Ejecutor = obtenerDb(),
+): Promise<SesionParaSondeo[]> => {
+  const despues: Prisma.SesionEnVivoWhereInput =
+    despuesDe === null
+      ? {}
+      : {
+          OR: [
+            { abiertaEn: { gt: despuesDe.abiertaEn } },
+            { abiertaEn: despuesDe.abiertaEn, id: { gt: despuesDe.id } },
+          ],
+        }
+  const filas = await ejecutor.sesionEnVivo.findMany({
+    where: { abiertaEn: { not: null, gte: desde, lte: hasta }, ...despues },
+    select: { id: true, meetingId: true, abiertaEn: true },
+    orderBy: [{ abiertaEn: "asc" }, { id: "asc" }],
+    take: limite,
+  })
+  return filas.flatMap((fila) =>
+    fila.abiertaEn === null
+      ? []
+      : [{ id: fila.id, meetingId: fila.meetingId, abiertaEn: fila.abiertaEn }],
+  )
+}
+
+interface SesionLeida extends SesionDeLaGrabacion {
+  meetingId: string
+  claseId: string | null
+}
+
+const leerSesionesPorMeetingId = async (
+  tx: Prisma.TransactionClient,
+  meetingIds: readonly string[],
+): Promise<Map<string, SesionLeida>> => {
+  const filas = await tx.sesionEnVivo.findMany({
+    where: { meetingId: { in: [...meetingIds] } },
+    select: { id: true, titulo: true, meetingId: true, claseId: true },
+  })
+  return new Map(filas.map((fila) => [fila.meetingId, fila]))
+}
+
+const leerVinculadasDe = async (
+  tx: Prisma.TransactionClient,
+  claseIds: readonly string[],
+): Promise<{ claseId: string; origenId: string }[]> => {
+  if (claseIds.length === 0) return []
+  return tx.claseVinculada.findMany({
+    where: { origenId: { in: [...claseIds] } },
+    select: { claseId: true, origenId: true },
+  })
+}
+
+// M-03: toma en modo compartido, en orden de id y en una sola sentencia, las filas de las clases de
+// las sesiones del grupo y de sus vinculadas, antes de insertar nada. Así el registro toma primero al
+// padre, como el borrado definitivo (FOR UPDATE de la clase): no hay ciclo. Devuelve las que siguen
+// existiendo (una clase borrada mientras se esperaba ya no sale). No se llama bloquearClase: ese
+// nombre es el FOR NO KEY UPDATE de bloqueo-clase.ts.
+const tomarClasesParaRegistrar = async (
+  tx: Prisma.TransactionClient,
+  claseIds: readonly string[],
+): Promise<Set<string>> => {
+  if (claseIds.length === 0) return new Set()
+  const filas = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id::text AS id
+    FROM clases
+    WHERE id = ANY(${[...claseIds]}::uuid[])
+    ORDER BY id
+    FOR SHARE`
+  return new Set(filas.map((fila) => fila.id))
+}
+
+// Registrar (§E-01d.1): una transacción por página del sondeo.
+//
+// Corre en READ COMMITTED, el nivel por omisión de enTransaccion, y el remedio de M-04 depende de eso:
+// cada sentencia ve lo confirmado antes de empezar, así que la segunda lectura de las sesiones, hecha
+// después de tomarClasesParaRegistrar, ya no encuentra las de una clase cuyo borrado definitivo
+// confirmó mientras se esperaba su fila. Con una instantánea única, esa segunda lectura seguiría
+// viendo las sesiones borradas y el INSERT fallaría con un error de llave.
+//
+// 1. Lee sin bloqueo las sesiones del grupo y las vinculadas de sus clases. 2. Toma esas clases (M-03).
+// 3. Vuelve a leer las sesiones y las vinculadas de las clases tomadas (M-04) y escribe solo con esa
+// segunda lectura: una sesión que ya no existe deja su grabación con sesion_id nulo y sin
+// referencias. 4. Crea las grabaciones nuevas en pendiente (skipDuplicates por record_id: una lápida
+// no vuelve) y, en un solo INSERT … SELECT, sus referencias para la clase de la sesión y sus
+// vinculadas (activas y archivadas); las de una sala no llevan referencias.
+export const registrarGrabaciones = (
+  listadas: readonly GrabacionDelProveedor[],
+  ejecutor: Ejecutor = obtenerDb(),
+): Promise<{ registradas: number }> => {
+  // T-45: solo se escribe lo que cabe en las columnas (core/ decide). El sondeo ya depuró y contó lo
+  // descartado; aquí se vuelve a depurar para quien llame directo. Lo que falle después de esto es de
+  // la base y se propaga.
+  const { aceptadas } = depurarGrabacionesDelProveedor(listadas)
+  if (aceptadas.length === 0) return Promise.resolve({ registradas: 0 })
+  const meetingIds = [...new Set(aceptadas.map((grabacion) => grabacion.meetingId))]
+  return enTransaccion(
+    ejecutor,
+    async (tx) => {
+      const primera = await leerSesionesPorMeetingId(tx, meetingIds)
+      const porRegistrar = grabacionesParaRegistrar(aceptadas, primera)
+      if (porRegistrar.length === 0) return { registradas: 0 }
+
+      const clasesDeLasSesiones = [...primera.values()].flatMap((sesion) =>
+        sesion.claseId === null ? [] : [sesion.claseId],
+      )
+      const vinculadasAntes = await leerVinculadasDe(tx, clasesDeLasSesiones)
+      const tomadas = await tomarClasesParaRegistrar(tx, [
+        ...new Set([...clasesDeLasSesiones, ...vinculadasAntes.map((v) => v.claseId)]),
+      ])
+
+      const segunda = await leerSesionesPorMeetingId(tx, meetingIds)
+      const vinculadas = await leerVinculadasDe(
+        tx,
+        [...tomadas].filter((claseId) => clasesDeLasSesiones.includes(claseId)),
+      )
+
+      const nuevas = porRegistrar.map((grabacion) => {
+        const id = randomUUID()
+        const sesion = segunda.get(grabacion.meetingId) ?? null
+        return {
+          id,
+          recordId: grabacion.recordId,
+          sesionId: sesion?.id ?? null,
+          titulo: grabacion.titulo,
+          grabadaEn: grabacion.grabadaEn,
+          duracionSegundos: grabacion.duracionSegundos,
+          claveObjeto: claveDeGrabacion(id),
+          estado: "pendiente" as const,
+        }
+      })
+      const creadas = await tx.grabacion.createManyAndReturn({
+        data: nuevas,
+        skipDuplicates: true,
+        select: { id: true, recordId: true },
+      })
+
+      const meetingPorRecord = new Map(porRegistrar.map((g) => [g.recordId, g.meetingId]))
+      const grabacionIds: string[] = []
+      const claseIds: string[] = []
+      for (const creada of creadas) {
+        const meetingId = meetingPorRecord.get(creada.recordId)
+        const claseId = meetingId === undefined ? null : (segunda.get(meetingId)?.claseId ?? null)
+        if (claseId === null || !tomadas.has(claseId)) continue
+        const destinos = [
+          claseId,
+          ...vinculadas
+            .filter((v) => v.origenId === claseId && tomadas.has(v.claseId))
+            .map((v) => v.claseId),
+        ]
+        for (const destino of destinos) {
+          grabacionIds.push(creada.id)
+          claseIds.push(destino)
+        }
+      }
+      if (grabacionIds.length > 0) {
+        await tx.$executeRaw`
+          INSERT INTO grabaciones_de_clase (clase_id, grabacion_id, grabada_en)
+          SELECT r.clase_id, g.id, g.grabada_en
+          FROM unnest(${grabacionIds}::uuid[], ${claseIds}::uuid[]) AS r(grabacion_id, clase_id)
+          JOIN grabaciones g ON g.id = r.grabacion_id
+          ON CONFLICT DO NOTHING`
+      }
+      return { registradas: creadas.length }
+    },
+    { timeout: TIMEOUT_DEL_REGISTRO_MS },
+  )
+}
+
+// DH-27 a: con la fuente del MP4 disponible, el sondeo encola la copia de cada grabación pendiente,
+// también de las anteriores (respuesta d). Por páginas de 100 por id (la llave primaria), cada una en
+// su transacción, con el callback que encola con el ejecutor SQL de esa transacción.
+export const encolarCopiasDePendientes = async (
+  alEncolar: (sql: EjecutorSql, grabacionIds: string[]) => Promise<void>,
+  ejecutor: Ejecutor = obtenerDb(),
+): Promise<{ encoladas: number }> => {
+  let encoladas = 0
+  let despuesDe: string | null = null
+  for (;;) {
+    const desde: string | null = despuesDe
+    const ids: string[] = await enTransaccion(ejecutor, async (tx) => {
+      const filas = await tx.grabacion.findMany({
+        where: { estado: "pendiente", ...(desde === null ? {} : { id: { gt: desde } }) },
+        select: { id: true },
+        orderBy: { id: "asc" },
+        take: PENDIENTES_POR_PAGINA,
+      })
+      const pagina = filas.map((fila) => fila.id)
+      if (pagina.length > 0) await alEncolar(ejecutorSqlDe(tx), pagina)
+      return pagina
+    })
+    encoladas += ids.length
+    const ultima = ids.at(-1)
+    if (ids.length < PENDIENTES_POR_PAGINA || ultima === undefined) return { encoladas }
+    despuesDe = ultima
+  }
+}
+
+// --- La lista de una clase (ruta 13) y la reproducción (ruta 14) --------------------------------
+
+export interface GrabacionDeClaseDb {
+  id: string
+  titulo: string
+  grabadaEn: Date
+  duracionSegundos: number | null
+  estado: EstadoDeGrabacion
+}
+
+export interface ListaDeGrabacionesDeClaseDb {
+  grabaciones: GrabacionDeClaseDb[]
+  siguienteCursor: string | null
+  siguienteCursorGrabadaEn: Date | null
+}
+
+const SIN_LAPIDAS = { grabacion: { estado: { not: "borrada" as const } } }
+
+// Las referencias de la clase cuyo estado no es borrada, de la más reciente a la más antigua (el
+// índice grabaciones_de_clase_clase_id_grabada_en_idx). La fila del cursor se lee dentro de la clase
+// y debe tener la misma grabadaEn. Cursor y página en una sola instantánea.
+export const listarGrabacionesDeClase = (
+  {
+    claseId,
+    cursor,
+    cursorGrabadaEn,
+    limite,
+  }: {
+    claseId: string
+    cursor: string | undefined
+    cursorGrabadaEn: string | undefined
+    limite: number
+  },
+  ejecutor: Ejecutor = obtenerDb(),
+): Promise<ListaDeGrabacionesDeClaseDb> =>
+  enTransaccion(
+    ejecutor,
+    async (tx) => {
+      const posicion = cursorDeGrabaciones(cursor, cursorGrabadaEn)
+      let despues: Prisma.GrabacionDeClaseWhereInput = {}
+      if (posicion !== null) {
+        const delCursor = await tx.grabacionDeClase.findFirst({
+          where: { claseId, grabacionId: posicion.id, ...SIN_LAPIDAS },
+          select: { grabacionId: true, grabadaEn: true },
+        })
+        const { grabadaEn, grabacionId } = comprobarPosicionDeGrabacion(
+          delCursor,
+          posicion.grabadaEn,
+        )
+        despues = {
+          OR: [{ grabadaEn: { lt: grabadaEn } }, { grabadaEn, grabacionId: { lt: grabacionId } }],
+        }
+      }
+      const filas = await tx.grabacionDeClase.findMany({
+        where: { claseId, ...SIN_LAPIDAS, ...despues },
+        select: {
+          grabacionId: true,
+          grabadaEn: true,
+          grabacion: { select: { titulo: true, duracionSegundos: true, estado: true } },
+        },
+        orderBy: [{ grabadaEn: "desc" }, { grabacionId: "desc" }],
+        take: limite + 1,
+      })
+      const { pagina, siguienteCursor } = paginar(filas, limite, (fila) => fila.grabacionId)
+      const ultima = pagina.at(-1)
+      return {
+        grabaciones: pagina.map((fila) => ({
+          id: fila.grabacionId,
+          titulo: fila.grabacion.titulo,
+          grabadaEn: fila.grabadaEn,
+          duracionSegundos: fila.grabacion.duracionSegundos,
+          estado: fila.grabacion.estado,
+        })),
+        siguienteCursor,
+        siguienteCursorGrabadaEn:
+          siguienteCursor !== null && ultima !== undefined ? ultima.grabadaEn : null,
+      }
+    },
+    { instantaneaUnica: true },
+  )
+
+export interface GrabacionParaReproducirDb {
+  id: string
+  titulo: string
+  recordId: string
+  claveObjeto: string
+  estado: EstadoDeGrabacion
+}
+
+// Una grabación de la clase de la ruta, por su referencia: la de otra clase, la de una sala o una
+// lápida es "no encontrada" (404, sin preguntar al proveedor).
+export const leerGrabacionDeClase = (
+  { claseId, grabacionId }: { claseId: string; grabacionId: string },
+  ejecutor: Ejecutor = obtenerDb(),
+): Promise<GrabacionParaReproducirDb | null> =>
+  enTransaccion(
+    ejecutor,
+    async (tx) => {
+      const referencia = await tx.grabacionDeClase.findFirst({
+        where: { claseId, grabacionId, ...SIN_LAPIDAS },
+        select: {
+          grabacion: {
+            select: { id: true, titulo: true, recordId: true, claveObjeto: true, estado: true },
+          },
+        },
+      })
+      return referencia?.grabacion ?? null
+    },
+    { instantaneaUnica: true },
+  )
+
+// --- La administración (rutas 15 y 17) ----------------------------------------------------------
+
+export interface GrabacionAdminDb {
+  id: string
+  titulo: string
+  grabadaEn: Date
+  duracionSegundos: number | null
+  estado: EstadoDeGrabacion
+  sesion: { claseId: string | null } | null
+  clases: { id: string; nombre: string }[]
+}
+
+export interface ListaDeGrabacionesAdminDb {
+  grabaciones: GrabacionAdminDb[]
+  siguienteCursor: string | null
+  siguienteCursorGrabadaEn: Date | null
+}
+
+// Todas las grabaciones que no son lápidas, de la más reciente a la más antigua (el índice
+// (grabada_en DESC, id DESC)), con su propia marcadora (T-11 de 01c), y con «más de un año» si se
+// pide. La fila del cursor debe cumplir el mismo filtro. Cursor, página y clases en una instantánea.
+export const listarGrabacionesAdmin = (
+  {
+    antiguedad,
+    cursor,
+    cursorGrabadaEn,
+    limite,
+    ahora,
+  }: {
+    antiguedad: AntiguedadDeGrabaciones
+    cursor: string | undefined
+    cursorGrabadaEn: string | undefined
+    limite: number
+    ahora: Date
+  },
+  ejecutor: Ejecutor = obtenerDb(),
+): Promise<ListaDeGrabacionesAdminDb> =>
+  enTransaccion(
+    ejecutor,
+    async (tx) => {
+      const antesDe = limiteDeAntiguedad(antiguedad, ahora)
+      const posicion = cursorDeGrabaciones(cursor, cursorGrabadaEn)
+      let despues: Prisma.GrabacionWhereInput = {}
+      if (posicion !== null) {
+        const delCursor = await tx.grabacion.findFirst({
+          where: { id: posicion.id, estado: { not: "borrada" } },
+          select: { id: true, grabadaEn: true },
+        })
+        const filaDelFiltro =
+          delCursor !== null && cumpleAntiguedad(delCursor.grabadaEn, antesDe) ? delCursor : null
+        const { grabadaEn, id } = comprobarPosicionDeGrabacion(filaDelFiltro, posicion.grabadaEn)
+        despues = { OR: [{ grabadaEn: { lt: grabadaEn } }, { grabadaEn, id: { lt: id } }] }
+      }
+      const filas = await tx.grabacion.findMany({
+        where: {
+          estado: { not: "borrada" },
+          ...(antesDe === null ? {} : { grabadaEn: { lt: antesDe } }),
+          ...despues,
+        },
+        select: {
+          id: true,
+          titulo: true,
+          grabadaEn: true,
+          duracionSegundos: true,
+          estado: true,
+          sesion: { select: { claseId: true } },
+          clases: { select: { clase: { select: { id: true, nombre: true } } } },
+        },
+        orderBy: [{ grabadaEn: "desc" }, { id: "desc" }],
+        take: limite + 1,
+      })
+      const { pagina, siguienteCursor } = paginar(filas, limite, (fila) => fila.id)
+      const ultima = pagina.at(-1)
+      return {
+        grabaciones: pagina.map((fila) => ({
+          id: fila.id,
+          titulo: fila.titulo,
+          grabadaEn: fila.grabadaEn,
+          duracionSegundos: fila.duracionSegundos,
+          estado: fila.estado,
+          sesion: fila.sesion,
+          clases: fila.clases.map((referencia) => referencia.clase),
+        })),
+        siguienteCursor,
+        siguienteCursorGrabadaEn:
+          siguienteCursor !== null && ultima !== undefined ? ultima.grabadaEn : null,
+      }
+    },
+    { instantaneaUnica: true },
+  )
+
+// Ruta 17 (§E-01d.3, DH-28 a): la lápida y sus referencias fuera, en una transacción. La lápida
+// conserva record_id, título y fecha para que el sondeo no la vuelva a traer. Nada se borra en el
+// proveedor. Una lápida o un id que no existe: 404.
+export const borrarGrabacion = (
+  grabacionId: string,
+  ejecutor: Ejecutor = obtenerDb(),
+): Promise<void> =>
+  enTransaccion(ejecutor, async (tx) => {
+    const { count } = await tx.grabacion.updateMany({
+      where: { id: grabacionId, estado: { not: "borrada" } },
+      data: { estado: "borrada" },
+    })
+    if (count === 0) throw errorGrabacionNoEncontrada()
+    await tx.grabacionDeClase.deleteMany({ where: { grabacionId } })
+  })

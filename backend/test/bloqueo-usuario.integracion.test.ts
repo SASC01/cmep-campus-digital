@@ -694,7 +694,8 @@ describe("E: adaptadores, sin concurrencia", () => {
   // original, en una sola sentencia).
   // ADMIN-01e (§D-7): gestion-de-usuarios.ts (la lista de usuarios y el lote de estado de pago).
   // ENVIVO-01c (§D-4, «Próximas»): proximas.ts (una sola consulta con UNION ALL de las clases inscritas, las impartidas y las salas invitadas).
-  it("E6: solo salud.ts, bloqueo-usuario.ts, enlaces-registro.ts, invitaciones.ts, publicaciones.ts, referencias.ts, temas.ts, categorias.ts, tareas.ts, entregas.ts, calificaciones.ts, recursos.ts, dudas.ts, clases.ts, bloqueo-maestros.ts, borrado-de-clase.ts, duplicado-de-clase.ts, copias-de-archivos.ts, gestion-de-usuarios.ts y proximas.ts usan SQL etiquetado en adapters/db", async () => {
+  // ENVIVO-01d (§E-01d.1, M-03): grabaciones.ts (el FOR SHARE de las clases en orden de id antes de registrar, y las referencias con un INSERT … SELECT).
+  it("E6: solo salud.ts, bloqueo-usuario.ts, enlaces-registro.ts, invitaciones.ts, publicaciones.ts, referencias.ts, temas.ts, categorias.ts, tareas.ts, entregas.ts, calificaciones.ts, recursos.ts, dudas.ts, clases.ts, bloqueo-maestros.ts, borrado-de-clase.ts, duplicado-de-clase.ts, copias-de-archivos.ts, gestion-de-usuarios.ts, proximas.ts y grabaciones.ts usan SQL etiquetado en adapters/db", async () => {
     const raizDb = fileURLToPath(new URL("../src/adapters/db/", import.meta.url))
     const archivos = (await readdir(raizDb)).filter(
       (nombre) => nombre.endsWith(".ts") && nombre !== "generated",
@@ -726,6 +727,7 @@ describe("E: adaptadores, sin concurrencia", () => {
       "enlaces-registro.ts",
       "entregas.ts",
       "gestion-de-usuarios.ts",
+      "grabaciones.ts",
       "invitaciones.ts",
       "proximas.ts",
       "publicaciones.ts",

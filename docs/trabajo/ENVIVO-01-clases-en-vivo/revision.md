@@ -4010,3 +4010,767 @@ El orquestador llena `{RESULTADO DE LOS TRES PUNTOS DE 01h2}` con lo que diga el
 - **Lo que exige un navegador:** la barra a 360 px con el dedo, la sombra del alumno, el anillo con Tab y el lector de pantalla. Son los puntos 1 y 2 de 5 (e).
 - **`useFocoAlPerderseElControl` y `BotonEntrar`** no se tocaron en 01h2 y siguen vigilados por sus pruebas de 01f y 01h.
 - **`origin/main`:** no hice `git fetch`.
+
+## Revisión de la enmienda de arranque de 01d — ENVIVO-01 (2026-11-30)
+Veredicto: **CAMBIOS REQUERIDOS** (regresa al arquitecto).
+- Hay tres problemas que bloquean. Los tres se corrigen en el plan, sin cambiar el diseño ni las decisiones del humano.
+- Lo demás está bien planteado: el orden, el contrato de reproducción, R-25, las respuestas (a) a (f), DH-27 a DH-32 y PARADA-1.
+- Solo leí, sin suites. Las búsquedas fueron con la exclusión de §E1.4. No leí ningún `.env*`.
+
+**El cotejo:**
+- La copia previa coincide: `d6d292e8…7e84`, 2600 líneas.
+- El plan nuevo coincide: `e3d9782f…0359`, 2768 líneas.
+- Hay **8 hunks**:
+  - la línea 2 (el estado);
+  - §E-01d entera (líneas 14 a 179);
+  - cinco marcas de una línea que remiten a §E-01d, en §E8.9 (el orden), en la nota de §E6.3, en §D-3 (la ruta 14), en §D-4 (el registro) y en §D-6 (el bloque de 01g2);
+  - la marca de la Enmienda 9 en la nota de los cortes.
+- Cada línea cambiada conserva su texto original con la marca delante. No se borra nada.
+- La sección nueva no trae ningún dominio, número de ticket ni dato de la cuenta. Los dos dominios del proveedor que siguen en el plan son de §E6.8 (líneas 718 y 756), anteriores.
+
+### Problemas que bloquean
+#### M-01 — "Se toca" e inventarios incompletos: un archivo que falta, pruebas que leen el código sin inventariar y notas con destino 01d sin resolver
+**Dónde:** §E-01d.6 ("Se toca", "Inventarios" (1), "Vigiladas") y §E-01d.1 a .3.
+
+**Por qué importa:** `AGENTS.md`, "Inventarios del plan" y "Tamaño de subentregas": lo que no está inventariado acaba en una PARADA o en una desviación. Es lo que pasó en 01h2, con `estatico-01f`.
+
+**Lo que encontré:**
+1. **Falta `shared/src/index.ts` en "Se toca".** Exporta `shared/src/envivo.ts` por nombre (líneas ~150 a 205: `CODIGOS_ENVIVO`, `programarSesionSchema`…, sin `export *`). Los esquemas nuevos de §E-01d.2 y .3 (`reproduccionDeGrabacionSchema`, la lista, `grabacionIdSchema`…) no llegan al backend ni al frontend sin tocarlo. Con él son 29, sin pasar de 30.
+2. **Pruebas que leen el código y no están inventariadas** (por `rg -l "readFileSync|import.meta.glob|readdirSync" backend/test backend/src`, con los archivos que 01d toca). No deberían fallar, pero ponen reglas que el código nuevo tiene que cumplir:
+   - `calificaciones-estatico.test.ts`, CAL-1A18:
+     - `adapters/db/index.ts` no importa `adapters/queue`;
+     - los comentarios de `app.ts`, `adapters/db/index.ts` y `adapters/queue/colas.ts` no nombran `DELETE FROM`, `TRUNCATE`, `REPEATABLE READ`, `instantaneaUnica: true`, ni (fuera de `adapters/db/`) `enTransaccion`, `instantaneaUnica` o `isolationLevel` (N-01).
+   - `foros-estatico.test.ts`:
+     - FORO-1A51: en `app.ts`, `forosHandler` va después de `calificacionesHandler`;
+     - FORO-1A53: las mismas palabras prohibidas en los comentarios de `app.ts` y `adapters/db/index.ts`.
+   - `envivo-01a-r1.ataque.test.ts`, ATQ-VIVO-30: `core/envivo/` solo importa de `core/` y de `@campus/shared` (vale para `grabaciones.ts` y `fuentes-de-grabaciones.ts`); `adapters/live/bbb.ts` e `index.ts` no leen `process.env`.
+   - `frontend/src/lib/errores-ch3-r2.ataque.test.ts`: C-36 suma solo `grabacionId`. Cualquier otro mensaje con prefijo literal nuevo en `shared/src/envivo.ts` (por ejemplo, `antiguedad:` o `cursorGrabadaEn:`, de la ruta 15) también lo rompería. Hay que fijarlo: o no se escriben con prefijo, o entran en C-36.
+3. **Filas de `ESTADO.md` §3 con destino «la enmienda de arranque de 01d» que §E-01d no resuelve ni reasigna:**
+   - **Las notas de 01a** (fila de la línea 571; `revision.md`, "(d) Para el arquitecto", y la revisión final de 01c, punto 6):
+     - D-1: VIVO-1A09 sobre la función interna o sobre `grabacionesDeReuniones`;
+     - D-2: el doble con grabaciones configurables (el punto 19 de "Se toca" parece cubrirla; que lo diga);
+     - **O-06:** `respuesta.text()` sin tope de tamaño y sin `body.cancel()` en los no-OK. Sigue así en `bbb.ts:272`, y ahora pesa más: el sondeo pide `getRecordings` de hasta 50 reuniones por llamada cada 10 minutos. El tope tiene que caber en esa respuesta; uno de 1 MiB podría cortar el sondeo;
+     - O-14: `createTimeDe` acepta 0 (`bbb.ts:159-161`);
+     - O-17: cómo leer un `Content-Type` no reconocido (era para la comprobación 3, ya resuelta por decisión del humano: se puede cerrar diciéndolo);
+     - O-19: `firmasEnviadas`.
+   - **La de 01c** (fila de la línea 576): `borrarSala` con grabaciones (el `SET NULL` las deja sin sesión). La ruta 15 devuelve `deSala: boolean`, pero el plan no dice cómo se calcula para una grabación sin sesión. Entre 01d y 01e, la de una sala borrada y la de una clase borrada quedan iguales: sin sesión y sin referencias.
+
+**Qué se espera:**
+- `shared/src/index.ts` en "Se toca".
+- Las pruebas de 2 en "Vigiladas", con su regla.
+- Cada nota de 3 resuelta en §E-01d (con su caso) o reasignada con un destino escrito.
+- La regla de `deSala` (o de lo que la reemplace) para una grabación sin sesión.
+
+#### M-02 — El sondeo se traga la falla del proveedor sin decir que la registra, y nada dice que la URL del reproductor no va a los logs
+**Dónde:** §E-01d.1 («Si el proveedor falla (503), la corrida termina sin error de trabajo») y §E-01d.2 (la URL del reproductor).
+
+**Por qué importa:**
+- `CLAUDE.md`, "Manejo de errores en el backend": en `workers/` un error se deja propagar para que pg-boss reintente, y **nunca se traga un error en silencio**.
+- Terminar la corrida sin error puede estar justificado, porque la siguiente corrida pregunta a los 10 minutos y un reintento solo duplicaría la llamada. Pero el plan no lo justifica como excepción ni dice que la falla quede en el log. Si el proveedor falla días seguidos, nadie se entera.
+- De la URL del reproductor, el plan dice que no se guarda y que va con `no-store`, pero no que nunca se escribe en un log. R-25 la hace compartible: en un log, cualquiera con acceso a él puede ver la grabación. Lo pediste revisar en el punto 3 del encargo.
+
+**Qué se espera:**
+- La excepción escrita y justificada: qué fallas terminan la corrida sin error (solo el `503` del proveedor) y cuáles se propagan (la base de datos y lo inesperado).
+- Un aviso en el log por cada corrida fallida, sin la URL de la cuenta ni el secreto, que ya limpia `fallo()` de `bbb.ts`, con su caso en VIVO-1D07.
+- La regla «la URL del reproductor y el `recordID` nunca van a un log», con su caso en VIVO-1D05 (por ejemplo, el log capturado de la petición no la contiene).
+
+#### M-03 — El registro y el borrado definitivo de la clase pueden interbloquearse: el plan dice que no
+**Dónde:** §E-01d.1, «Orden de bloqueo», y VIVO-1D09.
+
+**Por qué importa:** la regla de T-10 está en `ESTADO.md` §3 (fila «ENVIVO-01c (T-10): el principio de orden de bloqueo»): ninguna escritura toma una fila que cuelga de una clase y después pide esa clase. El registro hace justo eso.
+- **El registro:** primero inserta en `grabaciones` (la llave foránea `sesion_id` toma `FOR KEY SHARE` sobre la **sesión**, que cuelga de la clase). Después inserta en `grabaciones_de_clase`, y su llave `clase_id` pide `FOR KEY SHARE` sobre la **clase**.
+- **El borrado definitivo** (`adapters/db/borrado-de-clase.ts:62-63` y `:129`): toma la clase `FOR UPDATE` y al final borra la clase, y la cascada borra sus sesiones, para lo que tiene que bloquear la sesión.
+- **Con los dos a la vez:** el registro tiene la sesión y espera la clase; el borrado tiene la clase y espera la sesión. Es un ciclo.
+  - PostgreSQL aborta a uno con `40P01`. Si aborta el borrado, el administrador recibe un 500.
+  - La frase del plan («nunca hay un ciclo (no toma una fila que cuelga y después pide su padre)») no es cierta para este orden.
+- **No hay ciclo** con cancelar una sesión ni con borrar una sala: `bloquearClase` toma `FOR NO KEY UPDATE`, que es compatible con `KEY SHARE`, y las grabaciones de una sala no llevan referencias.
+
+**Qué se espera:**
+- Un orden de bloqueo que no forme ciclo, escrito en el plan. Por ejemplo: al empezar la transacción, tomar `FOR KEY SHARE` sobre las clases de las sesiones y de sus vinculadas, en orden de `id`, antes de insertar. Así el registro toma primero al padre, como el borrado. O el diseño que el arquitecto prefiera.
+- VIVO-1D09 con los dos órdenes de llegada, `formadasDetrasDe` y `timeout`. Ninguno termina en 500 ni en `40P01` para el administrador, y el registro, si pierde, se reintenta en la corrida siguiente.
+- La misma regla anotada para `copiarReferenciasDeOrigen` de 01e.
+
+### Los siete puntos del encargo
+1. **El orden 01d → 01g2 → 01e → 01i se puede, sin PARADA.** Lo comprobé contra la migración de 01b y el código de `9271877`.
+   - Las cinco tablas existen desde 01b.
+   - 01g2 solo pide las rutas 13 y 14, y la 13 lista por `grabaciones_de_clase` sin mirar el origen de la referencia.
+   - 01i pide la 15 y la 17 (01d) y de la 19 a la 21 (01e).
+   - **Entre 01d y 01e, borrar definitivamente una clase no da error de llave ni pierde datos.** Las llaves de la migración de 01b son:
+     - `sesiones_en_vivo.clase_id`, `grabaciones_de_clase.clase_id` y `clases_vinculadas.*`: `ON DELETE CASCADE`;
+     - `grabaciones.sesion_id`: `ON DELETE SET NULL`.
+
+     La grabación queda sin sesión y sin referencias. La ve el administrador (ruta 15), y en el proveedor sigue intacta. Las referencias de las vinculadas no existen todavía: nada crea vínculos antes de 01e.
+   - Lo que sí puede dar 500 en ese tramo es el interbloqueo de M-03, que no depende del orden.
+2. **Las decisiones del humano están recogidas sin desviarse:**
+   - el reproductor del proveedor incrustado, con «Abrir en otra pestaña»;
+   - el contrato `{ tipo: "reproductor" | "video" }`, que la API decide y la interfaz solo pinta;
+   - nada se borra del proveedor sin copia verificada (DH-28 (a) y DH-31);
+   - R-25 escrito;
+   - las respuestas (a) a (f), cada una con su destino;
+   - sin datos de la cuenta.
+   - **El aviso si el `iframe` no carga es un límite técnico que hay que decirle al humano, no algo que el plan resuelva del todo.** Un `iframe` de otro origen no avisa si su contenido falla. Con el aviso y el enlace siempre a la vista, la persona nunca se queda sin salida, pero si el proveedor bloquea sus archivos **la caja sí puede verse en blanco**, con el aviso debajo. Cumple la intención («no una caja en blanco sin salida»), no la letra. El texto llano lo dice.
+3. **Seguridad de la ruta de reproducción:**
+   - La cadena (rol, inscripción, alumno restringido y clase archivada con `lectura`) está en VIVO-1D20 a 29, con el mismo cuerpo para una clase ajena o inexistente. La grabación de otra clase o de una sala da 404 sin preguntar al proveedor, y ningún cuerpo lleva `estadoPago` ni datos del proveedor.
+   - La excepción de `recordId` dentro de la URL del reproductor está bien acotada (R-25).
+   - **`sandbox="allow-scripts allow-same-origin"` con un origen ajeno es aceptable.** Esa combinación solo es peligrosa cuando el contenido es del **mismo** origen que la página, porque entonces podría quitarse el `sandbox`. De otro origen, queda aislado por la política de mismo origen, y sin `allow-top-navigation`, `allow-popups` ni `allow-forms` no puede mover nuestra página ni abrir ventanas. Ver N-01.
+   - Los logs: M-02.
+4. **Consultas y colas:**
+   - El sondeo usa el índice parcial de las abiertas.
+   - Las llamadas al proveedor van en grupos de 50, sin N+1 en la base: un `createMany` y un `INSERT … SELECT` por grupo.
+   - Hay una corrida a la vez (VIVO-1D08).
+   - El registro va en una transacción, y cada `encolar` lleva su `sql` (VIVO-1D10).
+   - Faltan M-02 (la falla del proveedor y el reintento) y M-03 (el orden de bloqueo). La consulta de las sesiones de 30 días: ver N-02.
+5. **"Se toca" y lo demás:**
+   - "Se toca" debe pasar a 29 por `shared/src/index.ts` (M-01).
+   - La lista cerrada (la `TABLA` de la matriz de archivadas) es correcta, con una precisión (N-04).
+   - Las anclas de C-33 a C-36 existen tal cual: `sesiones-y-cadena.ataque.test.ts:606`, `lecturas-fx-r1.ataque.test.ts:805-849` (con `exportacion-de-calificaciones.ts:1` en la 827), `lecturas-fx-r2.ataque.test.ts:976` y `frontend/src/lib/errores-ch3-r2.ataque.test.ts:262-266`.
+   - Las pruebas de autorización VIVO-1D20 a 29 siguen la plantilla.
+   - **Falta escribir los pasos y la verificación** de una subentrega que toca `shared/`: el `build` de `shared/`, `lint` y las suites de los módulos de los dos paquetes, y las dos suites completas al cerrar (`AGENTS.md`, "Si un encargo toca `shared/`"). Los pide C-36 en el frontend. Ver N-03.
+6. **PARADA-1 es compatible hacia atrás.**
+   - Agrega una columna que acepta nulos; el `CHECK` se cumple en las filas existentes (todas con `cerrada_en` nulo), y el índice es parcial.
+   - Si se revierte el código, la columna queda sin uso y nada se rompe.
+   - **01d2 sí altera el orden que fijó el humano:** agrega una subentrega que él no pidió entre 01i y la Enmienda 10. El arquitecto lo justifica bien (las recurrentes tocan las mismas consultas), pero va como decisión expresa del humano.
+   - DH-32 (a) **mueve `logoutURL` de 01d, donde lo puso DH-24 (a), a 01d2.** Eso también hay que decírselo; el texto llano lo dice.
+7. **DH-27 a DH-32 están completas y bien razonadas.** Cada una tiene al menos dos opciones y su recomendación. Dos precisiones van en el texto llano:
+   - DH-27 (a) es la que ya sigue del orden del humano;
+   - DH-28 (b) contradice su advertencia, y está bien que aparezca solo para que se vea completa.
+
+### Problemas que no bloquean
+- **N-01 · Que el reproductor sea siempre de otro origen.** La seguridad del `sandbox` depende de que la URL nunca sea del origen de nuestra página ni de la API.
+  - El servidor ya exige `https`. Conviene que además rechace una URL cuyo origen sea el de `URL_PUBLICA_FRONTEND` o el de la API.
+  - O, en DEPLOY, que la valide contra el origen del reproductor de configuración, el mismo que irá en `frame-src`.
+  - Es barato y cierra el único caso en que esa combinación sería peligrosa.
+- **N-02 · La lectura de las sesiones de 30 días.** `AGENTS.md` (regla 4) pide paginar toda lista. El sondeo puede leerlas por páginas de 50 con marcadora (`abierta_en`, `id`), una por grupo de llamada, o declarar su cota, como los KPI.
+- **N-03 · Pasos y verificación de 01d**, como en §E9.6:
+  - el `build` de `shared/`;
+  - en `backend/`, `lint` y las suites de `test/envivo*`, `src/core/envivo`, `src/adapters/live` y `src/config`, con Docker y la pregunta de "Trabajo en paralelo";
+  - en `frontend/`, `lint` y `npx vitest run src/lib src/features/envivo`;
+  - al cerrar, las dos suites completas, una después de otra.
+- **N-04 · La lista cerrada de la matriz.** En `POLITICAS` se agregan el `GET` de la ruta 13 y el `POST` de la 14. El `HEAD` lo deriva `TABLA` sola; si se agrega a mano, queda repetido.
+- **N-05 · La copia, para la subentrega del adaptador:** encolar «cada `pendiente`» en cada corrida, cada 10 minutos, necesita que el id del trabajo sea el de la grabación (o una clave única), para no encolarla dos veces mientras se copia. Va con DH-27.
+
+### Detalles menores
+- §E-01d.5 (f) dice «una consulta de conteo al entrar como moderador (y al decidir la entrada de un asistente)». Si el grupo cambia después de abrir el aula, el cupo que recibió el proveedor y el que decide la entrada se separan. Es para la enmienda de 01d2, no para 01d.
+
+### Para el humano (texto llano, listo para cuando M-01 a M-03 queden corregidos)
+> **Grabaciones con el reproductor del proveedor: cuatro subentregas, en el orden que pediste.**
+> - **01d (solo servidor):** cada 10 minutos, la plataforma le pregunta al proveedor por las grabaciones de las clases y salas abiertas en los últimos 30 días, y registra cada una en su clase (y en las clases vinculadas). Al pedir una grabación, el servidor dice cómo reproducirla: hoy, con el reproductor del proveedor; cuando llegue el MP4, con nuestra copia, sin cambiar la pantalla. El administrador ya puede listarlas y borrarlas por la API. **No hay nada nuevo que ver todavía.**
+> - **01g2 (pantalla):** el bloque «Grabaciones» en Recursos de cada clase, con el reproductor del proveedor dentro de la página y «Abrir en otra pestaña». **Aquí lo ves por primera vez**, como alumno, maestro o administrador.
+> - **01e (servidor):** las clases vinculadas, que muestran las grabaciones de su origen, y el borrado definitivo de una clase con sus grabaciones.
+> - **01i (pantalla):** en «En vivo» del administrador, la lista de todas las grabaciones con «Borrar», y vincular clases.
+>
+> **Un límite que debes conocer:** si el proveedor bloquea su reproductor, la plataforma no puede saberlo (el navegador no lo avisa). Por eso, debajo del reproductor siempre habrá un aviso («Si el reproductor no carga, ábrelo en otra pestaña.») y el enlace. La persona nunca se queda sin salida, pero el recuadro podría verse en blanco con el aviso debajo.
+>
+> **Decisiones:**
+> - **DH-27. ¿La copia del MP4 se construye ahora o cuando llegue la API del proveedor?**
+>   - **(a) Recomendada: cuando llegue la API,** en la subentrega del adaptador, como ya pediste en tu orden. 01d deja todo listo para que la copia empiece sola, incluidas las grabaciones anteriores.
+>   - (b) Ahora, con una simulación: 01d se partiría en dos y tendría código que no se usa hasta entonces.
+> - **DH-28. Borrar una grabación que todavía no tiene copia:**
+>   - **(a) Recomendada: se quita de la plataforma y se queda en el proveedor,** como pediste («nada se borra del proveedor sin copia verificada»).
+>   - (b) Borrarla también del proveedor: se perdería.
+>   - (c) No dejar borrarla.
+> - **DH-29. Que la clase terminada salga de «Próximas» al cerrar el aula, no a su hora de fin:**
+>   - **(a) Recomendada: sí, en una subentrega corta nueva («01d2»), después de 01i y antes de las clases recurrentes.** Agrega un paso a tu orden y pide una migración pequeña que solo agrega una columna. Va como PARADA con su SQL, y no se aplica sin tu aprobación por escrito.
+>   - (b) Dejarlo como hoy hasta el encargo de UX.
+> - **DH-30. El cupo de cada aula = el tamaño del grupo + 3** (respuesta f del proveedor), con el cupo actual como tope:
+>   - **(a) Recomendada: sí, en 01d2.**
+>   - (b) Seguir con el cupo único de hoy.
+> - **DH-31. Días que se conserva la grabación en el proveedor después de verificar nuestra copia:**
+>   - **(a) Recomendada: 7.**
+>   - (b) 30, como se decidió el 24 de noviembre.
+>   - (c) Otro número.
+> - **DH-32. Volver a la plataforma al terminar el aula (`logoutURL`).** El 26 de noviembre lo pusiste en 01d (DH-24); el arquitecto propone moverlo:
+>   - **(a) Recomendada: en 01d2,** junto con DH-29 y DH-30.
+>   - (b) En 01d, como decidiste antes.
+>   - (c) En el encargo de UX.
+
+## Verificación de la corrección — enmienda de arranque de 01d (2026-11-30)
+Veredicto: **CAMBIOS REQUERIDOS, solo uno y de una precisión (M-04), en el remedio de M-03.**
+- M-01, M-02 y M-03 quedan resueltos en lo que pedí, y N-01 a N-05 y el punto de 01d2 y `logoutURL` están bien.
+- M-04 es lo que el remedio de M-03 deja sin decir: con él, la prueba VIVO-1D09 (a) obligaría al programador a adivinar.
+- El texto llano para el humano va al final, listo. No depende de M-04.
+- Solo leí, sin suites. Las búsquedas fueron con la exclusión de §E1.4. No leí ningún `.env*`.
+
+**El cotejo:**
+- La copia previa coincide: `e3d9782f…0359`, 2768 líneas.
+- El plan nuevo coincide: `67da2eb0…afb`, 2796 líneas.
+- Hay **19 hunks**: 18 dentro de §E-01d (de la línea 36 a la 191) y la marca de los cortes (línea 2541, de «28» a «30»).
+- Cada cambio corrige lo señalado. No se borra nada fuera de §E-01d, y la sección no trae dominios ni datos de la cuenta.
+
+### Lo que comprobé
+- **M-01:**
+  - `shared/src/index.ts` entra en "Se toca" (29).
+  - Las pruebas que leen el código están en "Vigiladas" con su regla: CAL-1A18, FORO-1A51 y 1A53, ATQ-VIVO-30, y `temas-01a-r1:985` con `hilo-01c-r1:718` para `FOR KEY SHARE`.
+  - `origen` (`clase` | `sala` | `sin-sesion`) reemplaza a `deSala` con su regla. Que «una sala con grabaciones no se puede borrar» se sigue de N-10: solo se borra una sala que nunca se abrió.
+  - Cada nota de `ESTADO.md` con destino 01d está resuelta o reasignada, una por una (D-1, D-2, O-06, O-14, O-17, O-19 y las de 01c y 01g1).
+  - C-36 no crece: los mensajes de `antiguedad`, `cursor`, `cursorGrabadaEn` y `limite` van sin prefijo literal.
+  - **La lista cerrada E6** (`bloqueo-usuario.integracion.test.ts:697-737`) existe tal cual. `"grabaciones.ts"` va después de `"gestion-de-usuarios.ts"` y antes de `"invitaciones.ts"` en orden alfabético, como dice el plan.
+- **O-06:** el tope de 4 MiB y las páginas de 20 reuniones son coherentes, y el adaptador conserva su límite de 50. Tiene su caso en VIVO-1D02, con `body.cancel()` en los no-OK.
+- **30 archivos sin partir:** la regla de `AGENTS.md` parte una subentrega cuando **pasa** de unos 30, y esta llega justo a 30. La justificación para no partir es aceptable: el único corte dejaría el registro sin rutas y las rutas leyendo lo que escribe la otra mitad, con `shared/`, `adapters/db/grabaciones.ts` y los dobles compartidos. Seis de los 30 son cambios cortos en pruebas: las cuatro C-n y las dos listas cerradas.
+- **M-02:**
+  - Es una excepción escrita y acotada: solo el `503` del proveedor termina la página sin error, con un `warn` por página que no lleva la URL de la cuenta, el secreto, los `meetingID` ni los `recordID`.
+  - Lo demás (la base de datos, un error de programación) se propaga y pg-boss lo reintenta. VIVO-1D07 lo fija con una falla de la base que se propaga.
+  - La regla «la URL del reproductor y el `recordID` nunca van a un log» tiene su caso con el log capturado (VIVO-1D05).
+  - **¿Alguien se entera si el proveedor da 503 durante horas?** Solo quien lea los logs: un `warn` cada 10 minutos por página. No hay alerta. Las grabaciones no se pierden mientras la falla dure menos que la ventana de 30 días: siguen en el proveedor y la corrida siguiente las registra. Es suficiente para el piloto, y la alerta va a DEPLOY (N-06).
+- **M-03, `FOR SHARE` sobre `clases` en orden de `id` antes de insertar. Comprobé que no forma ciclo:**
+  - **Con el borrado definitivo** (`borrado-de-clase.ts`: `FOR UPDATE` de la clase, después la cascada): los dos toman primero la clase. Gana quien llega primero, y el otro espera sin tener nada que el primero necesite.
+  - **Con `bloquearClase`** (`FOR NO KEY UPDATE`, programar, editar, cancelar, publicar…): choca con `FOR SHARE` y se forman en fila. El otro lado nunca pide algo que el registro tenga, porque el registro toma las clases antes que cualquier sesión.
+  - **Con dos clases a la vez** (la de la sesión y sus vinculadas, o `copiarReferenciasDeOrigen` de 01e, que toma `bloquearClase` de las dos en orden de `id`): el orden por `id` es el mismo en los dos lados.
+  - **Con una sala:** sin clase; una sala abierta no se borra.
+  - **Ninguna prueba estática lo impide.**
+    - Solo se vigila `FOR KEY SHARE`: `temas-01a-r1.ataque.test.ts:985` y `hilo-01c-r1.ataque.test.ts:718` exigen que viva solo en `entregas.ts` y `referencias.ts`, y por eso el remedio usa `FOR SHARE`.
+    - `enlaces-03b-r2` prueba los dos modos en su archivo, y las demás pruebas de bloqueos son de integración sobre sus propias tablas.
+    - **Detalle:** la misma prueba de `temas-01a-r1:985` exige que `bloquearClase` se defina solo en `bloqueo-clase.ts`. La función nueva de `grabaciones.ts` debe llamarse de otra forma; conviene que el plan lo diga junto a esa vigilada.
+- **N-01 en parte es suficiente para 01d.**
+  - Rechazar una URL del origen de la API cierra el caso de desarrollo, en el que la página y la API comparten origen por el proxy de Vite (`/api`), y el de una API servida desde el mismo dominio.
+  - En producción, la página vive en Cloudflare Pages y la API en el Droplet. Que el proveedor devuelva una URL del dominio de la página exigiría un proveedor comprometido, y ese caso lo cierra en DEPLOY el `frame-src` con el origen del reproductor de configuración, que ya tiene su fila.
+- **N-02 a N-05** están adoptados como pedí.
+- **01d2 y `logoutURL`:** DH-29, DH-30 y DH-32 dicen que 01d2 es un paso nuevo en el orden del humano, y DH-32 dice que mueve `logoutURL` fuera de 01d, donde lo puso DH-24 (a).
+
+### Problemas que bloquean
+#### M-04 — Si el borrado de la clase gana, el registro inserta con una sesión que ya no existe
+**Dónde:** §E-01d.1, «Orden de bloqueo» («las que ya no existen se descartan, y sus grabaciones se registran sin referencias»), y VIVO-1D09 (a) («la grabación queda sin referencias o no se registra»).
+
+**Por qué importa:**
+- **Cómo pasa:** el registro lee las sesiones y sus clases **antes** de tomar los bloqueos, sin bloquear. Si el borrado definitivo llega primero, el registro espera la clase. Cuando la obtiene, la clase y sus sesiones ya no existen, porque la cascada las borró.
+- **Qué dice el plan:** que sus grabaciones «se registran sin referencias».
+- **Qué pasaría:** el `createMany` de `grabaciones` lleva el `sesion_id` leído antes, y la llave `grabaciones_sesion_id_fkey` lo rechaza (`23503`). `skipDuplicates` solo omite conflictos de unicidad, no de llave.
+- **El resultado:** la transacción entera falla y el trabajo se reintenta. No hay interbloqueo ni 500 para el administrador, pero tampoco termina «sin error», como el plan da a entender.
+- **El problema:** VIVO-1D09 (a) acepta dos resultados con un «o», y el programador tendría que adivinar cuál es el bueno.
+- **El único caso:** una sesión abierta solo desaparece por el borrado definitivo de su clase, porque no se edita ni se cancela (`core/envivo/sesiones.ts:127-151`).
+
+**Qué se espera:**
+- Que el plan diga qué pasa con las grabaciones de una sesión que desapareció mientras el registro esperaba. Por ejemplo:
+  - después de tomar las clases, el registro vuelve a leer las sesiones del grupo y solo inserta las que siguen existiendo;
+  - o el `INSERT` filtra por las sesiones existentes.
+- Un solo resultado en VIVO-1D09 (a): por ejemplo, ninguna grabación de esa sesión, la página registra las demás y el trabajo termina sin error.
+- Si el arquitecto prefiere dejar que falle y se reintente, que lo escriba y que la prueba afirme el reintento.
+
+### Problemas que no bloquean
+- **N-06 · La falla sostenida del proveedor no avisa a nadie.** Con M-02 queda en el log, pero solo alguien que lo lea se entera. Y si una falla durara más que la ventana de 30 días desde `abierta_en`, el sondeo dejaría de preguntar por esas sesiones y sus grabaciones nunca se registrarían, aunque sigan en el proveedor.
+  - Va a `ESTADO.md` §3 para DEPLOY: una alerta sobre los `warn` del sondeo, o la hora del último sondeo con éxito a la vista del administrador.
+  - Conviene, además, que la enmienda de 01i decida si el administrador ve esa hora.
+
+### Detalles menores
+- **El nombre de la función nueva:** `temas-01a-r1.ataque.test.ts:985` exige que `bloquearClase` se defina solo en `bloqueo-clase.ts`. La función del `FOR SHARE` en `grabaciones.ts` lleva otro nombre. Conviene escribirlo junto a esa vigilada.
+
+### Para el humano (texto llano actualizado; reemplaza al de la revisión anterior)
+> **Grabaciones con el reproductor del proveedor: cuatro subentregas, en el orden que pediste.**
+> - **01d (solo servidor):** cada 10 minutos, la plataforma le pregunta al proveedor por las grabaciones de las clases y salas abiertas en los últimos 30 días, y registra cada una en su clase (y en las clases vinculadas). Al pedir una grabación, el servidor dice cómo reproducirla: hoy, con el reproductor del proveedor; cuando llegue el MP4, con nuestra copia, sin cambiar la pantalla. El administrador ya puede listarlas y borrarlas por la API. Si el proveedor falla, queda anotado en el registro del servidor y se vuelve a preguntar a los 10 minutos. **Todavía no hay nada nuevo que ver.**
+> - **01g2 (pantalla):** el bloque «Grabaciones» en Recursos de cada clase, con el reproductor del proveedor dentro de la página y «Abrir en otra pestaña». **Aquí lo ves por primera vez**, como alumno, maestro o administrador.
+> - **01e (servidor):** las clases vinculadas, que muestran las grabaciones de su origen, y el borrado definitivo de una clase con sus grabaciones.
+> - **01i (pantalla):** en «En vivo» del administrador, la lista de todas las grabaciones con «Borrar», y vincular clases.
+>
+> **Un límite que debes conocer:** si el proveedor bloquea su reproductor, la plataforma no puede saberlo (el navegador no lo avisa). Por eso, debajo del reproductor siempre habrá un aviso («Si el reproductor no carga, ábrelo en otra pestaña.») y el enlace. La persona nunca se queda sin salida, pero el recuadro podría verse en blanco con el aviso debajo.
+>
+> **Un texto nuevo para aprobar (D-01):** cuando el proveedor ya no tiene una grabación, la persona lee «No pudimos abrir esta grabación: el proveedor ya no la tiene.».
+>
+> **Decisiones:**
+> - **DH-27. ¿La copia del MP4 se construye ahora o cuando llegue la API del proveedor?**
+>   - **(a) Recomendada: cuando llegue la API,** en la subentrega del adaptador, como ya pediste en tu orden. 01d deja todo listo para que la copia empiece sola, incluidas las grabaciones anteriores.
+>   - (b) Ahora, con una simulación: 01d se partiría en dos y tendría código que no se usa hasta entonces.
+> - **DH-28. Borrar una grabación que todavía no tiene copia:**
+>   - **(a) Recomendada: se quita de la plataforma y se queda en el proveedor,** como pediste («nada se borra del proveedor sin copia verificada»).
+>   - (b) Borrarla también del proveedor: se perdería.
+>   - (c) No dejar borrarla.
+> - **DH-29. Que la clase terminada salga de «Próximas» al cerrar el aula, no a su hora de fin:**
+>   - **(a) Recomendada: sí, en una subentrega corta nueva, «01d2», después de 01i y antes de las clases recurrentes.** Agrega un paso a tu orden: 01d → 01g2 → 01e → 01i → **01d2** → clases recurrentes → adaptador del MP4.
+>   - (b) Dejarlo como hoy hasta el encargo de UX.
+>
+>   Con (a) hace falta esta migración (PARADA-1, aquí sin los comentarios del plan). Solo agrega y no se aplica sin tu aprobación por escrito:
+>   ```sql
+>   ALTER TABLE "sesiones_en_vivo" ADD COLUMN "cerrada_en" TIMESTAMPTZ(3);
+>   ALTER TABLE "sesiones_en_vivo" ADD CONSTRAINT "sesiones_en_vivo_cerrada_tras_abrir"
+>     CHECK ("cerrada_en" IS NULL OR "abierta_en" IS NOT NULL);
+>   CREATE INDEX "sesiones_en_vivo_abiertas_sin_cerrar_idx" ON "sesiones_en_vivo"("termina_en")
+>     WHERE "abierta_en" IS NOT NULL AND "cerrada_en" IS NULL;
+>   ```
+>   Es una columna nueva, vacía, para la hora en que el aula dejó de estar en curso. Si se revierte el código, la columna se queda sin uso y nada se rompe.
+> - **DH-30. El cupo de cada aula = el tamaño del grupo + 3** (respuesta f del proveedor), con el cupo actual como tope:
+>   - **(a) Recomendada: sí, en 01d2.**
+>   - (b) Seguir con el cupo único de hoy.
+> - **DH-31. Días que se conserva la grabación en el proveedor después de verificar nuestra copia:**
+>   - **(a) Recomendada: 7.**
+>   - (b) 30, como se decidió el 24 de noviembre.
+>   - (c) Otro número.
+> - **DH-32. Volver a la plataforma al terminar el aula (`logoutURL`).** El 26 de noviembre lo pusiste en 01d (DH-24); el arquitecto propone moverlo:
+>   - **(a) Recomendada: en 01d2,** junto con DH-29 y DH-30.
+>   - (b) En 01d, como decidiste antes: 01d pasaría de 30 archivos y habría que partirla.
+>   - (c) En el encargo de UX.
+
+## Verificación de la corrección de M-04 — enmienda de arranque de 01d (2026-11-30)
+Veredicto: **APROBADO PARA EL HUMANO.** M-04 queda cerrado y no queda nada que bloquee la enmienda de arranque de 01d. Solo leí: sin suites ni ningún `.env*`.
+
+**El cotejo:**
+- La copia previa coincide: `67da2eb0…3afb`, 2796 líneas.
+- El plan nuevo coincide: `667174de…25e7`, 2800 líneas.
+- Hay **3 hunks**, todos dentro de §E-01d, y no se borra nada fuera de lo corregido:
+  - la viñeta «Orden de bloqueo» (línea 49);
+  - VIVO-1D09 (línea 163);
+  - las tres filas nuevas para `ESTADO.md` §3 (líneas 207 a 210).
+
+**Lo que comprobé:**
+- **El esquema admite el resultado.**
+  - En la migración de 01b, `grabaciones.sesion_id` es `UUID` sin `NOT NULL`, con `ON DELETE SET NULL`.
+  - En `schema.prisma`, el modelo de la grabación tiene `sesionId String?` con `onDelete: SetNull` (líneas 666 y 675).
+  - Así, registrar con `sesion_id` nulo es válido y es el mismo estado en que la cascada deja una grabación ya escrita.
+- **La segunda lectura cierra el `23503`.**
+  - En `READ COMMITTED`, cada sentencia ve lo confirmado al empezar. La relectura de las sesiones, hecha después de obtener el `FOR SHARE` de las clases, ya no ve las que borró la cascada, y se registran sin `sesion_id`.
+  - Mientras dura la transacción, ninguna sesión que quedó puede desaparecer:
+    - su clase está tomada `FOR SHARE`, y eso impide el `FOR UPDATE` del borrado;
+    - una sesión abierta no se cancela ni se edita (`core/envivo/sesiones.ts:127-151`);
+    - una sala abierta no se borra (N-10).
+- **Un solo resultado en los dos órdenes**, sin duplicados:
+  - la grabación queda en `pendiente`, sin sesión ni referencias, y solo la ve el administrador con `origen: "sin-sesion"`;
+  - sigue en el proveedor (DH-28);
+  - la segunda corrida no la duplica (el `record_id` es único) y ya no pregunta por su reunión.
+
+  VIVO-1D09 (a) afirma ese único resultado, con «ni `40P01` ni `23503`».
+- **La función se llama `tomarClasesParaRegistrar`, no `bloquearClase`,** como exige `temas-01a-r1.ataque.test.ts:985`.
+- **Las filas nuevas de `ESTADO.md` §3** (N-06, el `frame-src` con el origen de la página para N-01, y N-05) recogen lo que pedí. Cada una lleva su destino.
+
+**Detalle (no bloquea):** el remedio solo funciona si `registrarGrabaciones` corre en `READ COMMITTED`, el nivel por omisión. Con la instantánea única (`instantaneaUnica`, `REPEATABLE READ`), la relectura no vería el borrado y el `FOR SHARE` sobre una fila borrada daría un error de serialización. El plan no lo dice; conviene una línea en la viñeta, o que el programador lo deje en el comentario de la función. C-34 solo pone en la instantánea las tres lecturas, así que el plan no la pide para el registro.
+
+**El texto llano para el humano** de mi verificación anterior (`revision.md`, línea 4257, «Para el humano (texto llano actualizado; reemplaza al de la revisión anterior)») **sigue valiendo tal cual**. M-04 no cambia nada de lo que el humano decide ni de lo que ve.
+
+## Verificación del resumen — ENVIVO-01d (2026-11-30)
+Veredicto: **APROBADO para el ataque.** Mis cifras coinciden con las del resumen, el mapeo está completo y el código cumple las reglas y el plan. Arbitro las decisiones del programador abajo; ninguna devuelve el resumen.
+- Corrí una cosa a la vez, nunca dos suites juntas. Antes comprobé que no había ningún `vitest` en marcha.
+- Docker, con la autorización del humano de hoy («Sí: Docker, red de casa, nada más corre»).
+- Ninguna llamada al proveedor. Leí `backend/.env.example` solo para comprobar que no cambió; ningún otro `.env*`.
+- Contraste con el plan: 2800 líneas, `667174de…25e7`.
+
+### Comandos y cifras
+| Qué | Mi corrida | Resumen |
+|---|---|---|
+| `shared/`: `npm run build` | exit 0, `> tsc -p tsconfig.json` | igual |
+| `backend/`: `npm run lint` | exit 0, `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (antes, Prettier sin cambios) | igual |
+| `backend/`: `npm run build` | exit 0, `> tsc -p tsconfig.json` | igual |
+| `backend/`: la selección literal del resumen (22 rutas: `test/envivo` … `src/config`) | exit 0, `Test Files  56 passed (56)` · `Tests  1063 passed (1063)` | el resumen: 1 rojo (C-34, esperado) y 1062 en verde. Con C-34 aplicado, todo en verde: 1062 + 1 = 1063 |
+| `frontend/`: `npm run lint` | exit 0, `> tsc -b` | igual |
+| `frontend/`: `npm run build` | exit 0, `✓ built in 802ms` | igual (1.12 s; el tiempo varía) |
+| `frontend/`: `npx vitest run src/lib src/features/envivo src/components/en-vivo` | exit 0, `Test Files  42 passed (42)` · `Tests  800 passed (800)` | igual |
+| `npx vitest list` de los seis archivos, con `grep -ac "VIVO-1D"` | 85 | igual |
+
+Los 85 casos se reparten así:
+
+| Ids | Casos |
+|---|---|
+| 1D01 | 14 |
+| 1D02 | 11 |
+| 1D03 | 2 |
+| 1D04 | 1 |
+| 1D05 | 4 |
+| 1D06 | 2 |
+| 1D07 | 5 |
+| 1D08 | 3 |
+| 1D09 | 2 |
+| 1D10 | 1 |
+| 1D20 a 1D29 | 40 |
+
+**Archivos:**
+- **Los tocados son 25 de los 30 de "Se toca".**
+  - **No tocar `workers/index.ts` es correcto.** El consumidor vive en `workers/envivo.ts` y lo registra `worker.ts`, como `workers/objetos.ts`. Los otros cuatro que faltan son los C-n del tester.
+  - `git status` no muestra nada fuera de la lista.
+- **"No se toca" está intacto** (`git diff --quiet 9271877`): `backend/prisma`, `infra`, `backend/src/config`, `backend/src/middleware`, `core/envivo/{proveedor,entrada,sesiones}.ts`, `handlers/envivo/{sesiones,salas}.ts`, `adapters/db/{sesiones-en-vivo,salas,proximas}.ts`, `workers/index.ts`, `.claude`, `AGENTS.md`, `CLAUDE.md`, `docs/DESIGN.md` y `backend/.env.example`.
+  - En `frontend/` solo cambia C-36.
+  - De las `*.ataque`, solo cambian las cuatro de los C-n, y sus SHA-256 coinciden con los cotejados en `aprobacion.md`: C-33 `b3066d7e…de7a`, C-34 `499c89b9…3f17`, C-35 `91a5f563…77cf` y C-36 `864cf1c6…e0f8`.
+- **El mapeo de VIVO-1D01 a 1D10 y 1D20 a 1D29 está completo:** cada viñeta tiene archivo y título, y los títulos existen en `npx vitest list`.
+  - La autorización cubre rol incorrecto (1D28), clase ajena o inexistente con el mismo cuerpo (1D23), alumno restringido (1D22 y 1D27), cambio de contraseña pendiente, clase archivada y la ausencia de campos prohibidos (1D25 y 1D29).
+  - El estado de pago se cubre por la lista de palabras prohibidas en todos los cuerpos de respuesta.
+
+### El código contra las reglas y las tablas del resumen
+- **Capas:** `core/envivo/grabaciones.ts` y `fuentes-de-grabaciones.ts` solo importan de `core/` y de `@campus/shared` (ATQ-VIVO-30 en verde). El handler pasa por `protegido()` y `claseDe(request)` y no verifica nada a mano.
+- **Consultas:**
+  - Sin N+1: los ciclos del registro solo arman arreglos, y las referencias van en un `INSERT … SELECT FROM unnest(…)` parametrizado.
+  - Todas filtran por índice: el sondeo por `abierta_en` (índice parcial), `meeting_id` único, `origen_id`, y en la ruta 13 `grabaciones_de_clase` por clase y fecha.
+  - Las listas 13 y 15 van paginadas, con `take: limite + 1` y su marcadora.
+  - La excepción es `encolarCopiasDePendientes` (decisión 6, abajo).
+- **La cola en la misma transacción:** el encolado de las copias usa el `sql` de su transacción (VIVO-1D10); los handlers no encolan.
+- **M-03 y M-04 en el código:**
+  - `tomarClasesParaRegistrar` hace `FOR SHARE … ORDER BY id`, se llama así y no `bloquearClase`;
+  - la segunda lectura de las sesiones va después del bloqueo;
+  - con `sesion_id` nulo, la grabación no lleva referencias;
+  - el comentario de `READ COMMITTED` está en la función.
+  - Las mutaciones M1 y M2 del programador muestran que VIVO-1D09 vigila las dos cosas.
+- **M-02:**
+  - En el sondeo, solo `ENVIVO_NO_DISPONIBLE` termina la página sin error, con un `warn` que trae la llamada, el número de reuniones y la causa limpia; lo demás se relanza.
+  - El handler no registra nada.
+  - VIVO-1D05 y 1D07 tienen sus casos, y M7, M11, M12 y M13 los vigilan.
+- **Sin dominios ni datos de la cuenta:** en el código y las pruebas nuevas solo hay URL de prueba (`*.prueba`, `localhost`, `almacen-en-memoria.test`). Ninguna prueba llama al proveedor.
+- **Las tablas del resumen coinciden con el código:** la de rutas × errores con el handler y `core/envivo/grabaciones.ts`, y la de sondeo × fallas con `workers/envivo.ts`.
+
+### Arbitraje de las decisiones del programador
+1. **El texto «Confirma el borrado de la grabación.»** (`409 CONFIRMACION_REQUERIDA`, ruta 17) **lo aprueba el humano en el cierre de 01d, sin esperar a 01i.** Recomiendo aprobarlo tal cual: sigue el modelo del texto ya aprobado de ADMIN-01 («Confirma el borrado definitivo de la clase.»). No bloquea el ataque. La interfaz de 01i siempre manda `confirmar=borrar` después de su propio diálogo, así que el texto solo sale ante un cliente que no confirma.
+2. **Una URL que no es `https` en producción ⇒ 503: correcto.** Es una configuración rota del proveedor, no «el proveedor ya no la tiene» (D-01). `soloHttps` sale de `env.NODE_ENV` cargado por `config/` en `app.ts` y `worker.ts`, sin `process.env` fuera de `config/`.
+3. **N-01 por nombre de host: aceptado.** Es más estricto que comparar el origen y no depende de `trustProxy`. VIVO-1D01j cubre otro puerto, otro esquema y las mayúsculas.
+4. **Las colas: aceptadas.**
+   - La política `singleton` cumple «una corrida a la vez» (VIVO-1D08).
+   - `SONDEO_GRABACIONES_FALLIDO` sin consumidor sigue lo que manda `CLAUDE.md` («la manda a la cola de fallidos»): el trabajo queda para revisarlo, y la alerta va a DEPLOY (fila N-06).
+   - `COPIAR_GRABACION` sin cola de fallidos ni consumidor no corre en 01d. Va a la subentrega del adaptador, como fila de `ESTADO.md`.
+5. **N-05 adelantado: aceptado.** Es inocuo con la fuente «no disponible» y evita encolar dos veces la misma copia.
+6. **El registro: aceptado, con una fila para `ESTADO.md`.**
+   - Las referencias solo de las recién creadas, con `createManyAndReturn`: una grabación ya registrada no vuelve a tomar referencias, y las de un vínculo posterior las pone 01e.
+   - El tope `abierta_en <= ahora`, solo las `published` con `startTime` (las que se publiquen después las toma otra corrida) y el `timeout` de 15 s también son correctos.
+   - `encolarCopiasDePendientes` filtra `estado` sin índice. **No es hallazgo:** nunca corre en 01d. Va como fila para la subentrega del adaptador: un índice parcial `WHERE estado = 'pendiente'`, o declarar su cota. Esa decisión pide migración y PARADA allí.
+7. **El cambio en `conGancho` de `ayudas-envivo.ts` no afecta a otros encargos.** `entregas-lecturas`, `instantanea-01b-r1.ataque`, `lecturas-consistentes`, `lecturas-fx-r1.ataque` y `lecturas-fx-r2.ataque` tienen su propia copia de `conGancho`. La de `ayudas-envivo.ts` solo la usan las pruebas de ENVIVO, y siguen en verde.
+8. **VIVO-1D09 (b) con la pausa en el adaptador de la base: aceptado.** El registro llama al proveedor fuera de la transacción, así que el doble no puede retenerla. La frase del plan era imprecisa; lo que vigila es lo mismo. Llamar a `borrarClaseDefinitivamente` directamente, y no por la ruta, mide la concurrencia igual.
+
+**Las dos precisiones del tester sobre C-34:**
+- **El lugar alfabético de la entrada es el correcto.** El caso compara `[...usos].sort()`, así que `"adapters/db/grabaciones.ts:3"` va entre `gestion-de-usuarios.ts:2` y `movimientos.ts:1`. El «después de `exportacion-de-calificaciones.ts`» del plan era aproximado.
+- **El título del caso quedó viejo.** Dice «treinta y dos lecturas (… una de sesiones en vivo y dos de salas)», y la suma de la lista ya es 35. Los C-n anteriores actualizaban ese título (así entraron «una de sesiones en vivo y dos de salas»). El plan no lo pidió, así que no es una falta del tester. Propongo una C-34b de texto fijo para antes del cierre de 01d, que la escribe el arquitecto y la aplica el tester: «treinta y cinco lecturas (… dos de salas y tres de grabaciones)».
+
+### Para 01e (fila de `ESTADO.md` §3 o nota para su enmienda)
+- **Una carrera que solo existe con 01e:** si un vínculo se crea entre la primera lectura de `registrarGrabaciones` y su `FOR SHARE`, la vinculada no queda bloqueada y la nueva grabación no le pone referencia (`tomadas.has(v.claseId)`).
+  - `copiarReferenciasDeOrigen` ya corrió antes de que la grabación existiera, así que esa vinculada no la verá nunca.
+  - Remedio posible: tomar también las vinculadas que aparezcan en la segunda lectura, en orden de `id`, o repetir la lectura hasta que no cambie.
+  - Hoy no se puede atacar: no hay ruta de vínculos.
+
+### Puntos de ataque para el tester (ronda 1)
+1. **Concurrencia del registro:**
+   - con el borrado definitivo, en los dos órdenes;
+   - con `bloquearClase` (programar o editar una clase en vivo de la misma clase);
+   - con la ruta 17 sobre una grabación recién registrada;
+   - con vínculos insertados directo en la base (activas y archivadas).
+
+   En ningún caso `40P01`, `23503` ni 500 para el administrador, y sin referencias que se pierdan.
+2. **El sondeo:**
+   - páginas justas de 20 y 40, y empates de `abierta_en` en el borde de la marcadora;
+   - el límite exacto de 30 días;
+   - el mismo `recordID` en dos páginas, y la misma reunión abierta dos veces con dos grabaciones;
+   - una grabación no publicada que se publica después;
+   - el proveedor que falla solo en algunas páginas, o que tarda;
+   - más de 4 MiB, XML ilegible y el `body.cancel()` en cada llamada, no solo en `getRecordings`.
+3. **La ruta 14:** la validación de la URL con mayúsculas, otro puerto, `user@host`, IPv6, nombres de dominio internacionales, `javascript:` y `data:`.
+   - El `Cache-Control: no-store` también en los errores.
+   - Ni la URL ni el `recordID` en ningún log, tampoco en los de validación.
+   - El 404 para una grabación de sala, de otra clase o una lápida, sin preguntar al proveedor.
+   - El alumno de una clase archivada.
+4. **Las rutas 13 y 15:** cursores manipulados (sin posición, de otra clase, de una lápida, fuera del filtro), `limite` en sus bordes, `antiguedad` en el borde de 365 días y `HEAD`.
+5. **La ruta 17:** `confirmar` en variantes (mayúsculas, vacío, repetido), un doble borrado, y una lápida que la corrida siguiente no vuelve a registrar.
+6. **Autorización:** un alumno deudor sin restricción (pasa, sin `estadoPago` en el cuerpo), el maestro de otra clase y el administrador en una clase archivada.
+7. **Las colas:** dos trabajos del sondeo a la vez (`singleton`) y una falla de la base que termina en `SONDEO_GRABACIONES_FALLIDO` tras los tres reintentos.
+
+## Verificación de la corrección de T-44 — ENVIVO-01d (2026-11-30)
+Veredicto: **APROBADO para la ronda 2.** Las cifras coinciden con las del resumen, el remedio cierra T-44 y la tabla de 13 hermanos coincide con el código.
+- No había ningún `vitest` vivo; el `cat` del programador no es una suite.
+- Docker, con la autorización del humano de hoy. Ninguna llamada al proveedor y ningún `.env*`.
+
+### Comandos y cifras (`backend/`)
+| Qué | Mi corrida | Resumen |
+|---|---|---|
+| `npm run lint` | exit 0, `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` | igual |
+| `npm run build` | exit 0, `> tsc -p tsconfig.json` | igual |
+| La selección de la línea 3463 del resumen (con `test/grabaciones-01d-r1.ataque.test.ts`) | exit 0, `Test Files  57 passed (57)` · `Tests  1089 passed (1089)` | igual (1084 del tester más 5 nuevos) |
+| PA-07 sobre esa salida | `40P01` 0, `deadlock detected` 0, `could not serialize` 0, `too many clients` 0, «Error no controlado» **0**, `"code":"P2028"` 0 | «Error no controlado»: 0, igual |
+| SHA-256 de la prueba del tester | `9d11a043…851d`, sin cambio | igual |
+
+El árbol tiene los mismos archivos que antes, más el del tester. La corrección toca solo los seis de "Se toca" que declara el resumen; `shared/` y el frontend no cambian en esta corrección.
+
+### Lo que me pediste revisar
+- **`core/` importa un esquema de `shared/`, y no rompe las capas.**
+  - La regla 1 de `AGENTS.md` prohíbe en `core/` las librerías de infraestructura y `adapters/`. `@campus/shared` no es ninguna de las dos: ya lo importaban `core/` (`contarCaracteresVisibles`) y ATQ-VIVO-30, que lo admite por nombre y está en verde.
+  - `adapters/live/bbb.ts` importa de `core/`, que es la dirección permitida.
+  - Partir del esquema de salida es el remedio correcto: un solo criterio, y toda URL admitida pasa la validación de la respuesta, así que la ruta ya no puede dar 500 por un dato externo.
+- **El criterio** (`urlDelReproductorValida`) aplica el esquema a la URL **tal cual se entrega**, después el analizador de WHATWG, sin credenciales, y `https` (`http` solo fuera de production). `urlDelReproductorAdmitida` le suma N-01. Tanto el adaptador (503) como la ruta (409) lo usan.
+- **`fecha()`, compartida con `envivo:comprobar`, no cambia la conducta del script.** `fechaLegible` (`scripts/comprobar-bbb.ts:172`) ya escribía «(sin dato)» para `null` y para `Invalid Date`, y ahora le llega `null`.
+- **Descartar en silencio una grabación publicada con un `recordID` o un `startTime` imposibles: no bloquea, pero debe quedar rastro (N-01, abajo).** Una grabación así se descartaría en cada corrida, para siempre, sin que nadie se entere, aunque siga en el proveedor. Con BigBlueButton real es improbable (sus `recordID` son un hash y una marca de tiempo, y `startTime` son milisegundos). Que una sin publicar no se registre todavía es lo normal y no necesita rastro: la toma una corrida posterior.
+- **La tabla de hermanos coincide con el código:**
+  - el filtro de `recordID` con el mismo `ID_SIN_SEPARADORES` de `exigirIds` (`bbb.ts:99` y `:471`);
+  - `fecha()` que lee `Invalid Date` como sin fecha (`bbb.ts:177-181`), sin inicio ⇒ fuera y sin fin ⇒ duración nula;
+  - las credenciales, rechazadas en el criterio;
+  - `Cache-Control: no-store` antes de la búsqueda, así que también va en el 404;
+  - los «no aplica» están razonados: el video firmado por nuestro almacén, `expiraEn` del servidor, las rutas 13 y 15 desde la base, y el enlace de entrada firmado en local con `BBB_URL`.
+
+  Las seis mutaciones del programador vigilan cada pieza.
+
+### No bloquea
+- **N-01 · Rastro de las grabaciones descartadas por datos imposibles.** Que el sondeo cuente las publicadas que el adaptador descarta (por `recordID` o por `startTime`) y lo sume a su `info` o a un `warn`, solo con la cifra, sin ids. Hoy el adaptador no lo informa: haría falta que `grabacionesDeReuniones` devuelva la cifra o que el sondeo la calcule. Puede entrar en una corrección de esta subentrega, si la ronda 2 trae otra, o ir como fila de `ESTADO.md` §3 para el retiro de compatibilidad. Recomiendo lo primero solo si hay otra corrección; no justifica una ronda propia.
+
+### Aristas para el tester (ronda 2)
+1. **El criterio de la URL:**
+   - variantes que el analizador de WHATWG normaliza y el esquema rechaza (o al revés): `https:/x`, `https:\x`, tabulador o salto de línea dentro de la URL, espacios al borde, mayúsculas en el esquema (`HTTPS://`), punto final en el host, puerto `:443` explícito;
+   - IPv6 (`https://[::1]/`) contra la API servida en IPv6;
+   - un host internacional (punycode) y un `#fragmento`.
+
+   En todos los casos 409 o 503, `no-store` y nunca 500.
+2. **Credenciales:** `https://@host`, `https://:@host` y `https://usuario@host` codificado.
+3. **El `recordID` límite:** 256 caracteres, 257, con `:` y con `.`, y uno que pase el filtro pero el proveedor no devuelva al pedirlo de vuelta.
+4. **Fechas:** `startTime` de 0, negativo y enorme (`8.64e15` y uno más), y `endTime` anterior a `startTime` (duración nula).
+5. **El 404 con `no-store`:** para una lápida, otra clase, una sala y un `grabacionId` válido que no existe. La ruta 13 y los 400 de validación, ¿llevan el encabezado? (no lo pide el plan; solo verificar que nada cambió en la 13).
+
+## Verificación de la corrección de T-45 — ENVIVO-01d (2026-11-30)
+Veredicto: **APROBADO para la ronda 3.** Las cifras coinciden con las del resumen, el remedio cierra T-45 y la matriz cubre todas las columnas que un dato del proveedor puede tocar. Ninguna parte del remedio se traga un error de la base.
+- No había ningún `vitest` vivo.
+- Docker, con la autorización del humano de hoy. Ninguna llamada al proveedor y ningún `.env*`.
+- No hice mutaciones.
+
+### Comandos y cifras (`backend/`)
+| Qué | Mi corrida | Resumen |
+|---|---|---|
+| `npm run lint` | exit 0, `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` | igual |
+| `npm run build` | exit 0, `> tsc -p tsconfig.json` | igual |
+| La selección literal de la sección (con las dos `*.ataque` de 01d) | exit 0, `Test Files  58 passed (58)` · `Tests  1117 passed (1117)` | igual (1109 del tester más 8 nuevos) |
+| PA-07 sobre esa salida | `40P01` 0, `deadlock detected` 0, `could not serialize` 0, `too many clients` 0, «Error no controlado» 0, `"code":"P2028"` 0 | «Error no controlado»: 0, igual |
+| SHA-256 de r1 y r2 | `9d11a043…851d` y `50f749bc…db51`, sin cambio | igual |
+
+**El árbol:**
+- Hay 31 entradas en `backend/`, `shared/` y `frontend/`: las 30 de antes más r2.
+- **"No se toca" está intacto** contra `9271877`: `core/envivo/proveedor.ts`, `entrada.ts` y `sesiones.ts`, `backend/prisma`, `config/`, `middleware/`, `infra/` y `scripts/`.
+
+### Lo que me pediste revisar
+1. **La matriz contra la migración de 01b y `schema.prisma`: está completa.**
+   - **`grabaciones`:**
+     - `id`, `clave_objeto` (con su único), `estado` y `titulo` los pone el servidor (`titulo` es el de nuestra sesión);
+     - `creado_en` y `actualizado_en` van por omisión;
+     - `tamano` no se escribe en 01d;
+     - `sesion_id` sale de la segunda lectura (M-04), con su FK `SET NULL`.
+   - **Los cuatro datos que vienen del proveedor tienen su regla:**
+     - `record_id` (`NOT NULL`, único): forma, `\u0000` y longitud de 256, que cabe en el índice;
+     - `grabada_en` (`NOT NULL`): fecha guardable, del año 0 al 9999;
+     - `duracion_segundos` (`INTEGER`, admite nulo): el tope de 2 147 483 647 y nunca negativa;
+     - `meetingID`, que no se escribe pero se consulta: forma y `\u0000`.
+   - **El único de `record_id`:**
+     - la misma grabación dos veces en una respuesta, incluso con dos reuniones, cuenta una vez (`grabacionesParaRegistrar`, la primera aparición);
+     - una ya registrada, o una lápida, no se toca (`skipDuplicates`).
+   - **`CHECK grabaciones_lista_con_tamano`:** `pendiente` siempre lo cumple.
+   - **`grabaciones_de_clase`:**
+     - `clase_id` sale de las clases tomadas (M-03 y M-04);
+     - `grabada_en` es la de la grabación;
+     - la llave `(clase_id, grabacion_id)` repetida se absorbe con `ON CONFLICT DO NOTHING`.
+   - No queda ningún `CHECK`, único ni FK que un dato del proveedor pueda violar.
+2. **El tipo del puerto (`inicio: Date | null`) vive en `core/envivo/fuentes-de-grabaciones.ts`, de "Se toca".** No toca `proveedor.ts` (`ProveedorDeAula`).
+   - El script `envivo:comprobar` usa su propia lectura (`listarGrabaciones`), sin cambios: `scripts/` está igual a `9271877`, y `fechaLegible` ya aceptaba `null`.
+   - Los dobles compilan con el tipo nuevo (`lint` y `build` en verde).
+3. **El `warn` lleva solo `{ evento: "grabaciones_descartadas", descartadas }`**, sin ids ni URL (`workers/envivo.ts`).
+   - **Si la misma grabación mala sigue ahí, sale un aviso cada 10 minutos durante 30 días** (unos 4 300 por página afectada). Es aceptable para el piloto: es un evento propio, distinto de `sondeo_de_grabaciones_fallido`, y sin datos sensibles.
+   - Pero el ruido debe pesar en la alerta de DEPLOY (N-06), así que va como precisión de esa fila de `ESTADO.md` §3: «la alerta distingue `grabaciones_descartadas` de `sondeo_de_grabaciones_fallido` y no repite el aviso de una misma cifra por página en cada corrida».
+4. **«Se vuelve nulo» solo pasa con la duración y con el fin, y no esconde nada que 01g2 necesite.**
+   - El contrato de la ruta 13 ya admite `duracionSegundos: null` (`shared/src/envivo.ts`: `z.number().int().min(0).nullable()`), igual que cuando el proveedor no da fin.
+   - **Para la enmienda de 01g2:** decir qué muestra la fila de una grabación sin duración (omitirla o un texto fijo, nunca «0 min»).
+5. **Nada se traga un error de la base.**
+   - El `try` del sondeo envuelve solo `grabacionesDeReuniones` y relanza todo lo que no sea `ENVIVO_NO_DISPONIBLE`.
+   - La depuración es pura, en `core/`.
+   - `registrarGrabaciones` queda fuera del `try`, sin `catch`.
+   - La mutación del programador que agrega un `.catch` hace fallar dos casos.
+
+**`FORMA_DE_ID_DEL_PROVEEDOR`** es una sola regla en `core/`. `bbb.ts` la importa (`ID_SIN_SEPARADORES = FORMA_DE_ID_DEL_PROVEEDOR`), así que lo que se pide al proveedor y lo que se registra siguen el mismo criterio.
+
+### Aristas para el tester (ronda 3, la última)
+1. **Fechas en el borde:**
+   - el último milisegundo de 9999 y el primero de 10000;
+   - 0 y -1;
+   - un `startTime` con decimales, con espacios o en notación científica;
+   - `endTime` igual a `startTime` (duración 0) y un milisegundo antes (nula).
+2. **La duración:** exactamente 2 147 483 647 s y uno más; un fin no guardable con un inicio válido.
+3. **Los ids:**
+   - 256 y 257 caracteres;
+   - letras parecidas en Unicode (`ａ`), un `\u0000` en el `meetingID`;
+   - un `meetingID` de una sesión nuestra que no estaba en esa página (otra página o fuera de la ventana);
+   - la misma grabación en dos páginas con dos reuniones.
+4. **Una página toda mala seguida de una falla de la base en la siguiente:** el `warn` de descartadas y la propagación en la misma corrida, sin registros a medias.
+5. **`registrarGrabaciones` llamado directo** con todo descartable: devuelve 0, sin abrir una transacción que bloquee clases.
+6. **Las rutas 13 a 15** con una grabación sin duración y otra con `grabada_en` en 1970: el orden, la marcadora y la respuesta según su esquema.
+
+## Revisión final — ENVIVO-01d (2026-11-30)
+Veredicto: **APROBADO.** Nada bloquea el commit de 01d.
+
+**Las corridas:**
+- Hice todo una cosa a la vez, nunca dos suites juntas. Antes comprobé que no había ningún `vitest` vivo.
+- Docker, con la autorización del humano de hoy («Sí: Docker, red de casa, nada más corre»).
+- Ninguna llamada al proveedor. No leí ningún `.env*`; de `backend/.env.example` solo comprobé que no cambió.
+- No hice mutaciones en esta revisión.
+
+### 1. Cifras
+| Qué | Salida | Última línea |
+|---|---|---|
+| `shared/`: `npm run build` | 0 | `> tsc -p tsconfig.json` |
+| `backend/`: `npm run lint` | 0 | `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (antes, `All matched files use Prettier code style!`) |
+| `backend/`: `npm run build` | 0 | `> tsc -p tsconfig.json` |
+| `backend/`: `npm run test` (suite completa) | 0 | `Test Files  339 passed (339)` · `Tests  4282 passed (4282)` · `Duration  241.15s` |
+| `frontend/`: `npm run lint` | 0 | `> tsc -b` |
+| `frontend/`: `npm run build` | 0 | `✓ built in 869ms` |
+| `frontend/`: `npm run test` (suite completa) | 0 | `Test Files  408 passed (408)` · `Tests  9650 passed (9650)` · `Duration  565.58s` |
+
+**El backend frente a su última suite completa** (cierre de 01c2, 332 / 4139): **+7 archivos y +143 casos.**
+- Los siete archivos nuevos dan 127 casos (`npx vitest list`):
+
+| Archivo | Casos |
+|---|---|
+| `core/envivo/grabaciones.test` | 21 |
+| `envivo-grabaciones.integracion` | 13 |
+| `envivo-grabaciones-autorizacion.integracion` | 40 |
+| `worker-envivo-grabaciones.integracion` | 8 |
+| `grabaciones-01d-r1.ataque` | 21 |
+| `grabaciones-01d-r2.ataque` | 20 |
+| `grabaciones-01d-r3.ataque` | 4 |
+
+- 14 más en `bbb.test.ts` (de 71 a 85) y 2 en `core/eventos/envivo.test.ts` (de 2 a 4).
+- 127 + 14 + 2 = 143.
+
+**El frontend** queda igual que al cierre de 01h2 (408 / 9650). C-36 suma un nombre a un inventario, no casos.
+
+**PA-07 sobre la suite completa del backend:**
+- **Conteo:** `40P01` 0 · `deadlock detected` 0 · `could not serialize` 0 · `too many clients` 0 · «Error no controlado» 10 · `"code":"P2028"` 5. Es el mismo reparto que al cierre de 01c2.
+- **El control positivo:** los `P2028` de `servicio-ocupado` (cambiar contraseña en `usuarios.ts`, refrescar en `sesiones.ts` y comentar). Los otros dos son los permitidos de `cuentas-r3`: el inicio de sesión y restablecer.
+- **Los 10 «Error no controlado» son el inventario conocido:**
+  - el inicio de sesión ×6, por `intentos-r2.ataque` (`handlers/auth/index.ts`);
+  - `archivos` ×2;
+  - el muro ×1;
+  - «boom» ×1, de `salud`.
+- Ninguno viene de las grabaciones. **PA-07 limpia.**
+
+### 2. Verificación final
+- **"No se toca" está intacto** (`git diff --quiet 9271877`):
+  - en `backend/`: `prisma`, `src/config`, `src/middleware`, `.env.example`, `src/scripts` y `src/workers/index.ts`;
+  - de `core/envivo/`: `proveedor.ts`, `entrada.ts` y `sesiones.ts`;
+  - de `handlers/envivo/`: `sesiones.ts` y `salas.ts`;
+  - de `adapters/db/`: `sesiones-en-vivo.ts`, `salas.ts` y `proximas.ts`;
+  - `infra`, `.claude`, `AGENTS.md`, `CLAUDE.md`, `docs/DESIGN.md`, `docs/PRD.md`, `docs/ARCHITECTURE.md` y `docs/ARCHITECTURE-ESSENTIALS.md`.
+
+  En `frontend/` solo cambia C-36.
+- **"Se toca" (30):** 25 archivos del programador más las 4 C-n. `workers/index.ts` no hizo falta, como acepté en la verificación del resumen. `git status` muestra 32 entradas en los paquetes: esas 29 más r1, r2 y r3 del tester. Nada fuera de la lista.
+- **`*.ataque`: son 341,** las 338 de git más r1, r2 y r3. Los SHA-256 coinciden:
+  - r1 `9d11a043…851d`, r2 `50f749bc…db51` y r3 `a881806a…71fb`;
+  - C-33 `b3066d7e…de7a`, C-34 con C-34b `e59f706b…fc0f`, C-35 `91a5f563…77cf` y C-36 `864cf1c6…e0f8`.
+
+  Las únicas líneas de caso que cambian frente a `9271877` son los tres títulos de C-33, C-34b y C-35. No hay `.skip`, `.only` ni `.todo`.
+- **El diff del plan** (`667174de…25e7` → `b9654cef…bc8a`, 2805 líneas, **4 hunks**):
+  - la tabla de puntos y el número 26 de "Se toca" nombran C-34b;
+  - el texto de C-34b, con su ancla y el título nuevo;
+  - la fila de la alerta de DEPLOY (N-06) se precisa;
+  - las dos notas nuevas, para 01g2 (duración nula) y para 01e (la carrera del vínculo).
+
+  No se borra nada fuera de lo corregido. Detalle de redacción en el punto 4.
+- **C-34b se aplicó tal cual.** El título nuevo del plan aparece una vez en `lecturas-fx-r1.ataque.test.ts:758` y el ancla vieja ya no está. La lista del caso suma 35, que es lo que dice el título.
+
+### 3. Definición de terminado de 01d
+- **El requisito (§E-01d, RF-41 y las decisiones del humano del 2026-11-25 y del 2026-11-30):**
+  - el sondeo cada 10 minutos como mecanismo principal;
+  - el registro provisional con referencias a la clase y a sus vinculadas;
+  - el contrato de reproducción, que la API decide (`reproductor` o `video`);
+  - los puertos `ProveedorDeGrabaciones` y `FuenteDelVideo` (este «no disponible», DH-27 a);
+  - las rutas 13, 14, 15 y 17, con la lápida sin tocar el proveedor (DH-28 a);
+  - D-01 y el texto de la ruta 17, aprobados por el humano.
+  - Nada fuera del plan. N-05 se adelantó y es inocuo.
+- **Capas y middleware:**
+  - `core/` sin infraestructura (ATQ-VIVO-30);
+  - las rutas por `protegido()` y `claseDe`, con su autorización (VIVO-1D20 a 1D29);
+  - ningún estado de pago en las respuestas.
+- **Consultas sanas:**
+  - todas por índice, las listas paginadas con marcadora y sin N+1;
+  - el SQL etiquetado y parametrizado;
+  - la excepción conocida, `encolarCopiasDePendientes`, no corre en 01d y tiene su fila.
+- **Lo lento va por cola:** el sondeo es un trabajo programado, y la copia se encola en la misma transacción. La excepción de M-02 está escrita y probada.
+- **Los archivos no pasan por Node:** en 01d no se copia nada, y la reproducción entrega una URL.
+- **Secretos y proveedor:** sin dominios ni datos de la cuenta en el código ni en las pruebas; ninguna prueba llama al proveedor; nada del reproductor va a los logs.
+- **Sin migración, sin cambios en `infra/` ni en `config/`.** `backend/.env.example` no cambia.
+- **`lint`, `build` y `test`:** en verde en los dos paquetes y en `shared/`. PA-07 limpia.
+- **Documentos:** ver el punto 5 (e).
+
+### 4. Arbitraje de lo pendiente
+| Pendiente | Arbitraje y destino |
+|---|---|
+| La fila de la alerta de DEPLOY (§E-01d.8) dice que las grabaciones descartadas son «una reunión que no es nuestra, una sesión ya borrada». En el código, `grabaciones_descartadas` cuenta los datos imposibles del proveedor y las reuniones que no se pidieron; una sesión borrada (M-04) se **registra** sin sesión, no se descarta | Detalle de redacción. La fila nueva del punto 5 (a) lo dice bien |
+| La carrera del vínculo para 01e | Fila del punto 5 (a), para la enmienda de 01e |
+| La duración nula en 01g2 | Fila del punto 5 (a), para la enmienda de 01g2 |
+| `COPIAR_GRABACION` sin consumidor ni cola de fallidos, y `encolarCopiasDePendientes` sin índice por estado | Filas del punto 5 (a), para la subentrega del adaptador del MP4 |
+| La «Sin abrir una transacción» de ATQ-1D-13, que el tester no vigiló con una mutación | El código devuelve antes de `enTransaccion` (`adapters/db/grabaciones.ts:148`). No pide fila: el resultado está probado y la transacción vacía no bloquearía nada, porque `tomarClasesParaRegistrar` no corre sin clases |
+
+### 5. Para el cierre: textos listos para copiar
+
+#### (a) `docs/ESTADO.md` §3
+**Destinos que cambian** (solo la celda de "Destino" de cada fila, que se identifica por su inicio; un texto por línea):
+- Fila «| ENVIVO-01a: en `docs/trabajo/ENVIVO-01-clases-en-vivo/`, las notas para el plan de 01b»:
+> **01b, hecho (Enmienda 3 y ENVIVO-01b, 2026-11-22):** D-3, O-01, O-10 y O-13. **01d, hecho (2026-11-30):** D-1, D-2, O-06 (tope de 4 MiB y `body.cancel()` en cada llamada) y O-14 (`createTime` mayor que 0); O-17 y O-19, cerradas sin cambio (§E-01d.6)
+- Fila «| ENVIVO-01c: notas para la enmienda de arranque de 01d»:
+> **01d, hecho (2026-11-30):** el orden de bloqueo (M-03: `FOR SHARE` de las clases en orden de `id` antes de registrar; M-04: la segunda lectura de las sesiones); `origen` (`clase`, `sala`, `sin-sesion`) en lugar de `deSala`; el sondeo con las salas; la marcadora propia de la ruta 15; VIVO-1C34 y VIVO-1B06 en las vigiladas. ATQ-VIVO-C01 (M-02 de 01c) pasa al retiro de compatibilidad e higiene antes de DEPLOY
+- Fila «| ENVIVO-01g1 (observación del tester): `proximaClaseEnVivoSchema`»:
+> Reasignada en la enmienda de 01d (§E-01d.8): la enmienda de arranque de 01g2, si la admite (toca `features/clases`), o el retiro de compatibilidad e higiene antes de DEPLOY
+- Fila «| ENVIVO-01h (DH-22 a, decisión del humano)»:
+> Sin destino mientras el humano no lo pida (no entró en 01d; §E-01d.8)
+- Fila «| ENVIVO-01 (segunda respuesta del proveedor, 2026-11-25)»:
+> **01d, hecho en lo que le toca (2026-11-30):** el aviso del MP4 solo dispara el sondeo (mejora futura) y la reproducción va por `recordID`. `BBB_MP4_TOKEN` (con su rotación en `backend/.env.example`), la limpieza en el proveedor tras la copia verificada (DH-31: 30 días) y la PARADA si su API no da el enlace por id van con la subentrega del adaptador del MP4
+- Fila «| ENVIVO-01 (indicación del humano del 2026-11-26, para la enmienda de arranque de 01d, no antes)»:
+> **01d, hecho en el servidor (2026-11-30):** el contrato de reproducción (`tipo: "reproductor"` con la URL del proveedor, `no-store`, N-01 y R-25); §11.2 B descartada. El `iframe` con «Abrir en otra pestaña» y el aviso siempre a la vista los pinta 01g2 (§E-01d.4)
+- Fila «| ENVIVO-01 (B8 de la comprobación humana del 2026-11-26)»:
+> 01d2 (DH-29 a, decisión del humano del 2026-11-30), con la migración de PARADA-1, que se le muestra completa al llegar y confirma por escrito; el aviso de fin (`meta_endCallbackUrl`), en DEPLOY
+- Fila «| ENVIVO-01 (B9 de la comprobación humana del 2026-11-26; DH-24 a)»:
+> 01d2 (DH-32 a, decisión del humano del 2026-11-30, que reemplaza a DH-24 a)
+- Fila «| ENVIVO-01d (decisión del humano, 2026-11-30): las grabaciones con el reproductor provisional desde 01d»:
+> **01d, hecho en el servidor (2026-11-30):** el sondeo, el registro provisional con sus referencias, el contrato de reproducción que cambiará a nuestra copia sin tocar la interfaz, R-25 y nada se borra del proveedor sin copia verificada (DH-28 a). Se ve en 01g2
+- Fila «| ENVIVO-01d (respuestas del proveedor del 2026-11-26»:
+> **01d, hecho (2026-11-30):** (a) el sondeo por reunión y la reproducción por `recordID`; (b) el aviso solo dispara; (e) §11.2 B descartada. (f) el cupo por grupo pasa a 01d2 (DH-30 a). (c) y (d), con la subentrega del adaptador del MP4 (la copia de las anteriores ya la encola el sondeo cuando la fuente esté disponible)
+- Fila «| ENVIVO (para confirmar con el humano): `logoutURL`»:
+> Decidido el 2026-11-30: 01d2 (DH-32 a)
+
+**Filas nuevas** (al final de la tabla, una por línea):
+> | ENVIVO-01d (N-06): si el proveedor responde 503 al sondeo de grabaciones durante horas o días, hoy solo se entera quien lea los logs (un `warn` `sondeo_de_grabaciones_fallido` por página fallida). Además, una grabación con datos imposibles repite cada 10 minutos el `warn` `grabaciones_descartadas` (solo la cifra) mientras siga en la ventana de 30 días. Agregar una alerta (por ejemplo, tras N corridas seguidas fallidas) que distinga los dos eventos y no repita el mismo aviso en cada corrida | DEPLOY | `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md`, §E-01d.1 y §E-01d.8; `revision.md`, "Revisión final — ENVIVO-01d" |
+> | ENVIVO-01d (N-01): si DEPLOY agrega una CSP al frontend, su `frame-src` incluye el origen del reproductor del proveedor, tomado de la configuración; con ese mismo origen, la ruta 14 rechaza también una URL del reproductor con el origen de la página (`URL_PUBLICA_FRONTEND`). Hoy solo rechaza el host de la API | DEPLOY | `plan.md`, §E-01d.2 y §E-01d.4 |
+> | ENVIVO-01d (DH-27 a): la copia del MP4. `COPIAR_GRABACION` ya existe, sin consumidor ni cola de fallidos (`COPIAR_GRABACION_FALLIDO`). El id de su trabajo ya es el de la grabación (N-05), así que el sondeo no la encola dos veces. Falta: subir en flujo, verificar tamaño y tipo, marcar `lista` y borrarla del proveedor 30 días después de verificarla (DH-31); `BBB_MP4_TOKEN` en `config/env.ts` y en `backend/.env.example` con su rotación; y las rutas 16 (uso) y 18 (reintentar) | La subentrega del adaptador del MP4 | `plan.md`, §E-01d.1, §E-01d.5 y §E-01d.8; `aprobacion.md`, decisiones del 2026-11-30 |
+> | ENVIVO-01d (decisión 6 del programador): `encolarCopiasDePendientes` recorre las grabaciones por la llave primaria y filtra `estado = 'pendiente'` sin índice. Nunca corre mientras la fuente del MP4 no esté disponible. Decidir un índice parcial `WHERE estado = 'pendiente'` (migración nueva, PARADA con su SQL) o declarar su cota | La subentrega del adaptador del MP4 | `revision.md`, "Verificación del resumen — ENVIVO-01d" |
+> | ENVIVO-01d (para la enmienda de 01g2): una fila con `duracionSegundos: null` (el proveedor no dio fin, o la duración no cabe) omite la duración o pone un texto fijo aprobado, nunca «0 min» | La enmienda de arranque de 01g2 | `plan.md`, §E-01d.8 |
+> | ENVIVO-01d (para la enmienda de 01e): un vínculo creado entre la primera lectura de `registrarGrabaciones` y su `FOR SHARE` deja a la vinculada sin la referencia de esa grabación (no queda bloqueada, y `copiarReferenciasDeOrigen` ya corrió). Fijarlo con un caso propio: tomar también las vinculadas que aparezcan en la segunda lectura, en orden de `id`, o repetir la lectura | La enmienda de arranque de 01e | `plan.md`, §E-01d.8; `revision.md`, "Verificación del resumen — ENVIVO-01d" |
+> | ENVIVO-01d2 (decisiones del humano del 2026-11-30): subentrega corta después de 01i y antes de la Enmienda 10, con DH-29 (la clase terminada sale de «Próximas» al cerrar el aula, con `getMeetings` en el sondeo), DH-30 (el cupo de cada aula es el tamaño del grupo + 3, con `ENVIVO_CUPO_POR_SALA` como tope) y DH-32 (`logoutURL` a la raíz de la plataforma). DH-29 pide la migración de PARADA-1 (`sesiones_en_vivo.cerrada_en`, su `CHECK` y un índice parcial; solo agrega), que no está aprobada: se le muestra completa al humano al llegar | La enmienda de arranque de 01d2 | `plan.md`, §E-01d.5 y §E-01d.8; `aprobacion.md`, "Aprobación de la enmienda de arranque de 01d por el humano" |
+> | ENVIVO-01d: documentos que se actualizan al cierre del tramo de grabaciones (01i): ESSENTIALS, "Archivos" (la credencial de la copia, si hace falta) y "Abierto" de "Clases en vivo" (cerrar lo ya decidido); la frase de "Tablas" «El código de la aplicación no las usa hasta las subentregas de grabaciones»; ARCHITECTURE §11, la fila del bucket (`grabaciones/{grabacionId}.mp4`); PRD §6, las vistas de grabaciones y de clases vinculadas | El cierre de 01i | `plan.md`, §E1.10; `revision.md`, "Revisión final — ENVIVO-01d", 5 (e) |
+
+#### (b) Mensaje de commit propuesto
+```
+feat(envivo): ENVIVO-01d, grabaciones: sondeo, registro y reproducción provisional
+
+El worker pregunta a BigBlueButton cada 10 minutos por las grabaciones de las sesiones abiertas en
+los últimos 30 días (SONDEO_GRABACIONES, páginas de 20, una llamada por página) y registra cada una
+en estado pendiente, con sus referencias a la clase y a sus vinculadas, tomando primero las clases
+FOR SHARE (sin ciclo con el borrado definitivo). Lo que el proveedor da y no cabe en la base se
+descarta o se normaliza antes de escribir. Rutas 13 (lista de la clase), 14 (cómo reproducirla:
+reproductor del proveedor o nuestra copia), 15 (lista del admin) y 17 (lápida, sin tocar el
+proveedor). Puertos ProveedorDeGrabaciones y FuenteDelVideo («no disponible», DH-27 a). O-06 y O-14
+en el adaptador. Sin migración. C-33 a C-36 y C-34b; listas cerradas de la matriz y E6. Tester: r1
+ROTO (T-44), r2 ROTO (T-45), r3 RESISTE.
+```
+
+#### (c) Resumen para el humano (máximo 15 líneas)
+> **ENVIVO-01d, cerrada (manager: APROBADO).**
+> 1. El servidor ya registra las grabaciones: cada 10 minutos le pregunta al proveedor por las de las clases y salas de los últimos 30 días.
+> 2. Cada grabación queda en su clase (y en sus clases vinculadas, cuando existan). Al pedirla, el servidor dice cómo verla: hoy, con el reproductor del proveedor; cuando llegue el MP4, con nuestra copia, sin cambiar la pantalla.
+> 3. El administrador ya puede listarlas y borrarlas por la API. Borrar la quita de la plataforma y la deja en el proveedor, como decidiste.
+> 4. Todavía no hay nada que ver: el reproductor aparece en Recursos con la siguiente subentrega, 01g2.
+> 5. El tester hizo tres rondas y encontró dos casos, los dos corregidos:
+>    - un enlace del proveedor con una forma rara daba un error del servidor;
+>    - una grabación con una duración imposible trababa el registro de las demás.
+> 6. Pruebas completas en verde: el servidor (339 archivos y 4282 casos) y la pantalla (408 archivos y 9650 casos), sin interbloqueos ni errores no controlados nuevos.
+> 7. No hubo migración ni cambios de configuración. Lo pendiente quedó anotado con su destino: 01g2, 01e, 01d2, el adaptador del MP4 y DEPLOY.
+> 8. Sigue la enmienda de arranque de 01g2, en la que verás el reproductor.
+
+#### (d) La medición de la subentrega (para `docs/ESTADO.md` §6)
+| Concepto | Valor |
+|---|---|
+| Rondas del tester | r0 (C-33, C-35 y C-36), r0 bis (C-34), r1 **ROTO** (T-44 media), r2 **ROTO** (T-45 media), r3 **RESISTE**, y C-34b de texto fijo antes del cierre. Son 3 rondas de ataque |
+| Rondas extra por hermanos o estados vecinos | **1: la r2.** T-45 era un estado vecino del mecanismo de T-44: un dato del proveedor que no cabe en lo que la plataforma valida o escribe. La tabla de hermanos de T-44 revisó `startTime` y `endTime` imposibles, pero no la duración derivada contra el `INTEGER` de la columna. La r3 no encontró nada |
+| Resúmenes devueltos | 0 de 3: la implementación, T-44 y T-45 |
+| PARADAS | 0 |
+| Decisiones llevadas al humano | la enmienda de arranque de 01d, con D-01, DH-27 (a), DH-28 (a), DH-29 (a), DH-30 (a), DH-31 («30 días», no la recomendada) y DH-32 (a), y con la PARADA-1 sin aprobar hasta 01d2; el texto de la ruta 17; C-34b; Docker y red del día |
+| Enmiendas del plan | la enmienda de arranque de 01d, con tres correcciones (M-01 a M-03, M-04, y C-34b con las dos notas de §E-01d.8) |
+| Interrupciones | el límite de uso cortó al programador a media corrección de T-45. Reanudó sin ninguna mutación en curso (lo registró en el resumen y el orquestador en `aprobacion.md`) |
+| Desviaciones de proceso | **Del programador:** dejó colgado en segundo plano un `cat > /tmp/x` suyo (no era una suite); lo cerró a pedido del orquestador, sin efecto en ninguna corrida. **Del plan:** el lugar de la entrada de C-34 («después de `exportacion`») era aproximado; el tester la puso en su lugar alfabético, que es el que exige el caso |
+| Incidentes | ninguno |
+| Nota | El `programador` de backend era un agente nuevo (`opus`, esfuerzo `medium`): 0 resúmenes devueltos y una ronda extra por estados vecinos (T-45) |
+
+#### (e) Documentos al cierre de 01d
+**Propongo actualizar ahora un solo documento, `docs/ARCHITECTURE-ESSENTIALS.md`, en dos puntos.** Hoy contradice lo que 01d implementó, y es el documento que todo agente lee al empezar. Las enmiendas de 01g2 y de 01e lo leerán antes de 01i.
+- **Su viñeta «Grabaciones» de "Clases en vivo".** Dice que el aviso de grabación lista «se conecta en DEPLOY» y que el sondeo es solo un respaldo, y no menciona el reproductor provisional ni R-25.
+- **La lista de "Eventos".** No tiene las colas nuevas.
+
+El resto (ESSENTIALS "Archivos", "Abierto" y "Tablas"; ARCHITECTURE §11; PRD §6) va al cierre del tramo de grabaciones (01i), como manda §E1.10 y dice la fila nueva de 5 (a). `CLAUDE.md`, `AGENTS.md`, `ARCHITECTURE.md` y PRD **no** cambian en 01d: 01d no agrega ubicaciones del frontend, comandos ni vistas.
+
+ESSENTIALS está en "No se toca" de la subentrega: lo aplica el orquestador con la autorización del humano, como en 01h.
+1. En "Clases en vivo", la viñeta que empieza con «- Grabaciones (decisiones del humano y del dueño, 2026-11-11):» se reemplaza completa por:
+> - Grabaciones (decisiones del humano y del dueño, 2026-11-11, 2026-11-25 y 2026-11-30): el worker pregunta al proveedor cada 10 minutos (`SONDEO_GRABACIONES`, `getRecordings` por reunión, de las sesiones abiertas en los últimos 30 días) y registra cada grabación en su clase y en sus clases vinculadas, por referencia (ENVIVO-01d). Mientras no hay copia, la ruta de reproducción entrega el enlace del reproductor del proveedor, que la interfaz incrusta con «Abrir en otra pestaña» (riesgo aceptado R-25: el enlace no lleva firma y se puede compartir); cuando el proveedor entregue el MP4 por su API, el worker lo copiará a nuestro almacenamiento (`grabaciones/`, `COPIAR_GRABACION`) y la misma ruta entregará nuestra copia, sin cambiar la interfaz. Nada se borra del proveedor sin copia verificada (se conserva 30 días después); en la plataforma solo el admin borra, y deja una lápida. El aviso de grabación lista queda como mejora futura: nada depende de él.
+2. En "Asíncrono y notificaciones", en la viñeta «- Eventos:», el texto «`GRABACION_LISTA` · `LIMPIEZA_DIARIA`» pasa a:
+> `GRABACION_LISTA` (mejora futura) · `SONDEO_GRABACIONES` (cada 10 minutos; ENVIVO-01d) · `COPIAR_GRABACION` (con el adaptador del MP4) · `LIMPIEZA_DIARIA`
+
+Si el humano prefiere no tocar ESSENTIALS hasta 01i, estos dos textos se suman a la fila de documentos de 5 (a), y la enmienda de 01g2 debe leer §E-01d antes que ESSENTIALS.
+
+### Lo que no pude verificar
+- **La conducta real del proveedor con `getRecordings` por reunión y el reproductor `presentation`:** no se le llama; todo se probó con dobles. Queda para la primera comprobación humana de 01g2.
+- **`origin/main`:** no hice `git fetch`. La rama sale de `9271877`.

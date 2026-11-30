@@ -3259,3 +3259,324 @@ Fuera de la lista:
 - La corrida de ATQ-VIVO-71 con Docker, del manager.
 - Lo que el manager decida sobre la condición de PARADA de VIVO-1F27 (b), descrita arriba.
 - La ubicación de VIVO-1H2-04, con las de la barra.
+
+
+## ENVIVO-01d · Implementación (2026-11-30)
+
+Plan: `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md` (SHA-256 `667174de…25e7`, verificado al empezar), §E-01d. Rama `feat/envivo-02-grabaciones-y-recurrentes`, base `9271877`. Sin migración, sin dependencias nuevas, sin PARADA. Docker encendido, autorizado por el humano para las rondas de 01d; nadie más corría pruebas (dato del orquestador). Ninguna llamada al proveedor: todo con los dobles en memoria y `fetch` falso.
+
+### Pasos (§E-01d.7, "Pasos y verificación", paso 2): 7 de 7
+1. `shared/src/envivo.ts` e `index.ts`; `npm run build` de `shared/`.
+2. `core/` con pruebas: `core/envivo/grabaciones.ts`, `fuentes-de-grabaciones.ts` (los dos puertos), `core/eventos/envivo.ts`.
+3. `adapters/`: `live/bbb.ts` (puerto de grabaciones, O-06 y O-14), `live/index.ts`, `db/grabaciones.ts`, `db/index.ts`, `queue/index.ts` (`programar`) y `queue/colas.ts`.
+4. El handler `handlers/envivo/grabaciones.ts` (rutas 13, 14, 15 y 17) y `app.ts`.
+5. El worker `workers/envivo.ts` y `worker.ts` (consumidor y programación del sondeo).
+6. Los dobles (`test/proveedor-de-aula-en-memoria.ts`), `test/ayudas-envivo.ts` y las tres pruebas de integración nuevas.
+7. Las listas cerradas: la matriz de archivadas (N-04) y E6.
+
+### Archivos contra los 30 de "Se toca"
+Tocados por mí (25): 1 `shared/src/envivo.ts` · 2 `backend/src/core/envivo/grabaciones.ts` (nuevo) · 3 `…/grabaciones.test.ts` (nuevo) · 4 `…/fuentes-de-grabaciones.ts` (nuevo) · 5 `core/eventos/envivo.ts` · 6 `core/eventos/envivo.test.ts` · 7 `adapters/live/bbb.ts` · 8 `adapters/live/bbb.test.ts` (casos nuevos al final; el `import` suma `vi` y las funciones nuevas) · 9 `adapters/live/index.ts` · 10 `adapters/db/grabaciones.ts` (nuevo) · 11 `adapters/db/index.ts` · 12 `adapters/queue/index.ts` · 13 `adapters/queue/colas.ts` · 14 `handlers/envivo/grabaciones.ts` (nuevo) · 15 `app.ts` · 16 `workers/envivo.ts` (nuevo) · 18 `worker.ts` · 19 `test/proveedor-de-aula-en-memoria.ts` · 20 `test/ayudas-envivo.ts` · 21 `test/envivo-grabaciones.integracion.test.ts` (nuevo) · 22 `test/envivo-grabaciones-autorizacion.integracion.test.ts` (nuevo) · 23 `test/worker-envivo-grabaciones.integracion.test.ts` (nuevo) · 24 `test/clases-archivadas-matriz.integracion.test.ts` · 29 `shared/src/index.ts` · 30 `test/bloqueo-usuario.integracion.test.ts`.
+No tocados: 17 `workers/index.ts` (no hizo falta: el consumidor nuevo vive en `workers/envivo.ts` y `worker.ts` lo registra, como `workers/objetos.ts`); 25, 27 y 28 (C-33, C-35 y C-36, del tester, ronda 0); 26 (C-34, del tester, ronda 0 bis). Ningún archivo fuera de la lista; `git status` lo muestra.
+
+### Verificación (comando exacto y última línea)
+- `shared/`: `npm run build` → `> tsc -p tsconfig.json` (sin errores; exit 0).
+- `backend/`: `npm run lint` → `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (exit 0; ESLint y «All matched files use Prettier code style!» antes).
+- `backend/`: `npm run build` → `> tsc -p tsconfig.json` (exit 0).
+- `backend/`, suite de los módulos tocados y vigiladas: `npx vitest run test/envivo test/worker-envivo-grabaciones.integracion.test.ts test/clases-archivadas-matriz.integracion.test.ts test/bloqueo-usuario.integracion.test.ts test/sesiones-y-cadena.ataque.test.ts test/lecturas-fx-r2.ataque.test.ts test/lecturas-fx-r1.ataque.test.ts test/arquitectura-cuentas-r1.ataque.test.ts test/higiene-de-pruebas.integracion.test.ts test/muro-c-r1.ataque.test.ts test/temas-01a-r3.ataque.test.ts test/temas-01a-r1.ataque.test.ts test/hilo-01c-r1.ataque.test.ts test/calificaciones-estatico.test.ts test/calificaciones-estatico-01a-r1.ataque.test.ts test/foros-estatico.test.ts test/cola.integracion.test.ts test/colas-objetos.integracion.test.ts src/core/envivo src/core/eventos src/adapters/live src/config` → `Tests  1 failed | 1062 passed (1063)` (`Test Files  1 failed | 55 passed (56)`). El único rojo es C-34 (`lecturas-fx-r1.ataque.test.ts`, lista de `instantaneaUnica: true`), esperado: pide `"adapters/db/grabaciones.ts:3"`. `test/envivo` incluye `envivo-01a-r1.ataque` (ATQ-VIVO-30), `envivo-salas` (VIVO-1C34) y `envivo-sesiones` (VIVO-1B06), las vigiladas; `src/adapters/live`, las `bbb-01a-r1/r2/r3` y `bbb-01c2-r1`.
+- Los dos rojos que dejó la ronda 0 quedaron en verde: la superficie de rutas de C-33 (187) y O-4 de C-35 (15 borrados, `grabacionDeClase`).
+- `frontend/`: `npm run lint` → `> tsc -b` (exit 0; «All matched files use Prettier code style!» antes).
+- `frontend/`: `npm run build` → `✓ built in 1.12s`.
+- `frontend/`: `npx vitest run src/lib src/features/envivo src/components/en-vivo` → `Tests  800 passed (800)` (`Test Files  42 passed (42)`; incluye C-36).
+- `prisma validate`: n/a (sin cambios en el esquema).
+
+### Cifra para C-34
+`"adapters/db/grabaciones.ts:3"`: `listarGrabacionesDeClase`, `leerGrabacionDeClase` y `listarGrabacionesAdmin`, las tres en código; ningún comentario de `grabaciones.ts` nombra la opción. Lo da la corrida de arriba (`+   "adapters/db/grabaciones.ts:3",`).
+
+### Conteos (`npx vitest list src/core/envivo/grabaciones.test.ts src/core/eventos/envivo.test.ts src/adapters/live/bbb.test.ts test/envivo-grabaciones.integracion.test.ts test/envivo-grabaciones-autorizacion.integracion.test.ts test/worker-envivo-grabaciones.integracion.test.ts`, contado con `grep -ac`)
+- `src/core/envivo/grabaciones.test.ts`: 14 casos (todos VIVO-1D01, `grep -ac '> VIVO-1D01'`).
+- `src/core/eventos/envivo.test.ts`: 4 (2 de 01b y 2 nuevos, VIVO-1D08a y b).
+- `src/adapters/live/bbb.test.ts`: 82 (11 nuevos, `grep -ac '> VIVO-1D02'`).
+- `test/envivo-grabaciones.integracion.test.ts`: 12 (`grep -a 'test/envivo-grabaciones.integracion' | grep -ac .`).
+- `test/envivo-grabaciones-autorizacion.integracion.test.ts`: 40.
+- `test/worker-envivo-grabaciones.integracion.test.ts`: 6.
+- Casos con `VIVO-1D` en esos seis archivos: 85 (`grep -ac 'VIVO-1D'`).
+
+### Pruebas requeridas → archivo y título exacto
+- **VIVO-1D01** → `backend/src/core/envivo/grabaciones.test.ts`: «VIVO-1D01a: la ventana empieza 30 días antes de ahora y las páginas son de 20»; «VIVO-1D01b: la marcadora es la última sesión de una página completa; una página incompleta o vacía no tiene siguiente»; «VIVO-1D01c: solo las de una reunión nuestra, con el título de la sesión, su inicio y la duración; un recordID repetido cuenta una vez»; «VIVO-1D01d: la duración sin fin o con un fin anterior al inicio no se conoce»; «VIVO-1D01e: la clave del objeto es fija: grabaciones/{id}.mp4»; «VIVO-1D01f: pendiente y fallida con el reproductor; lista con video; borrada no se reproduce»; «VIVO-1D01g: la vista de la clase marca provisional sin copia y descargable con ella»; «VIVO-1D01h: los textos de 404 y de D-01»; «VIVO-1D01i: una URL https de otro host se admite»; «VIVO-1D01j: una URL con el host de la propia API se rechaza, con otro puerto, otro esquema o en mayúsculas» (N-01); «VIVO-1D01k: http solo fuera de production; otro protocolo o un texto que no es URL, nunca»; «VIVO-1D01l: clase, sala o sin sesión»; «VIVO-1D01m: el cursor va con su posición, los dos o ninguno; la fila debe existir y tener la misma grabadaEn»; «VIVO-1D01n: «más de un año» son las grabadas antes de 365 días; «todas» no filtra».
+- **VIVO-1D02** → `backend/src/adapters/live/bbb.test.ts`, describe «adapters/live/bbb: el puerto de grabaciones (ENVIVO-01d, VIVO-1D02)»: «VIVO-1D02a: grabacionesDeReuniones con varias, con <response> y con <root>: una sola llamada, solo las publicadas con inicio»; «VIVO-1D02b: una sola grabación (sin arreglo), ninguna (noRecordings) y una lista vacía sin llamar»; «VIVO-1D02c: reproductorDe lee el formato presentation por recordID, con &amp; decodificado»; «VIVO-1D02d: sin el formato presentation o sin la grabación, null»; «VIVO-1D02e: una URL del reproductor que no es https en production se rechaza (503 sin la URL); fuera de production, http pasa»; «VIVO-1D02f: los fallos (red, HTTP 500, XML ilegible, FAILED) dan 503 sin la URL ni el secreto»; «VIVO-1D02g (O-06): una respuesta de más de 4 MiB da 503 «respuesta demasiado grande» sin leerla entera»; «VIVO-1D02h (O-06): una respuesta no OK cancela su cuerpo sin leerlo»; «VIVO-1D02i (O-06): una página del sondeo, 20 reuniones con 3 grabaciones cada una, cabe y se lee entera»; «VIVO-1D02j (O-14): un createTime de 0 se rechaza en create y en getMeetingInfo»; «VIVO-1D02k: sin la cuenta, las dos operaciones dan 503; la fuente del video por omisión no está disponible».
+- **VIVO-1D03** → `backend/test/envivo-grabaciones.integracion.test.ts`: «VIVO-1D03: crea en pendiente con su clave fija y las referencias de la clase y de sus vinculadas (activas y archivadas); una de sala, sin referencias; otra corrida no duplica; una reunión ajena se ignora»; «VIVO-1D03: una lápida no se vuelve a registrar ni recupera sus referencias».
+- **VIVO-1D04** → mismo archivo: «VIVO-1D04: solo las de esa clase, sin las borradas, de la más reciente a la más antigua, de 20 en 20 con la marcadora; provisional y descargable».
+- **VIVO-1D05** → mismo archivo: «VIVO-1D05: una pendiente y una fallida, con el reproductor del doble y Cache-Control no-store»; «VIVO-1D05: sin el formato, 409 D-01; con el origen de la API, 409 D-01 (N-01); el proveedor caído, 503»; «VIVO-1D05: una lista (armada en la prueba) responde video con la URL prefirmada de nuestro almacén, sin preguntar al proveedor»; «VIVO-1D05 (M-02): con el log de la API capturado, ni la URL del reproductor ni el recordID aparecen en ninguna línea, en las respuestas 200, 409 y 503».
+- **VIVO-1D06** → mismo archivo: «VIVO-1D06: la lista del admin con sus clases, las de sala y las sin sesión, con su marcadora y el filtro de más de un año»; «VIVO-1D06: borrar sin confirmar es 409, con otro valor 400; con confirmar deja la lápida, quita las referencias, ya no aparece en la 13 ni en la 15, no toca el proveedor (DH-28 a) y otra vez es 404».
+- **VIVO-1D07** → `backend/test/worker-envivo-grabaciones.integracion.test.ts`: «VIVO-1D07: una sesión abierta hace 2 días con una grabación publicada queda registrada; una abierta hace 31 días no se pregunta»; «VIVO-1D07: con 45 sesiones, tres páginas y tres llamadas (20, 20 y 5)»; «VIVO-1D07 (M-02): el proveedor caído en una página: esa página no registra, el trabajo termina sin error con un solo warn limpio, y las otras páginas sí se registran»; «VIVO-1D07 (M-02): una falla de la base se propaga: el trabajo falla y pg-boss lo reintenta hasta su cola de fallidos»; «VIVO-1D07: con la fuente «no disponible» no se encola ninguna copia; con una disponible, una por cada pendiente, también las de hace más de 30 días».
+- **VIVO-1D08** → mismo archivo: «VIVO-1D08: SONDEO_GRABACIONES existe con su política (una corrida a la vez, 3 reintentos, su cola de fallidos) y el worker la programa con su cron»; y `backend/src/core/eventos/envivo.test.ts`: «VIVO-1D08a: SONDEO_GRABACIONES, su cola de fallidos y su cron cada 10 minutos; COPIAR_GRABACION»; «VIVO-1D08b: el sondeo no lleva datos y la copia lleva solo el id de la grabación».
+- **VIVO-1D09** → `backend/test/envivo-grabaciones.integracion.test.ts`: «VIVO-1D09 (a): el borrado retiene la clase y el registro se forma detrás; los dos terminan sin error y la grabación queda sin sesión ni referencias; el sondeo siguiente no la duplica ni pregunta por su reunión»; «VIVO-1D09 (b): el registro retiene su FOR SHARE de la clase y el borrado se forma detrás; los dos terminan y la grabación queda con sesion_id nulo».
+- **VIVO-1D10** → mismo archivo: «VIVO-1D10: cada encolar de handlers/envivo/grabaciones.ts y workers/envivo.ts lleva el sql de su transacción».
+- **VIVO-1D20 a VIVO-1D29** → `backend/test/envivo-grabaciones-autorizacion.integracion.test.ts`. Rutas 13 (GET y HEAD) y 14 (POST), un caso por ruta y actor: «VIVO-1D20 ruta {13|14} (…): sin token, 401 NO_AUTENTICADO» (3); «VIVO-1D21 … maestro de la clase con el cambio de contraseña pendiente, 403 CAMBIO_DE_CONTRASENA_REQUERIDO» (3); «VIVO-1D22 … alumno inscrito con acceso restringido, 403 ACCESO_RESTRINGIDO» (3); «VIVO-1D23 … clase ajena e inexistente, 403 SIN_ACCESO_A_LA_CLASE con el mismo cuerpo» (3); «VIVO-1D24 … clase archivada (lectura), {estudiante|maestro|admin}» (9); «VIVO-1D25 … {actor} con acceso responde con éxito y sin campos prohibidos» (9); «VIVO-1D26 ruta 14: una grabación de otra clase o de una sala por la ruta de esta clase, 404 GRABACION_NO_ENCONTRADA sin preguntar al proveedor» (1). Rutas 15 (GET y HEAD) y 17 (DELETE): «VIVO-1D27 ruta {15|17} (…): sin token 401; cambio de contraseña pendiente 403; alumno restringido 403 ACCESO_RESTRINGIDO» (3); «VIVO-1D28 … el estudiante y el maestro de la clase, 403 ROL_NO_PERMITIDO» (3); «VIVO-1D29 … el admin responde con éxito y sin campos prohibidos» (3). Cifras por `grep -ac "> VIVO-1D2n ruta"` sobre la misma lista. La comprobación de cuerpos (`sinCamposProhibidos`) usa `palabrasProhibidasEn` de `ayudas-envivo.ts` (estadoPago, accesoRestringido, meetingId, recordId, clave, checksum, BBB_SECRET…) y además busca el recordID de la fila, `grabaciones/`, `tamano` y `estado"` fuera de la URL del reproductor (R-25).
+
+### Mutaciones (todas en archivos de "Se toca"; copia previa en el scratchpad, un solo cambio en un ancla única, corrida, restauración desde la copia y `cmp -s`: las 14 quedaron idénticas)
+| # | Archivo y ancla | Cambio | Resultado |
+|---|---|---|---|
+| M1 | `adapters/db/grabaciones.ts`, `ORDER BY id\n    FOR SHARE` | sin `FOR SHARE` (M-03) | VIVO-1D09 (a) y (b) en rojo: `40P01 deadlock detected` |
+| M2 | ídem, `const segunda = await leerSesionesPorMeetingId(tx, meetingIds)` | `const segunda = primera` (sin M-04) | VIVO-1D09 (a) en rojo: violación de `grabaciones_sesion_id_fkey` |
+| M3 | `core/envivo/grabaciones.ts`, la comparación del host | siempre admitida (sin N-01) | VIVO-1D01j y VIVO-1D05 (409 por el origen de la API) en rojo |
+| M4 | `adapters/live/bbb.ts`, `if (total > TOPE_DE_RESPUESTA_BYTES) {` | nunca corta | VIVO-1D02g en rojo |
+| M5 | ídem, `await respuesta.body?.cancel()…` | quitado | VIVO-1D02h en rojo |
+| M6 | ídem, `&& /[1-9]/u.test(crudo)` | quitado (O-14) | VIVO-1D02j en rojo |
+| M7 | `workers/envivo.ts`, `if (!esFallaDelProveedor(error)) throw error` | quitado (traga todo) | La primera versión del caso «una falla de la base se propaga» **pasó** (su falla estaba fuera del `try`); lo reescribí para que la base falle al registrar, dentro del bloque, y con la misma mutación (M7b) queda en rojo |
+| M8 | ídem, `if (deps.fuenteDelVideo.disponible) {` | `… \|\| true` | VIVO-1D07 «no disponible» y el de 2 días (copiasEncoladas 0) en rojo |
+| M9 | `adapters/db/grabaciones.ts`, `where: { claseId, grabacionId, ...SIN_LAPIDAS },` | sin `claseId` | VIVO-1D26 en rojo |
+| M10 | `handlers/envivo/grabaciones.ts`, la guarda de `confirmar` | nunca exige | VIVO-1D06 (borrar) en rojo |
+| M11 | `workers/envivo.ts`, la misma línea de M7 | `throw error` siempre (sin la excepción de M-02) | VIVO-1D07 (M-02) del proveedor caído en rojo |
+| M12 | ídem, `reuniones: pagina.length,` | suma los meetingID al aviso | VIVO-1D07 (M-02) del proveedor caído en rojo |
+| M13 | `handlers/envivo/grabaciones.ts`, tras `reproductorDe` | `request.log.info` con el recordID | VIVO-1D05 (M-02, log) en rojo |
+Comandos: `bash <scratchpad>/mutar.sh <nombre> <archivo> <ancla> <reemplazo> <pruebas>`; cada corrida, solo el archivo de pruebas de la mutación.
+
+### Las rutas nuevas × cada error (en lugar de la matriz de avisos; sin interfaz en 01d)
+| Ruta | Caso | Estado | Código | Mensaje |
+|---|---|---|---|---|
+| 13, 14 | sin token / cambio pendiente / restringido / clase ajena o inexistente | 401 / 403 / 403 / 403 | `NO_AUTENTICADO` / `CAMBIO_DE_CONTRASENA_REQUERIDO` / `ACCESO_RESTRINGIDO` / `SIN_ACCESO_A_LA_CLASE` | los de la cadena, sin cambio |
+| 13, 14 | clase archivada, alumno | 409 | `CLASE_ARCHIVADA` | el de ADMIN-01 (maestro y admin: 200) |
+| 13 | cursor sin posición, con otra posición, de otra clase o de una lápida | 400 | `VALIDACION` | «cursor: no es válido» |
+| 13 | `limite` fuera de 1 a 100 | 400 | `VALIDACION` | «limite: debe ser un número entero de 1 a 100» |
+| 14 | `:grabacionId` no es uuid | 400 | `VALIDACION` | «grabacionId: grabacionId: debe ser un identificador válido» (C-36) |
+| 14 | de otra clase, de una sala, lápida o inexistente (sin preguntar al proveedor) | 404 | `GRABACION_NO_ENCONTRADA` | «Esa grabación ya no existe.» |
+| 14 | el proveedor ya no la lista o no tiene `presentation`; o su URL es del host de la API (N-01) | 409 | `GRABACION_NO_DISPONIBLE` | «No pudimos abrir esta grabación: el proveedor ya no la tiene.» (D-01) |
+| 14 | el proveedor cae, tarda, responde ilegible, demasiado grande, o una URL que no es https en production | 503 | `ENVIVO_NO_DISPONIBLE` | «Las clases en vivo no están disponibles en este momento. Inténtalo de nuevo en unos minutos.» |
+| 14 | `lista` sin almacén configurado | 503 | `ALMACEN_NO_CONFIGURADO` | el de los archivos |
+| 15, 17 | sin token / cambio pendiente / restringido / estudiante o maestro | 401 / 403 / 403 / 403 | `NO_AUTENTICADO` / `CAMBIO_DE_CONTRASENA_REQUERIDO` / `ACCESO_RESTRINGIDO` / `ROL_NO_PERMITIDO` | los de la cadena |
+| 15 | `antiguedad` fuera de la lista | 400 | `VALIDACION` | «antiguedad: debe ser todas o mas-de-un-ano» |
+| 15 | cursor sin posición, con otra posición, de una lápida o que no cumple el filtro | 400 | `VALIDACION` | «cursor: no es válido» |
+| 17 | sin `confirmar` | 409 | `CONFIRMACION_REQUERIDA` | «Confirma el borrado de la grabación.» (**texto nuevo, ver abajo**) |
+| 17 | `confirmar` con otro valor | 400 | `VALIDACION` | «confirmar: no es válido» |
+| 17 | lápida o inexistente | 404 | `GRABACION_NO_ENCONTRADA` | «Esa grabación ya no existe.» |
+| todas | transacción vencida esperando un bloqueo | 503 | `SERVICIO_OCUPADO` | el de `enTransaccion` |
+La 14 responde siempre `Cache-Control: no-store`; ningún handler nuevo registra nada, y ningún `AppError` lleva la URL ni el recordID.
+
+### El sondeo × cada falla
+| Falla | Qué se registra | Qué se reintenta | Qué queda en el log |
+|---|---|---|---|
+| 503 `ENVIVO_NO_DISPONIBLE` del proveedor en una página (red, tiempo, HTTP, XML, más de 4 MiB, FAILED, o sin cuenta) | esa página, nada; las demás páginas sí | nada (la corrida siguiente, a los 10 minutos, vuelve a preguntar) | un `warn` por página: `{ evento: "sondeo_de_grabaciones_fallido", llamada: "getRecordings", reuniones: n, causa }`, con la causa que limpió el adaptador («BigBlueButton getRecordings: HTTP 500»…) o `null`; sin URL, secreto, firma, meetingID ni recordID |
+| La base falla (leer la página, registrar, encolar copias) | lo de las páginas ya confirmadas queda; la página en curso se revierte entera | el trabajo: 3 reintentos con espera exponencial y después `SONDEO_GRABACIONES_FALLIDO` (sin consumidor; retención de 7 días) | el error de pg-boss del trabajo |
+| Error de programación (por ejemplo, un id que no cabe en `getRecordings`) | ídem | ídem | ídem |
+| La clase de la sesión se borra a la vez (VIVO-1D09) | la grabación con `sesion_id` nulo y sin referencias (un solo resultado en los dos órdenes) | nada | nada |
+| Sin errores | `{ evento: "sondeo_de_grabaciones", paginas, fallidas, registradas, copiasEncoladas }` en `info` | — | solo cifras |
+
+### Desviaciones y decisiones de implementación (para que el manager las arbitre)
+1. **Texto nuevo sin aprobar:** `409 CONFIRMACION_REQUERIDA` de la ruta 17 dice «Confirma el borrado de la grabación.». El plan reutiliza el código de ADMIN-01 pero no fija el texto (el de ADMIN-01 habla de la clase). Queda en `core/envivo/grabaciones.ts` (`errorConfirmacionDeBorradoRequerida`) para que el humano lo apruebe o lo cambie.
+2. **Una URL del reproductor que no es https en production** (VIVO-1D02e): el adaptador la rechaza con `503 ENVIVO_NO_DISPONIBLE` («respuesta no reconocida»), no con `null` (que la ruta 14 traduciría a D-01, «el proveedor ya no la tiene», que no es lo que pasa). El handler vuelve a comprobar el protocolo y el host con `urlDelReproductorAdmitida` (N-01). `soloHttps` llega al adaptador como opción de `crearProveedorDeGrabaciones` desde `app.ts` y `worker.ts` (`NODE_ENV === "production"`); `config/` no se tocó.
+3. **N-01 compara el host, no el origen:** se rechaza una URL cuyo hostname es el de la petición (`request.host` sin puerto), con cualquier esquema y puerto; es más estricto que comparar el origen y no depende de `trustProxy`.
+4. **Colas:** además de `SONDEO_GRABACIONES` (política `singleton`, 3 reintentos, `expireInSeconds` 600, retención de 1 día) y `COPIAR_GRABACION`, sumé `SONDEO_GRABACIONES_FALLIDO` (sin consumidor), porque §E-01d.1 dice que lo que se propaga «lo manda a fallidos». `COPIAR_GRABACION` queda sin cola de fallidos ni consumidor hasta la subentrega del adaptador del MP4 (anotado en `colas.ts`). `OpcionDeCola` suma `policy?: "singleton"`.
+5. **N-05 adelantado:** el id del trabajo de `COPIAR_GRABACION` ya es el de la grabación, así el sondeo no la encola dos veces mientras espera. No cambia nada con la fuente «no disponible».
+6. **El registro escribe las referencias solo de las grabaciones que crea** (`createManyAndReturn` con `skipDuplicates`); una corrida que encuentra la grabación ya registrada no vuelve a poner referencias. El `INSERT … SELECT … ON CONFLICT DO NOTHING` es uno por página.
+7. **La ventana del sondeo tiene tope superior** (`abierta_en <= ahora`), además del inferior de 30 días; con el reloj real no cambia nada y deja a las pruebas aislar su ventana con un reloj fijo.
+8. **Solo cuentan las grabaciones `published` con `startTime`** (`grabacionesDeReuniones`); `grabada_en` no admite nulo.
+9. **`registrarGrabaciones` lleva `timeout` de 15 s** (espera, como mucho, la fila de una clase que se borra); el comentario de READ COMMITTED que pidió el manager va en la función.
+10. **`ayudas-envivo.ts`:** `conGancho` pasa al gancho el objeto envuelto (para leer el pid de la transacción en `ejecutorConPausa`, la pausa de VIVO-1D09) y liga los métodos del cliente al objeto real (`bind`): sin eso, `$queryRaw` dentro de una transacción envuelta fallaba con un `TypeError` de Prisma. Las pruebas que ya lo usaban (`envivo-salas`, `envivo-01c-r2`) siguen en verde.
+11. **VIVO-1D09 (b):** «el doble del proveedor demora la escritura dentro de la transacción» lo hice con la pausa del adaptador de la base (`ejecutorConPausa("grabacion.createManyAndReturn", …)`): el registro llama al proveedor fuera de la transacción, así que el doble no puede retenerla. El borrado definitivo se llama directo (`borrarClaseDefinitivamente`), porque la ruta arma su propio ejecutor; termina sin error, que es el 200/204 del plan.
+12. **VIVO-1D05 (log):** construye una segunda app con `LOG_LEVEL: "trace"` dentro de la captura y no la cierra (su `onClose` detendría la cola y la conexión que comparte con la app del archivo).
+
+### Hermanos y estados vecinos (de lo implementado)
+- Lectura con tope (O-06): aplica a toda llamada de `pedir` (`create`, `getMeetingInfo`, `getRecordings`, `deleteRecordings`, `version`, `getMeetings`), no solo a `getRecordings`; la cancelación del cuerpo no OK, también.
+- `createTime > 0` (O-14): `abrirSala` y `estadoDeLaSala` comparten `createTimeDe`; los dos tienen caso (VIVO-1D02j).
+- Rechazo de la URL del reproductor: protocolo en el adaptador y en el handler; host de la API solo en el handler (el adaptador no lo conoce).
+- 404 sin preguntar al proveedor: otra clase, sala, lápida e id inexistente (VIVO-1D26) y lápida tras el borrado (VIVO-1D06).
+- Las listas 13 y 15: la fila del cursor se comprueba con la misma regla que filtra la página (lápidas fuera en las dos; en la 15, también la antigüedad).
+
+### Pendiente o fuera de alcance
+- C-34 (ronda 0 bis, del tester): `"adapters/db/grabaciones.ts:3"`.
+- El texto de `CONFIRMACION_REQUERIDA` de la ruta 17 (punto 1).
+- `COPIAR_GRABACION_FALLIDO` y el consumidor de la copia: con la subentrega del adaptador del MP4 (DH-27 a).
+- `encolarCopiasDePendientes` recorre las pendientes de 100 en 100 por la llave primaria filtrando `estado`; sin índice por estado. Solo corre con la fuente del MP4 disponible (nunca en 01d); si en esa subentrega crece, se propone el índice entonces.
+- Las suites completas de los dos paquetes: del manager al cerrar.
+
+
+## ENVIVO-01d · Corrección de T-44 (2026-11-30)
+
+Fuente: `reporte-tester.md`, "## ENVIVO-01d · Ronda 1 (2026-11-30)". `backend/test/grabaciones-01d-r1.ataque.test.ts` no se tocó. Sin PARADA: todo cabe en "Se toca", y no hay textos nuevos ni cambios en `shared/`.
+
+### T-44 · corregido
+**Remedio: un solo criterio para la URL del reproductor.** Es `urlDelReproductorValida(url, { soloHttps })`, en `backend/src/core/envivo/grabaciones.ts`.
+- **Primera condición:** la URL, tal cual se entregará, pasa el mismo esquema de salida de la ruta 14 (`reproduccionDeGrabacionSchema.safeParse({ tipo: "reproductor", url })`, de `@campus/shared`).
+- **Después:** el analizador de WHATWG, sin credenciales, y https (http solo fuera de production).
+- **Quién lo usa:**
+  - El adaptador (`bbb.ts`, `reproductorDe`), que es quien recibe el dato del proveedor: si no pasa, `503 ENVIVO_NO_DISPONIBLE` («respuesta no reconocida»).
+  - La ruta 14, por `urlDelReproductorAdmitida`, que llama a la misma función y le suma N-01 (el host de la API): `409 GRABACION_NO_DISPONIBLE`.
+
+Por qué vive en `core/`:
+- Lo necesitan dos capas: el adaptador (el proveedor real) y el handler (N-01, y cualquier otro adaptador o doble).
+- `core/` puede importar el esquema de `shared/`, así que el criterio parte del mismo validador de la salida. Toda URL que se admite pasa la validación de la respuesta, y la respuesta ya no puede fallar por un dato externo.
+- No hizo falta exportar nada nuevo de `shared/`: se reutiliza `reproduccionDeGrabacionSchema`, que ya se exporta.
+
+Mutación sobre el remedio: quité la línea del esquema de `urlDelReproductorValida`. ATQ-1D-01 «https sin barras» vuelve a dar 500 (rojo), junto con VIVO-1D01o, VIVO-1D01p y VIVO-1D02l. Tabla completa abajo.
+
+### Hermanos y estados vecinos
+| # | Qué | ¿Le aplica el remedio? | ¿Se aplicó? |
+|---|---|---|---|
+| 1 | Ruta 14, `tipo: "reproductor"`, `url` del proveedor | Sí (el hallazgo) | Sí: un solo criterio en el adaptador y en el handler |
+| 2 | Ruta 14, `tipo: "video"`, `url` | No: la firma nuestro almacén con `STORAGE_ENDPOINT` (configuración validada), no el proveedor; es el mismo camino que la descarga de archivos (`descargaRespuestaSchema`) desde CLASES-d | No |
+| 3 | Ruta 14, `expiraEn` | No: la calcula el servidor (`Date.now() + VIGENCIA`), ISO siempre válida | No |
+| 4 | Ruta 13, `grabadaEn`, `duracionSegundos`, `titulo`, `provisional` y `descargable` | No viene del proveedor en la petición: sale de la base, escrita solo por el registro con las reglas de `core/`; `titulo` es el de la sesión, `duracionSegundos` nunca es negativa (`duracionEnSegundos`) y las banderas salen del enum | No. La entrada que podía traer una fecha imposible es el registro (fila 7) y ahí se cerró |
+| 5 | Ruta 15, `origen`, `clases` y lo mismo que la 13 | No: `origen` se calcula del enum y `clases` son filas de la base (uuid y nombre) | No |
+| 6 | Sondeo, `recordID` | Sí. Un recordID que `getRecordings` no admite de vuelta (con espacios o comas: `exigirIds`) se registraría y después la ruta 14 lanzaría un `Error` de programación (500) al pedirlo | Sí: `grabacionesDeReuniones` solo devuelve grabaciones con un recordID de la forma que exige `exigirIds` (el mismo `ID_SIN_SEPARADORES`); VIVO-1D02m |
+| 7 | Sondeo, `startTime` y `endTime` | Sí. Un número de dígitos que no cabe en una fecha (`Invalid Date`) haría fallar la escritura del registro; el error se propaga y trabaría el sondeo en cada corrida | Sí: `fecha()` de `bbb.ts` lee un `Invalid Date` como sin fecha. Sin inicio, la grabación no se devuelve; sin fin, la duración queda nula. Casos VIVO-1D02m y n. Vale también para `listarGrabaciones` del script, que comparte la función |
+| 8 | Sondeo, tamaños | No aplica en 01d: no se registra ningún tamaño (llega con la copia del MP4) | No |
+| 9 | Otras URL de `getRecordings` (los demás formatos) | No: el puerto no las entrega; solo las lee el script de comprobaciones, que no responde por la API | No |
+| 10 | El enlace de entrada de 01a (`enlaceDeEntrada`, `entradaAlAulaSchema`) | No comparte la función: el enlace se firma en local con `BBB_URL` de la configuración (validada en `config/env.ts`, http o https), no lo da el proveedor | No (y `bbb.ts` de 01a sigue igual en esa parte) |
+| 11 | (a) del tester: una URL del reproductor con credenciales (`usuario:clave@`, solo usuario o solo clave) | Sí: acabaría en el iframe y en un enlace | Sí, rechazada dentro del mismo criterio: 503 desde el adaptador real; 409 si la entrega otro adaptador o un doble y la detecta la ruta. Casos VIVO-1D01p y VIVO-1D02l |
+| 12 | (b) del tester: el 404 de la ruta 14 sin `Cache-Control: no-store` | Procede: la ruta ya lo pone en el 200, el 409 y el 503, y así toda respuesta de la ruta es igual | Sí: el encabezado va antes de la búsqueda. Lo fija VIVO-1D26 (la aserción nueva) |
+| 13 | Estados vecinos de la URL en la ruta 14: el proveedor no la lista (`null`), lista sin `presentation`, una URL vacía, un texto que no es URL, `javascript:`/`data:`/`ftp:`, http en production, el host de la API, https sin barras, credenciales, y el proveedor caído | Los mismos dos destinos, sin 500: 409 (`null`, o lo que rechaza la ruta) o 503 (lo que rechaza el adaptador, o el proveedor caído) | Sí. ATQ-1D-01 (7 variantes), VIVO-1D05, VIVO-1D02d/e/l y VIVO-1D01i a p |
+
+### Archivos (todos de "Se toca")
+- `backend/src/core/envivo/grabaciones.ts`: el criterio.
+- `backend/src/core/envivo/grabaciones.test.ts`: VIVO-1D01o y p.
+- `backend/src/adapters/live/bbb.ts`: `reproductorDe` usa el criterio; `fecha()` y el filtro del recordID.
+- `backend/src/adapters/live/bbb.test.ts`: VIVO-1D02l, m y n.
+- `backend/src/handlers/envivo/grabaciones.ts`: el encabezado antes del 404.
+- `backend/test/envivo-grabaciones-autorizacion.integracion.test.ts`: la aserción del encabezado en VIVO-1D26.
+
+### Casos nuevos (títulos exactos)
+- `src/core/envivo/grabaciones.test.ts`:
+  - «VIVO-1D01o: toda URL que el criterio admite pasa el esquema de salida de la ruta 14, tal cual, en production y fuera»
+  - «VIVO-1D01p: https sin barras y las credenciales se rechazan; la ruta 14 usa el mismo criterio»
+- `src/adapters/live/bbb.test.ts`:
+  - «VIVO-1D02l (T-44): reproductorDe rechaza con 503 una URL que el esquema de salida no admite (https sin barras) y una con credenciales, en production y fuera»
+  - «VIVO-1D02m (hermanos de T-44): el sondeo no recibe una grabación con un startTime que no cabe en una fecha ni una con un recordID que getRecordings no admitiría de vuelta»
+  - «VIVO-1D02n (hermano de T-44): un endTime que no cabe en una fecha se lee como sin fin»
+
+### Mutaciones
+Hice las seis con `mutar.sh` del scratchpad: copia previa, ancla única, restauración desde la copia y `cmp -s`. Las seis dieron «restaurado idéntico».
+
+| Archivo | Cambio | Resultado |
+|---|---|---|
+| `core/envivo/grabaciones.ts` | sin la línea del esquema de salida | `Tests  4 failed`: ATQ-1D-01 (https sin barras), VIVO-1D01o, VIVO-1D01p y VIVO-1D02l |
+| ídem | sin el rechazo de credenciales | `Tests  2 failed`: VIVO-1D01p y VIVO-1D02l |
+| `adapters/live/bbb.ts` | el adaptador sin aplicar el criterio a una URL que se lee | `Tests  2 failed`: VIVO-1D02e y VIVO-1D02l |
+| ídem | `fecha()` sin descartar `Invalid Date` | `Tests  2 failed`: VIVO-1D02m y n |
+| ídem | sin el filtro del recordID | `Tests  1 failed`: VIVO-1D02m |
+| `handlers/envivo/grabaciones.ts` | el encabezado otra vez después de la búsqueda | `Tests  1 failed`: VIVO-1D26 |
+
+### Verificación (comando exacto y última línea)
+- `shared/`: no se tocó (no se corre `build`). `frontend/`: n/a por lo mismo.
+- `backend/`, `npm run lint` → `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (exit 0).
+- `backend/`, `npm run build` → `> tsc -p tsconfig.json` (exit 0).
+- `backend/`, la selección de antes más el ataque: `npx vitest run test/grabaciones-01d-r1.ataque.test.ts test/envivo test/worker-envivo-grabaciones.integracion.test.ts test/clases-archivadas-matriz.integracion.test.ts test/bloqueo-usuario.integracion.test.ts test/sesiones-y-cadena.ataque.test.ts test/lecturas-fx-r2.ataque.test.ts test/lecturas-fx-r1.ataque.test.ts test/arquitectura-cuentas-r1.ataque.test.ts test/higiene-de-pruebas.integracion.test.ts test/muro-c-r1.ataque.test.ts test/temas-01a-r3.ataque.test.ts test/temas-01a-r1.ataque.test.ts test/hilo-01c-r1.ataque.test.ts test/calificaciones-estatico.test.ts test/calificaciones-estatico-01a-r1.ataque.test.ts test/foros-estatico.test.ts test/cola.integracion.test.ts test/colas-objetos.integracion.test.ts src/core/envivo src/core/eventos src/adapters/live src/config` → `Tests  1089 passed (1089)` (`Test Files  57 passed (57)`).
+  - Son los 1084 del tester más mis 5 casos nuevos.
+  - C-34 ya está aplicada y en verde.
+  - `"Error no controlado"` en la salida: 0 (`grep -c`).
+
+
+## ENVIVO-01d · Corrección de T-45 (2026-11-30)
+
+Fuentes:
+- `reporte-tester.md`, "## ENVIVO-01d · Ronda 2 (2026-11-30)".
+- `backend/test/grabaciones-01d-r2.ataque.test.ts` (ATQ-1D-10), que no se tocó. Su SHA-256 sigue siendo `50f749bc…db51`, y el de r1, `9d11a043…851d`.
+- `revision.md`, N-01 de la verificación de T-44.
+
+Sin PARADA: todo cupo en "Se toca", sin migración, sin textos de interfaz y sin tocar `shared/`. Leí `schema.prisma` y la migración de 01b solo para consultarlas.
+
+**La reanudación tras el corte por el límite de uso:**
+- No había ninguna mutación en curso. Me detuve mientras escribía pruebas, no a media mutación.
+- Las copias `copia-*` del scratchpad son de mutaciones ya terminadas, todas restauradas y comprobadas con `cmp` en su momento. No restauré nada.
+- Releí los cuatro archivos. La única marca del corte era un `import` sin usar en `grabaciones.test.ts`; `npm run lint` lo marcó y lo quité. Después, el lint quedó en verde.
+
+### T-45 · corregido
+**La regla:** ningún dato de una grabación que venga del proveedor puede trabar el sondeo ni impedir que se registren las demás. Se decide en `core/` antes de escribir, con una función pura, `depurarGrabacionesDelProveedor(listadas, meetingIdsPedidos?)` en `backend/src/core/envivo/grabaciones.ts`:
+- lo que no cabe en una columna que admite nulo se **normaliza a nulo**;
+- lo que no cabe en una columna obligatoria **descarta la grabación** y se cuenta.
+
+**Dónde se aplica:**
+- El sondeo (`workers/envivo.ts`) la aplica a cada página con las reuniones que pidió. Si descartó alguna, deja un `warn` por página con **solo la cifra**: `{ evento: "grabaciones_descartadas", descartadas: n }` (N-01). La cifra se suma también al resultado de la corrida (`descartadas`, en el `info` final).
+- `registrarGrabaciones` (`adapters/db/grabaciones.ts`) la vuelve a aplicar, para quien lo llame directo.
+- El adaptador (`bbb.ts`) ya no filtra en silencio: entrega las grabaciones publicadas tal como llegan, y es `core/` quien depura y cuenta.
+
+**Una sola regla para la forma del id:** `FORMA_DE_ID_DEL_PROVEEDOR` vive en `core/`, y `exigirIds` del adaptador la importa. Así, lo que se pide al proveedor y lo que se registra siguen el mismo criterio.
+
+**Los errores de la base se propagan:**
+- El registro quedó fuera del `try` que atrapa el 503 del proveedor.
+- No hay ningún `try/catch` alrededor del registro.
+- Lo que falla después de depurar se propaga y pg-boss reintenta.
+
+**El tipo del puerto cambia:** en `GrabacionDelProveedor`, `inicio` pasa a `Date | null`. Así lo que llega del proveedor nunca se presenta como ya válido. `GrabacionAceptada` es la grabación depurada.
+
+### Matriz: campo × dato imposible
+Columnas tomadas de la migración de 01b y de `schema.prisma`.
+
+| Columna (tipo) | Viene de | Dato imposible | Hoy (antes) | Con el remedio | ¿Aplica? / ¿Se aplicó? |
+|---|---|---|---|---|---|
+| `grabaciones.id` (uuid) | nuestro `randomUUID` | — | — | — | No aplica |
+| `record_id` (text, NOT NULL, único) | proveedor | vacío; con `\u0000` (PostgreSQL lo rechaza en text); con separadores; de más de 256 (podría no caber en el índice único) | el adaptador real filtraba la forma sin contar; con otro adaptador o el doble llegaba a la escritura y la tumbaba | se descarta y se cuenta (`FORMA_DE_ID_DEL_PROVEEDOR`, la misma de `exigirIds`) | Sí / sí |
+| `record_id` repetido en la misma respuesta | proveedor | — | una sola grabación (`grabacionesParaRegistrar`) | igual | Ya cubierto (ATQ-1D-07, VIVO-1D01c) |
+| `record_id` ya registrado, para otra sesión o ya lápida | proveedor | — | `skipDuplicates`: no crea nada ni referencias | igual | Ya cubierto (VIVO-1D03, ATQ-1D-06) |
+| `sesion_id` (uuid, FK con SET NULL) | nuestra segunda lectura (M-04) | — | — | — | Ya cubierto (VIVO-1D09) |
+| `meetingID` (no se escribe; sirve para buscar la sesión) | proveedor | con `\u0000` (tumbaría la consulta de las sesiones); de una reunión que no se pidió | con `\u0000`, falla de la base; una ajena se ignoraba | se descarta y se cuenta (la forma, y en el sondeo la lista de la página) | Sí / sí |
+| `titulo` (text, NOT NULL) | la sesión nuestra (validada hasta 120) | — | — | — | No aplica |
+| `grabada_en` (timestamptz(3), NOT NULL) | proveedor (`startTime`) | sin dato, `Invalid Date`, negativa, después de 9999 (fuera del ISO de cuatro cifras), y hasta 275760 en JS | `Invalid Date` lo descartaba en silencio el adaptador real; lo demás llegaba a la escritura | `fechaGuardable`: si no es guardable, se descarta la grabación y se cuenta; los bordes (0 y el último instante de 9999) se aceptan | Sí / sí |
+| `duracion_segundos` (integer, nulo) | `endTime − startTime` | más de 2 147 483 647 s (T-45); negativa (fin antes del inicio); fin no guardable | T-45: fallaba la escritura de toda la página en cada corrida | nula: `duracionEnSegundos` con el tope de INTEGER, y un fin no guardable se lee como sin fin | Sí / sí (el hallazgo) |
+| `tamano` (bigint, nulo) | — | — | no se escribe en 01d | — | No aplica (llega con la copia del MP4) |
+| `clave_objeto` (text, único) | nuestra (`grabaciones/{id}.mp4`) | — | — | — | No aplica |
+| `estado` (enum) | nuestro (`pendiente`) | — | — | — | No aplica |
+| `CHECK grabaciones_lista_con_tamano` | — | — | `pendiente` lo cumple siempre | — | Ya cubierto |
+| `grabaciones_de_clase.clase_id` (uuid, FK) | las clases tomadas con `FOR SHARE` | — | — | — | Ya cubierto (M-03 y M-04) |
+| `grabaciones_de_clase.grabacion_id` y `grabada_en` | la grabación recién creada (su misma fecha) | — | — | — | Cubierto por la fila de `grabada_en` |
+
+### Estados vecinos del mecanismo
+Todo lo fija «VIVO-1D07 (T-45): una mala entre buenas…», con 45 sesiones en tres páginas:
+
+| Estado | Qué pasa |
+|---|---|
+| Primera página: dos malas entre 20 buenas (un recordID con espacio y otro con `\u0000`), más una con una duración que no cabe | Se registran las 20 buenas y la larga (con duración nula); `warn` con `descartadas: 2` |
+| Página intermedia: todas malas (sin inicio) | No se registra nada de esa página; `warn` con `descartadas: 20`. La corrida sigue a la página siguiente, sin `fallidas` |
+| Última página: una ajena (de una reunión que no se pidió) entre buenas | Se registran las 5 buenas; `warn` con `descartadas: 1` |
+| Una sola mala entre buenas | Como la primera y la última página |
+| Todas malas | Como la intermedia |
+| La misma grabación mala en dos corridas seguidas | La segunda registra 0, no crea filas nuevas (mismo conteo) y repite los tres avisos con las mismas cifras. Son avisos de un evento propio (`grabaciones_descartadas`), distinto del de una falla del proveedor (`sondeo_de_grabaciones_fallido`), así que no la ocultan: el resultado de la corrida lleva `fallidas` y `descartadas` por separado. No hay registro a medias, porque cada página es una sola transacción |
+| Una falla de la base después de depurar | Se propaga (caso «VIVO-1D07 (T-45): una falla de la base después de depurar se propaga (no se traga)»). Ya estaba fijado por «VIVO-1D07 (M-02): una falla de la base se propaga…» |
+| Quien llama a `registrarGrabaciones` directo | También depura («VIVO-1D03 (T-45): registrar directo también depura») |
+
+### Casos nuevos (títulos exactos)
+- `src/core/envivo/grabaciones.test.ts`:
+  - «VIVO-1D01q: se descartan, y se cuentan, las de un inicio que no es una fecha guardable (nulo, inválido, negativo, después de 9999) o de un id fuera de la forma (vacío, con \u0000, con separadores, de 257)»
+  - «VIVO-1D01r: con la lista de la página, la de una reunión que no se pidió se descarta; sin ella, no»
+  - «VIVO-1D01s: se aceptan los bordes: inicio 0, el último instante de 9999 y un recordID de 256 con . y :»
+  - «VIVO-1D01t: un fin que no es guardable se lee como sin fin; una duración negativa o que no cabe en INTEGER es nula; la que cabe justo se conserva»
+  - «VIVO-1D01u: fechaGuardable y la forma del id son las que usa el adaptador (una sola regla)»
+- `test/worker-envivo-grabaciones.integracion.test.ts`:
+  - «VIVO-1D07 (T-45): una mala entre buenas en la primera página, todas malas en la intermedia y una ajena en la última; lo bueno se registra, lo que no cabe se normaliza, lo demás se descarta con un warn por página solo con la cifra; la segunda corrida no registra a medias ni repite filas»
+  - «VIVO-1D07 (T-45): una falla de la base después de depurar se propaga (no se traga)»
+- `test/envivo-grabaciones.integracion.test.ts`:
+  - «VIVO-1D03 (T-45): con una grabación sin inicio, una con un recordID con \u0000 y una con una duración que no cabe en INTEGER, registra la buena y la larga (con duración nula), sin error»
+- **Casos míos ajustados:**
+  - «VIVO-1D02m», que se renombró: ahora afirma que el adaptador entrega las publicadas tal como llegan, con el `startTime` imposible como sin inicio.
+  - El resultado esperado del primer caso de VIVO-1D07, que suma `descartadas: 0`.
+
+### Mutaciones
+Hice las siete con `mutar.sh` del scratchpad: copia previa, ancla única, restauración desde la copia y `cmp -s`. Las siete dieron «restaurado idéntico». Corregí el resumen del script para leer con `grep -a`: la salida lleva el `\u0000` de una prueba.
+
+| Archivo y cambio | Resultado |
+|---|---|
+| `core/envivo/grabaciones.ts`: sin el tope de INTEGER en la duración | `Tests  4 failed`: **ATQ-1D-10 (duración enorme)**, VIVO-1D01t, VIVO-1D07 (T-45) y VIVO-1D03 (T-45) |
+| ídem: sin el tope de la fecha (año 9999) | `Tests  2 failed`: VIVO-1D01q y t |
+| ídem: sin la forma del id | `Tests  3 failed`: VIVO-1D01q, VIVO-1D07 (T-45) y VIVO-1D03 (T-45) |
+| `workers/envivo.ts`: el aviso nunca sale | `Tests  1 failed`: VIVO-1D07 (T-45) |
+| ídem: el registro con `.catch(() => ({ registradas: 0 }))` (se traga la base) | `Tests  2 failed`: VIVO-1D07 (M-02) y VIVO-1D07 (T-45) de la falla de la base |
+| ídem: sin la lista de reuniones pedidas | `Tests  1 failed`: VIVO-1D07 (T-45) |
+| `adapters/db/grabaciones.ts`: `registrarGrabaciones` sin depurar | `Tests  1 failed`: VIVO-1D03 (T-45) |
+
+### Verificación (comando exacto y última línea)
+- `shared/` y `frontend/`: no se tocaron (n/a).
+- `backend/`, `npm run lint` → `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (exit 0).
+- `backend/`, `npm run build` → `> tsc -p tsconfig.json` (exit 0).
+- `backend/`, la selección de antes más los dos ataques: `npx vitest run test/grabaciones-01d-r2.ataque.test.ts test/grabaciones-01d-r1.ataque.test.ts test/envivo test/worker-envivo-grabaciones.integracion.test.ts test/clases-archivadas-matriz.integracion.test.ts test/bloqueo-usuario.integracion.test.ts test/sesiones-y-cadena.ataque.test.ts test/lecturas-fx-r2.ataque.test.ts test/lecturas-fx-r1.ataque.test.ts test/arquitectura-cuentas-r1.ataque.test.ts test/higiene-de-pruebas.integracion.test.ts test/muro-c-r1.ataque.test.ts test/temas-01a-r3.ataque.test.ts test/temas-01a-r1.ataque.test.ts test/hilo-01c-r1.ataque.test.ts test/calificaciones-estatico.test.ts test/calificaciones-estatico-01a-r1.ataque.test.ts test/foros-estatico.test.ts test/cola.integracion.test.ts test/colas-objetos.integracion.test.ts src/core/envivo src/core/eventos src/adapters/live src/config` → `Tests  1117 passed (1117)` (`Test Files  58 passed (58)`).
+  - Son los 1109 del tester más mis 8 casos nuevos.
+  - `"Error no controlado"`: 0 (`grep -ac`).
+- **Procesos:** al terminar no queda ninguno mío en segundo plano. Lo comprobé con `Get-CimInstance Win32_Process`: solo aparecía la propia consulta.
+
+### Archivos de esta corrección (todos de "Se toca")
+- `backend/src/core/envivo/grabaciones.ts` y `grabaciones.test.ts`
+- `backend/src/core/envivo/fuentes-de-grabaciones.ts`
+- `backend/src/adapters/live/bbb.ts` y `bbb.test.ts`
+- `backend/src/adapters/db/grabaciones.ts`
+- `backend/src/workers/envivo.ts`
+- `backend/test/worker-envivo-grabaciones.integracion.test.ts`
+- `backend/test/envivo-grabaciones.integracion.test.ts`

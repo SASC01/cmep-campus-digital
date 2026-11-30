@@ -303,3 +303,18 @@ export {
   type SalaParaEntrarDb,
 } from "./salas.js"
 export { listarProximas, type ProximaDb } from "./proximas.js"
+export {
+  borrarGrabacion,
+  encolarCopiasDePendientes,
+  leerGrabacionDeClase,
+  leerSesionesParaSondeo,
+  listarGrabacionesAdmin,
+  listarGrabacionesDeClase,
+  registrarGrabaciones,
+  type GrabacionAdminDb,
+  type GrabacionDeClaseDb,
+  type GrabacionParaReproducirDb,
+  type ListaDeGrabacionesAdminDb,
+  type ListaDeGrabacionesDeClaseDb,
+  type SesionParaSondeo,
+} from "./grabaciones.js"

@@ -91,6 +91,13 @@ export const cancelarVarios = async (
   await obtenerBoss().cancel(nombre, [...ids], { db: sql })
 }
 
+// ENVIVO-01d (§E-01d.1): programa una cola con un cron (schedule de pg-boss), sin datos. Solo el
+// worker programa (la API arranca con schedule: false). Idempotente: programar otra vez la misma cola
+// reemplaza su cron. Las ocurrencias que vencieron con el worker caído no se mandan (missed: skip).
+export const programar = async (nombre: string, cron: string): Promise<void> => {
+  await obtenerBoss().schedule(nombre, cron, {}, { missed: "skip" })
+}
+
 export const asegurarCola = async (nombre: string, opciones: QueueOptions = {}): Promise<void> => {
   await obtenerBoss().createQueue(nombre, opciones)
 }

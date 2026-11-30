@@ -3,7 +3,7 @@ import Fastify, { LogController, type FastifyInstance } from "fastify"
 
 import { inicializarAuth } from "./adapters/auth/index.js"
 import { cerrarConexion, inicializarDb } from "./adapters/db/index.js"
-import { crearProveedorDeAula } from "./adapters/live/index.js"
+import { crearProveedorDeAula, crearProveedorDeGrabaciones } from "./adapters/live/index.js"
 import { detenerCola, iniciarCola } from "./adapters/queue/index.js"
 import { crearAlmacen } from "./adapters/storage/index.js"
 import { opcionesDeAlmacen } from "./config/almacen.js"
@@ -25,6 +25,7 @@ import { gestionDeClasesHandler } from "./handlers/clases/gestion.js"
 import { dudasHandler } from "./handlers/clases/dudas.js"
 import { muroHandler } from "./handlers/clases/muro.js"
 import { recursosHandler } from "./handlers/clases/recursos.js"
+import { grabacionesHandler, type OpcionesDeGrabaciones } from "./handlers/envivo/grabaciones.js"
 import { salasEnVivoHandler } from "./handlers/envivo/salas.js"
 import { sesionesEnVivoHandler, type OpcionesDeEnVivo } from "./handlers/envivo/sesiones.js"
 import { erroresDeEnrutamiento, manejoDeErrores } from "./handlers/errores.js"
@@ -53,23 +54,38 @@ const envivoDeLaConfiguracion = (env: Env): OpcionesDeEnVivo => {
   }
 }
 
+// ENVIVO-01d (§E-01d.2): las grabaciones, con la misma cuenta del proveedor; en production, la URL
+// del reproductor debe ser https.
+const grabacionesDeLaConfiguracion = (env: Env): OpcionesDeGrabaciones => {
+  const soloHttps = env.NODE_ENV === "production"
+  return {
+    proveedor: crearProveedorDeGrabaciones(opcionesDeEnVivo(env), { soloHttps }),
+    soloHttps,
+  }
+}
+
 // Construye la aplicación sin escuchar: server.ts llama a listen y las pruebas usan inject.
 // `almacen`: si no llega, se construye con STORAGE_* o queda en null (subir y descargar responden
 // 503). Las pruebas pasan un doble en memoria, o null para probar la ausencia.
 // `envivo` (ENVIVO-01b): el proveedor del aula y el cupo; si no llega, se arma con BBB_*. Las pruebas
 // pasan el doble en memoria.
+// `grabaciones` (ENVIVO-01d): el proveedor de las grabaciones; si no llega, se arma con BBB_*. Las
+// pruebas pasan su doble en memoria.
 export const construirApp = async ({
   env,
   almacen,
   envivo,
+  grabaciones,
 }: {
   env: Env
   almacen?: Almacen | null
   envivo?: OpcionesDeEnVivo
+  grabaciones?: OpcionesDeGrabaciones
 }): Promise<FastifyInstance> => {
   inicializarDb({ connectionString: env.DATABASE_URL })
   const almacenDeLaApp = almacen === undefined ? almacenDeLaConfiguracion(env) : almacen
   const envivoDeLaApp = envivo ?? envivoDeLaConfiguracion(env)
+  const grabacionesDeLaApp = grabaciones ?? grabacionesDeLaConfiguracion(env)
   await inicializarAuth(opcionesDeAuth(env))
 
   const app = Fastify({
@@ -114,6 +130,11 @@ export const construirApp = async ({
   await app.register(forosHandler, { prefix: "/api", almacen: almacenDeLaApp })
   await app.register(sesionesEnVivoHandler, { prefix: "/api", ...envivoDeLaApp })
   await app.register(salasEnVivoHandler, { prefix: "/api", ...envivoDeLaApp })
+  await app.register(grabacionesHandler, {
+    prefix: "/api",
+    ...grabacionesDeLaApp,
+    almacen: almacenDeLaApp,
+  })
   await app.register(adminHandler, {
     prefix: "/api/admin",
     limiteDiarioInvitaciones: env.INVITACIONES_LIMITE_DIARIO,

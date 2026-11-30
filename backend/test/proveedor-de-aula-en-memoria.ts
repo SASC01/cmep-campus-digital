@@ -1,5 +1,10 @@
 import { envivoNoDisponible } from "../src/adapters/live/index.js"
 import type {
+  FuenteDelVideo,
+  GrabacionDelProveedor,
+  ProveedorDeGrabaciones,
+} from "../src/core/envivo/fuentes-de-grabaciones.js"
+import type {
   AperturaDeSala,
   EstadoDeLaSala,
   ProveedorDeAula,
@@ -112,4 +117,89 @@ export const crearProveedorDeAulaEnMemoria = (): ProveedorDeAulaEnMemoria => {
   }
 
   return doble
+}
+
+// ENVIVO-01d (D-2 de 01a, §E-01d.6): los dobles de los dos puertos de grabaciones. Las grabaciones
+// publicadas se configuran por reunión y la URL del reproductor por recordID (una URL de ejemplo
+// propia, ningún dominio del proveedor). Registra cada llamada; las fallas se configuran por operación
+// o por número de llamada a grabacionesDeReuniones (la n-ésima, contando desde 1), y una espera antes
+// de responder deja a la prueba demorar el sondeo.
+
+export type OperacionDeGrabaciones = keyof ProveedorDeGrabaciones
+
+export type LlamadaDeGrabaciones =
+  | { operacion: "grabacionesDeReuniones"; datos: { meetingIds: string[] } }
+  | { operacion: "reproductorDe"; datos: { recordId: string } }
+
+export const ORIGEN_DEL_REPRODUCTOR_EN_MEMORIA = "https://reproductor-en-memoria.prueba"
+
+export const urlDelReproductorEnMemoria = (recordId: string): string =>
+  `${ORIGEN_DEL_REPRODUCTOR_EN_MEMORIA}/playback/presentation/2.3/${encodeURIComponent(recordId)}`
+
+export interface ProveedorDeGrabacionesEnMemoria {
+  proveedor: ProveedorDeGrabaciones
+  llamadas: LlamadaDeGrabaciones[]
+  // Las grabaciones publicadas de cada reunión, por meetingId.
+  grabaciones: Map<string, GrabacionDelProveedor[]>
+  // La URL del reproductor de cada recordID; una que no está aquí no tiene el formato (null).
+  reproductores: Map<string, string>
+  fallas: Set<OperacionDeGrabaciones>
+  fallarEnLlamadas: Set<number>
+  antesDeResponder: (() => Promise<void>) | null
+}
+
+export const crearProveedorDeGrabacionesEnMemoria = (): ProveedorDeGrabacionesEnMemoria => {
+  const llamadas: LlamadaDeGrabaciones[] = []
+  let deReuniones = 0
+  const doble: ProveedorDeGrabacionesEnMemoria = {
+    llamadas,
+    grabaciones: new Map(),
+    reproductores: new Map(),
+    fallas: new Set(),
+    fallarEnLlamadas: new Set(),
+    antesDeResponder: null,
+    proveedor: {
+      grabacionesDeReuniones: async (meetingIds) => {
+        llamadas.push({
+          operacion: "grabacionesDeReuniones",
+          datos: { meetingIds: [...meetingIds] },
+        })
+        deReuniones += 1
+        if (doble.fallas.has("grabacionesDeReuniones") || doble.fallarEnLlamadas.has(deReuniones)) {
+          throw envivoNoDisponible()
+        }
+        if (doble.antesDeResponder !== null) await doble.antesDeResponder()
+        return meetingIds.flatMap((meetingId) =>
+          (doble.grabaciones.get(meetingId) ?? []).map((grabacion) => ({ ...grabacion })),
+        )
+      },
+      reproductorDe: async (recordId) => {
+        llamadas.push({ operacion: "reproductorDe", datos: { recordId } })
+        if (doble.fallas.has("reproductorDe")) throw envivoNoDisponible()
+        if (doble.antesDeResponder !== null) await doble.antesDeResponder()
+        return doble.reproductores.get(recordId) ?? null
+      },
+    },
+  }
+  return doble
+}
+
+export interface FuenteDelVideoEnMemoria {
+  fuente: FuenteDelVideo
+  pedidos: string[]
+}
+
+// disponible en falso es el adaptador por omisión de 01d; en verdadero, el sondeo encola las copias.
+export const crearFuenteDelVideoEnMemoria = (disponible: boolean): FuenteDelVideoEnMemoria => {
+  const pedidos: string[] = []
+  return {
+    pedidos,
+    fuente: {
+      disponible,
+      obtenerVideo: (recordId) => {
+        pedidos.push(recordId)
+        return Promise.resolve(null)
+      },
+    },
+  }
 }

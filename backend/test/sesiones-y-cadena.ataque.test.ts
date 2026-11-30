@@ -603,7 +603,12 @@ describe("ataque: superficie de rutas", () => {
   // /api/envivo/proximas. Ninguna crea cuentas ni cambia roles y ninguna es pública. printRoutes
   // anida /:salaId bajo /api/admin/salas, y /salas y /proximas bajo /api/envivo; el análisis por
   // sangría los reconstruye.
-  it("bajo /api solo existen las rutas de AUTH-01, AUTH-02a, AUTH-03a, AUTH-03b, AUTH-03c, CLASES-a, CLASES-b, CLASES-c, CLASES-d, CLASES-02a, TAREAS-01a, TAREAS-01b, ENTREGAS-01b, ENTREGAS-01c, CALIFICACIONES-01a, CALIFICACIONES-01b, CLASES-03a, CLASES-03b, CALIFICACIONES-02a, ADMIN-01a, ADMIN-01b, ADMIN-01e, FORO-01a, FORO-01b, ENVIVO-01b y ENVIVO-01c: ninguna crea admins; solo /admin/maestros, /admin/maestros/lote y /auth/registro-maestro crean maestros", () => {
+  // ENVIVO-01d, C-33 (§E-01d.2 y .3, rutas 13, 14, 15 y 17): se agregan exactamente las 6 entradas de
+  // las grabaciones: GET y HEAD de /api/clases/:claseId/grabaciones; POST de
+  // /api/clases/:claseId/grabaciones/:grabacionId/reproduccion; GET y HEAD de /api/admin/grabaciones;
+  // DELETE de /api/admin/grabaciones/:grabacionId. Ninguna crea cuentas ni cambia roles y ninguna es
+  // pública.
+  it("bajo /api solo existen las rutas de AUTH-01, AUTH-02a, AUTH-03a, AUTH-03b, AUTH-03c, CLASES-a, CLASES-b, CLASES-c, CLASES-d, CLASES-02a, TAREAS-01a, TAREAS-01b, ENTREGAS-01b, ENTREGAS-01c, CALIFICACIONES-01a, CALIFICACIONES-01b, CLASES-03a, CLASES-03b, CALIFICACIONES-02a, ADMIN-01a, ADMIN-01b, ADMIN-01e, FORO-01a, FORO-01b, ENVIVO-01b, ENVIVO-01c y ENVIVO-01d: ninguna crea admins; solo /admin/maestros, /admin/maestros/lote y /auth/registro-maestro crean maestros", () => {
     const arbol = obtenerApp().printRoutes({ commonPrefix: false })
     const rutas = new Set<string>()
     const noReconocidas: string[] = []
@@ -632,6 +637,7 @@ describe("ataque: superficie de rutas", () => {
     expect([...rutas].sort()).toEqual([
       "DELETE /api/admin/clases/:claseId",
       "DELETE /api/admin/clases/:claseId/maestros/:maestroId",
+      "DELETE /api/admin/grabaciones/:grabacionId",
       "DELETE /api/admin/salas/:salaId",
       "DELETE /api/clases/:claseId/alumnos/:alumnoId",
       "DELETE /api/clases/:claseId/dudas/:dudaId",
@@ -648,6 +654,7 @@ describe("ataque: superficie de rutas", () => {
       "GET /api/admin/clases/:claseId/conteo-de-borrado",
       "GET /api/admin/enlaces-registro",
       "GET /api/admin/enlaces-registro/:id/registrados",
+      "GET /api/admin/grabaciones",
       "GET /api/admin/maestros/candidatos",
       "GET /api/admin/movimientos-inscripcion",
       "GET /api/admin/resumen",
@@ -673,6 +680,7 @@ describe("ataque: superficie de rutas", () => {
       "GET /api/clases/:claseId/foros/:foroId/participantes/:alumnoId",
       "GET /api/clases/:claseId/foros/:foroId/participantes/:alumnoId/devoluciones",
       "GET /api/clases/:claseId/foros/:foroId/participantes/:alumnoId/participaciones",
+      "GET /api/clases/:claseId/grabaciones",
       "GET /api/clases/:claseId/gradebook",
       "GET /api/clases/:claseId/mis-calificaciones",
       "GET /api/clases/:claseId/personas",
@@ -699,6 +707,7 @@ describe("ataque: superficie de rutas", () => {
       "HEAD /api/admin/clases/:claseId/conteo-de-borrado",
       "HEAD /api/admin/enlaces-registro",
       "HEAD /api/admin/enlaces-registro/:id/registrados",
+      "HEAD /api/admin/grabaciones",
       "HEAD /api/admin/maestros/candidatos",
       "HEAD /api/admin/movimientos-inscripcion",
       "HEAD /api/admin/resumen",
@@ -724,6 +733,7 @@ describe("ataque: superficie de rutas", () => {
       "HEAD /api/clases/:claseId/foros/:foroId/participantes/:alumnoId",
       "HEAD /api/clases/:claseId/foros/:foroId/participantes/:alumnoId/devoluciones",
       "HEAD /api/clases/:claseId/foros/:foroId/participantes/:alumnoId/participaciones",
+      "HEAD /api/clases/:claseId/grabaciones",
       "HEAD /api/clases/:claseId/gradebook",
       "HEAD /api/clases/:claseId/mis-calificaciones",
       "HEAD /api/clases/:claseId/personas",
@@ -778,6 +788,7 @@ describe("ataque: superficie de rutas", () => {
       "POST /api/clases/:claseId/foros",
       "POST /api/clases/:claseId/foros/:foroId/participaciones",
       "POST /api/clases/:claseId/foros/:foroId/participaciones/:participacionId/replicas",
+      "POST /api/clases/:claseId/grabaciones/:grabacionId/reproduccion",
       "POST /api/clases/:claseId/publicaciones",
       "POST /api/clases/:claseId/publicaciones/:publicacionId/comentarios",
       "POST /api/clases/:claseId/sesiones-en-vivo",

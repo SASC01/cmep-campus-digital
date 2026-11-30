@@ -2,6 +2,7 @@ import { pino } from "pino"
 
 import { inicializarAuth } from "./adapters/auth/index.js"
 import { cerrarConexion, inicializarDb } from "./adapters/db/index.js"
+import { crearFuenteDelVideo, crearProveedorDeGrabaciones } from "./adapters/live/index.js"
 import { crearNotifier } from "./adapters/notifier/index.js"
 import { detenerCola, iniciarCola } from "./adapters/queue/index.js"
 import { crearAlmacenDeObjetos } from "./adapters/storage/index.js"
@@ -10,7 +11,9 @@ import { opcionesDeAuth } from "./config/auth.js"
 import { opcionesDeCola } from "./config/cola.js"
 import { cargarEnvCorreo, opcionesDeCorreo } from "./config/correo.js"
 import { cargarEnv } from "./config/env.js"
+import { opcionesDeEnVivo } from "./config/envivo.js"
 import { opcionesDeLogger } from "./config/logger.js"
+import { programarSondeoDeGrabaciones, registrarConsumidoresDeEnVivo } from "./workers/envivo.js"
 import { registrarConsumidores } from "./workers/index.js"
 import { registrarConsumidoresDeObjetos } from "./workers/objetos.js"
 
@@ -39,6 +42,19 @@ await registrarConsumidoresDeObjetos({
   almacenDeObjetos: opcionesDelAlmacen === null ? null : crearAlmacenDeObjetos(opcionesDelAlmacen),
   log,
 })
+
+// ENVIVO-01d (§E-01d.1): el sondeo de grabaciones, cada 10 minutos, con la cuenta del proveedor
+// (sin ella, cada página responde 503 y queda un aviso; sin sesiones abiertas no hay páginas). La
+// fuente del MP4 es la de omisión, «no disponible» (DH-27 a).
+await registrarConsumidoresDeEnVivo({
+  proveedor: crearProveedorDeGrabaciones(opcionesDeEnVivo(env), {
+    soloHttps: env.NODE_ENV === "production",
+  }),
+  fuenteDelVideo: crearFuenteDelVideo(),
+  reloj: () => new Date(),
+  log,
+})
+await programarSondeoDeGrabaciones()
 
 const detener = (senal: NodeJS.Signals): void => {
   log.info({ senal }, "Deteniendo el worker")

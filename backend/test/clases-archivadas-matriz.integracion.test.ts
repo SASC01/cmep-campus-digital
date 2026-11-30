@@ -126,6 +126,10 @@ const POLITICAS: Readonly<Record<string, Politica>> = {
   [`PUT ${C}/sesiones-en-vivo/:sesionEnVivoId`]: "cerrada",
   [`DELETE ${C}/sesiones-en-vivo/:sesionEnVivoId`]: "cerrada",
   [`POST ${C}/sesiones-en-vivo/:sesionEnVivoId/entrada`]: "cerrada",
+  // ENVIVO-01d (§E-01d.6, N-04; lista cerrada): la lista de grabaciones de una clase (GET y su HEAD,
+  // que deriva la TABLA) y su reproducción se leen en una archivada.
+  [`GET ${C}/grabaciones`]: "lectura",
+  [`POST ${C}/grabaciones/:grabacionId/reproduccion`]: "lectura",
 }
 
 // Con los HEAD que Fastify agrega a cada GET (heredan su cadena y su política).

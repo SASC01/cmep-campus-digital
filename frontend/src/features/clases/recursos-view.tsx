@@ -14,6 +14,7 @@ import {
 import { Card } from "@/components/ui/card"
 import { baseDeClase } from "@/lib/ruta-de-clase"
 
+import { BloqueDeGrabaciones } from "./components/bloque-de-grabaciones"
 import { ConClaseDeLaRuta } from "./components/con-clase-de-la-ruta"
 import { FormularioRecurso } from "./components/formulario-recurso"
 import { SeccionDeRecursos } from "./components/seccion-de-recursos"
@@ -197,6 +198,9 @@ function RecursosDeLaClase({ claseId }: RecursosDeLaClaseProps) {
           perspectiva={perspectiva}
         />
       ))}
+      {/* ENVIVO-01g2 (§E-01g2.1): al final, «Grabaciones». Sin key: la vista se conserva al cambiar de
+      clase y lo abierto vive en las filas, que llevan la clase en su key. */}
+      <BloqueDeGrabaciones claseId={claseId} />
     </div>
   )
 }

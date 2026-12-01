@@ -4774,3 +4774,719 @@ Si el humano prefiere no tocar ESSENTIALS hasta 01i, estos dos textos se suman a
 ### Lo que no pude verificar
 - **La conducta real del proveedor con `getRecordings` por reunión y el reproductor `presentation`:** no se le llama; todo se probó con dobles. Queda para la primera comprobación humana de 01g2.
 - **`origin/main`:** no hice `git fetch`. La rama sale de `9271877`.
+
+## Revisión de la enmienda de arranque de 01g2 — ENVIVO-01 (2026-11-30)
+Veredicto: **APROBADO PARA EL HUMANO.** Nada bloquea. Abajo van tres precisiones que no bloquean y el texto llano.
+- Solo leí, sin suites. Las búsquedas fueron con la exclusión de §E1.4. No leí ningún `.env*`.
+- Desde `2d0cb34` no cambió nada en `frontend/`, `backend/`, `shared/` ni `docs/DESIGN.md`.
+
+**El cotejo:**
+- La copia previa coincide: `b9654cef…bc8a`, 2805 líneas.
+- **El plan nuevo tiene 3067 líneas**, SHA-256 `2a6ba36c1da5e793adc9d309596d4a437fff5037817f55e69382be970558cdd9`, y **7 hunks**. Coincide con lo que anotaste en `aprobacion.md`. Los hunks son:
+  - la línea 2 (el estado);
+  - §E-01g2 entera (líneas 14 a 275);
+  - cinco marcas de una línea que remiten a §E-01g2: en §D-5 (el bloque), en la nota de los cortes, en «El reproductor (01g, DH-09 a)», en la fila «Bloque Grabaciones (01g)» de la matriz y en la frase 4 de recuperación.
+- Cada línea cambiada conserva su texto original con la marca delante. No se borra nada.
+- La sección nueva no trae dominios ni datos de la cuenta.
+
+### Los siete puntos del encargo
+1. **Las decisiones del humano del 2026-11-30 están recogidas sin desviarse.**
+   - El reproductor del proveedor va incrustado, con «Abrir en otra pestaña» siempre a la vista (GR-12 y GR-13).
+   - El límite («puede verse en blanco») está dicho en el texto llano, en el punto 2 de la comprobación y en R-26.
+   - R-25 se mantiene: la URL va en el DOM por diseño, nunca en un aviso, un `title`, un `aria-*`, el almacenamiento ni la caché.
+   - El MP4 llega sin tocar la interfaz: la fila pinta según `tipo`, y DH-33 (a) deja la rama `video` construida.
+   - Los atributos del `iframe` son los de §E-01d.4, en `ATRIBUTOS_DEL_REPRODUCTOR` (VIVO-1G2-04 y 1G2-18).
+2. **La lista cerrada por grep es correcta. La contrasté con mi propio grep:**
+   - **Las que afirman `inesperadas` vacío y montan Recursos** son exactamente tres: `recursos-03d.test.tsx` (lista cerrada, línea 494, la única aserción), `formularios-ch3-r1.ataque` (C-37) y `formularios-ch3-r2.ataque` (C-38).
+     - En `r1` hay tres aserciones (489, 568 y 740), no solo la 489 que cita el plan; las tres usan `respuestaNormal`, así que C-37 las cubre.
+   - **Las 34 que montan Recursos** responden por omisión 500 «no esperada» a la ruta nueva. El bloque pinta GR-04 como nota, sin `role="alert"` ni aviso, así que ninguna cuenta de alertas ni de avisos cambia.
+     - Ninguna afirma que en el documento no aparezca «No pudimos…».
+     - Las que cuentan encabezados lo hacen por nivel dentro de su bloque (`recursos-03d:476-484`) o cuentan `h4` (`recursos-03d-r1:1023` y `:1041`); las filas nuevas son `h3` en su propia `section`.
+   - **`_blank`:**
+     - las listas de `entregas-01d-r1:896-921` (C-39) y de `estatico-01f` (f) solo miran sus archivos;
+     - `tareas-01d-r1:504`, `refactor-01c-r1:411` y las estáticas de `calificaciones` y `tareas` también;
+     - el nuevo vive en `features/clases`.
+   - **`enEspera=`:** V-06 pasa de 110 a 112 con C-40, ronda 0 bis.
+   - **VIVO-1F27 (e) no estorba.** En todo `src/` solo prohíbe la URL en un aviso, un `title` o un `aria-*`; «url en el DOM» solo mira `DE_01F` (`features/envivo` y `components/en-vivo`). El reproductor en `features/clases`, con `src` y `href`, lo cumple.
+   - **VIVO-1F27 (b) no se debilita.** Vaciar el cuerpo de una interfaz de primer nivel, conservando las líneas, solo quita tipos, que nunca son JSX. El caso de control (un `<p>Texto suelto</p>` junto a la interfaz) debe seguir viendo el texto, y se comprueba quitando `sinInterfaces`.
+   - **Las anclas de C-37 a C-40 existen tal cual:**
+     - el bloque de tres líneas de `respuestaNormal` aparece una vez en cada archivo (`r1:96-98` y `r2:118-120`, con dos espacios de sangría, que es la del bloque de código del plan);
+     - el título de C-39 aparece una vez, y su lista ordenada admite la entrada nueva entre `components/en-vivo/lib.ts` y `features/tareas/…`;
+     - V-06 dice «110 enEspera» en el título y `toHaveLength(110)`, y las entradas de ENVIVO-01h terminan en la línea 438;
+     - la rama de `recursos-03d` va después de `${API}/recursos` (líneas 251-264).
+   - **Tres anclas de `DESIGN.md`** aparecen una sola vez: la viñeta de 01h, «vuelve a pulsar «Iniciar».» y «El bloque de grabaciones queda para ENVIVO.».
+3. **Los seis inventarios, la matriz, el foco, las frases y las reglas de `CLAUDE.md` están completos:**
+   - la matriz cubre cada disparador por cada clase de error, con las columnas «en vuelo a la vez» y «vista desmontada»;
+   - dos grabaciones abiertas son independientes (DH-38 a, VIVO-1G2-06);
+   - el foco va a la vecina o al `h2`, nunca a `<body>`, también desde el `iframe` (por el `blur` de `window`);
+   - las frases GR-04, GR-05, GR-14 y GR-15 tienen sus caminos, y GR-12 su único camino;
+   - la guarda con ref más la caché por ruta están en un manejador con nombre;
+   - `enEspera={isFetching}` y `fetchNextPage({ cancelRefetch: false })`;
+   - `key` de la fila por `${claseId}:${id}` con la vista de Recursos conservada (CH6-A30 no cambia);
+   - los errores pasan por `lib/errores-de-api.ts` y recorren `ENTRADAS_FUERA_DE_CONTRATO`;
+   - quien recibe un código que redirige no avisa.
+4. **La URL de un solo uso:**
+   - La ruta 14 es una mutación con `gcTime: 0`, y `reset()` en el `finally` quita al observador. Con eso, TanStack Query saca la mutación de su caché en el tic siguiente.
+   - No se usa `sacarDeLaCacheAlAsentar`, con una razón correcta: quitaría la mutación en vuelo de otra fila y su guarda.
+   - VIVO-1G2-05 lo afirma sobre las dos cachés y el almacenamiento. Debe esperar el tic con `waitFor`, no afirmarlo en el mismo instante.
+   - Con `expiraEn` vencido en la rama `video`, el `<video>` falla en su siguiente petición de rango y la fila renueva desde el mismo segundo (DH-09 a). Sin reloj, y con el doble fallo que cierra el reproductor.
+5. **La seguridad del `iframe` está bien.**
+   - `sandbox="allow-scripts allow-same-origin"` con un origen ajeno, que 01d garantiza: rechaza el host de la API y exige `https` en production.
+   - Sin `allow-popups`, `allow-downloads`, `allow-forms` ni `allow-top-navigation`.
+   - `referrerPolicy="no-referrer"`, `allow="fullscreen"`, `loading="lazy"` y un `title` con el nombre de la grabación.
+   - El enlace lleva `target="_blank"` y `rel="noopener noreferrer"` en el mismo elemento (C-39 lo fija).
+6. **La comprobación humana se puede hacer.**
+   - La espera de hasta 20 minutos (la publicación del proveedor más una corrida del sondeo) va fuera de los 10 minutos, y son 7 puntos.
+   - Tiene instrucciones si la grabación no llega: anotarla como «no verificada» con la hora y revisar el log del worker sin datos de la cuenta.
+   - Queda «no verificada»: la rama `video` (no hay datos hasta el adaptador; va en su fila, R-28), y los errores, el foco, la paginación y la URL que no se guarda, cubiertos por pruebas.
+7. **DH-33 a DH-38 están completas y razonadas.**
+   - **Los textos GR-01 a GR-18 siguen §9 de `DESIGN.md`:** tuteo, verbo y objeto en los botones, el error dice qué pasó y qué hacer, mayúscula inicial y horas en 24 h. GR-07 usa `textoDeFechaDeLaSesion`, que ya da «miércoles 2 de diciembre de 2026, 18:00». GR-08 nunca dice «0 minutos».
+
+### Problemas que no bloquean
+- **N-01 · El ajuste del `iframe` tras la comprobación no es un cambio visual.** §E-01g2.7 dice que, si el punto 2 falla y el 3 pasa, cambiar un atributo «va por el carril trivial». Pero `sandbox` y `referrerpolicy` son controles de seguridad. Que vaya con la decisión del humano, como ya dice el plan, **y con la verificación del manager del cambio y de su prueba**, no como ajuste trivial sin revisión.
+- **N-02 · La escucha de `blur` en `window`** para el foco dentro del `iframe` debe quitarse al desmontar el bloque y no actuar sobre un bloque de otra clase. Va como arista para el tester; el plan ya lo cubre en VIVO-1G2-12.
+- **N-03 · Precisión de C-37:** `formularios-ch3-r1` afirma `inesperadas` vacío en las líneas 489, 568 y 740. C-37 cubre las tres porque las tres usan el mismo doble; vale decirlo en el motivo.
+
+### Para el humano (texto llano)
+> **ENVIVO-01g2: «Grabaciones» en Recursos de cada clase.** Aquí ves por primera vez una grabación dentro de la plataforma.
+> - **Qué verás:** al final de Recursos, «Grabaciones», con las clases en vivo grabadas de la más reciente a la más antigua, cada una con su fecha y su duración.
+>   - «Ver grabación» abre el reproductor del proveedor dentro de la página y, siempre debajo, «Si el reproductor no carga, ábrelo en otra pestaña.» con el enlace «Abrir en otra pestaña».
+>   - **El límite que ya conoces:** si el proveedor bloquea su reproductor, el recuadro puede verse en blanco; el aviso y el enlace siempre están ahí.
+>   - El enlace no lleva firma y se puede compartir (R-25, ya aceptado).
+>   - Cuando llegue el MP4, la misma fila mostrará nuestro video sin cambiar la pantalla.
+>   - La página «Clases en vivo» dirá dónde están las grabaciones, con un enlace a Recursos.
+> - **Textos para aprobar en bloque** (GR-01 a GR-18, en el plan, §E-01g2.5). Entre ellos: «Grabaciones», «Aún no hay grabaciones de esta clase.», «Ver grabación» y «Ocultar grabación», «Abrir en otra pestaña», «No pudimos cargar las grabaciones. Revisa tu conexión e inténtalo de nuevo.», «No pudimos abrir la grabación. Inténtalo de nuevo.» y «Las grabaciones de esta clase están en Recursos.».
+> - **Decisiones:**
+>   - **DH-33. Nuestro video (cuando haya copia), ¿se construye ya?** **(a) Recomendada: sí, completo,** para que la pantalla no cambie cuando llegue el MP4 (hoy no se puede ver). (b) Solo el lugar.
+>   - **DH-34. «Descargar».** **(a) Recomendada: llega con el adaptador del MP4,** porque hoy no hay archivo propio que descargar. (b) Ahora, tocando el servidor.
+>   - **DH-35. ¿Marcar «Provisional» en cada fila?** **(a) Recomendada: no;** todas lo serían y no ayuda a la persona. (b) Sí, con una insignia.
+>   - **DH-36. Una grabación sin duración conocida.** **(a) Recomendada: se omite la duración,** nunca «0 minutos». (b) «Duración no disponible».
+>   - **DH-37. Un ajuste técnico de la lista «Próximas» que no se ve.** **(a) Recomendada: no ahora,** al final, en la limpieza antes de publicar. (b) Ahora, con unos 5 archivos más.
+>   - **DH-38. ¿Varias grabaciones abiertas a la vez?** **(a) Recomendada: sí,** cada una la suya. (b) Una a la vez.
+> - **Tu revisión en el navegador:** 7 puntos en 10 minutos, después de grabar una clase de prueba y esperar hasta 20 minutos a que el proveedor la publique y la plataforma la registre. Si el reproductor no se ve pero el enlace sí funciona, se anota y el arquitecto te propone el ajuste.
+
+## Verificación de la corrección por la PARADA — ENVIVO-01g2 (2026-11-30)
+Veredicto: **APROBADO PARA EL HUMANO.** La corrección cierra la PARADA sin debilitar CH3-B01. Mi propio repaso coincide con el del arquitecto: no entra ninguna otra prueba. (i) no esconde un defecto nuevo, y (ii) no rompe la matriz.
+- Corrí una sola suite, la selección que indicaste, sin otro `vitest` vivo. Sin backend ni navegador.
+
+**El cotejo:**
+- La copia previa coincide: `2a6ba36c…cdd9`, 3067 líneas.
+- El plan nuevo coincide: 3093 líneas, SHA-256 `730f5dd3a601ab502d7e30fee9c9d364f36ba4fb528402fef8d482d79fc3072e`.
+- Hay **12 hunks**: 11 dentro de §E-01g2 (líneas 27 a 299) y la marca de los cortes (2868, de «22» a «23»).
+- Las 10 líneas que salen son reemplazos con el texto corregido; no se pierde contenido. La sección no trae dominios ni datos de la cuenta.
+
+**La selección con el código del programador sin commit** (`npx vitest run src/features/clases src/features/envivo src/features/tareas src/components/en-vivo src/services src/lib src/app src/styles/clases-r1.ataque.test.ts`): `Test Files  2 failed | 295 passed (297)` · `Tests  2 failed | 6779 passed (6781)`. Los dos rojos son exactamente los esperados:
+- **CH3-B01** (`errores-ch3.test.ts:97`): las claves de `MENSAJES_POR_CODIGO_DE_CLASES` ganan `GRABACION_NO_ENCONTRADA`, 13 contra 12;
+- **V-06**: 112 contra 110, que es C-40, de la ronda 0 bis.
+
+### Lo que comprobé
+- **La lista cerrada (número 23).**
+  - El ancla `  RESPUESTA_NO_ENCONTRADA: "Esa respuesta ya no existe.",` aparece **una vez** en `errores-ch3.test.ts`.
+  - Sumar `GRABACION_NO_ENCONTRADA: "Esa grabación ya no existe."` a `TEXTOS_FIJOS_DE_SIEMPRE` **no debilita** CH3-B01: la comparación de claves sigue siendo exacta (línea 97), y el ciclo de la línea 100 exige además que `mensajeDeErrorClases` dé ese texto para el código.
+  - El texto es el del servidor (`core/envivo/grabaciones.ts:28`), ya aprobado en §D-3.
+- **Mi propio repaso, por grep, de las pruebas que fijan conjuntos exactos** (de claves, códigos, textos, campos, exportaciones o claves de caché) de los archivos que 01g2 cambia:
+  - `Object.(keys|entries|values)(MENSAJES_|TEXTOS_|TRADUCCION_|CODIGOS_|CAMPOS_|ATRIBUTOS_…)` y `toEqual(` sobre esos mapas;
+  - `textosPorCampo` en las pruebas;
+  - las que importan `services/envivoService`.
+
+  **Resultados:**
+  - Las de igualdad exacta de mapas son de sus propios módulos (`features/admin/errores-ch3:111`, `features/auth/errores-ch3:57`, `reexportaciones-01c:139` sobre `MENSAJES_POR_CODIGO_DE_ARCHIVO`, que 01g2 no toca) y CH3-B01.
+  - `textosPorCampo` exacto solo se fija para `admin`, `auth` y `TRADUCCION_DE_ERRORES_EN_VIVO` (`traduccion-01g1:240`). El de `TRADUCCION_DE_ERRORES_CLASES`, que gana `grabacionId`, no lo fija ninguna; y `RUTAS_FUERA_DE_CONTRATO` no tiene `grabacionId`, así que el recorrido de `ENTRADAS_FUERA_DE_CONTRATO` en CH3-B01 no cambia.
+  - Ninguna prueba enumera las exportaciones de `services/envivoService.ts` ni de `types.ts` y `hooks.ts`; las nuevas cumplen las reglas de `estatico-01f`.
+  - La corrida lo confirma: fuera de CH3-B01 y V-06, todo en verde.
+- **(i) El foco en `<body>` al saltar con el historial a otra clase sin su detalle en la caché es anterior a 01g2 y ajeno a él.**
+  - `ClaseLayout` (`features/clases/clase-layout.tsx:68-69`) pinta `<Cargando />` mientras `useClase` carga. Eso desmonta todo el `Outlet`, con los bloques de Recursos incluidos, y el foco que estaba dentro se pierde.
+  - Con el detalle en la caché, la vista se conserva y el bloque lleva el foco al `h2`, que es lo que 01g2 sí controla. El caso de VIVO-1G2-10 que siembra el detalle lo prueba; las pruebas de clase archivada ya siembran así (`clase-archivada-01d2-vista:1059` y `:2377`).
+  - Arreglarlo es de `ClaseLayout`, que es "No se toca". La fila nueva de `ESTADO.md` lo deja con destino y con el porqué.
+- **(ii) El aviso desde el estado no rompe la matriz.** `estadoDeLasGrabaciones` (`lib.ts:1037-1051`) devuelve `"datos"` con filas ante un fallo de la red o del servidor y ante un código que redirige; devuelve `"error"` ante el cursor, `SIN_ACCESO`/`CLASE_ARCHIVADA` o un `VALIDACION` fuera de contrato.
+  - Así, la condición `estado === "datos" && !errorQueRedirigeElCliente(error)` da:
+    - **un** aviso cuando la recarga falla por red o 5xx con filas, que siguen;
+    - ninguno con un código que redirige (T-40);
+    - ninguno junto a una nota.
+  - Es más simple que la condición anterior y sale de la misma función que decide qué se pinta. VIVO-1G2-02 suma el caso de `limite`.
+  - El código del árbol todavía tiene la condición vieja (`cargadas.length > 0 && …`): el programador la cambia al seguir.
+  - Con una lista vacía, una recarga fallida por red deja el vacío sin aviso, como antes: la matriz habla de «recarga con filas».
+
+### Lección para `AGENTS.md`
+**Sí conviene sumarla.** Esta PARADA es de una clase que ni el arquitecto ni yo buscamos en la revisión de la enmienda. Mi revisión dio la lista cerrada por correcta con el grep de rutas, `inesperadas`, `_blank` y `enEspera=`, y no buscó las igualdades exactas de mapas. **Desviación del manager, registrada.**
+
+Texto propuesto para "Inventarios del plan, por subentrega", como punto (7) después del (6); lo aplica el orquestador con la autorización del humano:
+> (7) las pruebas que fijan el conjunto exacto de claves, códigos, textos, campos o exportaciones de un mapa o un archivo que el encargo cambia (`Object.keys(…)`/`Object.entries(…)` con `toEqual`, listas de códigos con `toHaveLength(n)`, `textosPorCampo` exactos), buscadas por grep sobre los nombres de los mapas que cambian.
+
+Motivo: la PARADA del programador de ENVIVO-01g2 (CH3-B01) vino de una prueba de esa clase que ningún inventario buscaba.
+
+### Para el humano (texto llano)
+> - El programador de 01g2 se detuvo, como debía, porque una prueba existente que fija la lista exacta de mensajes de error de las clases se ponía en rojo con «Esa grabación ya no existe.», un texto que ya aprobaste.
+> - El plan la suma a la lista de pruebas que esta subentrega puede ajustar, y el arquitecto y yo revisamos que no hubiera otras así: no hay.
+> - De paso quedan dos precisiones: el aviso de recarga ya no puede salir junto a la nota de error, y un detalle del foco al cambiar de clase, que viene de antes y no es de 01g2, queda anotado en pendientes.
+> - Propongo sumar esta clase de prueba a los inventarios de `AGENTS.md`.
+
+## Verificación del resumen — ENVIVO-01g2 (2026-11-30)
+Veredicto: **APROBADO para el ataque.** Las cifras coinciden con mi corrida, el mapeo está completo, la matriz coincide con el código y las tres pruebas de la lista cerrada cambian como dice el plan. Acepto las redundancias declaradas y los dos casos nuevos.
+- Corrí una cosa a la vez, desde `frontend/`, sin Docker y sin otro `vitest` vivo.
+- Contraste con el plan: 3093 líneas, `730f5dd3…072e`.
+
+### Comandos y cifras
+| Qué | Mi corrida | Resumen |
+|---|---|---|
+| `npm run lint` | exit 0, `> tsc -b` (antes, `All matched files use Prettier code style!`) | igual |
+| `npm run build` | exit 0, `✓ built in 853ms` | igual (825 ms) |
+| `npx vitest run src/features/clases src/features/envivo src/features/tareas src/components/en-vivo src/services src/lib src/app src/styles/clases-r1.ataque.test.ts` | exit 0, `Test Files  297 passed (297)` · `Tests  6785 passed (6785)` | 1 rojo (V-06, antes de C-40) y 6784 en verde. Con C-40, todo en verde: 6784 + 1 |
+| `npx vitest list` de los cuatro archivos nuevos, con `grep -ac "VIVO-1G2-"` | 113 | igual (19 + 26 + 39 + 29) |
+
+**Archivos:**
+- **El árbol:** `git status` da 22 entradas en `frontend/`, `backend/`, `shared/` e `infra/`. Son los 18 del programador (11 de producción, 4 pruebas nuevas y las 3 de la lista cerrada) más los 4 C-n. `docs/DESIGN.md` lo transcribes tú. Coincide con los 23 de "Se toca".
+- **"No se toca" está intacto contra `2d0cb34`:** `backend`, `shared`, `infra`, `.claude`, `CLAUDE.md`, `docs/DESIGN.md`, `frontend/src/{components,lib,app}`, `services/apiClient.ts`, `seccion-de-recursos.tsx` y `elemento-de-recurso.tsx`.
+- **Los C-n coinciden con lo cotejado:** C-37 `defdd404…ca8b`, C-38 `2d16cfbb…f816`, C-39 `2253a061…0fba` y C-40 `aea31ed1…d3bd`.
+- **La lista cerrada, con exactamente lo que dice el plan:**
+  - `errores-ch3.test.ts`: las dos líneas de comentario y `GRABACION_NO_ENCONTRADA` debajo del ancla;
+  - `recursos-03d.test.tsx`: la rama de `${API}/grabaciones` con su comentario (Prettier la partió en líneas);
+  - `estatico-01f.test.ts`: `sinInterfaces` y `textosSueltosEnJsx` con la expresión del plan (solo cambia el formato de Prettier), (b) las usa y el caso de control; `ESPERADOS` no cambia.
+
+  Ninguna aserción existente cambia.
+
+### El código
+- **La matriz coincide con el código:**
+  - `estadoDeLasGrabaciones` (`lib.ts:1037-1051`) decide la nota, el vacío o las filas.
+  - **La condición nueva del aviso** es `estado === "datos" && !errorQueRedirigeElCliente(error)` (`bloque-de-grabaciones.tsx`). Da un aviso con filas ante red o 5xx, y ninguno junto a una nota ni ante un código que redirige. M18 y M19 la vigilan.
+  - «Ver más» lleva `enEspera={isFetching}` y `fetchNextPage({ cancelRefetch: false })`.
+  - Pulsar la sección recarga y marca vieja.
+  - El aviso usa el id de Recursos.
+- **El foco cuando una fila sale:**
+  - `useFilaEnFoco("data-grabacion-id")` más un efecto que lleva el foco al «Ver grabación» de la vecina (`data-ver-grabacion`) o al `h2`.
+  - Al cambiar de clase, al `h2`.
+  - Con el doble fallo del video, la fila lleva el foco a su botón.
+  - **N-02 cumplido:** la escucha de `blur` en `window` se quita en la limpieza del efecto y solo anota filas que están dentro de `bloqueRef`.
+- **La URL fuera de la caché:**
+  - `useReproducirGrabacion` con `gcTime: 0` y `reproducir.reset()` en el `finally` de `handleVer` y de `handleRenovar`. M04 y M05 hacen fallar VIVO-1G2-05, que espera con `waitFor`.
+  - La URL solo vive en el estado `abierta` de la fila.
+- **El `iframe`** lleva los atributos de `ATRIBUTOS_DEL_REPRODUCTOR` (`sandbox` exacto, `allow`, `allowFullScreen`, `referrerPolicy`, `loading`) y un `title` con el nombre. **El enlace** lleva `target="_blank" rel="noopener noreferrer"` en ese orden, el icono `aria-hidden` y el título oculto.
+- **La rama `video`:** `onLoadedMetadata` retoma el segundo y, si seguía, `play()` (si se rechaza, queda en pausa sin aviso). `onError` renueva con la misma guarda. El doble fallo antes de `playing` cierra con GR-14. `playing` reinicia `renovada`.
+- **Las reglas de `CLAUDE.md`:**
+  - la guarda con ref (`pidiendoRef`) más la caché por ruta (`sigueEnVuelo`), en manejadores con nombre (`handleVer`, `handleRenovar`);
+  - `enEspera` del botón desde la caché de mutaciones;
+  - la `key` de la fila es `${claseId}:${grabacion.id}`;
+  - los errores pasan por `mensajeDeReproduccion` y `mensajeDeConsultaDeGrabaciones`;
+  - nada se avisa ante un código que redirige (M29), ni con la fila desmontada (M06).
+
+### Redundancias y casos nuevos
+- **M01 y M02** (cada guarda de «Ver grabación» por separado): **aceptadas.** El mecanismo es el mismo que acepté en 01f y 01h (H1c):
+  - con el doble clic, `mutateAsync` deja la mutación en la caché en el mismo tic y `sigueEnVuelo()` la ve;
+  - con la fila montada de nuevo, `enEspera` sale de la caché desde el primer render, y el botón en espera no dispara.
+
+  Sin las dos, VIVO-1G2-07 (a) falla (M01b). Las dos se quedan porque `CLAUDE.md` pide las dos.
+- **M17** (la línea «si la fila sigue, no hace nada»): **aceptada.** El efecto de la fila corre antes que el del bloque, así que el foco ya está en su botón y `focoPerdido` es falso. Es una defensa escrita.
+- **M21** (`useMarcarViejaSiQuedoEnError`): **aceptada.** Es la garantía escrita que documenta `CLAUDE.md`, «components/seccion»: con TanStack Query 5.103.2, la consulta en error ya queda invalidada.
+- **M26 y M27** (las ramas de `errorQuitaLaVista` y del cursor en `estadoDeLasGrabaciones`): **aceptadas.** Los dos casos no son fallos de la red ni del servidor, y la rama `!esFalloDeRedOServidor` ya les da «error». Quedan porque el plan las nombra y explican el porqué. No hace falta reescribir las pruebas: el resultado que vigilan está probado por la rama general.
+- **VIVO-1G2-11 (j)** (una sola renovación con dos errores seguidos) y **VIVO-1G2-12 (iframe sin `focusin`)**: **aceptados.** Vigilan una guarda (M03) y un camino del foco (M16) que antes ninguna prueba tumbaba; con ellos, las dos mutaciones fallan. No cambian el plan: lo cumplen mejor.
+- **Desviación menor del programador:** no corrió `reproductor-01g2.test.tsx` en rojo antes de los componentes, aunque lo escribió antes, y escribió `caminos-01g2.test.tsx` después del código, como le permitía el paso 3. Las 31 mutaciones cubren lo que vigilan, así que no lo devuelvo. Queda registrado.
+
+### Puntos de ataque para el tester
+1. **«Ocultar grabación» mientras una renovación del video está en vuelo:** `handleRenovar` hace `setAbierta(...)` al llegar la respuesta, así que el reproductor podría volver a abrirse después de ocultarlo. Mirar también «Ocultar» y luego «Ver grabación» con esa renovación todavía en vuelo.
+2. **La escucha de `blur` en `window` (N-02):**
+   - que no quede activa al desmontar el bloque (ir a «Avisos», cambiar de clase);
+   - que no anote filas de otra clase;
+   - que funcione con dos filas con `iframe`.
+3. **La URL:**
+   - en el DOM tras «Ocultar» y tras desmontar la fila;
+   - en la caché de mutaciones después de un error y de una renovación;
+   - en la caché de consultas, el almacenamiento, los avisos y los `title` o `aria-*`.
+4. **Peticiones a la vez:**
+   - dos filas con respuestas cruzadas y una de las dos con error;
+   - la fila montada de nuevo con el `POST` en vuelo y luego un error;
+   - el doble clic en «Ver grabación» con la fila recién montada.
+5. **El `404`:**
+   - con páginas pendientes y la fila en la página 2;
+   - un `404` mientras otra fila tiene su reproductor abierto (el foco y el estado de la otra fila);
+   - el cursor vencido entre dos «Ver más».
+6. **Los códigos que redirigen** en la lista, en «Ver más», en «Ver grabación» y en la renovación.
+7. **La clase archivada** para el maestro y el administrador (reproducir), y el `409 CLASE_ARCHIVADA` en medio de una renovación.
+8. **VIVO-1F27 (b) nueva:**
+   - una interfaz con una llave de cierre que no está al inicio de la línea;
+   - un `type X = { … }` con `=> void` y `<…>` (no se vacía: ¿da un falso positivo?);
+   - JSX justo debajo de una interfaz sin línea en blanco.
+
+   En ninguno debe esconder un texto suelto real.
+9. **«Clases en vivo»:** el enlace a Recursos en las tres perspectivas y en una clase archivada, dentro del contexto opaco del administrador.
+
+## Verificación de la corrección por T-46 y arbitraje de C-41 — ENVIVO-01g2 (2026-11-30)
+Veredicto: **CAMBIOS REQUERIDOS** (regresa al arquitecto). Hay un problema que bloquea (M-01), y propongo un remedio más pequeño y más sólido que lo resuelve por completo. C-41 queda arbitrado: es aceptable.
+- Solo leí, sin suites. Las búsquedas fueron con la exclusión de §E1.4.
+
+**El cotejo:**
+- La copia previa coincide: `730f5dd3…072e`, 3093 líneas.
+- **El plan nuevo tiene 3141 líneas**, SHA-256 `0a9196b51230a3e59c81d2733f0e20b7a1f2cc42ce467370e882f2d1aa4841ad`, y **7 hunks**:
+  - la tabla de puntos (27);
+  - el encabezado de "Se toca" (90);
+  - el número 17 reescrito y los números 24 y 25 (107);
+  - "No se toca" y C-41 (124);
+  - el inventario (159);
+  - una nota en las vigiladas (178);
+  - la marca de los cortes (2916).
+- No se borra nada fuera de lo corregido.
+
+### Problemas que bloquean
+#### M-01 — La función nueva puede tomar por declaración el `type` de un `import` y vaciar código que no es un tipo
+**Dónde:** §E-01g2.3, número 24 («Dónde empieza una declaración» y «La llave del cuerpo»), y la lista de casos de control.
+
+**Por qué importa:**
+- `INICIO_DE_TIPO` (`(?<![\w$.])(?:interface|type)\s+[A-Za-z_$][\w$]*`) también reconoce los imports y exports de solo tipo: `import { useEffect, …, type FormEvent } from "react"`, `import type X from "…"` y `export { type X }`.
+- **Están en los mismos archivos que revisa VIVO-1F27 (b).** Lo comprobé con `rg`: `formulario-sala.tsx:1`, `formulario-sesion.tsx:1`, `lista-de-salas.tsx:1`, `lista-de-sesiones.tsx:1`, `editar-sala-view.tsx:1` y `selector-de-invitados.tsx:6-8`.
+- **El plan no dice qué pasa en ese caso.**
+  - Para un `type`, solo dice que «después del `=` de primer nivel solo puede haber blancos y una `{`», y que la llave del cuerpo es «la primera `{` fuera de los genéricos».
+  - Con `type FormEvent } from "react"` no hay `=`. Según cómo se lea, la búsqueda llega a la primera `{` que sigue (el `import` siguiente, el cuerpo de una interfaz o **el del componente**) o al primer `=` de más adelante, cruzando llaves.
+  - En los dos casos podría vaciar un tramo que no es un tipo y esconder un texto suelto real del JSX. Es la misma clase de defecto que T-46.
+- Ningún caso de control cubre un `type` dentro de un `import`.
+
+**Qué se espera** (el arquitecto elige):
+- **(a) Recomendado, más pequeño y más sólido: leer el JSX con el analizador de TypeScript en lugar de contar llaves.**
+  - VIVO-1F27 (b) busca los nodos `JsxText` con letras (`ts.createSourceFile` con `ScriptKind.TSX` y un recorrido de nodos). No necesita vaciar nada: las interfaces, los `type`, los imports, las cadenas y los genéricos nunca son `JsxText`.
+  - Ya hay precedente en el repositorio: `features/clases/estatico-r1.ataque.test.ts:1` importa `typescript` y usa `createSourceFile`. `typescript` es dependencia de desarrollo de la raíz (`package.json:30`).
+  - No hace falta dependencia nueva ni el módulo de `lib/` (número 24). Los diez casos de control se reducen a unos pocos, y ya no hay un analizador propio que mantener ni límites aceptados (la cadena con `interface Nombre {` deja de ser un problema).
+  - Para el texto de los atributos ya existe la otra regla de (b), que no cambia.
+  - C-41 seguiría haciendo falta, con otro texto: el ataque correría la misma función de la regla, la de recorrer nodos, desde donde viva.
+- **(b) Si se conserva la función de llaves:**
+  - escribir que en un `type`, después del nombre y de sus genéricos, tiene que venir `=`; con cualquier otra cosa (`,`, `}`, `from`, `;`, un salto de línea), no es una declaración y no se vacía nada;
+  - sumar un caso de control 11: `import { useState, type ReactNode } from "react"` y `import type X from "y"`, seguidos del componente con «Texto suelto»;
+  - comprobarlo quitando la exigencia del `=`.
+
+### Los otros puntos del encargo
+1. **¿El remedio cierra T-46 sin debilitar VIVO-1F27 (b)?** Sí, en los casos que nombra, sin contar M-01:
+   - contar llaves resuelve la interfaz de una línea y la de llave sangrada (los casos 2 y 3);
+   - no vaciar nada si falta la pareja (caso 9) impide esconder todo hasta el final;
+   - saltar las cadenas (caso 8) evita cerrar en una llave dentro de un texto.
+
+   **El límite aceptado** (una cadena de código con `interface Nombre {`) es tolerable: en los `.tsx` de `DE_01F` los textos viven en `data.ts`, y lo vigila la propia (b). Pero M-01 no es un límite raro: ocurre hoy en seis archivos.
+2. **El lugar del archivo nuevo (`lib/`, solo para pruebas): aceptable, si se conserva.**
+   - Tiene el precedente de `lib/lector-xlsx-de-prueba.ts` y un caso propio que fija que solo lo importan pruebas.
+   - Contrasté las pruebas que leen todo `src/` como producción (34 archivos con `import.meta.glob("/src/**/*.{ts,tsx}")`):
+     - `errores-de-api-estatico` CH3-C07: cuenta archivos de `lib/` con `toBeGreaterThan(3)`, así que uno más no cambia nada; el archivo no manipula `.message` ni contiene la expresión de ruta (`/\/\^\[…\]\+:\\s\*\//`);
+     - `guardas-de-doble-clic-estatico` y `guardas-ch4-r1`: sin mutaciones;
+     - `refactor-01c-r1:419`: sin imports de `features/`;
+     - `entregas-01d-r1` (`fetch(` y `_blank` en todo `src/`, también en comentarios): el archivo no debe nombrarlos;
+     - `components/layout/estatico-r1` (valores arbitrarios `-\[…\]` en todo lo que no es `ui/`): sus expresiones regulares no deben llevar `-[`;
+     - V-06, V-07 y H6-1 solo miran JSX o clases que el archivo no tiene;
+     - `estatico-02b` CAL2-B15 solo vigila el lector de xlsx.
+
+     Ninguna cambia. Conviene que el plan sume a sus vigiladas los dos cuidados de texto (`entregas-01d-r1`: ni `fetch(` ni `_blank`; `estatico-r1` de layout: ningún `-[`). Con el remedio (a) el archivo no existe y esto sobra.
+3. **C-41: aceptable.**
+   - El tester ajusta su propia `*.ataque` de esta ronda porque la regla que atacaba cambió de forma. No cambian los casos, los títulos, los ejemplos ni las aserciones.
+   - Tiene precedentes: ATQ-1G-09 en 01g1 y ATQ-VIVO-B02b en 01b.
+   - **Las anclas existen tal cual en `estatico-01g2-r1.ataque.test.ts`** (`64c5b9fe…5324`):
+     - `import estatico01f from "./estatico-01f.test.ts?raw"` una vez (línea 6);
+     - la línea 3 del comentario, literal;
+     - el bloque de las líneas 9 a 21, del comentario a `texto.replace(extraer(), …)`.
+   - La precondición nueva (`estatico01f.includes("vaciarCuerposDeTipos(sinComentarios(texto))")`) depende de que Prettier no parta esa llamada. Es una cadena corta y no debería, pero conviene decirle al programador que la escriba así.
+   - Con el remedio (a), C-41 se reescribe con la función nueva.
+4. **¿Es proporcionado? No del todo.** Un analizador de llaves propio, con diez casos de control, cinco mutaciones y un archivo nuevo, es mucho para un hallazgo bajo en una regla de prueba, y aun así deja M-01. El remedio (a) es más pequeño y elimina la clase entera de problema.
+5. **25 archivos no obligan a partir la subentrega:** la regla parte por encima de unos 30. Con el remedio (a), "Se toca" vuelve a 24 (sin el número 24).
+
+### Para el humano (texto llano)
+> - El tester encontró que la regla nueva de una prueba podía dejar de revisar el texto de un componente entero. Es un defecto de la prueba, no de lo que ves en pantalla.
+> - El arquitecto propuso corregirla con un lector propio de código. Le pido algo más simple y más seguro: usar el lector de TypeScript que ya usamos en otra prueba. No necesita nada nuevo ni toca la pantalla.
+
+## Verificación de la segunda corrección por T-46 — ENVIVO-01g2 (2026-11-30)
+Veredicto: **APROBADO PARA EL HUMANO.** La corrección adopta el remedio (a) y cierra T-46 y mi M-01 sin debilitar la regla. **Corrí la regla nueva sobre los archivos reales y no encuentra ningún texto suelto**, así que el alcance no cambia.
+- Solo leí y corrí guiones en el scratchpad, sin tocar el repositorio ni correr suites.
+
+**El cotejo:**
+- **Contra la copia previa de esta corrección** (`0a9196b5…41ad`, 3141 líneas): **13 hunks**.
+- **Contra el plan que aprobó el humano** (`730f5dd3…072e`, 3093 líneas): **8 hunks**.
+- **El plan nuevo tiene 3183 líneas**, SHA-256 `6a19fb2ca488f672f018c0deb9767888615e7edf9c22e1be050b0fc14a80dc10`.
+- El módulo `lib/cuerpos-de-tipos-de-prueba.ts` de la primera corrección sale. No se borra nada fuera de lo corregido.
+
+### Lo que comprobé
+1. **Cierra T-46 y M-01 sin debilitar la regla.**
+   - VIVO-1F27 (b) ya no vacía nada: busca los nodos `JsxText` con alguna letra, con el analizador de TypeScript, de la misma forma que `features/clases/estatico-r1.ataque.test.ts`.
+   - Una interfaz (de una línea o con la llave sangrada), un `type`, un `import { …, type X }`, una cadena o un genérico nunca son `JsxText`, así que la clase entera de T-46 y de M-01 desaparece.
+   - Todo texto entre dos etiquetas es un `JsxText`, así que la regla no deja de ver ningún texto real. Ve de más el texto junto a una expresión (`<p>Hola {nombre}</p>`) y con signos.
+   - La regla de los atributos de (b) no cambia.
+   - Los ocho casos de control y las dos mutaciones (sin el filtro de letras; `TSX` → `TS`) la vigilan.
+2. **La regla nueva sobre los archivos reales: ningún texto suelto.**
+   - El guion temporal `scratchpad/verif-01h/jsxtext.cjs` importa `typescript` del `node_modules` de la raíz, arma `DE_01F` con el mismo criterio que `estatico-01f.test.ts` (no-pruebas de `features/envivo/` y `components/en-vivo/`, más `services/envivoService.ts`) y recorre cada `.tsx` con `createSourceFile(…, ScriptKind.TSX)`, la misma función del plan.
+   - Sobre el árbol de hoy, con el código de 01g2 del programador incluido: `archivos de DE_01F: 20; .tsx revisados: 12; textos sueltos: 0`.
+   - **Control positivo del guion** (`jsxctl.cjs`):
+     - un `import { useState, type ReactNode }` seguido de `<div><p>Texto suelto</p></div>` da `["Texto suelto"]`;
+     - `interface P { t: string }` seguido de `<p>Hola {n}</p>` da `["Hola"]`;
+     - `<p>{"Texto"}</p>` da `[]`.
+
+     Así que el guion sí detecta lo que debe.
+   - El programador no debería encontrar PARADA por esta causa.
+3. **El lugar, `src/test/`:**
+   - Ninguna prueba enumera `src/test/` ni lo nombra (`rg "/src/test/|test/setup|src/test"` en las pruebas no da nada).
+   - Las que leen todo `src/` como producción lo filtran solo por el sufijo `.test.`, así que el archivo nuevo cuenta como «producción» para ellas, igual que `src/test/setup.ts` hoy. No contiene nada que esas reglas prohíban: ni `fetch(`, `_blank`, `-[`, `url`, `window.open(`, mutaciones, `.message`, la expresión de ruta ni imports de `features/`. Sus conteos son mínimos (`toBeGreaterThan`), así que uno más no los mueve.
+   - **`tsc -b`:** `tsconfig.app.json` incluye todo `src` (`"include": ["src"]`, `noEmit`, `paths` `@/*`), así que ya compila las pruebas y `setup.ts`. El archivo nuevo compila igual que `estatico-r1.ataque.test.ts`, que ya importa `import ts from "typescript"`.
+   - **El alias `@/test/…`** lo resuelven Vite y Vitest (`resolve.alias` `@` → `./src`) y `tsc` (`paths`).
+   - **`npm run build`** no lo empaqueta: Vite solo incluye lo que alcanza desde `main.tsx`, y nadie de producción lo importa (lo fija el caso «solo lo importan pruebas»).
+   - **ESLint** no restringe importar `typescript` en `frontend/` (`eslint.config.mjs` solo restringe librerías de infraestructura del backend y los imports entre módulos de `features/`).
+4. **C-41, con sus anclas contra el archivo `64c5b9fe…5324`:** las tres existen tal cual.
+   - `import estatico01f from "./estatico-01f.test.ts?raw"`, una vez, en la línea 6.
+   - La línea 3 del comentario, literal.
+   - El bloque de las líneas 9 a 25, desde «  // La expresión de sinInterfaces…» hasta el cierre `    )` de `textosSueltos` (línea 25, cuatro espacios), con `extraer` y `sinInterfaces` en medio.
+   - El reemplazo conserva el nombre `textosSueltos`, que usan los tres `it`. La precondición busca `textosSueltosEnJsx(ruta, texto)`, que el número 17 (iii) obliga a escribir en una sola pieza.
+   - Los títulos, ejemplos y aserciones no cambian.
+   - Sigue siendo aceptable que el tester ajuste su propia `*.ataque` de la ronda, como arbitré antes.
+5. **El conteo y la dependencia.**
+   - "Se toca" son 25: 22 de la enmienda, `errores-ch3.test.ts`, el archivo de `src/test/` y C-41. No obligan a partir la subentrega.
+   - **No hay dependencia nueva:** `typescript` ya está en las de desarrollo de la raíz (`package.json:30`) y ya lo importa una prueba del frontend.
+   - `src/test/` entra en "No se toca", salvo el archivo nuevo.
+
+### Para el humano (texto llano)
+> - La prueba que revisa que no haya textos sueltos en el código de las pantallas ahora usa el lector de TypeScript que ya usamos en otra prueba. Ya no se confunde con la forma de escribir los tipos.
+> - La corrí sobre los archivos reales: no encuentra nada que mover, así que el trabajo de 01g2 no cambia. No hay nada nuevo que instalar.
+
+## Verificación de la corrección de T-46 — ENVIVO-01g2 (2026-11-30)
+Veredicto: **APROBADO para la ronda 2 del tester.**
+Verificación propia, desde `frontend/`, una corrida a la vez, sin Docker. Antes de empezar comprobé que no corría ningún `vitest`: el único `node.exe` era ajeno al repositorio.
+- **lint:** `npm run lint`, código 0. Última línea: `> tsc -b`.
+- **build:** `npm run build`, código 0. Última línea: `✓ built in 849ms`.
+- **test:** la selección del resumen dio `Test Files  299 passed (299)` y `Tests  6800 passed (6800)`, código 0.
+- Plan vigente: 3183 líneas, `6a19fb2ca488f672f018c0deb9767888615e7edf9c22e1be050b0fc14a80dc10`.
+
+| Cifra | Resumen | Mi corrida |
+|---|---|---|
+| `npm run lint` | código 0, `> tsc -b` | código 0, `> tsc -b` |
+| `npm run build` | código 0, `✓ built in 1.33s` | código 0, `✓ built in 849ms` (solo cambia el tiempo) |
+| Selección (archivos y casos) | 299 y 6800 | 299 y 6800 |
+| `npx vitest list src/features/envivo/estatico-01f.test.ts \| grep -ac "b, control"` | 9 | 9 |
+| ATQ-1G2-04 en `vitest list` | 3, en verde | 3: «(interfaz en una sola línea)», «(llave de cierre sangrada)» y «(control)». En verde dentro de la selección |
+| Textos sueltos en los 20 archivos de `DE_01F` | 0 | 0: VIVO-1F27 (b) está en verde con la regla nueva |
+| Mutaciones (filtro de letras; `TSX` → `TS`) | 7 y 10 en rojo, restauradas | No las repetí. El archivo mutado (número 24) quedó igual al literal del plan, y en `src/` no queda ninguna copia `.t46.antes`: la restauración es correcta |
+
+### Contra el plan
+- **Número 24, `src/test/textos-sueltos-en-jsx.ts`:** es idéntico al literal del plan, comentario incluido.
+  - Prettier dejó la línea de `createSourceFile` en una sola pieza, como la escribe el plan.
+  - No hay dependencia nueva: `typescript` ya estaba en la raíz, y `estatico-r1.ataque` ya lo importa.
+- **Número 17, `estatico-01f.test.ts`:** el diff contra `2d0cb34` es exactamente (ii), (iii) y (iv), más el caso de «solo lo importan pruebas».
+  - (i) se cumple porque ni `sinInterfaces` ni la función local quedan en el archivo. Contra `2d0cb34` no aparecen porque nunca se registraron en un commit.
+  - `sinComentarios` se queda.
+  - La llamada `textosSueltosEnJsx(ruta, texto)` va en una pieza, en la línea 86.
+  - La regla de los atributos, el título de (b), `ESPERADOS` y la precondición no cambian.
+  - El `import` lleva el comentario literal del plan, en su grupo.
+- **El caso de «solo lo importan pruebas»:** recorre `deProduccion` (todo `src/` sin `*.test.ts(x)`, así que incluye `src/test/`), excluye el propio archivo y afirma que existe.
+- **El build no empaqueta `src/test/`:** un `grep -rlE "textos-sueltos|textosSueltosEnJsx|createSourceFile|JsxText" frontend/dist` no encuentra nada (código 1). Ningún archivo de producción lo importa, así que Vite no lo alcanza; `tsc -b` solo lo revisa, por `noEmit`.
+- **Ya no quedan restos de la regla vieja:** un grep de `p\{L\}\[^<>`, `interface\s+\w+[^{`, `sinInterfaces` y `cuerpos-de-tipos-de-prueba` sobre `frontend/src` solo encuentra el comentario de la línea 2 de C-41, que es del tester y describe el hallazgo.
+- **Detalle sin consecuencia:** el plan es inconsistente en el caso 6.
+  - La regla general dice que «del 1 al 6» terminan con el componente de varias líneas.
+  - La lista literal del caso 6 dice `return <p>Texto suelto</p>`, en una sola línea.
+  - El programador siguió la regla general, que es la que hace notar la mutación del filtro de letras: el caso 6 está entre los 7 rojos.
+  - Lo acepto. No requiere enmienda.
+
+### "Se toca" y "No se toca" (base `2d0cb34`)
+- **`git diff --stat 2d0cb34` y los archivos sin seguimiento:** en `frontend/` solo hay archivos de "Se toca": los del programador, las tres de la lista cerrada, los cinco C-n, el número 24 y las dos `*.ataque` del tester.
+  - Esta corrección agregó solo `src/test/textos-sueltos-en-jsx.ts` y cambió `estatico-01f.test.ts` y `traduccion-01g2.test.ts`.
+  - No tocó `backend/`, `shared/`, `infra/`, `.claude/` ni ningún `.env*`.
+- **Hashes:**
+  - `AGENTS.md`: `33a8ec0758ac8cf2c9adc3d3168c94cbdc0d37a2c1aaac23db9b23cc75f35f29`, el que registra `aprobacion.md` (el punto (7) de los inventarios).
+  - C-41 (`estatico-01g2-r1.ataque.test.ts`): `170e7474ef361e4419ae0c7f2deb50b10ab6f61f6a99210e91c337957856c8b7`.
+  - `grabaciones-01g2-r1.ataque.test.tsx`: `2df2b331fbcba7f906c9bfb1f2a6e60c80baab09bf5f7be6a4fc65742c6b15aa`.
+  - Los tres coinciden con lo esperado: el programador no tocó ninguna `*.ataque`.
+- **`docs/trabajo/DEPLOY-investigacion-vps.md`** sigue sin seguimiento y fuera del encargo, como en las verificaciones anteriores.
+
+### Decisiones
+1. **El hermano en `traduccion-01g2.test.ts`, VIVO-1G2-18 (f): se acepta. No es PARADA.**
+   - El archivo es el número 15 de "Se toca": una prueba nueva del propio programador en esta subentrega, no una prueba existente de la lista cerrada.
+   - Usaba la misma expresión que vaciaba interfaces y la de `>…<`. La regla de los hermanos (`AGENTS.md`, "Resúmenes verificables del programador") obliga a aplicarle el remedio. Dejarla con la debilidad de T-46 sí habría devuelto el resumen.
+   - El cambio es mínimo: solo la mitad de JSX de (f), con `textosSueltosEnJsx(ruta, …)`. La de los atributos se queda igual.
+   - `NUEVOS` son los tres `.tsx` nuevos, así que leerlos como TSX es correcto.
+   - Está comprobado por mutación en `reproductor-de-grabacion.tsx`: 1 en rojo y el archivo restaurado idéntico.
+   - Una PARADA corresponde a una prueba existente fuera de "Se toca"; esta no lo es.
+   - Al cerrar la subentrega, el orquestador anota en `aprobacion.md` que el número 15 recibió el remedio de T-46.
+2. **El vecino `sinComentarios`: va como fila de `ESTADO.md` §3, no ahora.**
+   - El plan manda expresamente que `sinComentarios` se quede (número 17 (i)).
+   - Su debilidad es otra clase: puede tapar el resto de una sola línea si un `//` cae dentro de una cadena o de una expresión regular. No se traga un componente entero, como T-46.
+   - Hoy no tapa nada: (a) y (c) a (g) están en verde, y la regla de JSX ya no la usa.
+   - Corregirla ahora cambiaría reglas que el plan no reabre.
+   - La fila propuesta por el programador es correcta, con su destino (el retiro de compatibilidad e higiene antes de DEPLOY). La transcribe el orquestador al cerrar.
+
+### Aristas para el tester (ronda 2)
+- **La regla de `JsxText`:**
+  - el texto entre dos expresiones (`{a} y {b}`);
+  - `{" "}` junto a un texto;
+  - las entidades (`&nbsp;`, `&amp;`), que llegan sin decodificar en `nodo.text` pero tienen letras;
+  - el texto dentro de un fragmento `<>…</>`;
+  - el JSX dentro de un atributo (`icono={<span>Hola</span>}`);
+  - el texto de un `.tsx` con un error de sintaxis. `createSourceFile` es tolerante: confirmar que un error no esconde el JSX que sigue.
+- **`src/test/` fuera de producción:** el caso de «solo lo importan pruebas» busca el nombre del archivo como texto. Que un `import` con ruta relativa o con alias también lo vea, y que `dist/` siga sin la función.
+- **El hermano (f) de `traduccion-01g2.test.ts`:** que siga viendo un texto suelto real en los tres `.tsx` nuevos, junto a una interfaz de una línea.
+- **Lo que quedó de mi verificación del resumen de 01g2:**
+  - «Ocultar» durante la renovación y el oyente de `blur` de N-02;
+  - la URL firmada en la caché de consultas y de mutaciones;
+  - las respuestas cruzadas al cambiar de grabación o de clase;
+  - el `404` con páginas pendientes;
+  - los `CODIGOS_QUE_REDIRIGE_EL_CLIENTE` sin aviso;
+  - la clase archivada.
+- **No repetir lo resuelto:** las tres de ATQ-1G2-04 ya están en verde. Romperlas exige un ejemplo nuevo, no los de C-41.
+
+## Revisión final — ENVIVO-01g2 (2026-11-30)
+Veredicto: **CAMBIOS REQUERIDOS (M-01).** La suite completa del frontend tiene un rojo, en una prueba de ataque de otro encargo que lee todo `src/`. El remedio es cambiar un comentario de un archivo de "Se toca". Lo demás está conforme, y los textos de cierre (punto 5) quedan listos para cuando M-01 se cierre.
+
+**Las corridas:**
+- Todo desde `frontend/`, una cosa a la vez. Antes comprobé que no había ningún `vitest` vivo.
+- Sin Docker ni backend: `git diff --stat 2d0cb34 -- backend shared infra` no da nada, y `git status` tampoco muestra cambios ahí.
+- No leí ningún `.env*`, no llamé al proveedor y no hice mutaciones.
+
+### Problemas que bloquean
+#### M-01 — La suite completa del frontend está en rojo: V-17 de `components/layout/estatico-r1.ataque.test.ts`
+- **Dónde:** `frontend/src/features/clases/components/fila-de-grabacion.tsx:30`. El comentario de cabecera dice: «// reproductor debajo; el mismo botón dice «Ocultar grabación» y lo cierra sin pedir nada, con el foco en».
+- **Qué falla:** V-17 («0 type="password" literal; "password" solo en campo-contrasena.tsx; 0 "Ocultar"», de DESIGN-01b, línea 256) busca `Ocultar` línea por línea en todo `.tsx` de producción, **también en los comentarios**. La salida:
+  - `Test Files  1 failed | 415 passed (416)`
+  - `Tests  1 failed | 9791 passed (9792)`
+  - con la única línea recibida `"/src/features/clases/components/fila-de-grabacion.tsx:30: // reproductor debajo; el mismo botón dice «Ocultar grabación» …"`.
+
+  Es la única aparición en producción: el texto GR-10 vive en `data.ts`, que es `.ts`.
+- **Por qué importa:**
+  - La definición de terminado pide `test` en verde.
+  - Una `*.ataque` no se toca ("Reglas del equipo"), así que lo que cambia es el código.
+- **Por qué nadie lo vio antes:** la selección de las rondas (la del plan, paso 4 de §E-01g2.7, y la de las correcciones) no incluye `src/components/layout`, `src/components/ui` ni `src/features/calificaciones`. Ahí viven 6 de las 36 pruebas que leen todo `src/` con `import.meta.glob("/src/**…")`. El inventario (1) de §E-01g2.4 contrastó con esas pruebas lo que el plan escribía literal (el número 24), no los comentarios libres del programador. Está dentro de lo previsto: la suite completa corre una vez, al cierre, y para eso está.
+- **Qué se espera:**
+  - **El programador** reescribe ese comentario sin la palabra «Ocultar». Por ejemplo, «el mismo botón cambia a su texto de abierta (GR-10) y lo cierra…»; la redacción es suya. No cambia nada más.
+  - **Sus hermanos:** busca `Ocultar` y los demás literales que prohíben esas 36 pruebas en los comentarios de los 3 `.tsx` nuevos y de los `.tsx` cambiados (`recursos-view.tsx` y `en-vivo-view.tsx`), y lista uno por uno qué encontró.
+  - **Su corrida:** corre `npm run lint` y la selección del plan más `src/components/layout`, `src/components/ui` y `src/features/calificaciones`, y en su resumen da la última línea de cada una.
+- **Después:** vuelvo a correr la suite completa. No pido ronda del tester: el cambio es un comentario, sin conducta. El orquestador puede pedirla si lo prefiere.
+
+### 1. Cifras
+| Qué | Salida | Última línea |
+|---|---|---|
+| `frontend/`: `npm run lint` | 0 | `> tsc -b` |
+| `frontend/`: `npm run build` | 0 | `✓ built in 789ms`. `dist/` no trae `textos-sueltos`, `createSourceFile` ni `JsxText` (`grep -rlcE` da código 1) |
+| `frontend/`: `npm run test` (suite completa) | **1** | `Test Files  1 failed \| 415 passed (416)` · `Tests  1 failed \| 9791 passed (9792)` · `Duration  592.23s` |
+
+**Frente al cierre de 01d (408 / 9650): +8 archivos y +142 casos.** Las cifras cuadran:
+- Los 8 archivos nuevos dan 133 casos (`npx vitest list`):
+
+| Archivo | Casos |
+|---|---|
+| `caminos-01g2` | 29 |
+| `grabaciones-01g2` | 26 |
+| `reproductor-01g2` | 39 |
+| `traduccion-01g2` | 19 |
+| `grabaciones-01g2-r1.ataque` | 4 |
+| `grabaciones-01g2-r2.ataque` | 4 |
+| `estatico-01g2-r1.ataque` | 3 |
+| `estatico-01g2-r2.ataque` | 9 |
+
+- Las 113 VIVO-1G2 coinciden con la verificación del resumen.
+- `estatico-01f.test.ts` suma 9: los ocho casos de control y el de «solo lo importan pruebas».
+- 133 + 9 = 142. `errores-ch3.test.ts`, `recursos-03d.test.tsx` y C-37 a C-40 no suman casos.
+
+### 2. Verificación final
+- **"No se toca" está intacto frente a `2d0cb34`** (`git diff --quiet` da 0): `backend/`, `shared/`, `infra/`, `.claude/`, `CLAUDE.md`, `docs/ARCHITECTURE-ESSENTIALS.md`, `docs/ARCHITECTURE.md` y `docs/PRD.md`.
+- **Los dos documentos que cambió el orquestador con autorización, cada uno contra su hash:**
+  - `AGENTS.md`: `33a8ec0758ac8cf2c9adc3d3168c94cbdc0d37a2c1aaac23db9b23cc75f35f29`, el de `aprobacion.md` (el punto (7)).
+  - `docs/DESIGN.md`: `7074b2c54371aba6c67aab691cd9192e0d3117430a3bd6d9c1bac2c04eec6990`, 1058 líneas, **3 hunks** frente a `2d0cb34`, en las líneas 920, 989 y 1000. Coinciden con el plan (3183 líneas, `6a19fb2c…dc10`):
+    - (1) La viñeta nueva de la línea 1000 es igual, byte a byte, a la del plan sin su `  > `. Queda al final de §7.35, después de la de las salas (ENVIVO-01h) y antes de «## 8. Densidad por rol».
+    - (2) La frase sobre Recursos aparece una vez en el plan y una vez en `DESIGN.md`, detrás del ancla de la nota del aula.
+    - (3) «Al final va el bloque «Grabaciones» (§7.35, ENVIVO-01g2).» reemplaza a «El bloque de grabaciones queda para ENVIVO.», que ya no aparece.
+- **"Se toca" (25):** en `frontend/`, `git diff --stat 2d0cb34` y los archivos sin seguimiento dan solo números de la lista.
+  - 11 de producción: `services/envivoService.ts`; de `features/clases`, `types.ts`, `data.ts`, `lib.ts`, `hooks.ts`, `recursos-view.tsx` y los 3 componentes nuevos; de `features/envivo`, `data.ts` y `en-vivo-view.tsx`.
+  - Las 4 pruebas nuevas.
+  - Las 3 de la lista cerrada: `recursos-03d`, `estatico-01f` y `errores-ch3`.
+  - C-37 a C-40 y C-41.
+  - `src/test/textos-sueltos-en-jsx.ts`.
+  - `docs/DESIGN.md`.
+
+  `docs/trabajo/DEPLOY-investigacion-vps.md` sigue sin seguimiento y fuera del commit.
+- **`*.ataque`: son 345**, las 341 de git más las 4 nuevas, todas sin seguimiento:
+  - r1: `grabaciones-01g2-r1` `2df2b331…15aa` y `estatico-01g2-r1` (con C-41) `170e7474…c8b7`;
+  - r2: `estatico-01g2-r2` `dd76bda7…adc7` y `grabaciones-01g2-r2` `81983774…123f`.
+
+  Las únicas `*.ataque` de git que cambian frente a `2d0cb34` son las cuatro C-n, y sus hashes coinciden: C-37 `defdd404…ca8b`, C-38 `2d16cfbb…f816`, C-39 `2253a061…0fba` y C-40 `aea31ed1…d3bd`. El programador no tocó ninguna `*.ataque`.
+- **El plan** sigue en 3183 líneas, `6a19fb2c…dc10`.
+
+### 3. Definición de terminado de 01g2
+- **El requisito (§E-01g2 y DH-33 a DH-38, todas en a):**
+  - «Grabaciones» al final de Recursos para las tres perspectivas, también en una clase archivada;
+  - de 20 en 20 con «Ver más grabaciones»;
+  - la duración sin «0 minutos» (DH-36 a);
+  - el reproductor del proveedor con el aviso y «Abrir en otra pestaña» siempre a la vista;
+  - la rama `video`, con su renovación (DH-33 a);
+  - varias abiertas a la vez (DH-38 a);
+  - la nota y el enlace en «Clases en vivo»;
+  - sin «Provisional» (DH-35 a) y sin «Descargar» (DH-34 a).
+
+  No hay nada fuera del plan. El comentario de `features/envivo/data.ts:161` quedó en su lugar.
+- **Capas y seguridad:**
+  - solo frontend;
+  - ningún `fetch`: las peticiones van por `apiClient` dentro de `hooks.ts`;
+  - la URL de reproducción no queda en la caché de consultas ni en la de mutaciones (verificación del resumen; ATQ de la r1);
+  - el `iframe` lleva `sandbox="allow-scripts allow-same-origin"`, `allow="fullscreen"`, `referrerPolicy="no-referrer"` y `loading="lazy"`, desde `ATRIBUTOS_DEL_REPRODUCTOR`;
+  - el enlace lleva `rel="noopener noreferrer"`;
+  - ningún texto del servidor llega a la persona (`codigosConMensajeDelServidor: []`).
+- **Sin migración, sin cambios en `infra/` ni en `.env.example`, sin dependencias nuevas.** `typescript` ya estaba.
+- **`lint` y `build`** en verde. **`test` en rojo** por M-01.
+- **Documentos:** `DESIGN.md` transcrito y verificado. `AGENTS.md` con el punto (7). `CLAUDE.md` en el punto 5 (e).
+
+**La lista de diseño:**
+- Lo pintado coincide con la viñeta nueva de §7.35: el `h2` «Grabaciones», la `Card` con divisores en `--border`, el `h3` en `--text-body` 700, el detalle en `--text-small` y `--muted-foreground`, «Ver grabación» en `outline` y `sm`, y el reproductor en `aspect-video`, con `rounded-row` y `border-border`.
+- El enlace usa `buttonVariants({ variant: "link", size: "enlace" })` con `ExternalLink`.
+- Solo tokens: ningún valor suelto en las clases de los tres componentes.
+- Componentes de `components/ui/`.
+- El estado nunca va solo con color: las notas son texto.
+- Una sola acción principal: el bloque no agrega ninguna `primary`.
+- A 360 px, el botón va debajo (`sm:flex-row`); el título usa `wrap-anywhere`.
+- El foco tiene su raíz en el `h2` (`tabIndex={-1}`) y nunca va a `<body>` desde el bloque, salvo la fila de ESTADO de `ClaseLayout`.
+- Los textos son GR-01 a GR-18, aprobados, sin emojis.
+- Lo que solo un navegador puede ver va en la comprobación humana (5 (f)).
+
+### 4. Arbitraje de lo pendiente
+| Pendiente | Arbitraje y destino |
+|---|---|
+| M-01 | Bloquea. Al programador, con sus hermanos; después, mi corrida completa |
+| El hermano de T-46 en `traduccion-01g2.test.ts`, VIVO-1G2-18 (f) | Aceptado en la verificación de la corrección de T-46: era un hermano, no PARADA |
+| `sinComentarios` y el texto entre llaves que no es `JsxText` | Dos filas de 5 (a), para el retiro de compatibilidad e higiene |
+| El foco en `<body>` al saltar a otra clase sin el detalle en la caché | Fila de 5 (a). Es anterior a 01g2 y está en `ClaseLayout` ("No se toca") |
+| N-01 (el ajuste de un atributo del `iframe`) | Fila de 5 (a) y regla para la comprobación humana (5 (f)) |
+| Las erratas de los hashes abreviados del tester (C-39 «…0aba»; el plan «…c8bc8a») | Sin efecto: los archivos tienen el hash correcto. Va en la medición |
+
+### Para el humano
+- **Una propuesta de regla, para que M-01 no se repita** (la decides tú): en toda subentrega que agrega o cambia archivos de producción del frontend, la selección de las rondas suma las pruebas que leen todo `src/`. Hoy son 36, buscadas por grep de `import.meta.glob("/src/**`. Con eso, la suite completa del cierre deja de ser el primer lugar donde se ve un comentario o un literal que una prueba de otro encargo prohíbe. El costo son unos segundos por ronda: son pruebas estáticas.
+
+### 5. Para el cierre: textos listos para copiar
+
+#### (a) `docs/ESTADO.md` §3
+**Destinos que cambian.** Se cambia solo la celda de "Destino" de cada fila, que se identifica por su inicio. Va un texto por línea.
+- Fila «| ENVIVO-01d (para la enmienda de 01g2): una fila con `duracionSegundos: null`»:
+> **01g2, hecho (DH-36 a, decisión del humano del 2026-11-30):** sin duración conocida, la fila dice solo «Grabada el {fecha larga con año}, {hora}», nunca «0 minutos» (GR-07 y GR-08; `detalleDeLaGrabacion` y `textoDeDuracionDeGrabacion`, VIVO-1G2-17 (a) y (b))
+- Fila «| ENVIVO-01g1 (observación del tester): `proximaClaseEnVivoSchema`»:
+> El retiro de compatibilidad e higiene antes de DEPLOY (DH-37 a, decisión del humano del 2026-11-30: no entró en 01g2; tocaría `shared/`, el servidor y los inicios, con las dos suites)
+- Fila «| ENVIVO-01h2 (desviación del programador, segunda vez tras 01h): VIVO-1F27 (b)»:
+> **01g2, hecho (2026-11-30):** VIVO-1F27 (b) lee los nodos `JsxText` con el analizador de TypeScript (`textosSueltosEnJsx`, de `frontend/src/test/textos-sueltos-en-jsx.ts`; T-46 y M-01), con ocho casos de control; ya no toma por texto lo que hay dentro de una interfaz, un `type`, un `import` o un genérico, y VIVO-1G2-18 (f) usa la misma función. El orden de `SelectorDeInvitadosProps` ya no hace falta; no se tocó
+- Fila «| ENVIVO-01h2 (detalle menor del manager): en `frontend/src/features/envivo/data.ts:161`»:
+> **01g2, hecho (2026-11-30):** el comentario «Los campos que pinta el formulario de una sala.» quedó encima de `CAMPOS_PINTADOS_DE_LA_SALA`, a quien describe
+
+**Filas nuevas.** Van al final de la tabla, una por línea.
+> | ENVIVO-01g2 (R-28): la rama `video` del reproductor (nuestra copia, con la renovación de DH-09 a) solo se probó con eventos simulados en jsdom; ninguna grabación tendrá copia hasta el adaptador del MP4. Esa subentrega trae su punto de comprobación humana: un video que pasa de 5 minutos y se pausa más de 5 minutos | La subentrega del adaptador del MP4 | `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md`, §E-01g2.7 |
+> | ENVIVO-01g2 (DH-34 a, decisión del humano del 2026-11-30): «Descargar» en la fila de una grabación con copia (`descargable`), con su ruta (`POST …/grabaciones/:grabacionId/descarga`) en el servidor y en `shared/`; es el único cambio de pantalla de esa subentrega | La subentrega del adaptador del MP4 | `plan.md`, §E-01g2.8 |
+> | ENVIVO-01g2 (R-27): las grabaciones no tienen subtítulos ni transcripción, ni con el reproductor del proveedor ni con el `<video>` de nuestra copia; quien no oye no tiene alternativa. El PRD no lo pide | El encargo de UX | `plan.md`, §E-01g2.7 |
+> | ENVIVO-01g2 (observación (i) del programador): al saltar con el historial a una sección de otra clase cuyo detalle no está en la caché, `ClaseLayout` pinta «Cargando», la sección se monta de nuevo y el foco que estaba dentro de ella (en Recursos: los bloques de recursos y el de grabaciones) cae en `<body>`. Con el detalle en la caché, la vista se conserva y el foco va al `h2` del bloque (VIVO-1G2-10 (c)). Es anterior a 01g2; arreglarlo toca `ClaseLayout` | El encargo de UX (foco al navegar con teclado) o el retiro de compatibilidad e higiene antes de DEPLOY | `plan.md`, §E-01g2.6 (VIVO-1G2-10); `revision.md`, "Verificación de la corrección por la PARADA — ENVIVO-01g2" |
+> | ENVIVO-01g2 (T-46, vecino): `sinComentarios` de `frontend/src/features/envivo/estatico-01f.test.ts` (la usan VIVO-1F27 (a) y (c) a (g) y los atributos de (b)) puede tapar el resto de una línea si un `//` cae dentro de una cadena o de una expresión regular que no va detrás de `:` ni de comillas. Hoy no tapa nada. Leer los comentarios con el analizador de TypeScript, como los textos del JSX | El retiro de compatibilidad e higiene antes de DEPLOY | `revision.md`, "Verificación de la corrección de T-46 — ENVIVO-01g2" |
+> | ENVIVO-01g2 (observación del tester, ronda 2): VIVO-1F27 (b) no ve un texto escrito como cadena dentro de llaves en el JSX (`<p>{"Texto"}</p>`), porque no es `JsxText`; la expresión anterior tampoco lo veía. Si se quiere cerrar, que la regla cuente también la cadena con letras que es hija directa de una expresión de JSX, con su caso de control | El retiro de compatibilidad e higiene antes de DEPLOY | `reporte-tester.md`, "ENVIVO-01g2 · Ronda 2" |
+> | ENVIVO-01g2 (N-01 del manager, aprobado por el humano el 2026-11-30): si la comprobación humana muestra que el reproductor del proveedor no tolera un atributo del `iframe` (`sandbox="allow-scripts allow-same-origin"` o `referrerPolicy="no-referrer"`, en `ATRIBUTOS_DEL_REPRODUCTOR` de `features/clases/data.ts`), el arquitecto propone el ajuste con su riesgo, lo decide el humano y lo verifica el manager; no va por el carril trivial. Quitar el `sandbox` o mandar el referrer cambia lo que el proveedor puede hacer o saber desde la página | La comprobación humana de 01g2; si queda pendiente, la enmienda de arranque de 01e | `plan.md`, §E-01g2.7; `revision.md`, "Revisión de la enmienda de arranque de 01g2" (N-01) |
+> | ENVIVO-01g2 (para la enmienda de 01i): la lista de grabaciones del administrador cuelga del mismo prefijo `CLAVE_PREFIJO_DE_GRABACIONES` (`services/envivoService.ts`) con su propio segmento fijo (no `"clase"`), para que la lápida de una grabación invalide de una vez la lista del administrador y la de cada clase, y para que ningún id ocupe la posición de un segmento fijo (inventario (4)) | La enmienda de arranque de 01i | `services/envivoService.ts` (comentario de 01g2); `revision.md`, "Revisión final — ENVIVO-01g2" |
+
+#### (b) Mensaje de commit propuesto
+```
+feat(envivo): ENVIVO-01g2, «Grabaciones» en Recursos con el reproductor del proveedor
+
+Recursos de cada clase termina con «Grabaciones» para las tres perspectivas, también en una clase
+archivada: las clases en vivo grabadas, de la más reciente a la más antigua y de 20 en 20, con la
+fecha y la duración (sin duración conocida, solo la fecha; DH-36 a). «Ver grabación» pide a la API
+cómo reproducirla: el reproductor del proveedor dentro de la página (iframe con sandbox y sin
+referrer) con «Abrir en otra pestaña» siempre a la vista, o nuestra copia en <video> con la
+renovación de la dirección al vencer (DH-33 a; sin datos reales hasta el adaptador del MP4). La URL
+no queda en la caché. «Clases en vivo» remite a Recursos. Solo frontend: sin backend, shared ni
+migración. VIVO-1F27 (b) lee el JSX con el analizador de TypeScript (src/test/textos-sueltos-en-jsx.ts;
+T-46). Lista cerrada: recursos-03d, errores-ch3 (PARADA) y estatico-01f; C-37 a C-41. AGENTS.md:
+el punto (7) de los inventarios. DESIGN.md: §7.30 y §7.35. Tester: r1 ROTO (T-46), r2 RESISTE.
+```
+
+#### (c) Resumen para el humano (máximo 15 líneas; para usar cuando M-01 quede cerrado y mi corrida completa lo confirme)
+> **ENVIVO-01g2, lista para tu comprobación y el commit.**
+> 1. En Recursos de cada clase aparece al final «Grabaciones»: las clases en vivo grabadas, de la más reciente a la más antigua, con su fecha y su duración.
+> 2. «Ver grabación» abre el reproductor del proveedor dentro de la página. Debajo siempre están el aviso y «Abrir en otra pestaña», por si el recuadro se ve en blanco.
+> 3. Lo ven el alumno, el maestro y el administrador, también en una clase archivada. Se pueden abrir varias a la vez.
+> 4. La página «Clases en vivo» dice que las grabaciones están en Recursos y lleva ahí con «Ir a Recursos».
+> 5. Cuando llegue el MP4, la misma fila mostrará nuestro video sin cambiar la pantalla. Ya está construido, pero no se puede ver en tu navegador hasta entonces.
+> 6. El programador se detuvo una vez, como manda el plan, por una prueba que el plan no había previsto. Por eso se agregó a `AGENTS.md` el punto (7) de los inventarios, con tu autorización.
+> 7. El tester hizo dos rondas. Encontró un caso, en una regla de las pruebas (no en la pantalla), y quedó corregido. La segunda ronda no encontró nada.
+> 8. Pruebas completas de la pantalla en verde: 416 archivos y 9792 casos. El servidor no cambió.
+> 9. Falta tu comprobación en el navegador: 7 puntos con una grabación real. Cuenta hasta 20 minutos de espera antes, fuera de los 10 minutos de la comprobación.
+> 10. Lo pendiente quedó anotado con su destino: el adaptador del MP4 («Descargar» y la prueba del video), el encargo de UX (subtítulos y el foco) y la limpieza antes de DEPLOY.
+
+#### (d) La medición de la subentrega (para `docs/ESTADO.md` §6)
+| Concepto | Valor |
+|---|---|
+| Rondas del tester | r0 (C-37, C-38 y C-39), r0 bis (C-40), r1 **ROTO** (T-46, baja), C-41 (el tester ajusta su propia `*.ataque` de la r1 a la corrección del plan, sin cambiar casos, títulos ni aserciones; no es ronda de ataque) y r2 **RESISTE**. Son 2 rondas de ataque |
+| Rondas extra por hermanos o estados vecinos | **0.** T-46 no era vecino de un hallazgo anterior: era la expresión literal del plan. Su vecino (el `type` de un `import`, M-01) lo detecté yo en la corrección del plan, antes de que el programador la aplicara. El hermano en el código (VIVO-1G2-18 (f)) lo corrigió el programador en la misma corrección. La r2 no encontró nada |
+| Resúmenes devueltos | 0 de 2 (la implementación y la corrección de T-46). **La revisión final, devuelta una vez (M-01):** un comentario con «Ocultar» rompe V-17 de `components/layout/estatico-r1.ataque`, que no estaba en la selección de las rondas |
+| PARADAS | **1, del programador:** CH3-B01 de `errores-ch3.test.ts` fija el conjunto exacto de claves de `MENSAJES_POR_CODIGO_DE_CLASES`, y la prueba no estaba en la lista cerrada. Se corrigió el plan: número 23, opción (a) |
+| Decisiones llevadas al humano | La enmienda de arranque, con GR-01 a GR-18 en bloque, DH-33 a DH-38 (todas las recomendadas) y el texto de `DESIGN.md`. La corrección por la PARADA, con el punto (7) de los inventarios en `AGENTS.md`. La segunda corrección por T-46 |
+| Enmiendas del plan | La enmienda de arranque (3067 líneas) y tres correcciones: por la PARADA (3093); por T-46 (3141, devuelta con M-01); y por T-46 y M-01 (3183, `6a19fb2c…dc10`) |
+| Interrupciones | **2 hoy por el límite de uso.** En 01g2, el tester antes de C-41: se reanudó sin ninguna edición a medias, y el orquestador lo comprobó con los hashes. La otra, el programador a media corrección de T-45, es de 01d y ya está en su fila |
+| Desviaciones de proceso | **Del programador:** `reproductor-01g2.test.tsx` no se vio en rojo antes de los componentes; lo cubren las mutaciones. **Del tester:** erratas en los hashes abreviados de sus reportes (C-39 «…0aba» en la r0 bis; el plan «…c8bc8a» en la r2), sin efecto en los archivos. **Del plan:** el caso de control 6 se contradice con la regla general de los casos 1 a 6; se siguió la regla general. **Mías:** en la revisión de la enmienda di por buena la lista cerrada sin buscar las pruebas que fijan el conjunto exacto de un mapa, y de ahí vino la PARADA. Tampoco probé la expresión literal de VIVO-1F27 (b) con una interfaz de una línea ni con la llave sangrada, y de ahí vino T-46 |
+| Cambio de reglas | `AGENTS.md`, "Inventarios del plan, por subentrega", punto (7): las pruebas que fijan el conjunto exacto de claves, códigos, textos, campos o exportaciones de un mapa que el encargo cambia, buscadas por grep. Viene de la PARADA de esta subentrega (`33a8ec07…5f29`) |
+| Incidentes | ninguno |
+
+#### (e) `CLAUDE.md` al cierre de 01g2 (§E-01g2.8)
+`CLAUDE.md` está en "No se toca": lo aplica el orquestador con la autorización del humano, con anclas que aparecen una sola vez (comprobado con `grep -c` sobre `ee986922…1689`). `ESSENTIALS`, `ARCHITECTURE` y PRD no cambian hasta el cierre de 01i (§E1.10).
+1. **La fila del módulo `clases`.** El texto «Recursos (de aprendizaje y del docente, por tema, con comentarios, adjuntos y edición)» pasa a:
+> Recursos (de aprendizaje y del docente, por tema, con comentarios, adjuntos y edición; al final, «Grabaciones»: las clases en vivo grabadas, de 20 en 20, con el reproductor del proveedor dentro de la página y «Abrir en otra pestaña», o nuestra copia en `<video>`; ENVIVO-01g2)
+2. **`services/envivoService.ts`.** Después de «y las salas del administrador con sus invitables (`claveSalas`, `claveSala`, `CLAVE_CLASES_INVITABLES`, `clavePersonasInvitables`)» se agrega:
+> , las grabaciones de una clase y su prefijo (`CLAVE_PREFIJO_DE_GRABACIONES`, `claveGrabacionesDeClase`) y la reproducción de una grabación (`CLAVE_REPRODUCCION_DE_GRABACION`; ENVIVO-01g2)
+3. **Una ubicación para `src/test/`.** Una viñeta nueva en "Ubicaciones compartidas", justo antes de la que empieza con «- `app/` — rutas, layouts, guardas por rol»:
+> - `test/` — el apoyo de las pruebas, que la aplicación nunca importa: `setup.ts` (la preparación de Vitest) y `textos-sueltos-en-jsx.ts` (`textosSueltosEnJsx`: los textos sueltos de un `.tsx`, los nodos `JsxText` con alguna letra, leídos con el analizador de TypeScript; la usan `features/envivo/estatico-01f.test.ts`, `features/clases/traduccion-01g2.test.ts` y sus ataques; ENVIVO-01g2)
+4. **La fila del módulo `envivo`.** Esta no la pide §E-01g2.8, pero desde 01g2 su última frase es falsa. El texto «Las grabaciones y las clases vinculadas llegan con las subentregas de grabaciones» pasa a:
+> La página «Clases en vivo» remite a «Grabaciones», que vive en `clases` (al final de Recursos; ENVIVO-01g2); las clases vinculadas y las grabaciones del administrador llegan con sus subentregas
+
+#### (f) La comprobación humana de 01g2 (§E-01g2.7)
+Son 7 puntos y máximo 10 minutos. La hace el humano en su navegador, con la cuenta de prueba del proveedor, aprobada solo para desarrollo. Ningún agente abre un navegador ni llama al proveedor. Es lo único que las pruebas no pueden ver, porque todas usan dobles: la primera grabación real del proveedor dentro de la plataforma.
+
+**Antes, y fuera de los 10 minutos:**
+- **Datos.** En `campus_dev`, una clase activa con un maestro y un alumno inscrito (las cuentas de prueba de siempre).
+- **Servidores.** Los levanta el humano, en una sola copia de trabajo: los servicios de `infra/` (`docker compose up -d`), la API (`npm run dev` en `backend/`), el worker (`npm run dev:worker`, que corre el sondeo cada 10 minutos) y el frontend (`npm run dev` en `frontend/`).
+- **La grabación.** Como maestro, en «Clases en vivo» de esa clase, «Iniciar ahora». El aula graba sola desde que empieza (`autoStartRecording`). En el aula, hablar o compartir pantalla unos 2 minutos y terminar la reunión.
+- **La espera.** El proveedor publica la grabación en unos 4 minutos, y el sondeo la registra en su siguiente corrida. **Cuenta hasta 20 minutos entre terminar la reunión y empezar la comprobación.**
+- La rama `video` no se comprueba: no hay datos posibles hasta el adaptador del MP4 (R-28).
+
+**Los 7 puntos:**
+1. Como maestro, en Recursos de la clase: al final aparece «Grabaciones» con una fila. La fila lleva el título de la clase en vivo y «Grabada el …» con la fecha y la hora correctas, y una duración creíble (nunca «0 minutos»).
+2. «Ver grabación»: el reproductor del proveedor aparece dentro de la página, y la grabación se ve y se oye. Debajo están el aviso «Si el reproductor no carga, ábrelo en otra pestaña.» y «Abrir en otra pestaña».
+3. «Abrir en otra pestaña»: la misma grabación se abre en una pestaña nueva y se reproduce.
+4. La pantalla completa desde el reproductor incrustado funciona (el `iframe` lleva `allow="fullscreen"`).
+5. Como alumno inscrito: ve la misma fila, y «Ver grabación» se reproduce.
+6. A 360 px de ancho (o en el celular): el reproductor cabe a lo ancho sin desplazamiento horizontal, el botón va debajo del título y el enlace se lee.
+7. En «Clases en vivo» de la clase: la nota «Las grabaciones de esta clase están en Recursos.» y el enlace «Ir a Recursos», que lleva a Recursos.
+
+**Si la grabación no llega:**
+- **No aparece en el panel del proveedor:** a los 30 minutos, se espera más o se graba otra. No es una falla de 01g2.
+- **Aparece en el panel, pero no en Recursos:** si el worker está encendido y a los 10 minutos más la grabación no está en Recursos, se detiene la comprobación y se anota «no verificada: la grabación no llegó a la plataforma», con la hora. El orquestador revisa el log del worker (`sondeo_de_grabaciones_fallido` o `grabaciones_descartadas`, sin datos de la cuenta) y lo lleva al arquitecto antes del commit.
+
+**Si el reproductor no se ve:**
+- **El punto 2 da un recuadro en blanco o un error del proveedor:** se anota tal cual (la página no lo puede detectar) y se sigue con el punto 3.
+- **El 2 falla y el 3 pasa:** el reproductor del proveedor no tolera algún atributo del `iframe` (`sandbox` o `referrerpolicy`). Nadie lo cambia por su cuenta. Por N-01, aprobado por el humano, el arquitecto propone el ajuste con su riesgo, lo decide el humano y lo verifica el manager; no va por el carril trivial. Si el humano no lo quiere resolver en 01g2, el commit sale igual, porque el enlace a la otra pestaña ya da la grabación, y queda la fila N-01 de 5 (a).
+- **El 2 y el 3 fallan:** es del proveedor o de la grabación, no del `iframe`. Se anota y se lleva al arquitecto antes del commit.
+
+**Lo demás queda «no verificado por decisión del humano, cubierto por pruebas automáticas»:** los errores, el foco, la paginación, dos grabaciones abiertas, la URL que no se guarda, el administrador y la clase archivada.
+
+### Lo que no pude verificar
+- **El reproductor real del proveedor dentro de un `iframe` con `sandbox` y sin referrer:** es la comprobación humana (f). Las pruebas usan dobles.
+- **`origin/main`:** no hice `git fetch`. La rama sale de `9271877`, con 01d en `2d0cb34`.
+
+## Revisión final (segunda) — ENVIVO-01g2 (2026-11-30)
+Veredicto: **APROBADO.** M-01 está cerrado y nada bloquea la comprobación humana ni el commit de 01g2.
+
+**Las corridas.** Las hice desde `frontend/`, una a la vez, sin Docker. Antes comprobé que no había ningún `vitest` vivo. No leí ningún `.env*` ni llamé al proveedor.
+
+| Qué | Salida | Última línea |
+|---|---|---|
+| `npm run lint` | 0 | `> tsc -b` |
+| `npm run build` | 0 | `✓ built in 853ms`. `dist/` sigue sin `textos-sueltos`, `createSourceFile` ni `JsxText` |
+| `npm run test` (suite completa) | 0 | `Test Files  416 passed (416)` · `Tests  9792 passed (9792)` · `Duration  592.63s` |
+
+Las cifras son las mismas que en mi primera corrida: 416 archivos y 9792 casos. Ahora V-17 está en verde.
+
+**La corrección de M-01:**
+- **El cambio.** Lo comparé contra la copia previa del programador (`programador-01f/fila.m01.antes`, hecha después de mi revisión). El `diff` da una sola línea, la 30 de `fila-de-grabacion.tsx`: «Ocultar grabación» pasa a `TEXTOS_GRABACIONES.ocultar`. En producción ya no queda ningún `Ocultar` en un `.tsx`.
+- **Nada más cambió.** Desde mi revisión anterior, el único archivo modificado en `frontend/src`, `docs/DESIGN.md`, `AGENTS.md` y `CLAUDE.md` es `fila-de-grabacion.tsx` (`find -newer` contra mi copia de aquel momento).
+- **Hashes, iguales a los de la primera revisión:**
+  - `DESIGN.md` `7074b2c5…6990`, `AGENTS.md` `33a8ec07…5f29` y el plan `6a19fb2c…dc10` (3183 líneas);
+  - `src/test/textos-sueltos-en-jsx.ts` `927fdf07…1959`;
+  - las 4 `*.ataque` nuevas (`2df2b331…15aa`, `170e7474…c8b7`, `dd76bda7…adc7`, `81983774…123f`) y las 4 C-n (`defdd404…ca8b`, `2d16cfbb…f816`, `2253a061…0fba`, `aea31ed1…d3bd`);
+  - `*.ataque`: 345, las 341 de git más las 4 nuevas.
+  - `components/layout/estatico-r1.ataque.test.ts` sigue idéntico a `2d0cb34`: se corrigió el código, no la prueba.
+- **"No se toca" sigue intacto:** `git diff --quiet 2d0cb34` sobre `backend`, `shared`, `infra`, `.claude`, `CLAUDE.md`, ESSENTIALS, ARCHITECTURE y PRD da 0. En `frontend/` siguen los mismos 15 archivos modificados de git y los mismos sin seguimiento.
+- **Los hermanos del programador** (su tabla contra las pruebas que leen todo `src/`):
+  - coinciden con el código: ningún otro literal prohibido en los archivos de 01g2;
+  - V-06 sigue en 112, el número que fija C-40;
+  - su selección ampliada (359 archivos y 7857 casos) es un subconjunto de mi corrida completa, en verde.
+  - No hizo falta ronda del tester: el cambio es un comentario y no cambia la conducta.
+
+**Los textos de cierre de la sección anterior siguen valiendo tal cual, con una sola cifra que cambia:**
+- **5 (a), `ESTADO.md` §3:** sin cambio.
+- **5 (b), mensaje de commit:** sin cambio. No lleva cifras, y M-01 no cambia nada de lo que describe.
+- **5 (c), resumen para el humano:** sin cambio. Sus «416 archivos y 9792 casos» quedan confirmados.
+- **5 (d), medición:** cambia la fila "Resúmenes devueltos". Queda así:
+> | Resúmenes devueltos | 0 de 3 (la implementación, la corrección de T-46 y la de M-01). **La revisión final, devuelta una vez (M-01):** un comentario con «Ocultar» rompía V-17 de `components/layout/estatico-r1.ataque`, que no estaba en la selección de las rondas; se corrigió con una línea y la segunda revisión final quedó en verde, sin ronda del tester |
+- **5 (e), `CLAUDE.md`, y 5 (f), comprobación humana:** sin cambio.
+- **La propuesta de regla de "Para el humano"** (sumar a la selección de cada ronda las 36 pruebas que leen todo `src/`) sigue en pie. La decide el humano.

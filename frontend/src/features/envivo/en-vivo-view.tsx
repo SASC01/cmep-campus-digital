@@ -1,5 +1,5 @@
 import { useRef } from "react"
-import { useLocation } from "react-router"
+import { Link, useLocation } from "react-router"
 
 import { ConClaseDeLaRuta } from "@/components/clase/con-clase-de-la-ruta"
 import { useSoloLecturaDeLaClase } from "@/components/clase/hooks"
@@ -9,8 +9,9 @@ import {
   useMarcarViejaSiQuedoEnError,
   useRecargarAlPulsarLaSeccion,
 } from "@/components/seccion/hooks"
+import { buttonVariants } from "@/components/ui/button-variants"
 import { Card, CardContent } from "@/components/ui/card"
-import { perspectivaDeRuta } from "@/lib/ruta-de-clase"
+import { baseDeClase, perspectivaDeRuta } from "@/lib/ruta-de-clase"
 import { claveSesiones } from "@/services/envivoService"
 
 import { FormularioSesion } from "./components/formulario-sesion"
@@ -30,7 +31,8 @@ interface PaginaEnVivoProps {
 // se marca vieja al salir (§E6.B.6, frases 0 y 1).
 function PaginaEnVivo({ claseId }: PaginaEnVivoProps) {
   const { pathname } = useLocation()
-  const gestiona = perspectivaDeRuta(pathname) !== "estudiante"
+  const perspectiva = perspectivaDeRuta(pathname)
+  const gestiona = perspectiva !== "estudiante"
   const soloLectura = useSoloLecturaDeLaClase()
   const proximas = useSesionesEnVivo(claseId, "proximas")
   const anteriores = useSesionesEnVivo(claseId, "pasadas")
@@ -56,6 +58,14 @@ function PaginaEnVivo({ claseId }: PaginaEnVivoProps) {
           {conControles && (
             <p className="text-small text-muted-foreground">{TEXTOS_EN_VIVO.notaDelAula}</p>
           )}
+          {/* ENVIVO-01g2 (§E-01g2.1): para todos, también en una clase archivada. */}
+          <p className="text-small text-muted-foreground">{TEXTOS_EN_VIVO.notaDeGrabaciones}</p>
+          <Link
+            to={`${baseDeClase(perspectiva, claseId)}/recursos`}
+            className={buttonVariants({ variant: "link", size: "enlace" })}
+          >
+            {TEXTOS_EN_VIVO.irARecursos}
+          </Link>
         </CardContent>
       </Card>
       {conControles && <FormularioSesion claseId={claseId} />}

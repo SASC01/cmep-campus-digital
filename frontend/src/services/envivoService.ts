@@ -55,3 +55,13 @@ export const claveEditarSala = (salaId: string) =>
 
 export const claveBorrarSala = (salaId: string) =>
   [...CLAVE_PREFIJO_EN_VIVO, "borrar-sala", salaId] as const
+
+// ENVIVO-01g2 (§E-01g2.1): las grabaciones de una clase. "grabaciones" alcanza la lista de toda clase (y,
+// con 01i, la del administrador, con su propio segmento fijo); el id va después del segmento fijo
+// "clase". La reproducción es una mutación: la ruta viaja como variable, como la entrada al aula.
+export const CLAVE_PREFIJO_DE_GRABACIONES = [...CLAVE_PREFIJO_EN_VIVO, "grabaciones"] as const
+
+export const claveGrabacionesDeClase = (claseId: string) =>
+  [...CLAVE_PREFIJO_DE_GRABACIONES, "clase", claseId] as const
+
+export const CLAVE_REPRODUCCION_DE_GRABACION = [...CLAVE_PREFIJO_EN_VIVO, "reproduccion"] as const

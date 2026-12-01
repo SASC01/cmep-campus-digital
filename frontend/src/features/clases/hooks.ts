@@ -16,6 +16,7 @@ import {
   listaComentariosRespuestaSchema,
   listaCategoriasRespuestaSchema,
   listaDudasRespuestaSchema,
+  listaDeGrabacionesDeClaseRespuestaSchema,
   listaForosRespuestaSchema,
   listaPublicacionesRespuestaSchema,
   listaRecursosRespuestaSchema,
@@ -26,6 +27,7 @@ import {
   personasRespuestaSchema,
   publicacionRespuestaSchema,
   recursoRespuestaSchema,
+  reproduccionDeGrabacionRespuestaSchema,
   sinContenidoSchema,
   temaRespuestaSchema,
   unirseRespuestaSchema,
@@ -65,7 +67,12 @@ import { useFocoAlPerderseElControl } from "@/components/foco/hooks"
 import { consultaMe } from "@/services/sesionService"
 import { api, esApiError } from "@/services/apiClient"
 import { clavePrefijoDeCalificaciones } from "@/services/calificacionesService"
-import { CLAVE_PROXIMAS, clavePrefijoDeSesiones } from "@/services/envivoService"
+import {
+  CLAVE_PROXIMAS,
+  CLAVE_REPRODUCCION_DE_GRABACION,
+  claveGrabacionesDeClase,
+  clavePrefijoDeSesiones,
+} from "@/services/envivoService"
 import {
   claveCategorias,
   claveForo,
@@ -166,18 +173,22 @@ import {
   mensajeDeErrorClases,
   opcionEnElPanel,
   ordenDeLasVariables,
+  paginaSiguienteDeGrabaciones,
   siguienteCursorDeClasesAdmin,
   siguienteCursorDeClasesAnteriores,
   temasEnElOrdenDe,
   terminoDeBusquedaValido,
   tiempoFrescoDelMuro,
+  renuevaLasGrabaciones,
   renuevaProximas,
+  rutaDeLasGrabaciones,
 } from "./lib"
 import type {
   AccionDeFilaDeClase,
   CrearAnuncio,
   CrearRecurso,
   CursorDeClasesAdmin,
+  CursorDeGrabaciones,
   EstadoDeClases,
   ConsultaConClave,
   FilaPendienteDeFoco,
@@ -187,6 +198,7 @@ import type {
   PaginaConCursorYSenal,
   PaginaDeClasesAdmin,
   PaginaDeClasesAnteriores,
+  PaginaDeGrabaciones,
   PosicionDelPanel,
   VariablesDeAlumno,
   VariablesDeBorrarClase,
@@ -799,6 +811,59 @@ export const renovarProximasTrasLaEntrada = (queryClient: QueryClient, error: un
 export const marcarViejasLasSesionesDeLaClase = (queryClient: QueryClient, claseId: string) => {
   void queryClient.invalidateQueries(
     { queryKey: clavePrefijoDeSesiones(claseId) },
+    { cancelRefetch: false },
+  )
+}
+
+// ENVIVO-01g2 (§E-01g2.1): «Grabaciones» de Recursos, de 20 en 20 con el cursor con posición. Sin el
+// limitador de Recursos: es una sola lectura. Con el staleTime y el retry de app/providers.tsx.
+export const useGrabacionesDeLaClase = (claseId: string) =>
+  useInfiniteQuery({
+    queryKey: claveGrabacionesDeClase(claseId),
+    queryFn: ({ pageParam, signal }: PaginaDeGrabaciones) =>
+      api(rutaDeLasGrabaciones(claseId, pageParam), {
+        schema: listaDeGrabacionesDeClaseRespuestaSchema,
+        signal,
+      }),
+    initialPageParam: undefined as CursorDeGrabaciones | undefined,
+    getNextPageParam: paginaSiguienteDeGrabaciones,
+  })
+
+// La reproducción (ruta 14) es una mutación, no una consulta: ninguna URL entra a la caché de consultas.
+// gcTime en 0 y la fila la reinicia en su finally, así sale de la caché de mutaciones en cuanto la fila
+// guardó la respuesta en su estado (R-25). Sin onError ni avisos: los da la fila. La ruta viaja como
+// variable, para que cada fila filtre la suya.
+export const useReproducirGrabacion = () =>
+  useMutation({
+    mutationKey: CLAVE_REPRODUCCION_DE_GRABACION,
+    mutationFn: (ruta: string) =>
+      api(ruta, { method: "POST", schema: reproduccionDeGrabacionRespuestaSchema }),
+    gcTime: 0,
+  })
+
+// Si la reproducción de esa ruta sigue en vuelo, aunque la haya lanzado una fila que ya se desmontó.
+// `enVuelo` pinta la espera; `sigueEnVuelo` se lee en el manejador, sin esperar otro render.
+export const useReproduccionEnVuelo = (ruta: string) => {
+  const queryClient = useQueryClient()
+  const filtro = {
+    mutationKey: CLAVE_REPRODUCCION_DE_GRABACION,
+    predicate: (mutacion: { state: { variables: unknown } }) => mutacion.state.variables === ruta,
+  }
+  const enVuelo = useIsMutating(filtro) > 0
+  const sigueEnVuelo = () => queryClient.isMutating(filtro) > 0
+  return { enVuelo, sigueEnVuelo }
+}
+
+// Una reproducción fallida que dice que la grabación ya no está vuelve a pedir la lista de la clase (sin
+// cancelar ni duplicar lo que vuela). Función, no gancho: la fila la llama con su QueryClient.
+export const renovarGrabacionesTrasLaReproduccion = (
+  queryClient: QueryClient,
+  claseId: string,
+  error: unknown,
+) => {
+  if (!renuevaLasGrabaciones(error)) return
+  void queryClient.invalidateQueries(
+    { queryKey: claveGrabacionesDeClase(claseId) },
     { cancelRefetch: false },
   )
 }

@@ -76,6 +76,9 @@ export const TEXTOS_EN_VIVO = {
   titulo: "Clases en vivo",
   notaDelAula:
     "Si nadie entra al aula en unos minutos, se cierra sola. Si pasa, vuelve a pulsar «Iniciar».",
+  // ENVIVO-01g2 (§E-01g2.1, GR-17 y GR-18): dónde están las grabaciones de la clase.
+  notaDeGrabaciones: "Las grabaciones de esta clase están en Recursos.",
+  irARecursos: "Ir a Recursos",
   tituloProgramar: "Programar clase en vivo",
   campoTitulo: "Título",
   campoFechaHora: "Fecha y hora",
@@ -158,7 +161,6 @@ export const LIMITE_DE_PERSONAS_INVITABLES = 20
 // §E8.4 (S-11): el aviso de una recarga fallida de las salas lleva este id de sonner.
 export const ID_DEL_AVISO_DE_RECARGA_DE_SALAS = "envivo-salas-recarga"
 
-// Los campos que pinta el formulario de una sala.
 // ENVIVO-01h2 (§E9.4, B7): el orden en que se pintan los campos de cada formulario; el foco va al
 // primero con error.
 export const ORDEN_DE_LOS_CAMPOS_DE_LA_SALA: readonly string[] = [
@@ -173,6 +175,7 @@ export const ORDEN_DE_LOS_CAMPOS_DE_LA_SESION: readonly string[] = [
   "duracionMinutos",
 ]
 
+// Los campos que pinta el formulario de una sala.
 export const CAMPOS_PINTADOS_DE_LA_SALA: readonly string[] = [
   "titulo",
   "inicio",

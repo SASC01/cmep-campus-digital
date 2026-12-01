@@ -19,12 +19,17 @@ import {
   mensajeDeErrorDeConsulta,
 } from "@/lib/errores-de-api"
 import { MENSAJES_DE_LA_ENTRADA, TEXTOS_DE_LA_ENTRADA } from "@/components/en-vivo/data"
-import { rutaDeEntradaDeSala, rutaDeEntradaDeSesion } from "@/components/en-vivo/lib"
+import {
+  rutaDeEntradaDeSala,
+  rutaDeEntradaDeSesion,
+  textoDeFechaDeLaSesion,
+} from "@/components/en-vivo/lib"
 import { estadoDeEntregaVisible, TEXTOS_ESTADO_DE_ENTREGA } from "@/lib/estado-de-entrega"
 import { vencimientoDe } from "@/lib/vencimiento"
 import { CODIGOS_QUE_REDIRIGE_EL_CLIENTE, esApiError } from "@/services/apiClient"
 
 import {
+  CAMPOS_DE_CURSOR_DE_GRABACIONES,
   CAMPOS_PINTADOS_DE_LA_CLASE,
   CODIGOS_QUE_RENUEVAN_PROXIMAS,
   CAMPOS_PINTADOS_DE_LA_DUDA,
@@ -36,6 +41,8 @@ import {
   CLASES_DEL_CUADRO_DE_FECHA,
   CLAVE_SIN_TEMA,
   CODIGOS_QUE_REEMPLAZAN_EL_RECURSO,
+  CODIGOS_QUE_RENUEVAN_LAS_GRABACIONES,
+  LIMITE_GRABACIONES,
   LIMITE_CLASES_ADMIN,
   LIMITE_CLASES_ANTERIORES,
   RUTA_CLASES_ANTERIORES_DEL_ALUMNO,
@@ -48,11 +55,17 @@ import {
   TEXTOS_PERSONAS,
   TEXTOS_TARJETA,
   TEXTOS_TRABAJO,
+  TEXTOS_GRABACIONES,
   TIEMPO_FRESCO_DEL_MURO_MS,
   TRADUCCION_DE_ERRORES_CLASES,
+  TRADUCCION_DE_LA_REPRODUCCION,
 } from "./data"
 import type {
   CamposDelRecurso,
+  CursorDeGrabaciones,
+  EstadoDeLasGrabaciones,
+  GrabacionDeClase,
+  ListaDeGrabacionesDeClaseRespuesta,
   EstadoDeProximas,
   ProximaClaseEnVivo,
   Categoria,
@@ -917,7 +930,7 @@ export const rutaDeEntradaDeProxima = (proxima: ProximaClaseEnVivo): string =>
 export const renuevaProximas = (error: unknown): boolean =>
   esApiError(error) && CODIGOS_QUE_RENUEVAN_PROXIMAS.includes(error.codigo)
 
-const esFalloDeRedOServidorDeProximas = (error: unknown): boolean =>
+const esFalloDeRedOServidor = (error: unknown): boolean =>
   !esApiError(error) || error.codigo === "SIN_CONEXION" || error.estado >= 500
 
 // Lo que pinta el bloque, leído solo de su consulta: nada mientras carga o si está vacía; su error sin
@@ -932,8 +945,107 @@ export const estadoDeProximas = (consulta: {
 }): EstadoDeProximas => {
   const redirige = consulta.isError && errorQueRedirigeElCliente(consulta.error)
   if (consulta.data === undefined) return consulta.isError && !redirige ? "error" : "nada"
-  if (consulta.isError && !redirige && !esFalloDeRedOServidorDeProximas(consulta.error)) {
+  if (consulta.isError && !redirige && !esFalloDeRedOServidor(consulta.error)) {
     return "error"
   }
   return consulta.data.proximas.length === 0 ? "nada" : "datos"
+}
+
+// ---------- ENVIVO-01g2 (§E-01g2.1): «Grabaciones» de Recursos ----------
+
+// La lista de una clase (ruta 13), de 20 en 20, con el cursor con posición de la página anterior.
+export const rutaDeLasGrabaciones = (
+  claseId: string,
+  pagina: CursorDeGrabaciones | undefined,
+): string => {
+  const parametros = new URLSearchParams({ limite: String(LIMITE_GRABACIONES) })
+  if (pagina !== undefined) {
+    parametros.set("cursor", pagina.cursor)
+    parametros.set("cursorGrabadaEn", pagina.cursorGrabadaEn)
+  }
+  return `/api/clases/${claseId}/grabaciones?${parametros.toString()}`
+}
+
+// La página siguiente: los dos cursores o ninguna (con uno solo, el servidor no sabría la posición).
+export const paginaSiguienteDeGrabaciones = (
+  respuesta: ListaDeGrabacionesDeClaseRespuesta,
+): CursorDeGrabaciones | undefined => {
+  if (respuesta.siguienteCursor === null || respuesta.siguienteCursorGrabadaEn === null) {
+    return undefined
+  }
+  return { cursor: respuesta.siguienteCursor, cursorGrabadaEn: respuesta.siguienteCursorGrabadaEn }
+}
+
+// La reproducción de una grabación (ruta 14), sin cuerpo.
+export const rutaDeReproduccion = (claseId: string, grabacionId: string): string =>
+  `/api/clases/${claseId}/grabaciones/${grabacionId}/reproduccion`
+
+const SEGUNDOS_POR_MINUTO = 60
+const MINUTOS_POR_HORA = 60
+
+// GR-08: los segundos se redondean al minuto más cercano; menos de 30, «menos de 1 minuto». Nunca «0».
+export const textoDeDuracionDeGrabacion = (segundos: number): string => {
+  const minutos = Math.round(segundos / SEGUNDOS_POR_MINUTO)
+  if (minutos < 1) return TEXTOS_GRABACIONES.menosDeUnMinuto
+  if (minutos < MINUTOS_POR_HORA) return TEXTOS_GRABACIONES.minutos(minutos)
+  const horas = Math.floor(minutos / MINUTOS_POR_HORA)
+  const resto = minutos % MINUTOS_POR_HORA
+  if (resto === 0) return TEXTOS_GRABACIONES.horas(horas)
+  return TEXTOS_GRABACIONES.horasYMinutos(
+    TEXTOS_GRABACIONES.horas(horas),
+    TEXTOS_GRABACIONES.minutos(resto),
+  )
+}
+
+// GR-07: la fecha larga con año y la hora en 24 h, y la duración solo si se conoce (DH-36 a).
+export const detalleDeLaGrabacion = (grabacion: GrabacionDeClase): string =>
+  TEXTOS_GRABACIONES.detalle(
+    textoDeFechaDeLaSesion(grabacion.grabadaEn),
+    grabacion.duracionSegundos === null
+      ? null
+      : textoDeDuracionDeGrabacion(grabacion.duracionSegundos),
+  )
+
+// La nota del bloque: GR-05 si el cursor ya no sirve; si no, el texto de la consulta (GR-04 como texto
+// fijo del lugar; sinAcceso ante SIN_ACCESO_A_LA_CLASE o un VALIDACION de claseId).
+export const mensajeDeConsultaDeGrabaciones = (error: unknown): string => {
+  if (esErrorDeCursor(error, CAMPOS_DE_CURSOR_DE_GRABACIONES)) {
+    return TEXTOS_GRABACIONES.cambioMientrasLasVeias
+  }
+  return mensajeDeErrorDeConsulta(
+    error,
+    TRADUCCION_DE_ERRORES_CLASES,
+    TEXTOS_GRABACIONES.cargaFallida,
+  )
+}
+
+// El aviso de «Ver grabación»: null ante lo que redirige el cliente (no se avisa); si no, el texto fijo
+// de su código o GR-14. Ningún texto del servidor llega a la persona.
+export const mensajeDeReproduccion = (error: unknown): string | null => {
+  if (errorQueRedirigeElCliente(error)) return null
+  return mensajeDeErrorDeApi(error, TRADUCCION_DE_LA_REPRODUCCION)
+}
+
+// La grabación ya no existe (o su id no es válido): la lista se pide otra vez y la fila sale.
+export const renuevaLasGrabaciones = (error: unknown): boolean =>
+  (esApiError(error) && CODIGOS_QUE_RENUEVAN_LAS_GRABACIONES.includes(error.codigo)) ||
+  campoDeErrorDeApi(error) === "grabacionId"
+
+// Lo que pinta el bloque, leído solo de su consulta (K-01, T-40). Sin datos: su nota si hay un error que
+// no redirige; si no, cargando. Con datos y error: la nota si el cursor venció, si ya no hay acceso o si
+// no es un fallo de la red o del servidor; lo que redirige y la red o el servidor dejan las filas.
+export const estadoDeLasGrabaciones = (consulta: {
+  data: { pages: readonly { grabaciones: readonly unknown[] }[] } | undefined
+  isError: boolean
+  error: unknown
+}): EstadoDeLasGrabaciones => {
+  const redirige = consulta.isError && errorQueRedirigeElCliente(consulta.error)
+  if (consulta.data === undefined) return consulta.isError && !redirige ? "error" : "cargando"
+  if (consulta.isError && !redirige) {
+    if (esErrorDeCursor(consulta.error, CAMPOS_DE_CURSOR_DE_GRABACIONES)) return "error"
+    if (errorQuitaLaVista(consulta.error)) return "error"
+    if (!esFalloDeRedOServidor(consulta.error)) return "error"
+  }
+  const hayFilas = consulta.data.pages.some((pagina) => pagina.grabaciones.length > 0)
+  return hayFilas ? "datos" : "vacio"
 }

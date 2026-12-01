@@ -3101,3 +3101,363 @@ Texto fijo de §E-01d.6, aprobado por el humano hoy. Plan: 2805 líneas, SHA-256
 - `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da `338`, sin cambio.
 
 **SHA-256 nuevo:** `backend/test/lecturas-fx-r1.ataque.test.ts` es `e59f706b14a0096a271594de1c4de750f91428d941473a27e80adb1b9f2cfc0f`. El de C-34 era `499c89b9…3f17`.
+
+## ENVIVO-01g2 · Ronda 0 (2026-11-30)
+Rama `feat/envivo-02-grabaciones-y-recurrentes`, HEAD `2d0cb34`, que es la base de "No se toca".
+- **Plan:** 3067 líneas, SHA-256 `2a6ba36c1da5e793adc9d309596d4a437fff5037817f55e69382be970558cdd9`, comprobado.
+- **Alcance:** apliqué solo C-37, C-38 y C-39 de §E-01g2.3. C-40 (V-06) es de la ronda 0 bis y no lo toqué.
+- Nada del backend ni Docker.
+
+### Comprobaciones previas (sin PARADA)
+- Los tres archivos eran idénticos a la base (`git diff --quiet 2d0cb34`).
+- **C-37** (`features/clases/formularios-ch3-r1.ataque.test.tsx`):
+  - El ancla de tres líneas (`if (pathname === \`${RUTA_CLASE}/recursos\`) {` … `}`) aparece una vez, en las líneas 96 a 98, dentro de `respuestaNormal`.
+  - **N-03 del manager:** las tres aserciones `expect(inesperadas).toEqual([])` del archivo (líneas 489, 568 y 740) dependen del mismo `fetch` falso del `beforeEach` (línea 172: `respuestaNormal(llamada, rolDeSesion)`; lo que devuelve `null` va a `inesperadas`). La rama de `respuestaNormal` que suma C-37 alcanza a las tres, así que el texto literal del plan basta para las tres y no hubo PARADA.
+- **C-38** (`formularios-ch3-r2.ataque.test.tsx`): el mismo ancla, una vez, en las líneas 118 a 120. Las aserciones de las líneas 656, 740 y 928 usan el mismo `respuestaNormal` (línea 163).
+- **C-39** (`features/tareas/entregas-01d-r1.ataque.test.tsx`): las líneas 896 a 921 coinciden. Cada ancla aparece una vez:
+  - el título de la línea 896;
+  - `"/src/components/en-vivo/lib.ts",` de la lista de la línea 915;
+  - `expect(pestanaDelAula).toMatch(/\.opener = null/)` de la línea 921.
+
+  El comentario de C-26 va de la 905 a la 909.
+
+### Lo aplicado
+- **C-37 y C-38:** debajo del ancla, las diez líneas literales del plan, con «C-37» o «C-38»: el comentario de tres líneas y la rama de `${RUTA_CLASE}/grabaciones`, que responde `{ grabaciones: [], siguienteCursor: null, siguienteCursorGrabadaEn: null }`.
+- **C-39:**
+  - el título nuevo literal;
+  - el comentario del plan, sumado detrás del de C-26 y cortado a 100 columnas;
+  - `"/src/features/clases/components/reproductor-de-grabacion.tsx",` entre `en-vivo/lib.ts` y `lista-de-enlaces.tsx`;
+  - después de la última aserción, las tres líneas del plan: `const reproductor = …`, un solo `_blank` en el reproductor, y `target="_blank"\s+rel="noopener noreferrer"`.
+- **Formato:** `prettier --check` marcó solo `entregas-01d-r1.ataque.test.tsx`. Corrí `npx prettier --write` sobre ese archivo, dentro de `frontend/`. Solo partió en dos líneas `const reproductor =` y su valor, con los mismos tokens. Los otros dos archivos ya cumplían el formato.
+
+### Diff
+```diff
+--- a/frontend/src/features/clases/formularios-ch3-r1.ataque.test.tsx
++++ b/frontend/src/features/clases/formularios-ch3-r1.ataque.test.tsx
+@@ -96,6 +96,16 @@
+   if (pathname === `${RUTA_CLASE}/recursos`) {
+     return respuestaJson(200, { recursos: [], siguienteCursor: null })
+   }
++  // ENVIVO-01g2 ronda 0 (C-37, §E-01g2.3): «Recursos» pide además las grabaciones de la clase
++  // (ruta 13); el doble responde la lista vacía. Ninguna aserción cambia. Sigue protegiendo lo mismo:
++  // un solo mensaje legible en los formularios, sin peticiones que el doble no conozca.
++  if (pathname === `${RUTA_CLASE}/grabaciones`) {
++    return respuestaJson(200, {
++      grabaciones: [],
++      siguienteCursor: null,
++      siguienteCursorGrabadaEn: null,
++    })
++  }
+--- a/frontend/src/features/clases/formularios-ch3-r2.ataque.test.tsx
++++ b/frontend/src/features/clases/formularios-ch3-r2.ataque.test.tsx
+@@ -118,6 +118,16 @@
+   (las mismas diez líneas, con «C-38»)
+--- a/frontend/src/features/tareas/entregas-01d-r1.ataque.test.tsx
++++ b/frontend/src/features/tareas/entregas-01d-r1.ataque.test.tsx
+@@ -893,7 +893,7 @@
+-  it("fetch( solo en services/apiClient.ts y services/almacenService.ts; _blank solo en lista-de-enlaces.tsx y en components/en-vivo/lib.ts, que anula opener, en todo src/", () => {
++  it("fetch( solo en services/apiClient.ts y services/almacenService.ts; _blank solo en lista-de-enlaces.tsx, en reproductor-de-grabacion.tsx (con rel noopener noreferrer) y en components/en-vivo/lib.ts, que anula opener, en todo src/", () => {
+@@ -907,6 +907,10 @@
+     // producción escribe _blank, tampoco en un comentario.
++    // ENVIVO-01g2 ronda 0 (C-39, §E-01g2.1): el enlace «Abrir en otra pestaña» del reproductor de una
++    // grabación abre la URL del reproductor del proveedor con target="_blank" y
++    // rel="noopener noreferrer" en el mismo elemento (el aviso de §E-01d.4). Sigue protegiendo lo
++    // mismo: cada apertura de una ventana nueva está en esta lista revisada, con el opener cortado.
+@@ -914,11 +918,16 @@
+       "/src/components/en-vivo/lib.ts",
++      "/src/features/clases/components/reproductor-de-grabacion.tsx",
+       "/src/features/tareas/components/lista-de-enlaces.tsx",
+     ])
+     …
+     expect(pestanaDelAula).toMatch(/\.opener = null/)
++    const reproductor =
++      fuentes["/src/features/clases/components/reproductor-de-grabacion.tsx"] ?? ""
++    expect(reproductor.match(/_blank/g), "un solo _blank en el reproductor").toHaveLength(1)
++    expect(reproductor).toMatch(/target="_blank"\s+rel="noopener noreferrer"/)
+```
+`git diff --stat`: `3 files changed, 30 insertions(+), 1 deletion(-)` (10, 10 y 11).
+
+### Salidas (desde `frontend/`, una cosa a la vez)
+**Pruebas:** `npx vitest run src/features/clases/formularios-ch3-r1.ataque.test.tsx src/features/clases/formularios-ch3-r2.ataque.test.tsx src/features/tareas/entregas-01d-r1.ataque.test.tsx` da `Test Files  1 failed | 2 passed (3)` y `Tests  1 failed | 162 passed (163)`.
+- El rojo es a propósito, el de C-39: en la línea 919, `expected [ …(2) ] to deeply equal [ …(3) ]`. `reproductor-de-grabacion.tsx` todavía no existe (llega con el paso del programador), así que la lista de `_blank` de producción tiene 2 archivos y se esperan 3. Es lo que el plan espera: C-39 se escribe con el reproductor de §E-01g2.1 ya en la lista y sus dos aserciones nuevas, y queda en verde cuando exista con un solo `_blank` y `target` antes de `rel`.
+- C-37 y C-38 quedan en verde desde ahora: la rama nueva del doble solo responde una ruta que todavía nadie pide.
+
+**lint:** `npm run lint` da exit 0. Antes sale `All matched files use Prettier code style!` y la última línea es `> tsc -b`.
+
+**Conteo de `*.ataque`:** `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da `341`, sin cambio: solo edité tres existentes.
+
+### SHA-256 de los archivos cambiados
+| Archivo | C-n | SHA-256 |
+|---|---|---|
+| `frontend/src/features/clases/formularios-ch3-r1.ataque.test.tsx` | C-37 | `defdd4048bb653285cf30ba58ee176e71ada263420bef26d9902092e5cd5ca8b` |
+| `frontend/src/features/clases/formularios-ch3-r2.ataque.test.tsx` | C-38 | `2d16cfbbf412411dc73eeb8311d67010e7d0751b4017a44586a69dee63b1f816` |
+| `frontend/src/features/tareas/entregas-01d-r1.ataque.test.tsx` | C-39 | `2253a061844e39a4fdfce2f1100630096499400ec4d2359db03aa1f620aa0fba` |
+
+## ENVIVO-01g2 · Ronda 0 bis (2026-11-30)
+**Alcance:** solo C-40 (V-06) de §E-01g2.3. Plan: 3093 líneas, SHA-256 `730f5dd3a601ab502d7e30fee9c9d364f36ba4fb528402fef8d482d79fc3072e`, comprobado; la PARADA del programador no cambió los C-n. Nada del backend ni Docker. No ataqué: el manager verifica primero el resumen.
+
+### Conteo propio, antes de editar (sin PARADA)
+Conté con la misma regla de V-06: líneas con `enEspera=` en los `.tsx` de `src/` que no son prueba. Usé el script de node del scratchpad de la ronda 0 bis de 01h.
+
+- **Total: 112**, es decir, 110 de antes más 2.
+- El reparto coincide con §E-01g2.3:
+
+| Archivo | `enEspera=` | Botón |
+|---|---|---|
+| `features/clases/components/bloque-de-grabaciones.tsx` | 1 | El «Ver más» de la lista (línea 165, `grabaciones.isFetching`) |
+| `fila-de-grabacion.tsx` | 1 | Un solo botón que dice «Ver grabación» u «Ocultar grabación» (línea 137, `reproduccionEnVuelo.enVuelo`) |
+| `reproductor-de-grabacion.tsx` | 0 | — |
+
+- Ningún `enEspera=` está fuera de lo previsto.
+- El archivo era idéntico a la base (`git diff --quiet 2d0cb34`). Las tres anclas son únicas:
+  - el título con «110 enEspera»;
+  - `expect(usos).toHaveLength(110)`;
+  - `"/src/features/envivo/editar-sala-view.tsx": 0,`, la última fila de ENVIVO-01h.
+
+### Lo aplicado (`frontend/src/styles/clases-r1.ataque.test.ts`)
+Seguí la forma de C-22 y C-32:
+- el comentario del plan encima del caso, cortado a 100 columnas;
+- el título pasa de «110 enEspera» a «112 enEspera»;
+- `toHaveLength(110)` pasa a `toHaveLength(112)`;
+- `fijos` suma las tres filas con su comentario: `bloque-de-grabaciones.tsx` con 1, `fila-de-grabacion.tsx` con 1 y `reproductor-de-grabacion.tsx` con 0.
+
+Prettier no tuvo nada que cambiar.
+
+```diff
+@@ -235,7 +235,13 @@
+   // cambien solo con el plan.
+-  it("V-06: ningún control con `disabled` en JSX; aria-busy y aria-disabled solo en Button; 110 enEspera", () => {
++  // ENVIVO-01g2 ronda 0 bis (C-40, §E-01g2.3): de 110 a 112 enEspera=. Entran
++  // features/clases/components/bloque-de-grabaciones.tsx (1: «Ver más grabaciones») y
++  // fila-de-grabacion.tsx (1: «Ver grabación» u «Ocultar grabación», un solo botón), y
++  // reproductor-de-grabacion.tsx (0). Sigue protegiendo lo mismo: ningún `disabled` en JSX,
++  // aria-busy y aria-disabled solo en Button, y que el número y el lugar de los botones con espera
++  // cambien solo con el plan.
++  it("V-06: ningún control con `disabled` en JSX; aria-busy y aria-disabled solo en Button; 112 enEspera", () => {
+@@
+-    expect(usos).toHaveLength(110)
++    expect(usos).toHaveLength(112)
+@@
+       "/src/features/envivo/editar-sala-view.tsx": 0,
++      // ENVIVO-01g2 ronda 0 bis (C-40, §E-01g2.3): «Grabaciones» de Recursos.
++      "/src/features/clases/components/bloque-de-grabaciones.tsx": 1,
++      "/src/features/clases/components/fila-de-grabacion.tsx": 1,
++      "/src/features/clases/components/reproductor-de-grabacion.tsx": 0,
+```
+`git diff --stat`: `1 file changed, 12 insertions(+), 2 deletions(-)`.
+
+### Salidas (desde `frontend/`, una a la vez)
+- `npx vitest run src/styles/clases-r1.ataque.test.ts src/features/tareas/entregas-01d-r1.ataque.test.tsx src/features/clases/formularios-ch3-r1.ataque.test.tsx src/features/clases/formularios-ch3-r2.ataque.test.tsx` da `Test Files  4 passed (4)` y `Tests  174 passed (174)`.
+  - Los cuatro quedan en verde.
+  - El rojo de C-39 de la ronda 0 pasó a verde con el código del programador: `reproductor-de-grabacion.tsx` existe, con un solo `_blank` y `target` antes de `rel`.
+- `npm run lint` da exit 0. Antes sale `All matched files use Prettier code style!` y la última línea es `> tsc -b`.
+- `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da `341`, sin cambio.
+
+### SHA-256
+| Archivo | C-n | SHA-256 |
+|---|---|---|
+| `frontend/src/styles/clases-r1.ataque.test.ts` | C-40 | `aea31ed1acc2b0b356cfe8f7cd54465f1b5bcddc24da15b7179b0c74471cd3bd` |
+| `entregas-01d-r1.ataque.test.tsx` | C-39, sin cambio | `2253a061…0aba` |
+| `formularios-ch3-r1.ataque.test.tsx` | C-37, sin cambio | `defdd404…ca8b` |
+| `formularios-ch3-r2.ataque.test.tsx` | C-38, sin cambio | `2d16cfbb…f816` |
+
+## ENVIVO-01g2 · Ronda 1 (2026-11-30)
+**Veredicto: ROTO.** Hay 1 hallazgo, de severidad baja (T-46). No es del código de producción: es de la regla estática nueva de VIVO-1F27 (b), la que vigila los textos sueltos en el JSX.
+
+Verificación propia, desde `frontend/` y con una sola corrida a la vez (sin Docker):
+- **lint:** `npm run lint` da exit 0. Antes sale `All matched files use Prettier code style!` y la última línea es `> tsc -b`.
+- **test:** `npx vitest run src/features/clases src/features/envivo src/features/tareas src/components/en-vivo src/services src/lib src/app src/styles/clases-r1.ataque.test.ts`, que incluye mis dos archivos. Resultado: `Test Files  1 failed | 298 passed (299)` y `Tests  2 failed | 6790 passed (6792)`. Los 2 rojos son los de T-46.
+- No abrí navegadores ni leí ningún `.env`. Las URL de prueba son de dominios `.prueba`.
+
+Contexto de la ronda:
+- Plan: 3093 líneas, `730f5dd3…072e`.
+- Leí §E-01g2.1, .2 y .6, la verificación del manager (sus nueve puntos) y el resumen del programador.
+- Leí el código de `fila-de-grabacion.tsx`, `bloque-de-grabaciones.tsx` y `reproductor-de-grabacion.tsx`, lo nuevo de `hooks.ts` y `lib.ts` de `features/clases`, `services/envivoService.ts` y el cambio de la regla en `estatico-01f.test.ts`.
+
+Archivos nuevos:
+- `frontend/src/features/clases/grabaciones-01g2-r1.ataque.test.tsx` (4 casos).
+  - Su arnés es una copia del de `grabaciones-01g2.test.tsx`: router real y `QueryClient` con las opciones de `app/providers.tsx`.
+  - SHA-256 `2df2b331fbcba7f906c9bfb1f2a6e60c80baab09bf5f7be6a4fc65742c6b15aa`.
+- `frontend/src/features/envivo/estatico-01g2-r1.ataque.test.ts` (3 casos).
+  - Va en `features/envivo` porque la regla 9 (`no-restricted-imports`) no deja importar la fuente de otro módulo.
+  - SHA-256 `64c5b9fe16530d877793757d46057bbf6eafde0935f4341e17711745585a5324`.
+
+### Hallazgos
+#### T-46 — La regla nueva de VIVO-1F27 (b) puede esconder el JSX entero de un componente
+Severidad: baja.
+
+Prueba: `frontend/src/features/envivo/estatico-01g2-r1.ataque.test.ts`:
+- «ATQ-1G2-04 (interfaz en una sola línea): «Texto suelto» sigue a la vista de la regla»
+- «ATQ-1G2-04 (llave de cierre sangrada): «Texto suelto» sigue a la vista de la regla»
+
+Las dos fallan con `expected [] to deeply equal [ 'Texto suelto' ]`.
+
+**Cómo:** el caso lee la expresión de `sinInterfaces` de la fuente de `estatico-01f.test.ts` (`?raw`; no la copia): `^(?:export\s+)?interface\s+\w+[^{\n]*\{[\s\S]*?^\}` con `gm`. La expresión vacía desde `interface X {` hasta la primera línea que **empieza** con `}`.
+- Si la interfaz cierra en su misma línea (`interface EjemploProps { titulo: string }`) o con la llave sangrada (`  }`), esa primera `}` al inicio de línea es la del componente que sigue.
+- Todo su JSX se vacía, y un `<p>Texto suelto</p>` real ya no aparece en la revisión.
+
+**Esperado:** la regla ignora solo el cuerpo de la interfaz y sigue viendo el texto suelto. El caso de control, con la interfaz escrita como en el proyecto, sí lo ve.
+
+**Hoy no esconde nada:** ningún archivo de producción que revisa (`features/envivo/`, `components/en-vivo/`) tiene una interfaz en una línea ni con la llave sangrada (lo revisé con `grep`). Es una debilidad latente de una regla que acaba de cambiar.
+
+Requisito o regla violada:
+- La regla que vigila VIVO-1F27 (b): «los textos solo en data.ts».
+- El remedio de `ESTADO.md` §3 de 01h2 («que la expresión ignore el cuerpo de las interfaces»): ignora más que el cuerpo.
+- El punto 8 del manager: «una interfaz con una llave de cierre que no está al inicio de la línea … en ninguno debe esconder un texto suelto real».
+
+### Atacado sin hallazgos
+| Id | Qué ataca | Resultado |
+|---|---|---|
+| ATQ-1G2-01 | Punto 3 del manager: la URL de la reproducción | Con el reproductor abierto, la URL está solo en `IFRAME.src` y `A.href`, nunca en un `title` ni en un `aria-*`; tampoco en la caché de mutaciones ni en la de consultas. Tras «Ocultar grabación», no aparece en ninguna parte del DOM ni de la caché de mutaciones, ni en `localStorage`, `sessionStorage` o los avisos. El foco se queda en el botón |
+| ATQ-1G2-02 | Punto 5 del manager: un `404` en la fila 2 con el reproductor de la fila 1 abierto y el foco en el botón de la 2 | Un solo aviso «Esa grabación ya no existe.» y una sola petición más de la lista; la fila 2 sale. El foco va a «Ver grabación Grabación 3» (la vecina siguiente). La fila 1 sigue abierta con la misma URL, sin otro `POST` |
+| ATQ-1G2-03 (×2) | Punto 6 del manager: `ACCESO_RESTRINGIDO` y `CAMBIO_DE_CONTRASENA_REQUERIDO` en «Ver grabación» | `irA` con su destino, ningún aviso, sin reproductor, el botón sale de la espera y no aparece GR-04 |
+| ATQ-1G2-04 (control) | La regla con la interfaz como la escribe el proyecto | Ve el texto suelto |
+
+**Mutaciones.** Las hice con `mutar10.sh` en el scratchpad: copia previa, ancla única, restauración y `cmp`. Las tres dieron «restaurado idéntico» y fueron sobre archivos de "Se toca":
+
+| Archivo y cambio | Resultado |
+|---|---|
+| `fila-de-grabacion.tsx`: «Ver grabación» sin `reproducir.reset()` en su `finally` | ATQ-1G2-01 `1 failed` (la URL queda en la caché de mutaciones) |
+| `bloque-de-grabaciones.tsx`: sin buscar la vecina (siempre al `h2`) | ATQ-1G2-02 `1 failed` |
+| `fila-de-grabacion.tsx`: avisar también ante lo que redirige | ATQ-1G2-03 `2 failed` |
+
+**Una corrección de mi propia prueba antes de darla por buena:** ATQ-1G2-01 afirmaba el foco en el botón tras «Ocultar» sin haber enfocado antes el botón (`fireEvent.click` no enfoca). Lo enfoqué primero. No es hallazgo.
+
+**Conteo de `*.ataque`:**
+- `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da `341`.
+- Hay 2 archivos nuevos sin seguimiento, los míos, así que el total es **343**.
+- Ningún `*.ataque` existente cambió en esta ronda: C-37 a C-40 conservan sus SHA-256.
+
+### Lo que leí en el código sin hallar fallas (sin caso nuevo)
+- **Punto 1, «Ocultar» con la renovación en vuelo:** durante la renovación, el botón está en `enEspera` (`useReproduccionEnVuelo` por ruta), así que «Ocultar» no dispara. Al llegar la respuesta, el reproductor se actualiza en su lugar, no se reabre después de cerrarse.
+- **Punto 2, `blur`:** la escucha se quita en el retorno del efecto y solo anota una fila contenida en `bloqueRef`, así que nunca anota filas de otra clase.
+- **Punto 7, clase archivada:** VIVO-1G2-01 ya la cubre (clase archivada, maestro y administrador).
+- **Punto 4, peticiones a la vez y doble clic:** la guarda con ref y `useReproduccionEnVuelo` por ruta. Lo cubre VIVO-1G2 en `reproductor-01g2.test.tsx`; no lo repetí.
+
+### No atacado y por qué
+- **Los caminos de GR-04, GR-05, GR-14 y GR-15:** VIVO-1G2-14 (`caminos-01g2.test.tsx`) ya los recorre con el router real; no los repetí en esta ronda.
+- **El `iframe` y el enlace en el navegador:** que el reproductor cargue y el comportamiento a 360 px son la comprobación humana; no abro navegadores.
+
+### Observación (sin prueba que falle)
+- **Un `type X = { … }` con `=> void` y `<…>` en un archivo `.tsx`** sigue sin vaciarse (la regla solo vacía `interface`), así que puede dar un falso positivo en VIVO-1F27 (b). No esconde un texto real: solo haría fallar la prueba. Hoy ningún archivo revisado lo tiene.
+
+## ENVIVO-01g2 · C-41 (2026-11-30)
+Texto fijo de §E-01g2.3, arbitrado por el manager (M-01) y aprobado por el humano hoy. Plan: 3183 líneas, SHA-256 `6a19fb2ca488f672f018c0deb9767888615e7edf9c22e1be050b0fc14a80dc10`, comprobado. Lo apliqué al reanudar la sesión, que se había cortado por el límite de uso; antes de editar, el archivo seguía idéntico (`64c5b9fe…5324`), sin ninguna edición a medias.
+
+**Motivo:** T-46 se corrige cambiando la regla. VIVO-1F27 (b) deja de ser una expresión regular y lee los nodos `JsxText` con el analizador de TypeScript, en `src/test/textos-sueltos-en-jsx.ts`. Mi ATQ-1G2-04 leía la expresión de la fuente de `estatico-01f.test.ts` con `?raw`; con la regla nueva esa línea deja de existir. Por eso los casos pasan a correr la misma función de la regla, importada y no copiada, con una precondición que comprueba que `estatico-01f.test.ts` la usa (`textosSueltosEnJsx(ruta, texto)`). Es el mismo mecanismo con que se ajustó ATQ-1G-09 en 01g1.
+
+**Comprobaciones previas (sin PARADA):** cada ancla aparece una sola vez:
+- la línea 3 del comentario de cabecera;
+- `import estatico01f from "./estatico-01f.test.ts?raw"`, en la línea 6;
+- el bloque de las líneas 9 a 25, desde «  // La expresión de sinInterfaces…» hasta el cierre de `textosSueltos`.
+
+**Lo aplicado:**
+- la línea 3 nueva;
+- `import { textosSueltosEnJsx } from "@/test/textos-sueltos-en-jsx"` con su línea en blanco, encima del import `?raw`;
+- el reemplazo literal del bloque por el comentario y la `textosSueltos` nueva con su precondición.
+
+**Los tres casos, sus títulos, sus ejemplos y sus aserciones no cambian.** Prettier no tuvo nada que cambiar.
+
+```diff
+-// la sigue. La expresión se lee de la fuente de la prueba, no se copia.
++// la sigue. Desde C-41, los casos corren la función real de la regla, importada de src/test/.
+ import { describe, expect, it } from "vitest"
+ 
++import { textosSueltosEnJsx } from "@/test/textos-sueltos-en-jsx"
++
+ import estatico01f from "./estatico-01f.test.ts?raw"
+ 
+ describe("ATQ-1G2-04 · la regla nueva de VIVO-1F27 (b) no esconde un texto suelto real", () => {
+-  // La expresión de sinInterfaces de features/envivo/estatico-01f.test.ts, leída de su fuente: vacía
+-  // desde `interface X {` hasta la primera línea que empieza con `}`. Si la interfaz cierra en su
+-  // misma línea (o con la llave sangrada), la primera `}` al inicio de línea es la del componente que
+-  // sigue, y todo su JSX desaparece de la revisión.
+-  const extraer = (): RegExp => {
+-    … (líneas 14 a 18)
+-  }
+-  const sinInterfaces = (texto: string) =>
+-    texto.replace(extraer(), (bloque) => bloque.replace(/[^\n]/g, ""))
+-  const textosSueltos = (texto: string) =>
+-    [...sinInterfaces(texto).matchAll(/>([^<>{}=();]*\p{L}[^<>{}=();]*)</gu)].map((m) =>
+-      (m[1] ?? "").trim(),
+-    )
++  // ENVIVO-01g2, C-41 (§E-01g2.3, T-46 y M-01): la regla de VIVO-1F27 (b) ya no vacía nada ni
++  // es una expresión que se pueda leer de la fuente: lee los nodos JsxText con el analizador de
++  // TypeScript (textosSueltosEnJsx, de src/test/textos-sueltos-en-jsx.ts). Estos casos corren esa
++  // misma función, y la precondición comprueba que estatico-01f.test.ts la usa. Sigue protegiendo
++  // lo mismo: una interfaz no esconde un texto suelto real del JSX que la sigue.
++  const textosSueltos = (texto: string) => {
++    if (!estatico01f.includes("textosSueltosEnJsx(ruta, texto)")) {
++      throw new Error("Precondición: VIVO-1F27 (b) usa textosSueltosEnJsx")
++    }
++    return textosSueltosEnJsx("ejemplo.tsx", texto)
++  }
+```
+
+**Salida de `npm run lint`** (desde `frontend/`): exit 2.
+- ESLint pasa, y Prettier también (`All matched files use Prettier code style!`).
+- `tsc -b` falla **solo** por el módulo que todavía no existe. Es el único `error TS` de la salida (lo conté con `grep -ac "error TS"` y da 1):
+  `src/features/envivo/estatico-01g2-r1.ataque.test.ts(6,36): error TS2307: Cannot find module '@/test/textos-sueltos-en-jsx' or its corresponding type declarations.`
+- Es lo esperado: lo crea el programador después de C-41 (número 24 de "Se toca"). No lo creé.
+- No corrí la prueba: falla al importar por el mismo motivo.
+
+**Conteo de `*.ataque`:** `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da `341`, sin cambio; mis dos archivos de esta subentrega siguen sin seguimiento.
+
+**SHA-256 nuevo** de `frontend/src/features/envivo/estatico-01g2-r1.ataque.test.ts`: `170e7474ef361e4419ae0c7f2deb50b10ab6f61f6a99210e91c337957856c8b7`. Antes era `64c5b9fe…5324`.
+
+## ENVIVO-01g2 · Ronda 2 (2026-11-30)
+**Veredicto: RESISTE.** Sin hallazgos. T-46 está corregido: ATQ-1G2-04 (con C-41) pasa en sus tres casos.
+
+Verificación propia, desde `frontend/` y con una sola corrida a la vez (sin Docker):
+- **lint:** `npm run lint` da exit 0. Antes sale `All matched files use Prettier code style!` y la última línea es `> tsc -b`.
+- **test:** `npx vitest run src/features/clases src/features/envivo src/features/tareas src/components/en-vivo src/services src/lib src/app src/test src/styles/clases-r1.ataque.test.ts`, que incluye mis cuatro archivos de 01g2. Resultado: `Test Files  301 passed (301)` y `Tests  6813 passed (6813)`, es decir, los 6800 del manager más mis 13 nuevos.
+- No abrí navegadores ni leí ningún `.env`. Las URL de prueba son de dominios `.prueba`.
+
+Contexto de la ronda:
+- Plan: 3183 líneas, `6a19fb2c…c8bc8a`.
+- Leí la corrección de T-46 (resumen, línea 3901) y la verificación del manager con sus aristas (línea 5138).
+- Leí `src/test/textos-sueltos-en-jsx.ts` y el uso que hace de él `estatico-01f.test.ts`.
+
+Archivos nuevos:
+- `frontend/src/features/envivo/estatico-01g2-r2.ataque.test.ts` (9 casos). SHA-256 `dd76bda7f57ca39e98183c78a63215bad0a5e30b7893670f493f596e9b4eadc7`.
+- `frontend/src/features/clases/grabaciones-01g2-r2.ataque.test.tsx` (4 casos). Su arnés es una copia del de `grabaciones-01g2.test.tsx`. SHA-256 `81983774282315b5e4b41e92dd3a717fe441ca53c81a00e980e62084cf42123f`.
+- Los de la ronda 1 no cambian: `grabaciones-01g2-r1` (`2df2b331…15aa`) y `estatico-01g2-r1` (`170e7474…c8b7`, con C-41).
+
+### Atacado sin hallazgos
+| Id | Qué ataca | Resultado |
+|---|---|---|
+| ATQ-1G2-08 (7 formas) | La regla de `JsxText` con la función real, sin repetir los ejemplos de C-41. Cada componente va detrás de una interfaz de una sola línea. Las formas: un texto entre dos expresiones (`{a} y {b}`); `{" "}` junto a un texto; un fragmento `<>…</>`; JSX dentro de un atributo (`icono={<span>…</span>}`); JSX dentro de una prop de función (`render={() => <i>…</i>}`); un `// …` dentro del JSX; y un texto en varias líneas | Los ve todos, con el texto exacto |
+| ATQ-1G2-08 (sin letras) | `{"Entre comillas"} 42 · …` | No cuenta nada (ver la observación) |
+| ATQ-1G2-08 (genérico) | Un genérico de flecha `<T,>(…)` en `.tsx` antes del JSX | No tapa el texto que sigue |
+| ATQ-1G2-05 | Un `404` en una fila de la segunda página (25 grabaciones, «Ver más» ya pulsado), con el foco en su botón | Un solo aviso y se piden de nuevo las dos páginas. Sale solo esa fila (quedan 24, la 25 sigue) y el foco va a «Ver grabación» de la siguiente |
+| ATQ-1G2-06 (×2) | `ACCESO_RESTRINGIDO` y `CAMBIO_DE_CONTRASENA_REQUERIDO` en «Ver más grabaciones» | `irA` con su destino, las 20 filas siguen y no hay aviso ni GR-04 |
+| ATQ-1G2-07 | `ACCESO_RESTRINGIDO` en la renovación del video (rama `video`, el `<video>` falla) | `irA` con su destino, sin aviso; el reproductor se cierra y el botón sale de la espera |
+
+**Mutaciones.** Las hice con `mutar11.sh` y `mutar12.sh` en el scratchpad: copia previa, ancla única, restauración y `cmp`. Las cinco dieron «restaurado idéntico» y fueron sobre archivos de "Se toca":
+
+| Archivo y cambio | Resultado |
+|---|---|
+| `src/test/textos-sueltos-en-jsx.ts`: no recorrer dentro de un `JsxAttribute` | ATQ-1G2-08 (atributo y prop de función) `2 failed` |
+| `src/test/textos-sueltos-en-jsx.ts`: `ScriptKind.TSX` pasa a `TS` | ATQ-1G2-08 `8 failed` |
+| `bloque-de-grabaciones.tsx`: el aviso de recarga también ante lo que redirige | ATQ-1G2-06 `2 failed` |
+| `fila-de-grabacion.tsx`: avisar también ante lo que redirige | ATQ-1G2-07 `1 failed` |
+| `fila-de-grabacion.tsx`: sin pedir otra vez la lista tras el `404` | ATQ-1G2-05 `1 failed` |
+
+### Lo que ya cubren las pruebas del programador (lo leí y no lo repetí)
+- **Ya cubierto por casos del programador:**
+  - las respuestas cruzadas entre dos filas (VIVO-1G2-06);
+  - la fila montada de nuevo con el `POST` en vuelo (VIVO-1G2-07 b) y la vista desmontada (VIVO-1G2-10);
+  - los códigos que redirigen en la lista, en la primera carga y con filas (VIVO-1G2-02);
+  - la clase archivada para maestro y administrador (VIVO-1G2-01);
+  - el enlace «Ir a Recursos» de «Clases en vivo» en las tres perspectivas y en una clase archivada (VIVO-1G2-15);
+  - las frases de recuperación por sus caminos (VIVO-1G2-14);
+  - el cursor vencido de «Ver más» (VIVO-1G2-03 y los caminos de GR-05).
+- **Revisado solo en el código:** «Ocultar» durante la renovación (el botón está en `enEspera`) y la escucha de `blur` (se quita al desmontar y solo mira su bloque).
+- **El caso «solo lo importan pruebas»** busca el texto `textos-sueltos-en-jsx` en todo `src/` de producción, así que ve igual un import con alias (`@/test/…`) que uno relativo (`../test/…`). El manager comprobó que `dist/` no lo trae.
+
+### No atacado y por qué
+- **Un `.tsx` con un error de sintaxis:** `createSourceFile` es tolerante, pero un archivo así no pasa `tsc -b` ni ESLint en `npm run lint`, así que la regla no puede quedar en verde sola sobre él. No lo convertí en caso.
+- **Las entidades (`&nbsp;`, `&amp;`):** llegan sin decodificar y tienen letras, así que, si acaso, darían un falso positivo, nunca un texto escondido.
+
+### Observación (sin prueba que falle; no es hallazgo)
+- **Un texto dentro de llaves** (`{"Texto"}`) no es `JsxText`, y la regla de VIVO-1F27 (b) no lo ve. Tampoco lo veía la expresión de antes (excluía `{}`), así que no es una regresión del remedio, solo un límite de la regla. Hoy lo cubre en parte la costumbre de leer los textos de `data.ts`.

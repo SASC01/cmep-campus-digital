@@ -96,6 +96,16 @@ const respuestaNormal = ({ metodo, url }: Llamada, rol: string): Response | null
   if (pathname === `${RUTA_CLASE}/recursos`) {
     return respuestaJson(200, { recursos: [], siguienteCursor: null })
   }
+  // ENVIVO-01g2 ronda 0 (C-37, §E-01g2.3): «Recursos» pide además las grabaciones de la clase
+  // (ruta 13); el doble responde la lista vacía. Ninguna aserción cambia. Sigue protegiendo lo mismo:
+  // un solo mensaje legible en los formularios, sin peticiones que el doble no conozca.
+  if (pathname === `${RUTA_CLASE}/grabaciones`) {
+    return respuestaJson(200, {
+      grabaciones: [],
+      siguienteCursor: null,
+      siguienteCursorGrabadaEn: null,
+    })
+  }
   if (pathname === "/api/admin/maestros/candidatos") {
     return respuestaJson(200, {
       candidatos: [{ id: MAESTRO.id, nombre: MAESTRO.nombre, email: "luis@x.mx" }],

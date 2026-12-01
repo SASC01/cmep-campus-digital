@@ -349,6 +349,8 @@ export const MENSAJES_ERROR_CLASES_GENERALES = {
   // CLASES-03e (§D-13): la duda o la respuesta que ya no está.
   dudaNoEncontrada: "Esa duda ya no existe.",
   respuestaNoEncontrada: "Esa respuesta ya no existe.",
+  // ENVIVO-01g2 (§E-01g2.1, §D-3): la grabación que se abre y ya no está.
+  grabacionNoEncontrada: "Esa grabación ya no existe.",
   // §D-D6: errores de los archivos adjuntos.
   // TAREAS-01c (§D-9): los textos de los archivos viven en components/adjuntos/data.ts.
   archivoNoSubido: MENSAJES_ERROR_DE_ARCHIVOS.archivoNoSubido,
@@ -368,6 +370,7 @@ export const MENSAJES_POR_CODIGO_DE_CLASES: Readonly<Record<string, string>> = {
   RECURSO_NO_ENCONTRADO: MENSAJES_ERROR_CLASES_GENERALES.recursoNoEncontrado,
   DUDA_NO_ENCONTRADA: MENSAJES_ERROR_CLASES_GENERALES.dudaNoEncontrada,
   RESPUESTA_NO_ENCONTRADA: MENSAJES_ERROR_CLASES_GENERALES.respuestaNoEncontrada,
+  GRABACION_NO_ENCONTRADA: MENSAJES_ERROR_CLASES_GENERALES.grabacionNoEncontrada,
   // TAREAS-01c (§D-9): los cuatro códigos de error de archivos vienen de components/adjuntos/data.ts.
   ...MENSAJES_POR_CODIGO_DE_ARCHIVO,
 }
@@ -385,6 +388,8 @@ export const TRADUCCION_DE_ERRORES_CLASES = {
     // CLASES-03e (§D-13): los ids de la ruta de una duda y de una respuesta dicen lo mismo que su código.
     dudaId: MENSAJES_ERROR_CLASES_GENERALES.dudaNoEncontrada,
     respuestaId: MENSAJES_ERROR_CLASES_GENERALES.respuestaNoEncontrada,
+    // ENVIVO-01g2 (§E-01g2.1): un VALIDACION de grabacionId dice lo mismo que su código.
+    grabacionId: MENSAJES_ERROR_CLASES_GENERALES.grabacionNoEncontrada,
     // Tras quitar la ruta queda "debe ser verdadero o falso", que no dice nada que la persona pueda hacer
     // (la interfaz siempre envía un booleano): el genérico.
     resuelta: MENSAJES_ERROR_CLASES_GENERALES.generico,
@@ -963,3 +968,69 @@ export const CODIGOS_QUE_RENUEVAN_PROXIMAS: readonly string[] = [
   "SIN_ACCESO_A_LA_CLASE",
   "SIN_ACCESO_A_LA_SALA",
 ]
+
+// ENVIVO-01g2 (§E-01g2.1, §E-01g2.5, GR-01 a GR-16): «Grabaciones» al final de Recursos.
+export const LIMITE_GRABACIONES = 20
+
+// Los dos campos del cursor con posición de la lista (ruta 13): cualquiera de los dos vencido es GR-05.
+export const CAMPOS_DE_CURSOR_DE_GRABACIONES: readonly string[] = ["cursor", "cursorGrabadaEn"]
+
+export const TEXTOS_GRABACIONES = {
+  titulo: "Grabaciones",
+  vacio: "Aún no hay grabaciones de esta clase.",
+  cargando: "Cargando las grabaciones…",
+  cargaFallida: "No pudimos cargar las grabaciones. Revisa tu conexión e inténtalo de nuevo.",
+  cambioMientrasLasVeias:
+    "Las grabaciones cambiaron mientras las veías. Vuelve a abrir Recursos para verlas completas.",
+  verMas: "Ver más grabaciones",
+  detalle: (fechaYHora: string, duracion: string | null) =>
+    duracion === null ? `Grabada el ${fechaYHora}` : `Grabada el ${fechaYHora} · ${duracion}`,
+  menosDeUnMinuto: "menos de 1 minuto",
+  minutos: (minutos: number) => (minutos === 1 ? "1 minuto" : `${String(minutos)} minutos`),
+  horas: (horas: number) => (horas === 1 ? "1 hora" : `${String(horas)} horas`),
+  horasYMinutos: (horas: string, minutos: string) => `${horas} ${minutos}`,
+  ver: "Ver grabación",
+  ocultar: "Ocultar grabación",
+  reproductorDe: (titulo: string) => `Reproductor de ${titulo}`,
+  siNoCarga: "Si el reproductor no carga, ábrelo en otra pestaña.",
+  abrirEnOtraPestana: "Abrir en otra pestaña",
+  noPudimosAbrir: "No pudimos abrir la grabación. Inténtalo de nuevo.",
+  proveedorNoDisponible:
+    "No pudimos abrir la grabación en este momento. Inténtalo de nuevo en unos minutos.",
+  grabacionDe: (titulo: string) => `Grabación de ${titulo}`,
+} as const
+
+// §E-01d.4: los atributos del iframe del reproductor del proveedor. Sin allow-scripts, el reproductor
+// (una aplicación de JavaScript) queda en blanco; sin allow-same-origin, su origen se vuelve opaco y no
+// lee sus propios archivos; con los dos sigue aislado de nuestra página porque es de otro origen. Sin
+// allow-popups ni allow-downloads (no abre ventanas ni descarga). allow="fullscreen": la pantalla
+// completa. no-referrer: el proveedor no recibe la dirección de la página de la clase. lazy: no carga
+// hasta que se ve.
+export const ATRIBUTOS_DEL_REPRODUCTOR = {
+  sandbox: "allow-scripts allow-same-origin",
+  allow: "fullscreen",
+  referrerPolicy: "no-referrer",
+  loading: "lazy",
+} as const
+
+// Los errores de «Ver grabación» que dicen que la fila ya no está: la lista se pide otra vez.
+export const CODIGOS_QUE_RENUEVAN_LAS_GRABACIONES: readonly string[] = ["GRABACION_NO_ENCONTRADA"]
+
+// La traducción de «Ver grabación» (ruta 14): ningún texto del servidor llega a la persona.
+export const TRADUCCION_DE_LA_REPRODUCCION = {
+  generico: TEXTOS_GRABACIONES.noPudimosAbrir,
+  mensajesPorCodigo: {
+    GRABACION_NO_ENCONTRADA: MENSAJES_ERROR_CLASES_GENERALES.grabacionNoEncontrada,
+    // D-01 (§E-01d.2): el proveedor ya no lista la grabación.
+    GRABACION_NO_DISPONIBLE: "No pudimos abrir esta grabación: el proveedor ya no la tiene.",
+    ENVIVO_NO_DISPONIBLE: TEXTOS_GRABACIONES.proveedorNoDisponible,
+    CLASE_ARCHIVADA: TEXTOS_DE_LA_CLASE.archivada,
+    SIN_ACCESO_A_LA_CLASE: TEXTOS_DE_LA_CLASE.sinAcceso,
+    ...MENSAJES_POR_CODIGO_DE_ARCHIVO,
+  },
+  codigosConMensajeDelServidor: [],
+  textosPorCampo: {
+    claseId: TEXTOS_DE_LA_CLASE.sinAcceso,
+    grabacionId: MENSAJES_ERROR_CLASES_GENERALES.grabacionNoEncontrada,
+  },
+} satisfies TraduccionDeErrores

@@ -235,14 +235,20 @@ describe("ataque (DESIGN-01a r1): foco, espera y materiales (V-05 a V-07)", () =
   // de la fila es BotonEntrar (ya contado). Sigue protegiendo lo mismo: ningún `disabled` en JSX,
   // aria-busy y aria-disabled solo en Button, y que el número y el lugar de los botones con espera
   // cambien solo con el plan.
-  it("V-06: ningún control con `disabled` en JSX; aria-busy y aria-disabled solo en Button; 110 enEspera", () => {
+  // ENVIVO-01g2 ronda 0 bis (C-40, §E-01g2.3): de 110 a 112 enEspera=. Entran
+  // features/clases/components/bloque-de-grabaciones.tsx (1: «Ver más grabaciones») y
+  // fila-de-grabacion.tsx (1: «Ver grabación» u «Ocultar grabación», un solo botón), y
+  // reproductor-de-grabacion.tsx (0). Sigue protegiendo lo mismo: ningún `disabled` en JSX,
+  // aria-busy y aria-disabled solo en Button, y que el número y el lugar de los botones con espera
+  // cambien solo con el plan.
+  it("V-06: ningún control con `disabled` en JSX; aria-busy y aria-disabled solo en Button; 112 enEspera", () => {
     expect(coincidencias(/\sdisabled(=|\s|\/?>|$)/, soloTsx)).toEqual([])
     // Atributos JSX, no la variante `aria-busy:` de las clases (button-variants.ts, §D-5).
     expect(rutasDe(coincidencias(/aria-(busy|disabled)=/, soloTsx))).toEqual([
       "/src/components/ui/button.tsx",
     ])
     const usos = coincidencias(/enEspera=/, soloTsx)
-    expect(usos).toHaveLength(110)
+    expect(usos).toHaveLength(112)
 
     const porArchivo = new Map<string, number>()
     for (const uso of usos) {
@@ -436,6 +442,10 @@ describe("ataque (DESIGN-01a r1): foco, espera y materiales (V-05 a V-07)", () =
       "/src/features/envivo/salas-view.tsx": 0,
       "/src/features/envivo/nueva-sala-view.tsx": 0,
       "/src/features/envivo/editar-sala-view.tsx": 0,
+      // ENVIVO-01g2 ronda 0 bis (C-40, §E-01g2.3): «Grabaciones» de Recursos.
+      "/src/features/clases/components/bloque-de-grabaciones.tsx": 1,
+      "/src/features/clases/components/fila-de-grabacion.tsx": 1,
+      "/src/features/clases/components/reproductor-de-grabacion.tsx": 0,
     }
     for (const [ruta, cuantos] of Object.entries(fijos)) {
       expect(porArchivo.get(ruta) ?? 0, `enEspera= en ${ruta}`).toBe(cuantos)

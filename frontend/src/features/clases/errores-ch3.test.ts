@@ -57,6 +57,9 @@ const TEXTOS_FIJOS_DE_SIEMPRE: Readonly<Record<string, string>> = {
   // CLASES-03e (§D-13, Enmienda 12, E12-2): la duda o la respuesta que ya no existe.
   DUDA_NO_ENCONTRADA: "Esa duda ya no existe.",
   RESPUESTA_NO_ENCONTRADA: "Esa respuesta ya no existe.",
+  // ENVIVO-01g2 (§E-01g2.3, lista cerrada por la PARADA del programador): la grabación que
+  // se abre y ya no existe (404 GRABACION_NO_ENCONTRADA de la ruta 14; texto de §D-3).
+  GRABACION_NO_ENCONTRADA: "Esa grabación ya no existe.",
   // ADMIN-01c (§D-10, Enmienda 1, M-04): la descarga de un archivo cuya copia no ha terminado.
   ARCHIVO_EN_COPIA: "Este archivo todavía se está copiando. Inténtalo en unos minutos.",
 }

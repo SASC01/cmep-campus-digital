@@ -263,3 +263,82 @@ export const ordenarClases = <T extends { id: string; nombre: string }>(
   clases: readonly T[],
 ): T[] =>
   [...clases].sort((a, b) => a.nombre.localeCompare(b.nombre, "es") || (a.id < b.id ? -1 : 1))
+
+// --- ENVIVO-01e (§E-01e.3 y .4) ------------------------------------------------------------------
+
+// §E-01e.3: el registro reintenta si, con sus clases ya tomadas, encuentra una vinculada que no tomó
+// (un vínculo nuevo se confirmó entre la primera lectura y el FOR SHARE). A lo más tres intentos.
+export const INTENTOS_DEL_REGISTRO = 3
+
+// N-02: interno, sin ids ni datos de la cuenta. El registro corre en el worker: nunca se responde por
+// la API, solo queda en su log y en el reintento de pg-boss.
+export const errorRegistroSinConverger = (): AppError =>
+  new AppError(
+    "REGISTRO_SIN_CONVERGER",
+    "El registro de grabaciones no pudo tomar sus clases en tres intentos.",
+    500,
+  )
+
+// Las vinculadas que la segunda lectura trae y que no están entre las clases tomadas.
+export const vinculadasSinTomar = (
+  vinculadas: readonly { claseId: string }[],
+  tomadas: ReadonlySet<string>,
+): string[] => [
+  ...new Set(vinculadas.map((v) => v.claseId).filter((claseId) => !tomadas.has(claseId))),
+]
+
+export interface DestinoDeUnaGrabacion {
+  estado: "pendiente" | "borrada"
+  clases: string[]
+}
+
+// §E-01e.3, la sesión que desaparece (corregido por T-47; DH-42 a). Con las clases tomadas, la
+// relectura es la verdad: si la sesión ya no está en ella (el borrado definitivo de su clase llegó
+// primero), la grabación nace como lápida, sin sesión ni referencias. No recibe datos de la primera
+// lectura a propósito: borrado el origen, sus vínculos cayeron en cascada, y ya no se distingue un
+// vínculo que se quitó o cambió antes del borrado de uno que cayó con él; repartir por la primera
+// lectura le daba la grabación a una clase que ya no estaba vinculada. Nada se borra del proveedor.
+export const destinoDeUnaSesionPerdida = (): DestinoDeUnaGrabacion => ({
+  estado: "borrada",
+  clases: [],
+})
+
+export interface EstadoParaElBorrado {
+  estado: EstadoDeGrabacion
+  claveObjeto: string
+}
+
+export interface GrabacionesDelBorrado {
+  seBorran: string[]
+  seConservan: string[]
+  // Las claves de las que se borran y tienen copia nuestra (lista): van a BORRAR_OBJETOS.
+  clavesDeObjetos: string[]
+}
+
+// §E-01e.4 (DH-10 a): las grabaciones de la clase (sus referencias y las de sus sesiones), sin las
+// lápidas. Se conserva la que otra clase también muestra; se borra (lápida) la que ninguna otra
+// clase muestra. Una id sin estado conocido (ya no existe) no cuenta.
+export const grabacionesDelBorrado = ({
+  deLaClase,
+  compartidas,
+  estados,
+}: {
+  deLaClase: readonly string[]
+  compartidas: ReadonlySet<string>
+  estados: ReadonlyMap<string, EstadoParaElBorrado>
+}): GrabacionesDelBorrado => {
+  const seBorran: string[] = []
+  const seConservan: string[] = []
+  const clavesDeObjetos: string[] = []
+  for (const id of [...new Set(deLaClase)].sort()) {
+    const fila = estados.get(id)
+    if (fila === undefined || fila.estado === "borrada") continue
+    if (compartidas.has(id)) {
+      seConservan.push(id)
+      continue
+    }
+    seBorran.push(id)
+    if (fila.estado === "lista") clavesDeObjetos.push(fila.claveObjeto)
+  }
+  return { seBorran, seConservan, clavesDeObjetos }
+}

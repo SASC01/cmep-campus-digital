@@ -216,6 +216,8 @@ describe("conteo de borrado (ADM-1B02)", () => {
       entregas: 2,
       calificaciones: 2,
       archivos: 1,
+      grabacionesQueSeBorran: 0,
+      grabacionesQueSeConservan: 0,
     })
   })
 })

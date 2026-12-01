@@ -3997,3 +3997,305 @@ Todas las reglas de la tabla están dentro de la selección de abajo y la corrid
 - test: `npx vitest run src/features/clases src/features/envivo src/features/tareas src/features/calificaciones src/components src/services src/lib src/app src/test src/styles` dio `Test Files  359 passed (359)` y `Tests  7857 passed (7857)`, con V-17 en verde.
 - No corrí la suite completa: la repite el manager.
 - No quedan procesos en segundo plano: la suite y las esperas terminaron con su notificación.
+
+
+## ENVIVO-01e · Implementación (2026-12-01)
+
+**Contexto:**
+- Plan: `plan.md` (SHA-256 `84126df8…01a91f5`, verificado al empezar), §E-01e.
+- Base de "No se toca": `e615c70`.
+- Decisiones del humano: DH-39 (a), DH-40 (a) (sin recursos compartidos) y DH-28 (a).
+- Textos: VC-01 y VC-02, tal como se aprobaron.
+
+**Sin PARADA:**
+- sin migración, índice ni dependencia;
+- ningún archivo fuera de "Se toca";
+- ninguna prueba normal fuera de las listas cerradas en rojo. El único rojo es C-43, el esperado.
+
+Docker y la red de casa los autorizó el humano para las rondas de 01e de hoy. Corrí una suite a la vez. Ninguna llamada al proveedor.
+
+### Pasos (§E-01e.8, paso 3): todos
+1. `shared/` y su `build`.
+2. `core/envivo/vinculos.ts` y `grabaciones.ts`, con sus pruebas.
+3. `adapters/db/grabaciones.ts`, `vinculos.ts`, `borrado-de-clase.ts` e `index.ts`.
+4. `handlers/envivo/vinculos.ts`, `handlers/clases/gestion.ts` y `app.ts`.
+5. Las ayudas y las tres pruebas de integración nuevas.
+6. Las cinco listas cerradas.
+7. Las mutaciones.
+
+### Archivos contra los 30 de "Se toca"
+**Tocados por mí (23):**
+- `shared/`: 1 `src/envivo.ts`, 2 `src/clases.ts`, 3 `src/index.ts`.
+- `backend/src/core/envivo/`: 4 `vinculos.ts` (nuevo), 5 `vinculos.test.ts` (nuevo), 6 `grabaciones.ts`, 7 `grabaciones.test.ts`.
+- `backend/src/adapters/db/`: 8 `vinculos.ts` (nuevo), 9 `grabaciones.ts`, 10 `borrado-de-clase.ts`, 11 `index.ts`.
+- `backend/src/handlers/`: 12 `envivo/vinculos.ts` (nuevo), 13 `clases/gestion.ts`.
+- `backend/src/`: 14 `app.ts`.
+- `backend/test/`: 15 `ayudas-envivo.ts`, y nuevos 16 `envivo-vinculos.integracion.test.ts`, 17 `envivo-vinculos-autorizacion.integracion.test.ts` y 18 `envivo-borrado-de-clase.integracion.test.ts`.
+- Listas cerradas en `backend/test/`: 19 `borrado-de-clase.integracion.test.ts`, 20 `envivo-grabaciones.integracion.test.ts` (i a iii, solo lo indicado), 21 `clases-archivadas-matriz.integracion.test.ts`.
+- Listas cerradas en `frontend/src/features/clases/`: 22 `clases-admin-01c.test.tsx` y 23 `clases-admin-01c-rutas.test.tsx`. Prettier expandió en varias líneas los objetos de una línea a los que se sumaron los campos; ninguna frase esperada cambió.
+
+**No tocados:** los C-42 a C-48 (24 a 30), del tester.
+
+**Ningún otro archivo:** `git status --short -- backend shared frontend` lo muestra. `vinculos.ts` (adaptador) no tiene SQL etiquetado.
+
+### Verificación (Git Bash; comando y última línea; una corrida a la vez)
+- **`shared/`:** `npm run build` → `> tsc -p tsconfig.json` (exit 0).
+- **`backend/`, `npm run lint`:** → `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (exit 0; «All matched files use Prettier code style!»).
+- **`backend/`, `npm run build`:** → `> tsc -p tsconfig.json` (exit 0).
+- **`backend/`, la selección literal de §E-01e.8:**
+  - Comando: `lectores=$(rg -l -g '*.test.ts' --glob '!**/.env' --glob '!**/.env.*' 'readFileSync|readdirSync|readdir\(|readFile\(|import\.meta\.glob|printRoutes' src test) && [ -n "$lectores" ] && echo "pruebas que leen el código: …" && npx vitest run test/envivo test/borrado test/clases-archivadas-matriz.integracion.test.ts test/duplicado-de-clase.integracion.test.ts test/foros-admin-01.integracion.test.ts test/foros-01a-r1-tipo-y-validacion.ataque.test.ts test/foros-01b-r1-borrado-carreras.ataque.test.ts src/core/envivo $lectores`.
+  - Resultado: `pruebas que leen el código: 48`, `Test Files  1 failed | 72 passed (73)` y `Tests  1 failed | 1012 passed (1013)`.
+  - El único rojo es **C-43**.
+  - Los tres rojos que dejó la ronda 0 están en verde:
+    - la superficie de rutas (191);
+    - O-4 (`claseVinculada`);
+    - ADM-T1B04 (el conteo con sus 7 campos).
+  - En la salida, con `grep -ac`: `"Error no controlado"` 0, `40P01` 0 y `23503` 0.
+- **`frontend/`, `npm run lint`:** → `> tsc -b` (exit 0).
+- **`frontend/`, `npm run build`:** → `✓ built in 1.18s`.
+- **`frontend/`, la selección literal:**
+  - Comando: `lectores=$(rg -l -g '*.test.{ts,tsx}' --glob '!**/.env' --glob '!**/.env.*' 'import\.meta\.glob[^"]*"/src/\*\*' src) && [ -n "$lectores" ] && … && npx vitest run src/features/clases $lectores`.
+  - Resultado: `pruebas que leen todo src/: 36` y `Tests  3860 passed (3860)` (`Test Files  171 passed (171)`).
+- **Cifras del grep:** 48 en el backend y 36 en el frontend, las mismas del plan.
+- **`prisma validate`:** n/a.
+
+### Cifra para C-43
+- Línea: `"adapters/db/vinculos.ts:1"` (`listarVinculos`).
+- Así lo dice la corrida: `+   "adapters/db/vinculos.ts:1",`.
+- `borrado-de-clase.ts:1` y `grabaciones.ts:3` no cambian: la clasificación recibe la transacción del conteo.
+
+### Conteos
+Salen de `npx vitest list src/core/envivo/vinculos.test.ts src/core/envivo/grabaciones.test.ts test/envivo-vinculos.integracion.test.ts test/envivo-vinculos-autorizacion.integracion.test.ts test/envivo-borrado-de-clase.integracion.test.ts`, contados con `grep -ac`:
+
+| Archivo | Casos | De ellos, nuevos |
+|---|---|---|
+| `vinculos.test` | 4 | 4 |
+| `grabaciones.test` | 24 | 3 (VIVO-1E02) |
+| `envivo-vinculos` | 8 | 8 |
+| `envivo-vinculos-autorizacion` | 25 | 25 |
+| `envivo-borrado-de-clase` | 19 | 19 |
+| Total con `VIVO-1E` | 59 | — |
+
+### Pruebas requeridas → archivo y título exacto
+- **VIVO-1E01** → `backend/src/core/envivo/vinculos.test.ts`:
+  - «VIVO-1E01a: sin ningún impedimento, null»
+  - «VIVO-1E01b: cada caso con su código, su estado y su texto»
+  - «VIVO-1E01c: el orden de precedencia: la misma clase, el origen inexistente, archivado, que recibe de otra y la que ya es origen»
+  - «VIVO-1E01d: quitar un vínculo que no existe da 404 VINCULO_NO_ENCONTRADO (VC-02); uno que existe, null»
+- **VIVO-1E02** → `backend/src/core/envivo/grabaciones.test.ts`:
+  - «VIVO-1E02a: grabacionesDelBorrado: propia, compartida, de una sesión sin referencia, recibida que otra aún muestra o que ya no, lápida ignorada y una lista que da su clave»
+  - «VIVO-1E02b: destinoDeUnaSesionPerdida: con vinculadas tomadas, pendiente con ellas; con vinculadas sin tomar o sin vinculadas, lápida»
+  - «VIVO-1E02c: vinculadasSinTomar, sin repetidas; INTENTOS_DEL_REGISTRO y el error sin datos»
+- **VIVO-1E03** → `backend/test/envivo-vinculos.integracion.test.ts`:
+  - «VIVO-1E03: la que recibe obtiene las referencias del origen (pendiente, lista y fallida, nunca una lápida) con su grabada_en; repetir no duplica; cambiar de origen conserva lo de antes y suma lo nuevo; la respuesta trae nombres y archivada»
+  - «VIVO-1E03: los cinco errores de decidirVinculo, con su código y su texto, sin escribir»
+  - «VIVO-1E03: la que recibe, archivada entre el sexto paso y la transacción: 409 CLASE_ARCHIVADA, sin escribir»
+- **VIVO-1E04** → ídem: «VIVO-1E04: 204; lo recibido se conserva; una grabación nueva del origen ya no llega; sin vínculo, 404 VC-02; con la que recibe archivada, 204»
+- **VIVO-1E05** → ídem:
+  - «VIVO-1E05: con 45 vínculos, páginas de 1, 20 y 100 sin repetidos ni saltos, en orden de clase_id, con nombres y archivada»
+  - «VIVO-1E05: limite 0 y 101 dan 400; un cursor de un vínculo ya quitado sigue sin error»
+- **VIVO-1E06** → ídem: «VIVO-1E06: una grabación nueva de una sesión del origen llega a sus vinculadas activas y archivadas; una de una sesión de la vinculada no llega al origen»
+- **VIVO-1E07** → `backend/test/envivo-borrado-de-clase.integracion.test.ts`:
+  - «VIVO-1E07 (a): el registro retiene su FOR SHARE del origen y el PUT se forma detrás; la vinculada muestra la grabación una vez»
+  - «VIVO-1E07 (b): el PUT retiene el origen y el registro se forma detrás; hay un reintento y la vinculada queda tomada en el segundo intento»
+  - «VIVO-1E07: tres vínculos nuevos seguidos en los tres intentos agotan el reintento: REGISTRO_SIN_CONVERGER sin escribir nada, y el sondeo lo propaga»
+- **VIVO-1E08** → ídem:
+  - «VIVO-1E08 (a): el borrado de su clase llega primero: la grabación queda pendiente, sin sesión, solo en la vinculada»
+  - «VIVO-1E08 (b): el registro llega primero: el mismo resultado»
+  - El caso sin vinculada son los dos de VIVO-1D09 (lista cerrada, número 20), ahora con `comprobarLapida`.
+- **VIVO-1E09** → ídem: «VIVO-1E09: el conteo dice 3 y 2; después, tres lápidas fuera de la ruta 15, dos conservadas en sus clases, la clave de la lista en BORRAR_OBJETOS, sus clases en vivo canceladas y ninguna llamada al proveedor»
+- **VIVO-1E10** → ídem: «VIVO-1E10: borrar definitivamente la vinculada no toca el origen»
+- **VIVO-1E11** → ídem:
+  - «VIVO-1E11: si el borrado del origen llega primero, el PUT da 404 CLASE_DE_ORIGEN_NO_ENCONTRADA»
+  - «VIVO-1E11: si el borrado de la que recibe llega primero, vincular da 403 SIN_ACCESO_A_LA_CLASE»
+  - «VIVO-1E11: si el PUT llega primero, el borrado del origen conserva lo copiado»
+  - «VIVO-1E11: un cambio de origen mientras la cascada borra el vínculo viejo no pierde el nuevo»
+- **VIVO-1E12** → ídem:
+  - «VIVO-1E12 (a): el registro llega primero: la vinculada recibe la grabación y quitar da 204»
+  - «VIVO-1E12 (b): quitar llega primero: la vinculada no recibe la grabación y el registro no falla»
+- **VIVO-1E13** → `backend/test/envivo-vinculos-autorizacion.integracion.test.ts`: 24 casos con títulos «VIVO-1E13 ruta {19|20|21} (…): …», uno por ruta (GET, HEAD, PUT, DELETE) y actor. Son:
+  - sin token, 401;
+  - cambio de contraseña pendiente, 403;
+  - alumno restringido, 403;
+  - el estudiante y el maestro (también el de la clase), 403 `ROL_NO_PERMITIDO`;
+  - en las rutas 20 y 21, la clase inexistente, con el mismo cuerpo, y el `:claseId` mal formado, 400;
+  - la que recibe archivada;
+  - el admin con éxito y sin campos prohibidos.
+  - Además: «VIVO-1E13 conteo del borrado: solo el admin, con las dos cifras de grabaciones».
+- **VIVO-1E14** → `envivo-vinculos.integracion.test.ts`: «VIVO-1E14: origenId mal formado, un cuerpo que no es objeto, un cursor mal formado y un limite fuera de rango dan 400; ninguno escribe»
+- **VIVO-1E15** → `envivo-borrado-de-clase.integracion.test.ts`:
+  - «VIVO-1E15 (a): dos borrados de X y de Y que comparten una grabación lista, X primero: lápida sin referencias, su clave una vez, sin 40P01»
+  - «VIVO-1E15 (a): el mismo, Y primero»
+  - «VIVO-1E15 (a): con dos grabaciones compartidas, en los dos órdenes, tampoco hay ciclo»
+  - «VIVO-1E15 (b): la ruta 17 llega primero y el borrado de la clase de la sesión termina; una sola lápida sin referencias»
+  - «VIVO-1E15 (b): el borrado llega primero y la ruta 17 da 204 y deja la lápida»
+  - «VIVO-1E15 (c): con enable_seqscan apagado, el plan de la sentencia de tomarGrabacionesDeClase llega a grabaciones por grabaciones_pkey, sin Seq Scan sobre grabaciones»
+
+### Mutaciones
+Todas en "Se toca", con `mutar.sh` del scratchpad: copia previa, ancla única, restauración desde la copia y `cmp -s`. Todas dieron «restaurado idéntico».
+
+| Archivo y cambio | Resultado |
+|---|---|
+| `borrado-de-clase.ts`: sin `tomarGrabacionesDeClase` | `Tests  5 failed`: VIVO-1E15 (a) ×3 y (b) ×2; la segunda operación ya no espera la fila de G |
+| `grabaciones.ts`: sin el `throw` del reintento | `Tests  2 failed`: VIVO-1E07 (b) y el de los tres intentos |
+| `core/grabaciones.ts`: `destinoDeUnaSesionPerdida` siempre lápida | `Tests  1 failed`: VIVO-1E08 (a) |
+| `vinculos.ts`: sin la traducción a 404 del origen | `Tests  2 failed`: VIVO-1E11 (404) y VIVO-1E03 (errores) |
+| `vinculos.ts`: sin `copiarReferenciasDeOrigen` | `Tests  2 failed`: VIVO-1E03 y VIVO-1E04 |
+| `grabaciones.ts`: la copia sin `g.estado <> 'borrada'` | `Tests  1 failed`: VIVO-1E03 |
+| `vinculos.ts`: quitar sin `bloquearClase` | `Tests  2 failed`: VIVO-1E12 (a) y (b) |
+| `vinculos.ts`: sin el 409 de la que recibe archivada | `Tests  1 failed`: VIVO-1E03 (archivada en medio) |
+| `grabaciones.ts`: sin las compartidas (clasifica todo como propio) | `Tests  5 failed`: VIVO-1E08 (b), 1E09, 1E10, 1E11 y 1E15 (b) |
+| `borrado-de-clase.ts`: sin la clave de la lista | `Tests  4 failed`: VIVO-1E09 y 1E15 (a) ×3 |
+| `borrado-de-clase.ts`: sin `cancelarClasesEnVivo` | `Tests  1 failed`: VIVO-1E09 |
+| `grabaciones.ts`: la forma anterior (el `OR` de dos `IN`), con el caso (c) **tal como lo dicta el plan** | **Pasó** (`Tests  19 passed`). Con `enable_seqscan` apagado, el planificador recorre `grabaciones_pkey` entero con un `Filter` (`ANY (id = (hashed SubPlan 1))` …). Por eso el plan nombra el índice y no tiene ningún `Seq Scan`: las dos aserciones del plan no distinguen las formas |
+| Lo mismo, con el caso (c) **reforzado** | `Tests  1 failed`: VIVO-1E15 (c). Afirmación sumada: el nodo de `g` usa `grabaciones_pkey` **con un `Index Cond`**. La forma correcta (semiunión) lo cumple; el recorrido completo con filtro no |
+
+**Una guarda sin prueba que la vigile:** el orden de id de las dos clases en `vincularClase` (el `.sort()`). Ninguna prueba cruza dos `PUT` en sentidos opuestos. Sin el orden, solo se ve como un `40P01` ocasional. Queda para los ataques (el plan ya lo nombra: «cadenas por los dos lados a la vez»).
+
+### Rutas nuevas × cada error
+| Ruta | Caso | Estado | Código | Mensaje |
+|---|---|---|---|---|
+| 19, 20, 21 | sin token | 401 | `NO_AUTENTICADO` | el de la cadena |
+| 19, 20, 21 | cambio de contraseña pendiente | 403 | `CAMBIO_DE_CONTRASENA_REQUERIDO` | el de la cadena |
+| 19, 20, 21 | alumno restringido | 403 | `ACCESO_RESTRINGIDO` | el de la cadena |
+| 19, 20, 21 | estudiante o maestro | 403 | `ROL_NO_PERMITIDO` | el de la cadena |
+| 20, 21 | clase inexistente (el mismo cuerpo) | 403 | `SIN_ACCESO_A_LA_CLASE` | «No tienes acceso a esta clase.» |
+| 20, 21 | `:claseId` mal formado | 400 | `VALIDACION` | el de la cadena |
+| 20 | la que recibe archivada (en el sexto paso o en medio) | 409 | `CLASE_ARCHIVADA` | «Esta clase está archivada: solo se puede consultar.» |
+| 20 | `origenId` igual a la clase, con cualquier capitalización | 409 | `VINCULO_A_SI_MISMA` | VC-01 |
+| 20 | origen inexistente, borrado en medio o una sala | 404 | `CLASE_DE_ORIGEN_NO_ENCONTRADA` | «No encontramos esa clase de origen.» |
+| 20 | origen archivado | 409 | `CLASE_DE_ORIGEN_ARCHIVADA` | «La clase de origen está archivada.» |
+| 20 | el origen recibe de otra | 409 | `VINCULO_EN_CADENA` | «Esa clase ya recibe de otra clase: no puede ser clase de origen.» |
+| 20 | la que recibe ya es origen | 409 | `VINCULO_EN_CADENA` | «Esta clase ya es clase de origen de otra: no puede recibir.» |
+| 20 | `origenId` mal formado o ausente | 400 | `VALIDACION` | «origenId: no es válido» |
+| 20 | cuerpo que no es objeto | 400 | `VALIDACION` | «cuerpo: debe ser un objeto JSON» |
+| 21 | sin vínculo | 404 | `VINCULO_NO_ENCONTRADO` | VC-02 |
+| 21 | la que recibe archivada | 204 | — | (abierta, `gestion`) |
+| 19 | `cursor` mal formado | 400 | `VALIDACION` | «cursor: no es válido» |
+| 19 | `limite` 0, 101 o no numérico | 400 | `VALIDACION` | «limite: debe ser un número entero de 1 a 100» |
+| todas | transacción vencida esperando un bloqueo | 503 | `SERVICIO_OCUPADO` | el de `enTransaccion` |
+
+### Carreras × resultado
+Cada carrera usa `formadasDetrasDe` sobre la fila y `ejecutorConPausa`. En ninguna hubo `40P01`, `23503` ni 500.
+
+| Carrera | Orden | Resultado |
+|---|---|---|
+| Registro × `PUT` V→O (1E07) | el registro primero | el `PUT` espera O; la copia ve G; V muestra G una vez |
+| Registro × `PUT` V→O (1E07) | el `PUT` primero | el registro espera O, ve V sin tomar y reintenta una vez (2 transacciones); V muestra G |
+| Registro con un vínculo nuevo en cada intento (1E07) | — | `REGISTRO_SIN_CONVERGER` tras 3 intentos (6 lecturas de vinculadas), nada escrito; el sondeo lo propaga |
+| Registro × borrado de O, con vinculada V (1E08) | cualquiera de los dos primero | G `pendiente`, sin sesión, referencia solo en V; ruta 15: `sin-sesion`, `clases: [V]` |
+| Registro × borrado de O, sin vinculada (1D09) | cualquiera de los dos primero | lápida, sin sesión ni referencias, ausente de la ruta 15 |
+| `PUT` × borrado del origen (1E11) | el borrado primero | 404 `CLASE_DE_ORIGEN_NO_ENCONTRADA` |
+| `PUT` × borrado de la que recibe (1E11) | el borrado primero | 403 `SIN_ACCESO_A_LA_CLASE` |
+| `PUT` × borrado del origen (1E11) | el `PUT` primero (en serie, porque las archivadas no se vinculan) | V conserva lo copiado |
+| Cambio de origen × cascada del borrado del origen viejo (1E11) | — | la cascada espera la fila del vínculo; queda V→O2 |
+| Quitar × registro (1E12) | el registro primero | V recibe G; quitar da 204 |
+| Quitar × registro (1E12) | quitar primero | V no recibe G; el registro no reintenta |
+| Borrado de X × borrado de Y, con G compartida (1E15 a) | cualquiera de los dos primero, con una y con dos compartidas | G lápida, sin referencias; la clave de la `lista` una sola vez |
+| Ruta 17 × borrado de la clase de la sesión de G, con G compartida (1E15 b) | cualquiera de las dos primero | una sola lápida sin referencias; la ruta 17 da 204 |
+
+### Decisiones para el manager
+1. **VIVO-1E15 (c), la sentencia:** el adaptador exporta el fragmento, `sentenciaParaTomarGrabacionesDeClase(claseId): Prisma.Sql`, en `adapters/db/grabaciones.ts`. `tomarGrabacionesDeClase` lo ejecuta, y la prueba lo anida en `EXPLAIN (FORMAT JSON) ${…}` dentro de una transacción que se revierte con una marca (`timeout` 15 s, como PR-B05).
+2. **VIVO-1E15 (c) se reforzó (arriba):** con el `OR`, `enable_seqscan = off` no deja un `Seq Scan`, sino un recorrido completo del índice con filtro. La aserción sumada pide que el nodo de `g` use `grabaciones_pkey` con un `Index Cond`. La prueba del plan sigue intacta; solo se le agregó esta aserción.
+3. **El reintento:** como dice el plan, con una marca privada (`ReintentoDelRegistro`), lo único que atrapa el ciclo, a lo más 3 intentos. Después, `AppError` `REGISTRO_SIN_CONVERGER` 500, sin ids. `registrarGrabaciones` sigue en `READ COMMITTED`: el comentario de la función lo explica, también para la segunda lectura de las vinculadas.
+4. **La sesión que desaparece:** las vinculadas que se usan son las de la **primera** lectura que siguen tomadas (§E-01e.3). La vinculada de una sesión que existe sale de la segunda lectura.
+5. **`clasificarGrabacionesDeClase`:** lee el estado y la clave de **toda** la unión, por llave primaria, no solo de las no compartidas. Así una lápida con referencia de otra clase (R-29) no se cuenta como «se conserva». Sigue siendo una sola lectura por índice.
+6. **Las lápidas del borrado:** `volverLapidas` (`updateMany` con `estado: borrada` y `tamano: null`) vive en `grabaciones.ts`, con la clasificación. `borrado-de-clase.ts` solo la llama.
+7. **El orden de los pasos del borrado:**
+   - primero los que ya existían: la clase `FOR UPDATE`, `decidirBorrado`, las claves de archivos y los recordatorios;
+   - después: paso 0 (`tomarGrabacionesDeClase`), clasificar, lápidas y las sesiones con trabajo;
+   - al final, los callbacks: recordatorios, clases en vivo y las claves de archivos más las de las lápidas `lista`, en un solo `encolarBorrados`;
+   - cierra con la cascada.
+8. **VIVO-1E03, la archivada «en medio», y VIVO-1E11, el borrado de la que recibe:** llaman al adaptador directo, como si el sexto paso ya hubiera pasado. Por HTTP el sexto paso las filtra antes: en una archivada, la ruta 20 está cerrada.
+9. **VIVO-1E11, «si el PUT llega primero»:** queda en serie (vincular, archivar el origen y borrar). Una clase archivada no se vincula y el borrado exige una archivada, así que esas dos operaciones no pueden correr a la vez con éxito.
+10. **VIVO-1E07 (b) cuenta el reintento** con `ejecutorQueCuentaTransacciones` (un intento = una transacción): 2.
+11. **Las ayudas nuevas** en `ayudas-envivo.ts`:
+    - `crearVinculoDePrueba`, que es la de 01d con otro nombre;
+    - `ejecutorConGanchoRepetido`, `ejecutorQueCuentaTransacciones` y `callbacksDelBorradoQueGuardan`;
+    - `referenciasDeGrabacion`, `estadoDeGrabacion`, `urlVinculo` y `urlVinculos`.
+
+### Pendiente
+- C-43: `"adapters/db/vinculos.ts:1"`.
+- La guarda del orden de id en `vincularClase` sin prueba propia (arriba).
+- Las suites completas de los dos paquetes: las corre el manager.
+
+
+## ENVIVO-01e · Corrección de T-47 (2026-12-01)
+
+Fuentes:
+- `reporte-tester.md`, "## ENVIVO-01e · Ronda 1 (2026-12-01)".
+- `backend/test/borrado-01e-r1.ataque.test.ts`, que no toqué.
+- El plan corregido: 3778 líneas, SHA-256 `ed7e61bc…68d22b12` (verificado). Releí §E-01e.3, §E-01e.4, la fila T, VIVO-1E02, VIVO-1E08 y VIVO-1E12.
+- `revision.md`, "## Verificación de la corrección por T-47".
+
+Sin PARADA:
+- todo cupo en "Se toca";
+- sin migración, sin tocar `shared/` y sin tocar ninguna `*.ataque`;
+- como `shared/` no cambió, no corrí el frontend.
+
+### T-47 · corregido (DH-42 a)
+**La regla:** con las clases tomadas, la relectura es la verdad. Si la sesión ya no está en la relectura, la grabación nace como lápida (`borrada`, sin sesión ni referencias), aunque la primera lectura le diera vinculadas.
+
+Cómo quedó:
+- **`core/envivo/grabaciones.ts`:** `destinoDeUnaSesionPerdida` se conserva (lo elegí así), pero **sin parámetros**, y siempre da `{ estado: "borrada", clases: [] }`. Ya no puede recibir datos de la primera lectura. Su comentario explica el porqué.
+- **`adapters/db/grabaciones.ts`:** `intentarRegistro` la llama sin argumentos. El reparto de una sesión que existe ya salía solo de la relectura (sesión, clase y vínculos leídos después de tomar las clases).
+- Nada se borra del proveedor.
+- VIVO-1D09 queda como estaba y sigue en verde.
+
+### Hermanos y estados vecinos
+Cada decisión que se toma después de los bloqueos, una por una:
+
+| Decisión | Dato que usa | ¿Usa la relectura? | ¿Se aplicó? |
+|---|---|---|---|
+| A quién va una grabación de una sesión que existe (el reparto normal) | la sesión, su clase y las vinculadas de la relectura | Sí | Ya lo hacía |
+| A quién va una grabación de una sesión que ya no existe | ninguno: nace lápida | Sí (la relectura dice que no existe) | **Sí, el remedio** |
+| El reintento por un vínculo nuevo | las vinculadas de la relectura contra las tomadas | Sí | Ya lo hacía |
+| Qué grabaciones se registran (`grabacionesParaRegistrar`, «la reunión es nuestra») | la primera lectura | No, y está bien (§E-01e.3): solo decide que la reunión fue nuestra, que no cambia; el destino lo decide la relectura | Sin cambio |
+| El conjunto que toma `tomarClasesParaRegistrar` | la primera lectura, por necesidad (hay que saber qué tomar) | No; si crece, el reintento lo corrige y nunca decide un destino | Sin cambio |
+| El título de la grabación | la sesión de la primera lectura (`grabacionesParaRegistrar`) | No, pero no cambia nada: si la sesión desapareció, nace lápida; si existe, es el mismo título | Sin cambio |
+| La copia al vincular (`copiarReferenciasDeOrigen`) y las reglas de cadena | sentencias después de `bloquearClase` de las dos clases | Sí (no hay primera lectura) | Ya lo hacía |
+| Quitar | `deleteMany` después de `bloquearClase` | Sí | Ya lo hacía |
+| La clasificación del borrado | sentencias después de tomar la clase y sus grabaciones | Sí | Ya lo hacía |
+| La ruta 17 | `updateMany` condicionado y `deleteMany` en la misma transacción | Sí (decide con la fila tomada) | Ya lo hacía |
+| El conteo | instantánea única, sin bloqueos, solo para el aviso | No decide nada | Sin cambio |
+
+**Los tres órdenes de llegada** (G, una grabación de una sesión del origen O):
+
+| Orden | Con una vinculada V | Sin vinculadas | Lo fija |
+|---|---|---|---|
+| 1. El registro primero | G con referencias en O y V; el borrado la conserva por V: `pendiente`, sin sesión, solo en V (ruta 15: `clases: [V]`) | lápida (el borrado) | VIVO-1E08 (b); VIVO-1D09 (b) |
+| 2. El borrado de O primero | **nace lápida**, sin referencias; V no la recibe; no sale en la ruta 15 | lápida | VIVO-1E08 (a); VIVO-1D09 (a) |
+| 3. Quitar o cambiar el vínculo, y el borrado de O, en medio | lápida; V no la recibe | — | ATQ-1E-20 y ATQ-1E-22 |
+| 3′. Quitar en medio, sin borrado (control) | G solo en O | — | ATQ-1E-21 |
+| Registro y quitar, sin borrado | el registro primero: V la recibe y la conserva; quitar primero: V no la recibe | — | VIVO-1E12 (a) y (b) |
+
+### Pruebas que cambiaron (archivo y título exacto)
+- **`src/core/envivo/grabaciones.test.ts`:** «VIVO-1E02b (T-47): destinoDeUnaSesionPerdida: sin sesión en la relectura, siempre lápida, sin referencias; no recibe datos de la primera lectura». Reemplaza al VIVO-1E02b anterior.
+- **`test/envivo-borrado-de-clase.integracion.test.ts`:**
+  - «VIVO-1E08 (a) (T-47, DH-42 a): el borrado de su clase llega primero: la grabación nace como lápida, sin referencias; la vinculada no la recibe y no sale en la ruta 15»
+  - «VIVO-1E08 (b): el registro llega primero: la grabación queda pendiente, sin sesión, con referencia solo en la vinculada, y la ruta 15 la muestra con clases [V]»
+- **VIVO-1E12:** sin cambio. El plan deja sus variantes de T-47 a ATQ-1E-20 y ATQ-1E-22, tal como están.
+
+### Mutaciones
+Las dos, en "Se toca", con copia previa, ancla única, restauración y `cmp -s`; las dos dieron «restaurado idéntico».
+
+| Archivo y cambio | Resultado |
+|---|---|
+| `adapters/db/grabaciones.ts`: la sesión perdida vuelve a repartir por la primera lectura (vinculadas de la primera lectura que siguen tomadas) | `Tests  3 failed`: **ATQ-1E-20**, **ATQ-1E-22** y VIVO-1E08 (a) |
+| `core/envivo/grabaciones.ts`: `destinoDeUnaSesionPerdida` da `pendiente` | `Tests  3 failed`: VIVO-1E02b, VIVO-1E08 (a) y VIVO-1D09 (a) |
+
+### Verificación (Git Bash; comando y última línea; una corrida a la vez)
+- `backend/`, `npm run lint` → `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (exit 0; «All matched files use Prettier code style!»).
+- `backend/`, `npm run build` → `> tsc -p tsconfig.json` (exit 0).
+- **`backend/`, la selección literal de §E-01e.8 más los dos ataques de la ronda 1:**
+  - Comando: `lectores=$(rg -l -g '*.test.ts' --glob '!**/.env' --glob '!**/.env.*' 'readFileSync|readdirSync|readdir\(|readFile\(|import\.meta\.glob|printRoutes' src test) && [ -n "$lectores" ] && echo "pruebas que leen el código: …" && npx vitest run test/envivo test/borrado test/clases-archivadas-matriz.integracion.test.ts test/duplicado-de-clase.integracion.test.ts test/foros-admin-01.integracion.test.ts test/foros-01a-r1-tipo-y-validacion.ataque.test.ts test/foros-01b-r1-borrado-carreras.ataque.test.ts src/core/envivo test/vinculos-01e-r1.ataque.test.ts test/borrado-01e-r1.ataque.test.ts $lectores`.
+  - Resultado: `pruebas que leen el código: 48`, `Test Files  75 passed (75)` y `Tests  1037 passed (1037)`.
+  - C-43 ya está aplicada y en verde.
+  - En la salida, con `grep -ac`: `"Error no controlado"` 0, `40P01` 0 y `23503` 0.
+- `shared/` y `frontend/`: n/a (no se tocaron).
+- **Procesos en segundo plano:** ninguno mío al terminar.
+
+### Archivos de esta corrección (todos de "Se toca")
+- `backend/src/core/envivo/grabaciones.ts` y `grabaciones.test.ts`
+- `backend/src/adapters/db/grabaciones.ts`
+- `backend/test/envivo-borrado-de-clase.integracion.test.ts`

@@ -21,6 +21,11 @@ import {
   tipoDeReproduccion,
   UN_ANO_MS,
   depurarGrabacionesDelProveedor,
+  destinoDeUnaSesionPerdida,
+  errorRegistroSinConverger,
+  grabacionesDelBorrado,
+  INTENTOS_DEL_REGISTRO,
+  vinculadasSinTomar,
   DURACION_MAXIMA_GUARDABLE_S,
   fechaGuardable,
   FORMA_DE_ID_DEL_PROVEEDOR,
@@ -339,5 +344,68 @@ describe("VIVO-1D01: lo que llega del proveedor cabe en lo que se escribe (T-45)
     expect(fechaGuardable(new Date(0))?.getTime()).toBe(0)
     expect(FORMA_DE_ID_DEL_PROVEEDOR.test("abc-1:2.3_4")).toBe(true)
     expect(FORMA_DE_ID_DEL_PROVEEDOR.test("abc 1")).toBe(false)
+  })
+})
+
+describe("VIVO-1E02: el borrado con grabaciones, la sesión que desaparece y el reintento (ENVIVO-01e)", () => {
+  const estado = (
+    e: "pendiente" | "lista" | "fallida" | "borrada",
+    clave = `grabaciones/${e}.mp4`,
+  ) => ({
+    estado: e,
+    claveObjeto: clave,
+  })
+
+  it("VIVO-1E02a: grabacionesDelBorrado: propia, compartida, de una sesión sin referencia, recibida que otra aún muestra o que ya no, lápida ignorada y una lista que da su clave", () => {
+    const estados = new Map([
+      ["a-propia", estado("pendiente")],
+      ["b-compartida", estado("pendiente")],
+      ["c-de-sesion", estado("fallida")],
+      ["d-recibida-que-otra-muestra", estado("pendiente")],
+      ["e-recibida-que-nadie-mas-muestra", estado("pendiente")],
+      ["f-lapida", estado("borrada")],
+      ["g-lista", estado("lista", "grabaciones/g.mp4")],
+    ])
+    const resultado = grabacionesDelBorrado({
+      deLaClase: [
+        "a-propia",
+        "b-compartida",
+        "c-de-sesion",
+        "d-recibida-que-otra-muestra",
+        "e-recibida-que-nadie-mas-muestra",
+        "f-lapida",
+        "g-lista",
+        "a-propia",
+        "h-ya-no-existe",
+      ],
+      compartidas: new Set(["b-compartida", "d-recibida-que-otra-muestra", "f-lapida"]),
+      estados,
+    })
+    expect(resultado).toEqual({
+      seBorran: ["a-propia", "c-de-sesion", "e-recibida-que-nadie-mas-muestra", "g-lista"],
+      seConservan: ["b-compartida", "d-recibida-que-otra-muestra"],
+      clavesDeObjetos: ["grabaciones/g.mp4"],
+    })
+  })
+
+  it("VIVO-1E02b (T-47): destinoDeUnaSesionPerdida: sin sesión en la relectura, siempre lápida, sin referencias; no recibe datos de la primera lectura", () => {
+    expect(destinoDeUnaSesionPerdida()).toEqual({ estado: "borrada", clases: [] })
+    expect(destinoDeUnaSesionPerdida.length).toBe(0)
+  })
+
+  it("VIVO-1E02c: vinculadasSinTomar, sin repetidas; INTENTOS_DEL_REGISTRO y el error sin datos", () => {
+    expect(
+      vinculadasSinTomar(
+        [{ claseId: "a" }, { claseId: "b" }, { claseId: "b" }, { claseId: "c" }],
+        new Set(["a"]),
+      ),
+    ).toEqual(["b", "c"])
+    expect(vinculadasSinTomar([{ claseId: "a" }], new Set(["a"]))).toEqual([])
+    expect(INTENTOS_DEL_REGISTRO).toBe(3)
+    expect(errorRegistroSinConverger()).toMatchObject({
+      codigo: "REGISTRO_SIN_CONVERGER",
+      estado: 500,
+      message: "El registro de grabaciones no pudo tomar sus clases en tres intentos.",
+    })
   })
 })

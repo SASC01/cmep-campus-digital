@@ -597,3 +597,92 @@ export const trabajosDeCopia = (cola: string, grabacionId: string) =>
     SELECT id::text AS id, data AS datos
     FROM pgboss.job
     WHERE name = ${cola} AND id = ${grabacionId}::uuid`
+
+// ENVIVO-01e (§E-01e): los vínculos y el borrado definitivo con grabaciones.
+
+export const crearVinculoDePrueba = vincularClasesDePrueba
+
+export const urlVinculo = (claseId: string): string => `/api/admin/clases/${claseId}/vinculo`
+export const urlVinculos = "/api/admin/vinculos"
+
+// Corre `accion` cada vez que se llama `modelo.metodo` dentro de las transacciones que el adaptador
+// abra con este ejecutor, con el número de la llamada (desde 1). Cuenta además cuántas transacciones
+// abrió (un intento del registro es una transacción).
+export const ejecutorConGanchoRepetido = (
+  llamada: string,
+  accion: (numero: number) => Promise<void>,
+): { ejecutor: ReturnType<typeof obtenerDb>; llamadas: () => number } => {
+  let llamadas = 0
+  return {
+    ejecutor: conGancho(obtenerDb(), async (hecha) => {
+      if (hecha !== llamada) return
+      llamadas += 1
+      await accion(llamadas)
+    }),
+    llamadas: () => llamadas,
+  }
+}
+
+// Un ejecutor que cuenta las transacciones que se abren con él (sin cambiar lo que hacen).
+export const ejecutorQueCuentaTransacciones = (): {
+  ejecutor: ReturnType<typeof obtenerDb>
+  transacciones: () => number
+} => {
+  let transacciones = 0
+  const real = obtenerDb()
+  const ejecutor = new Proxy(real, {
+    get(destino, propiedad) {
+      const valor: unknown = Reflect.get(destino, propiedad)
+      if (propiedad === "$transaction" && typeof valor === "function") {
+        return (...argumentos: unknown[]): unknown => {
+          transacciones += 1
+          return (valor as Funcion).apply(destino, argumentos)
+        }
+      }
+      if (typeof valor === "function") return (valor as Funcion).bind(destino)
+      return valor
+    },
+  })
+  return { ejecutor, transacciones: () => transacciones }
+}
+
+// Los callbacks del borrado definitivo, que guardan lo que se habría encolado o cancelado.
+export const callbacksDelBorradoQueGuardan = () => {
+  const claves: string[] = []
+  const recordatorios: string[] = []
+  const clasesEnVivo: string[] = []
+  return {
+    claves,
+    recordatorios,
+    clasesEnVivo,
+    callbacks: {
+      cancelarRecordatorios: (_sql: unknown, ids: string[]) => {
+        recordatorios.push(...ids)
+        return Promise.resolve()
+      },
+      encolarBorrados: (_sql: unknown, lista: string[]) => {
+        claves.push(...lista)
+        return Promise.resolve()
+      },
+      cancelarClasesEnVivo: (_sql: unknown, ids: string[]) => {
+        clasesEnVivo.push(...ids)
+        return Promise.resolve()
+      },
+    },
+  }
+}
+
+export const referenciasDeGrabacion = async (grabacionId: string): Promise<string[]> =>
+  (
+    await obtenerDb().grabacionDeClase.findMany({
+      where: { grabacionId },
+      select: { claseId: true },
+      orderBy: { claseId: "asc" },
+    })
+  ).map((fila) => fila.claseId)
+
+export const estadoDeGrabacion = async (grabacionId: string) =>
+  obtenerDb().grabacion.findUnique({
+    where: { id: grabacionId },
+    select: { estado: true, sesionId: true },
+  })

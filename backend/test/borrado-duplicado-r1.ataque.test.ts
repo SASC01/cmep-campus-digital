@@ -254,6 +254,10 @@ describe("autorización por HEAD y con ids raros (ataque 01b-r1)", () => {
       entregas: 0,
       calificaciones: 0,
       archivos: 1,
+      // ENVIVO-01e, C-45 (DH-10): el conteo distingue las grabaciones que se borran de las que se
+      // conservan; esta clase no tiene ninguna. Sigue protegiendo lo mismo.
+      grabacionesQueSeBorran: 0,
+      grabacionesQueSeConservan: 0,
     })
     expect(resumen(await borrar(clase.id.toUpperCase()))).toBe("204")
     expect((await fotoDeLaClase(clase.id)).clase).toBe(0)

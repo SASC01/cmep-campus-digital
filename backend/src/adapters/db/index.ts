@@ -318,3 +318,11 @@ export {
   type ListaDeGrabacionesDeClaseDb,
   type SesionParaSondeo,
 } from "./grabaciones.js"
+export {
+  listarVinculos,
+  quitarVinculo,
+  vincularClase,
+  type ClaseDelVinculoDb,
+  type ListaDeVinculosDb,
+  type VinculoDb,
+} from "./vinculos.js"

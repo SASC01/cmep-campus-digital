@@ -608,7 +608,10 @@ describe("ataque: superficie de rutas", () => {
   // /api/clases/:claseId/grabaciones/:grabacionId/reproduccion; GET y HEAD de /api/admin/grabaciones;
   // DELETE de /api/admin/grabaciones/:grabacionId. Ninguna crea cuentas ni cambia roles y ninguna es
   // pública.
-  it("bajo /api solo existen las rutas de AUTH-01, AUTH-02a, AUTH-03a, AUTH-03b, AUTH-03c, CLASES-a, CLASES-b, CLASES-c, CLASES-d, CLASES-02a, TAREAS-01a, TAREAS-01b, ENTREGAS-01b, ENTREGAS-01c, CALIFICACIONES-01a, CALIFICACIONES-01b, CLASES-03a, CLASES-03b, CALIFICACIONES-02a, ADMIN-01a, ADMIN-01b, ADMIN-01e, FORO-01a, FORO-01b, ENVIVO-01b, ENVIVO-01c y ENVIVO-01d: ninguna crea admins; solo /admin/maestros, /admin/maestros/lote y /auth/registro-maestro crean maestros", () => {
+  // ENVIVO-01e, C-42 (§E-01e.1, rutas 19 a 21): se agregan exactamente las 4 entradas de los
+  // vínculos: GET y HEAD de /api/admin/vinculos; PUT y DELETE de
+  // /api/admin/clases/:claseId/vinculo. Ninguna crea cuentas ni cambia roles y ninguna es pública.
+  it("bajo /api solo existen las rutas de AUTH-01, AUTH-02a, AUTH-03a, AUTH-03b, AUTH-03c, CLASES-a, CLASES-b, CLASES-c, CLASES-d, CLASES-02a, TAREAS-01a, TAREAS-01b, ENTREGAS-01b, ENTREGAS-01c, CALIFICACIONES-01a, CALIFICACIONES-01b, CLASES-03a, CLASES-03b, CALIFICACIONES-02a, ADMIN-01a, ADMIN-01b, ADMIN-01e, FORO-01a, FORO-01b, ENVIVO-01b, ENVIVO-01c, ENVIVO-01d y ENVIVO-01e: ninguna crea admins; solo /admin/maestros, /admin/maestros/lote y /auth/registro-maestro crean maestros", () => {
     const arbol = obtenerApp().printRoutes({ commonPrefix: false })
     const rutas = new Set<string>()
     const noReconocidas: string[] = []
@@ -637,6 +640,7 @@ describe("ataque: superficie de rutas", () => {
     expect([...rutas].sort()).toEqual([
       "DELETE /api/admin/clases/:claseId",
       "DELETE /api/admin/clases/:claseId/maestros/:maestroId",
+      "DELETE /api/admin/clases/:claseId/vinculo",
       "DELETE /api/admin/grabaciones/:grabacionId",
       "DELETE /api/admin/salas/:salaId",
       "DELETE /api/clases/:claseId/alumnos/:alumnoId",
@@ -662,6 +666,7 @@ describe("ataque: superficie de rutas", () => {
       "GET /api/admin/salas/:salaId",
       "GET /api/admin/usuarios",
       "GET /api/admin/usuarios/:id",
+      "GET /api/admin/vinculos",
       "GET /api/clases/:claseId",
       "GET /api/clases/:claseId/alumnos",
       "GET /api/clases/:claseId/alumnos/candidatos",
@@ -715,6 +720,7 @@ describe("ataque: superficie de rutas", () => {
       "HEAD /api/admin/salas/:salaId",
       "HEAD /api/admin/usuarios",
       "HEAD /api/admin/usuarios/:id",
+      "HEAD /api/admin/vinculos",
       "HEAD /api/clases/:claseId",
       "HEAD /api/clases/:claseId/alumnos",
       "HEAD /api/clases/:claseId/alumnos/candidatos",
@@ -807,6 +813,7 @@ describe("ataque: superficie de rutas", () => {
       "PUT /api/admin/alumnos/:id/acceso",
       "PUT /api/admin/alumnos/estado-pago",
       "PUT /api/admin/clases/:claseId",
+      "PUT /api/admin/clases/:claseId/vinculo",
       "PUT /api/admin/salas/:salaId",
       "PUT /api/admin/usuarios/:id/activo",
       "PUT /api/admin/usuarios/:id/correo",

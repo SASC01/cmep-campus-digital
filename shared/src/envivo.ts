@@ -327,6 +327,40 @@ export const confirmarBorradoGrabacionSchema = z.object({
   confirmar: z.literal(CONFIRMAR_BORRADO_DE_GRABACION, { error: MENSAJE_NO_VALIDO }).optional(),
 })
 
+// ENVIVO-01e (§E-01e.1, rutas 19 a 21; DH-12 a). Las clases vinculadas: solo el administrador vincula
+// una clase (la que recibe) a su clase de origen y quita ese vínculo. Sin prefijo literal en los
+// mensajes: validarCuerpo y validarParametros arman «origenId: no es válido» y «cursor: no es válido».
+export const vinculoCuerpoSchema = z.object({
+  origenId: z.uuid({ error: MENSAJE_NO_VALIDO }).transform((id) => id.toLowerCase()),
+})
+
+export const listaDeVinculosConsultaSchema = z.object({
+  cursor: z
+    .uuid({ error: MENSAJE_NO_VALIDO })
+    .transform((id) => id.toLowerCase())
+    .optional(),
+  limite: listaDeSesionesConsultaSchema.shape.limite,
+})
+
+export const claseDelVinculoSchema = z.strictObject({
+  id: z.uuid(),
+  nombre: z.string(),
+  archivada: z.boolean(),
+})
+
+export const vinculoSchema = z.strictObject({
+  clase: claseDelVinculoSchema,
+  origen: claseDelVinculoSchema,
+  creadoEn: z.iso.datetime(),
+})
+
+export const vinculoRespuestaSchema = z.strictObject({ vinculo: vinculoSchema })
+
+export const listaDeVinculosRespuestaSchema = z.strictObject({
+  vinculos: z.array(vinculoSchema),
+  siguienteCursor: z.uuid().nullable(),
+})
+
 export const CODIGOS_ENVIVO = {
   ENVIVO_NO_DISPONIBLE: "ENVIVO_NO_DISPONIBLE",
   CLASE_EN_VIVO_NO_INICIADA: "CLASE_EN_VIVO_NO_INICIADA",
@@ -337,6 +371,11 @@ export const CODIGOS_ENVIVO = {
   SIN_ACCESO_A_LA_SALA: "SIN_ACCESO_A_LA_SALA",
   GRABACION_NO_ENCONTRADA: "GRABACION_NO_ENCONTRADA",
   GRABACION_NO_DISPONIBLE: "GRABACION_NO_DISPONIBLE",
+  VINCULO_A_SI_MISMA: "VINCULO_A_SI_MISMA",
+  VINCULO_EN_CADENA: "VINCULO_EN_CADENA",
+  VINCULO_NO_ENCONTRADO: "VINCULO_NO_ENCONTRADO",
+  CLASE_DE_ORIGEN_NO_ENCONTRADA: "CLASE_DE_ORIGEN_NO_ENCONTRADA",
+  CLASE_DE_ORIGEN_ARCHIVADA: "CLASE_DE_ORIGEN_ARCHIVADA",
 } as const
 
 export type CodigoEnVivo = (typeof CODIGOS_ENVIVO)[keyof typeof CODIGOS_ENVIVO]
@@ -378,3 +417,9 @@ export type ListaDeGrabacionesAdminRespuesta = z.infer<
   typeof listaDeGrabacionesAdminRespuestaSchema
 >
 export type ConfirmarBorradoGrabacion = z.infer<typeof confirmarBorradoGrabacionSchema>
+export type VinculoCuerpo = z.infer<typeof vinculoCuerpoSchema>
+export type ListaDeVinculosConsulta = z.infer<typeof listaDeVinculosConsultaSchema>
+export type ClaseDelVinculo = z.infer<typeof claseDelVinculoSchema>
+export type Vinculo = z.infer<typeof vinculoSchema>
+export type VinculoRespuesta = z.infer<typeof vinculoRespuestaSchema>
+export type ListaDeVinculosRespuesta = z.infer<typeof listaDeVinculosRespuestaSchema>

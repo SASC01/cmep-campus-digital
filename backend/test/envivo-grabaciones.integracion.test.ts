@@ -698,6 +698,7 @@ describe("VIVO-1D09: el registro y el borrado definitivo de la clase a la vez (M
   const sinCola = {
     cancelarRecordatorios: () => Promise.resolve(),
     encolarBorrados: () => Promise.resolve(),
+    cancelarClasesEnVivo: () => Promise.resolve(),
   }
 
   const esperarFormada = async (pid: number, terminada: () => boolean): Promise<void> => {
@@ -725,17 +726,17 @@ describe("VIVO-1D09: el registro y el borrado definitivo de la clase a la vez (M
     return { e, sesion, recordId: nuevoRecordId() }
   }
 
-  const comprobarSinSesion = async (e: EscenarioDeEnVivo, recordId: string) => {
+  const comprobarLapida = async (e: EscenarioDeEnVivo, recordId: string) => {
     const grabacion = await leerGrabacionPorRecordId(recordId)
-    expect(grabacion).toMatchObject({ estado: "pendiente", sesionId: null, clases: [] })
+    expect(grabacion).toMatchObject({ estado: "borrada", sesionId: null, clases: [] })
     if (grabacion === null) throw new Error("Precondición: la grabación quedó registrada")
     expect(await referenciasDe(grabacion.id)).toEqual([])
     const delAdmin = (await listaCompletaDelAdmin(e.tokenAdmin)).find((g) => g.id === grabacion.id)
-    expect(delAdmin).toMatchObject({ origen: "sin-sesion", clases: [] })
+    expect(delAdmin).toBeUndefined()
     return grabacion
   }
 
-  it("VIVO-1D09 (a): el borrado retiene la clase y el registro se forma detrás; los dos terminan sin error y la grabación queda sin sesión ni referencias; el sondeo siguiente no la duplica ni pregunta por su reunión", async () => {
+  it("VIVO-1D09 (a): el borrado retiene la clase y el registro se forma detrás; los dos terminan sin error y la grabación nace como lápida, sin sesión ni referencias (ENVIVO-01e, DH-10); el sondeo siguiente no la duplica ni pregunta por su reunión", async () => {
     const { e, sesion, recordId } = await montarClaseArchivadaConSesion()
     // El puerto no tiene un borrado: nada de esto llama al proveedor (DH-28 a).
     const llamadasAntes = obtenerDoble().llamadas.length
@@ -756,7 +757,7 @@ describe("VIVO-1D09: el registro y el borrado definitivo de la clase a la vez (M
     if (registro === undefined) throw new Error("Precondición: el registro se lanzó")
     expect(await registro).toEqual({ registradas: 1 })
     expect(await obtenerDb().clase.count({ where: { id: e.claseId } })).toBe(0)
-    await comprobarSinSesion(e, recordId)
+    await comprobarLapida(e, recordId)
     expect(obtenerDoble().llamadas.length).toBe(llamadasAntes)
 
     const dobleDelSondeo = obtenerDoble()
@@ -776,7 +777,7 @@ describe("VIVO-1D09: el registro y el borrado definitivo de la clase a la vez (M
     dobleDelSondeo.grabaciones.delete(sesion.meetingId)
   }, 60_000)
 
-  it("VIVO-1D09 (b): el registro retiene su FOR SHARE de la clase y el borrado se forma detrás; los dos terminan y la grabación queda con sesion_id nulo", async () => {
+  it("VIVO-1D09 (b): el registro retiene su FOR SHARE de la clase y el borrado se forma detrás; los dos terminan y la grabación queda como lápida con sesion_id nulo (ENVIVO-01e, DH-10)", async () => {
     const { e, sesion, recordId } = await montarClaseArchivadaConSesion()
     let borrado: Promise<void> | undefined
     let borradoTerminado = false
@@ -800,7 +801,7 @@ describe("VIVO-1D09: el registro y el borrado definitivo de la clase a la vez (M
     if (borrado === undefined) throw new Error("Precondición: el borrado se lanzó")
     await borrado
     expect(await obtenerDb().clase.count({ where: { id: e.claseId } })).toBe(0)
-    await comprobarSinSesion(e, recordId)
+    await comprobarLapida(e, recordId)
   }, 60_000)
 })
 

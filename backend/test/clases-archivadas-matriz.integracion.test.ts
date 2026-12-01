@@ -63,6 +63,9 @@ const POLITICAS: Readonly<Record<string, Politica>> = {
   "GET /api/admin/clases/:claseId/conteo-de-borrado": "gestion",
   "DELETE /api/admin/clases/:claseId": "gestion",
   "POST /api/admin/clases/:claseId/duplicar": "gestion",
+  // ENVIVO-01e (§E-01e.1; lista cerrada): vincular cierra en una archivada; quitar el vínculo queda abierto al admin.
+  "PUT /api/admin/clases/:claseId/vinculo": "cerrada",
+  "DELETE /api/admin/clases/:claseId/vinculo": "gestion",
   // Cerradas: escrituras, el código (no sirve en una archivada), los candidatos (solo sirven para
   // inscribir), editar la clase y la gestión de maestros (P-01 a′).
   [`GET ${C}/codigo`]: "cerrada",

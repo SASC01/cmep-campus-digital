@@ -27,6 +27,7 @@ import { muroHandler } from "./handlers/clases/muro.js"
 import { recursosHandler } from "./handlers/clases/recursos.js"
 import { grabacionesHandler, type OpcionesDeGrabaciones } from "./handlers/envivo/grabaciones.js"
 import { salasEnVivoHandler } from "./handlers/envivo/salas.js"
+import { vinculosHandler } from "./handlers/envivo/vinculos.js"
 import { sesionesEnVivoHandler, type OpcionesDeEnVivo } from "./handlers/envivo/sesiones.js"
 import { erroresDeEnrutamiento, manejoDeErrores } from "./handlers/errores.js"
 import { forosHandler } from "./handlers/foros.js"
@@ -135,6 +136,7 @@ export const construirApp = async ({
     ...grabacionesDeLaApp,
     almacen: almacenDeLaApp,
   })
+  await app.register(vinculosHandler, { prefix: "/api" })
   await app.register(adminHandler, {
     prefix: "/api/admin",
     limiteDiarioInvitaciones: env.INVITACIONES_LIMITE_DIARIO,

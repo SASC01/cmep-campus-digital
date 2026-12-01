@@ -183,6 +183,10 @@ export const conteoDeBorradoRespuestaSchema = z.object({
   entregas: z.number().int().min(0),
   calificaciones: z.number().int().min(0),
   archivos: z.number().int().min(0),
+  // ENVIVO-01e (DH-10 a): las grabaciones de la clase que el borrado vuelve lápida (ninguna otra
+  // clase las muestra) y las que se conservan (otra clase también las muestra).
+  grabacionesQueSeBorran: z.number().int().min(0),
+  grabacionesQueSeConservan: z.number().int().min(0),
 })
 
 // ADMIN-01b (§D-4): sin `confirmar`, el borrado responde 409 CONFIRMACION_REQUERIDA; con otro valor,

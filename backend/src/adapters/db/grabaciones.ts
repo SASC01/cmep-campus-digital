@@ -6,6 +6,14 @@ import type { GrabacionDelProveedor } from "../../core/envivo/fuentes-de-grabaci
 import {
   claveDeGrabacion,
   depurarGrabacionesDelProveedor,
+  destinoDeUnaSesionPerdida,
+  errorRegistroSinConverger,
+  grabacionesDelBorrado,
+  INTENTOS_DEL_REGISTRO,
+  vinculadasSinTomar,
+  type DestinoDeUnaGrabacion,
+  type GrabacionAceptada,
+  type GrabacionesDelBorrado,
   comprobarPosicionDeGrabacion,
   cumpleAntiguedad,
   cursorDeGrabaciones,
@@ -24,7 +32,7 @@ import {
   type Ejecutor,
   type EjecutorSql,
 } from "./cliente.js"
-import type { Prisma } from "./generated/client.js"
+import { Prisma } from "./generated/client.js"
 
 // ENVIVO-01d (§E-01d.1 a .3). Las grabaciones: el registro del sondeo, la lista de una clase, la de
 // la administración y el borrado (la lápida). Nada aquí llama al proveedor ni importa la cola: el
@@ -123,40 +131,43 @@ const tomarClasesParaRegistrar = async (
   return new Set(filas.map((fila) => fila.id))
 }
 
-// Registrar (§E-01d.1): una transacción por página del sondeo.
+// Registrar (§E-01d.1; §E-01e.3): una transacción por página del sondeo, con su reintento.
 //
 // Corre en READ COMMITTED, el nivel por omisión de enTransaccion, y el remedio de M-04 depende de eso:
-// cada sentencia ve lo confirmado antes de empezar, así que la segunda lectura de las sesiones, hecha
-// después de tomarClasesParaRegistrar, ya no encuentra las de una clase cuyo borrado definitivo
-// confirmó mientras se esperaba su fila. Con una instantánea única, esa segunda lectura seguiría
-// viendo las sesiones borradas y el INSERT fallaría con un error de llave.
+// cada sentencia ve lo confirmado antes de empezar, así que la segunda lectura de las sesiones y de
+// las vinculadas, hecha después de tomarClasesParaRegistrar, ya ve lo que confirmó un borrado
+// definitivo o un vínculo nuevo mientras se esperaba la fila de la clase. Con una instantánea única,
+// esa segunda lectura seguiría viendo lo de antes.
 //
 // 1. Lee sin bloqueo las sesiones del grupo y las vinculadas de sus clases. 2. Toma esas clases (M-03).
-// 3. Vuelve a leer las sesiones y las vinculadas de las clases tomadas (M-04) y escribe solo con esa
-// segunda lectura: una sesión que ya no existe deja su grabación con sesion_id nulo y sin
-// referencias. 4. Crea las grabaciones nuevas en pendiente (skipDuplicates por record_id: una lápida
-// no vuelve) y, en un solo INSERT … SELECT, sus referencias para la clase de la sesión y sus
-// vinculadas (activas y archivadas); las de una sala no llevan referencias.
-export const registrarGrabaciones = (
-  listadas: readonly GrabacionDelProveedor[],
-  ejecutor: Ejecutor = obtenerDb(),
-): Promise<{ registradas: number }> => {
-  // T-45: solo se escribe lo que cabe en las columnas (core/ decide). El sondeo ya depuró y contó lo
-  // descartado; aquí se vuelve a depurar para quien llame directo. Lo que falle después de esto es de
-  // la base y se propaga.
-  const { aceptadas } = depurarGrabacionesDelProveedor(listadas)
-  if (aceptadas.length === 0) return Promise.resolve({ registradas: 0 })
-  const meetingIds = [...new Set(aceptadas.map((grabacion) => grabacion.meetingId))]
-  return enTransaccion(
+// 3. Vuelve a leer las sesiones y las vinculadas (M-04). Si trae una vinculada que no tomó (un
+// vínculo nuevo se confirmó en medio), revierte sin escribir nada y vuelve a empezar: tomarla ahora
+// rompería el orden de id (§E-01e.3). 4. Escribe con la segunda lectura: la grabación de una sesión
+// que existe va a su clase y a sus vinculadas tomadas; la de una sesión que ya no existe sigue a
+// destinoDeUnaSesionPerdida: nace lápida (T-47; la relectura es la verdad, nunca la primera lectura).
+// Crea las nuevas con skipDuplicates por record_id (una lápida no vuelve) y, en un solo
+// INSERT … SELECT, sus referencias; las de una sala no llevan referencias.
+class ReintentoDelRegistro extends Error {}
+
+const intentarRegistro = (
+  aceptadas: readonly GrabacionAceptada[],
+  meetingIds: readonly string[],
+  ejecutor: Ejecutor,
+): Promise<{ registradas: number }> =>
+  enTransaccion(
     ejecutor,
     async (tx) => {
       const primera = await leerSesionesPorMeetingId(tx, meetingIds)
       const porRegistrar = grabacionesParaRegistrar(aceptadas, primera)
       if (porRegistrar.length === 0) return { registradas: 0 }
 
-      const clasesDeLasSesiones = [...primera.values()].flatMap((sesion) =>
-        sesion.claseId === null ? [] : [sesion.claseId],
-      )
+      const clasesDeLasSesiones = [
+        ...new Set(
+          [...primera.values()].flatMap((sesion) =>
+            sesion.claseId === null ? [] : [sesion.claseId],
+          ),
+        ),
+      ]
       const vinculadasAntes = await leerVinculadasDe(tx, clasesDeLasSesiones)
       const tomadas = await tomarClasesParaRegistrar(tx, [
         ...new Set([...clasesDeLasSesiones, ...vinculadasAntes.map((v) => v.claseId)]),
@@ -165,12 +176,30 @@ export const registrarGrabaciones = (
       const segunda = await leerSesionesPorMeetingId(tx, meetingIds)
       const vinculadas = await leerVinculadasDe(
         tx,
-        [...tomadas].filter((claseId) => clasesDeLasSesiones.includes(claseId)),
+        clasesDeLasSesiones.filter((claseId) => tomadas.has(claseId)),
       )
+      if (vinculadasSinTomar(vinculadas, tomadas).length > 0) throw new ReintentoDelRegistro()
 
+      const destinos = new Map<string, DestinoDeUnaGrabacion>()
       const nuevas = porRegistrar.map((grabacion) => {
         const id = randomUUID()
         const sesion = segunda.get(grabacion.meetingId) ?? null
+        const destino: DestinoDeUnaGrabacion =
+          sesion === null
+            ? destinoDeUnaSesionPerdida()
+            : {
+                estado: "pendiente",
+                clases:
+                  sesion.claseId === null || !tomadas.has(sesion.claseId)
+                    ? []
+                    : [
+                        sesion.claseId,
+                        ...vinculadas
+                          .filter((v) => v.origenId === sesion.claseId && tomadas.has(v.claseId))
+                          .map((v) => v.claseId),
+                      ],
+              }
+        destinos.set(grabacion.recordId, destino)
         return {
           id,
           recordId: grabacion.recordId,
@@ -179,7 +208,7 @@ export const registrarGrabaciones = (
           grabadaEn: grabacion.grabadaEn,
           duracionSegundos: grabacion.duracionSegundos,
           claveObjeto: claveDeGrabacion(id),
-          estado: "pendiente" as const,
+          estado: destino.estado,
         }
       })
       const creadas = await tx.grabacion.createManyAndReturn({
@@ -188,20 +217,10 @@ export const registrarGrabaciones = (
         select: { id: true, recordId: true },
       })
 
-      const meetingPorRecord = new Map(porRegistrar.map((g) => [g.recordId, g.meetingId]))
       const grabacionIds: string[] = []
       const claseIds: string[] = []
       for (const creada of creadas) {
-        const meetingId = meetingPorRecord.get(creada.recordId)
-        const claseId = meetingId === undefined ? null : (segunda.get(meetingId)?.claseId ?? null)
-        if (claseId === null || !tomadas.has(claseId)) continue
-        const destinos = [
-          claseId,
-          ...vinculadas
-            .filter((v) => v.origenId === claseId && tomadas.has(v.claseId))
-            .map((v) => v.claseId),
-        ]
-        for (const destino of destinos) {
+        for (const destino of destinos.get(creada.recordId)?.clases ?? []) {
           grabacionIds.push(creada.id)
           claseIds.push(destino)
         }
@@ -218,6 +237,26 @@ export const registrarGrabaciones = (
     },
     { timeout: TIMEOUT_DEL_REGISTRO_MS },
   )
+
+export const registrarGrabaciones = async (
+  listadas: readonly GrabacionDelProveedor[],
+  ejecutor: Ejecutor = obtenerDb(),
+): Promise<{ registradas: number }> => {
+  // T-45: solo se escribe lo que cabe en las columnas (core/ decide). El sondeo ya depuró y contó lo
+  // descartado; aquí se vuelve a depurar para quien llame directo. Lo que falle después de esto es de
+  // la base y se propaga.
+  const { aceptadas } = depurarGrabacionesDelProveedor(listadas)
+  if (aceptadas.length === 0) return { registradas: 0 }
+  const meetingIds = [...new Set(aceptadas.map((grabacion) => grabacion.meetingId))]
+  // Solo la marca del reintento se atrapa; cualquier otro error se propaga.
+  for (let intento = 1; intento <= INTENTOS_DEL_REGISTRO; intento += 1) {
+    try {
+      return await intentarRegistro(aceptadas, meetingIds, ejecutor)
+    } catch (error) {
+      if (!(error instanceof ReintentoDelRegistro)) throw error
+    }
+  }
+  throw errorRegistroSinConverger()
 }
 
 // DH-27 a: con la fuente del MP4 disponible, el sondeo encola la copia de cada grabación pendiente,
@@ -466,3 +505,101 @@ export const borrarGrabacion = (
     if (count === 0) throw errorGrabacionNoEncontrada()
     await tx.grabacionDeClase.deleteMany({ where: { grabacionId } })
   })
+
+// --- ENVIVO-01e: los vínculos y el borrado definitivo (§E-01e.2 a .4) ---------------------------
+
+// §E-01e.2 (DH-39 a): al vincular, la clase que recibe obtiene todo lo que su origen muestra en ese
+// momento y no es lápida (pendiente, lista y fallida), en un solo INSERT … SELECT, dentro de la
+// transacción del vínculo (las dos clases ya tomadas). Devuelve cuántas referencias creó.
+export const copiarReferenciasDeOrigen = (
+  tx: Prisma.TransactionClient,
+  { claseId, origenId }: { claseId: string; origenId: string },
+): Promise<number> =>
+  tx.$executeRaw`
+    INSERT INTO grabaciones_de_clase (clase_id, grabacion_id, grabada_en)
+    SELECT ${claseId}::uuid, gc.grabacion_id, gc.grabada_en
+    FROM grabaciones_de_clase gc
+    JOIN grabaciones g ON g.id = gc.grabacion_id
+    WHERE gc.clase_id = ${origenId}::uuid AND g.estado <> 'borrada'
+    ON CONFLICT DO NOTHING`
+
+// §E-01e.4, paso 0 (M-01, en la forma de M-03): la sentencia que toma las grabaciones de una clase
+// (sus referencias y las de sus sesiones, sin lápidas) en orden de id, antes de clasificar. Un solo
+// IN con la unión de los ids, que PostgreSQL vuelve semiunión y resuelve por grabaciones_pkey. Se
+// exporta el fragmento para que VIVO-1E15 (c) pida el plan de esta misma sentencia, sin copiarla.
+export const sentenciaParaTomarGrabacionesDeClase = (claseId: string): Prisma.Sql => Prisma.sql`
+  SELECT g.id::text AS id
+  FROM grabaciones g
+  WHERE g.id IN (
+          SELECT gc.grabacion_id
+          FROM grabaciones_de_clase gc
+          WHERE gc.clase_id = ${claseId}::uuid
+          UNION
+          SELECT g2.id
+          FROM sesiones_en_vivo s
+          JOIN grabaciones g2 ON g2.sesion_id = s.id
+          WHERE s.clase_id = ${claseId}::uuid
+        )
+    AND g.estado <> 'borrada'
+  ORDER BY g.id
+  FOR NO KEY UPDATE OF g`
+
+export const tomarGrabacionesDeClase = async (
+  tx: Prisma.TransactionClient,
+  claseId: string,
+): Promise<string[]> => {
+  const filas = await tx.$queryRaw<{ id: string }[]>(sentenciaParaTomarGrabacionesDeClase(claseId))
+  return filas.map((fila) => fila.id)
+}
+
+// §E-01e.4: qué grabaciones de la clase se borran y cuáles se conservan, igual en el conteo y en el
+// borrado. Cuatro lecturas por índice, sin consulta por fila: las referencias de la clase, las
+// grabaciones de sus sesiones, las de esa unión que otra clase también muestra, y el estado y la clave
+// de todas ellas. Corre en la transacción de quien la llama (la instantánea del conteo o el
+// READ COMMITTED del borrado, después de tomar las grabaciones).
+export const clasificarGrabacionesDeClase = async (
+  tx: Prisma.TransactionClient,
+  claseId: string,
+): Promise<GrabacionesDelBorrado> => {
+  const referencias = await tx.grabacionDeClase.findMany({
+    where: { claseId },
+    select: { grabacionId: true },
+  })
+  const deSesiones = await tx.grabacion.findMany({
+    where: { sesion: { claseId } },
+    select: { id: true },
+  })
+  const deLaClase = [
+    ...new Set([...referencias.map((r) => r.grabacionId), ...deSesiones.map((g) => g.id)]),
+  ]
+  if (deLaClase.length === 0) return { seBorran: [], seConservan: [], clavesDeObjetos: [] }
+  const deOtras = await tx.grabacionDeClase.findMany({
+    where: { grabacionId: { in: deLaClase }, claseId: { not: claseId } },
+    select: { grabacionId: true },
+    distinct: ["grabacionId"],
+  })
+  const estados = await tx.grabacion.findMany({
+    where: { id: { in: deLaClase } },
+    select: { id: true, estado: true, claveObjeto: true },
+  })
+  return grabacionesDelBorrado({
+    deLaClase,
+    compartidas: new Set(deOtras.map((r) => r.grabacionId)),
+    estados: new Map(
+      estados.map((fila) => [fila.id, { estado: fila.estado, claveObjeto: fila.claveObjeto }]),
+    ),
+  })
+}
+
+// §E-01e.4, paso 1: las que se borran quedan como lápida (conserva record_id, título y fecha). Sus
+// referencias, que solo son de la clase, caen con la cascada de la clase.
+export const volverLapidas = async (
+  tx: Prisma.TransactionClient,
+  grabacionIds: readonly string[],
+): Promise<void> => {
+  if (grabacionIds.length === 0) return
+  await tx.grabacion.updateMany({
+    where: { id: { in: [...grabacionIds] }, estado: { not: "borrada" } },
+    data: { estado: "borrada", tamano: null },
+  })
+}

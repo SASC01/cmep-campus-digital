@@ -228,6 +228,18 @@ export {
   type OrigenDeGrabacion,
   type ReproduccionDeGrabacion,
   type ReproduccionDeGrabacionRespuesta,
+  claseDelVinculoSchema,
+  listaDeVinculosConsultaSchema,
+  listaDeVinculosRespuestaSchema,
+  vinculoCuerpoSchema,
+  vinculoRespuestaSchema,
+  vinculoSchema,
+  type ClaseDelVinculo,
+  type ListaDeVinculosConsulta,
+  type ListaDeVinculosRespuesta,
+  type Vinculo,
+  type VinculoCuerpo,
+  type VinculoRespuesta,
 } from "./envivo.js"
 export { errorApiSchema, type ErrorApi } from "./errores.js"
 export {

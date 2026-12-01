@@ -3461,3 +3461,382 @@ Archivos nuevos:
 
 ### Observación (sin prueba que falle; no es hallazgo)
 - **Un texto dentro de llaves** (`{"Texto"}`) no es `JsxText`, y la regla de VIVO-1F27 (b) no lo ve. Tampoco lo veía la expresión de antes (excluía `{}`), así que no es una regresión del remedio, solo un límite de la regla. Hoy lo cubre en parte la costumbre de leer los textos de `data.ts`.
+
+## ENVIVO-01e · Ronda 0 (2026-12-01)
+Veredicto: C-42, C-44, C-45, C-46, C-47 y C-48 aplicados como los escribe el plan §E-01e.6. **C-43 no se aplicó** (es de ronda 0 bis). Sin PARADA.
+Base: HEAD `e615c70`; `plan.md` con SHA-256 `84126df879d9a77c37d756c9e1ea641c08318733ead0c4227c1e118f401a91f5` (el mismo antes y después de editar).
+Docker autorizado por el humano para las rondas de 01e del 2026-12-01 («Sí: Docker, red de casa, nada más corre»). Corridas una a la vez, en este orden: backend, lint del backend, frontend, lint del frontend.
+
+### Anclas comprobadas antes de editar
+| C-n | Archivo | Ancla y línea citada | Resultado |
+|---|---|---|---|
+| C-42 | `backend/test/sesiones-y-cadena.ataque.test.ts` | Comentario de C-33 en 606-610. Título en 611 con «ENVIVO-01b, ENVIVO-01c y ENVIVO-01d: ninguna crea admins;». Las cuatro anclas de la lista: 639, 664, 717 y 809. | Coinciden y cada una aparece una vez. |
+| C-44 | `backend/test/lecturas-fx-r2.ataque.test.ts` | Título O-4 en 976 y `"clase",` en 991. | Coinciden y cada una aparece una vez. |
+| C-45 | `backend/test/borrado-duplicado-r1.ataque.test.ts` | `      archivos: 1,` en 256. | Coincide y aparece una vez. |
+| C-46 | `frontend/src/features/clases/clases-admin-01c-r1.ataque.test.tsx` | Doble del conteo en 145-150, con `archivos: 5,` en 150. | Coincide y aparece una vez. |
+| C-47 | `frontend/src/features/clases/clases-admin-01c-r2.ataque.test.tsx` | Doble del conteo en 141-146, con `archivos: 5,` en 146. | Coincide y aparece una vez. |
+| C-48 | `frontend/src/features/clases/clases-admin-01c-r3.ataque.test.tsx` | Primera ancla en 136-141: las dos líneas de seis espacios `calificaciones: 4,` y `archivos: 5,`. Segunda ancla en 459-465: `archivos: 5,` con diez espacios. | Coinciden y cada ancla aparece una vez. |
+
+**Lista de rutas (C-42).** Con `node`, la lista quedó en 191 entradas (antes 187), ordenada igual que `.sort()` y sin repetidas.
+
+**Una lectura del plan en C-46 a C-48.** El plan pide «las mismas cuatro líneas que en C-45 … y el texto «el conteo trae las dos cifras de grabaciones; esta clase no tiene ninguna»».
+- Leí ese texto como el que **sustituye** al de C-45: «el conteo distingue … Sigue protegiendo lo mismo.».
+- El texto quedó partido en dos líneas de comentario de hasta 100 columnas. Con los dos campos en `0`, son cuatro líneas por ancla.
+
+**Prettier.** `npx prettier --check` sobre los seis archivos, cada uno en su paquete, da «All matched files use Prettier code style!». No hizo falta `--write`.
+- La línea del comentario de C-44 pasa de 100 columnas porque es literal del plan.
+- Prettier no parte comentarios, así que no la marca.
+
+### Diff (`git diff -U0 -- backend/test frontend/src`)
+```diff
+--- a/backend/test/borrado-duplicado-r1.ataque.test.ts
++++ b/backend/test/borrado-duplicado-r1.ataque.test.ts
+@@ -256,0 +257,4 @@
++      // ENVIVO-01e, C-45 (DH-10): el conteo distingue las grabaciones que se borran de las que se
++      // conservan; esta clase no tiene ninguna. Sigue protegiendo lo mismo.
++      grabacionesQueSeBorran: 0,
++      grabacionesQueSeConservan: 0,
+--- a/backend/test/lecturas-fx-r2.ataque.test.ts
++++ b/backend/test/lecturas-fx-r2.ataque.test.ts
+@@ -976 +976 @@
+-  it("O-4: … sesiones en vivo, invitaciones de sala y referencias de grabaciones; nada borra enlaces_registro ni usuarios", () => {
++  it("O-4: … sesiones en vivo, invitaciones de sala, referencias de grabaciones y vínculos entre clases; nada borra enlaces_registro ni usuarios", () => {
+@@ -991,0 +992,2 @@
++      // ENVIVO-01e, C-44 (§E-01e.1): quitar un vínculo borra su fila con claseVinculada.deleteMany; lo recibido se conserva.
++      "claseVinculada",
+--- a/backend/test/sesiones-y-cadena.ataque.test.ts
++++ b/backend/test/sesiones-y-cadena.ataque.test.ts
+@@ -611 +611,4 @@
+-  it("bajo /api solo existen las rutas de … ENVIVO-01b, ENVIVO-01c y ENVIVO-01d: ninguna crea admins; …", () => {
++  // ENVIVO-01e, C-42 (§E-01e.1, rutas 19 a 21): se agregan exactamente las 4 entradas de los
++  // vínculos: GET y HEAD de /api/admin/vinculos; PUT y DELETE de
++  // /api/admin/clases/:claseId/vinculo. Ninguna crea cuentas ni cambia roles y ninguna es pública.
++  it("bajo /api solo existen las rutas de … ENVIVO-01b, ENVIVO-01c, ENVIVO-01d y ENVIVO-01e: ninguna crea admins; …", () => {
+@@ -639,0 +643 @@
++      "DELETE /api/admin/clases/:claseId/vinculo",
+@@ -664,0 +669 @@
++      "GET /api/admin/vinculos",
+@@ -717,0 +723 @@
++      "HEAD /api/admin/vinculos",
+@@ -809,0 +816 @@
++      "PUT /api/admin/clases/:claseId/vinculo",
+--- a/frontend/src/features/clases/clases-admin-01c-r1.ataque.test.tsx
++++ b/frontend/src/features/clases/clases-admin-01c-r1.ataque.test.tsx
+@@ -150,0 +151,4 @@
++      // ENVIVO-01e, C-46 (DH-10): el conteo trae las dos cifras de grabaciones; esta clase no tiene
++      // ninguna.
++      grabacionesQueSeBorran: 0,
++      grabacionesQueSeConservan: 0,
+--- a/frontend/src/features/clases/clases-admin-01c-r2.ataque.test.tsx
++++ b/frontend/src/features/clases/clases-admin-01c-r2.ataque.test.tsx
+@@ -146,0 +147,4 @@
++      // ENVIVO-01e, C-47 (DH-10): el conteo trae las dos cifras de grabaciones; esta clase no tiene
++      // ninguna.
++      grabacionesQueSeBorran: 0,
++      grabacionesQueSeConservan: 0,
+--- a/frontend/src/features/clases/clases-admin-01c-r3.ataque.test.tsx
++++ b/frontend/src/features/clases/clases-admin-01c-r3.ataque.test.tsx
+@@ -141,0 +142,4 @@
++      // ENVIVO-01e, C-48 (DH-10): el conteo trae las dos cifras de grabaciones; esta clase no tiene
++      // ninguna.
++      grabacionesQueSeBorran: 0,
++      grabacionesQueSeConservan: 0,
+@@ -465,0 +470,4 @@
++          // ENVIVO-01e, C-48 (DH-10): el conteo trae las dos cifras de grabaciones; esta clase no
++          // tiene ninguna.
++          grabacionesQueSeBorran: 0,
++          grabacionesQueSeConservan: 0,
+```
+Los títulos completos de los dos casos se abrevian con «…»; el texto íntegro está en los archivos. `git diff --stat` da «6 files changed, 31 insertions(+), 2 deletions(-)».
+
+### Corridas
+**1. Backend.** Comando: `cd backend; npx vitest run test/sesiones-y-cadena.ataque.test.ts test/lecturas-fx-r2.ataque.test.ts test/borrado-duplicado-r1.ataque.test.ts`. Salida:
+- `Test Files  3 failed (3)`
+- `Tests  3 failed | 59 passed (62)`
+- `Duration  27.31s`
+
+Los tres rojos son **los que el plan espera** hasta que exista el código de 01e. En cada diff de vitest solo faltan las entradas nuevas (líneas `-`) y no sobra ninguna (ninguna línea `+`).
+
+| Caso | Línea del error | Qué falta | Por qué es lo esperado |
+|---|---|---|---|
+| `sesiones-y-cadena.ataque.test.ts` > «bajo /api solo existen las rutas de … y ENVIVO-01e …» | `AssertionError: expected [ …(187) ] to deeply equal [ …(191) ]` (en `:640:31`) | `-   "DELETE /api/admin/clases/:claseId/vinculo"`, `-   "GET /api/admin/vinculos"`, `-   "HEAD /api/admin/vinculos"` y `-   "PUT /api/admin/clases/:claseId/vinculo"` | Faltan las rutas 19 a 21 de §E-01e.1. |
+| `lecturas-fx-r2.ataque.test.ts` > «O-4: … y vínculos entre clases …» | `AssertionError: expected [ 'categoria', 'clase', …(13) ] to deeply equal [ 'categoria', 'clase', …(14) ]` (en `:988:34`) | `-   "claseVinculada"` | Falta `claseVinculada.deleteMany` al quitar un vínculo. |
+| `borrado-duplicado-r1.ataque.test.ts` > «ADM-T1B04: …» | `AssertionError: expected { alumnos: 2, actividades: +0, …(3) } to deeply equal { alumnos: 2, actividades: +0, …(5) }` (en `:251:27`) | `-   "grabacionesQueSeBorran": 0` y `-   "grabacionesQueSeConservan": 0` | Faltan las dos cifras nuevas del conteo de borrado (DH-10) en `shared/` y en la API. |
+
+PA-07 en la salida completa, sobre la suite del módulo y contado con `grep -a -c -F`:
+- `40P01` 0, `deadlock detected` 0, `could not serialize` 0, `too many clients` 0;
+- `"Error no controlado"` 0;
+- `"code":"P2028"` 0.
+
+El control positivo no aplica: no es la corrida completa.
+
+**2. Lint del backend.** Comando: `cd backend; npm run lint`.
+- Código de salida 0.
+- Prettier: «All matched files use Prettier code style!».
+- Última línea: `tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`, sin errores.
+- `tsc` no falla: el conteo de C-45 se compara con `toEqual` sobre `conteo.json()`, que no tiene tipo.
+
+**3. Frontend.** Comando: `cd frontend; npx vitest run src/features/clases/clases-admin-01c-r1.ataque.test.tsx src/features/clases/clases-admin-01c-r2.ataque.test.tsx src/features/clases/clases-admin-01c-r3.ataque.test.tsx`. Salida:
+- `Test Files  3 passed (3)`
+- `Tests  43 passed (43)`
+- `Duration  22.83s`
+
+No hay rojo, y es coherente:
+- `conteoDeBorradoRespuestaSchema` (`shared/src/clases.ts:180`) es un `z.object` no estricto, así que hoy descarta los dos campos que los dobles agregan;
+- las pruebas afirman la frase del aviso, que no cambia hasta 01i (plan, C-46 a C-48).
+
+**4. Lint del frontend.** Comando: `cd frontend; npm run lint`.
+- Código de salida 0, sin errores de ESLint, Prettier ni `tsc`.
+- Última línea: `tsc -b`.
+- `tsc` no falla: los dobles pasan por `respuestaJson`, que no tiene tipo.
+
+### Conteo y huellas
+- `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da **345**, igual que antes: no hay archivos nuevos.
+- SHA-256 de los seis archivos tocados:
+  - `c9ee109b14e67a9574fba326636e313241878820f199af021db27adf550d1260`  `backend/test/sesiones-y-cadena.ataque.test.ts`
+  - `91c8fd3bee9363c4f6804717209a09ef247867ea99f8e212251a22e4c1ff7791`  `backend/test/lecturas-fx-r2.ataque.test.ts`
+  - `4f7f0be19704d533a0bfd505a76c59ac1791f3f4daaae1acacc826d80f97f13d`  `backend/test/borrado-duplicado-r1.ataque.test.ts`
+  - `9e8eb5bd1f5e01ba70e404820bc8648a43a7a7d2e193536d367113740bde84a4`  `frontend/src/features/clases/clases-admin-01c-r1.ataque.test.tsx`
+  - `3c27dd3936c2223df2390f0bec0ccf20d1dabd3f70b579c32619705026f6dc98`  `frontend/src/features/clases/clases-admin-01c-r2.ataque.test.tsx`
+  - `9ff23f47eea8920f41341918e62594ec21dd910f9a384f4c6fc94ac11ec51b9e`  `frontend/src/features/clases/clases-admin-01c-r3.ataque.test.tsx`
+
+### No hecho y por qué
+- **C-43** (`lecturas-fx-r1.ataque.test.ts`): es de ronda 0 bis y su cifra la declara el programador.
+- No hay ataque ni hallazgos: la ronda 0 solo aplica los C-n.
+- No se hizo commit, no se abrió ningún navegador y no se llamó al proveedor de BigBlueButton.
+
+## ENVIVO-01e · Ronda 0 bis (2026-12-01)
+Veredicto: C-43 aplicado como lo escribe el plan §E-01e.6. Sin PARADA. No se atacó: el manager verifica antes el resumen del programador.
+`plan.md`: SHA-256 `84126df879d9a77c37d756c9e1ea641c08318733ead0c4227c1e118f401a91f5`, sin cambios.
+
+### Conteo propio antes de editar
+La regla es la de la prueba: `instantaneaUnica: true` contado sobre el texto del archivo. Además revisé qué función contiene cada uso.
+
+| Archivo | Usos | Dónde | Lo que prevé el plan (§E-01e.1, .6 y .7; §"Acceso a datos") |
+|---|---|---|---|
+| `adapters/db/vinculos.ts` | 1, en la línea 178 | `listarVinculos`. `vincularClase` (línea 56) y `quitarVinculo` (línea 133) llaman a `enTransaccion` sin opciones, es decir, en `READ COMMITTED`. | Una lectura (ruta 19); vincular y quitar no la usan. Coincide. |
+| `adapters/db/grabaciones.ts` | 3, en las líneas 373, 403 y 494 | `listarGrabacionesDeClase`, `leerGrabacionDeClase` y `listarGrabacionesAdmin`. No la usan `registrarGrabaciones`, `tomarGrabacionesDeClase`, `clasificarGrabacionesDeClase`, `borrarGrabacion`, `copiarReferenciasDeOrigen` ni `volverLapidas`. | «`grabaciones.ts:3` no cambia»; la clasificación corre en `READ COMMITTED`. Coincide. |
+| `adapters/db/borrado-de-clase.ts` | 1, en la línea 68 | `contarParaBorrar`, que ahora trae también las dos cifras de grabaciones. `borrarClaseDefinitivamente` no la usa. | «Sigue siendo una lectura con la opción». Coincide. |
+
+- Ninguno de los tres archivos nombra `instantaneaUnica` en un comentario.
+- En todo `adapters/db` hay **36** usos. Las demás cifras son iguales a las de la lista de la prueba.
+
+### Diff (`git diff -U0 -- backend/test/lecturas-fx-r1.ataque.test.ts`)
+```diff
+@@ -758 +758 @@
+-  it("… la opción solo se pide en las treinta y cinco lecturas (…, una de sesiones en vivo, dos de salas y tres de grabaciones)", () => {
++  it("… la opción solo se pide en las treinta y seis lecturas (…, una de sesiones en vivo, dos de salas, tres de grabaciones y una de vínculos)", () => {
+@@ -852,0 +853,2 @@
++      // ENVIVO-01e, C-43 (§E-01e.1): listarVinculos (GET /admin/vinculos) corre en la instantánea única. El conteo es del texto del archivo; el número lo declara el programador.
++      "adapters/db/vinculos.ts:1",
+```
+- El resto del título queda igual: el texto íntegro está en el archivo.
+- La entrada va al final de la lista, después de `"adapters/db/tareas.ts:2"`, que es su lugar alfabético.
+- Prettier: `npx prettier --check test/lecturas-fx-r1.ataque.test.ts`, desde `backend/`, da «All matched files use Prettier code style!». No hizo falta `--write`; el comentario es literal del plan.
+
+### Corridas, una a la vez
+**1. Pruebas del backend.** Comando: `cd backend; npx vitest run test/lecturas-fx-r1.ataque.test.ts test/sesiones-y-cadena.ataque.test.ts test/lecturas-fx-r2.ataque.test.ts test/borrado-duplicado-r1.ataque.test.ts`. Salida:
+- `Test Files  4 passed (4)`
+- `Tests  86 passed (86)`
+- `Duration  23.92s`
+
+Los tres rojos de la ronda 0 quedaron en verde con el código del programador: C-42 (rutas), C-44 (O-4) y C-45 (ADM-T1B04).
+
+PA-07 en esa salida, contado con `grep -a -c -F`:
+- `40P01` 0, `deadlock detected` 0, `could not serialize` 0, `too many clients` 0;
+- `"Error no controlado"` 0;
+- `"code":"P2028"` 0.
+
+**2. Lint del backend.** Comando: `cd backend; npm run lint`. Termina con código 0; la última línea es `tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`, sin errores.
+
+### Conteo y huellas
+- `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da **345**.
+- SHA-256:
+  - `0a407d3a2c077564c59a91aba7d5971ddcc1d81acde27cb7c92a700f62006533`  `backend/test/lecturas-fx-r1.ataque.test.ts` (nuevo)
+  - Los de la ronda 0 no cambian: `c9ee109b…1260` (`sesiones-y-cadena`), `91c8fd3b…7791` (`lecturas-fx-r2`) y `4f7f0be1…f13d` (`borrado-duplicado-r1`).
+
+## ENVIVO-01e · Ronda 1 (2026-12-01)
+Veredicto: **ROTO**. Un hallazgo, de severidad media, con dos casos que fallan.
+
+Verificación propia, desde `backend/` en Git Bash. Una corrida a la vez, con Docker autorizado hoy por el humano. No leí ningún `.env*` y nada llamó al proveedor.
+- **Lint.** `npm run lint` termina con 0. Prettier da «All matched files use Prettier code style!» y la última línea es `tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`, sin errores.
+- **Pruebas.** La selección literal de §E-01e.8, con mis dos archivos sumados:
+  - Imprime «pruebas que leen el código: 48».
+  - Resultado: `Test Files  1 failed | 74 passed (75)` y `Tests  2 failed | 1035 passed (1037)`, en 83.55 s.
+  - Son 73 archivos y 1013 casos, como en la corrida del manager, más mis 2 archivos con 24 casos.
+  - Los dos rojos son T-47.
+- **PA-07 sobre esa salida,** con `grep -a -c -F`:
+  - `40P01` 0, `deadlock detected` 0, `could not serialize` 0, `too many clients` 0;
+  - `"Error no controlado"` 0;
+  - `"code":"P2028"` 0;
+  - `23503` 0.
+
+  El control positivo no aplica: no es la corrida completa.
+
+Comando de la selección:
+```bash
+lectores=$(rg -l -g '*.test.ts' --glob '!**/.env' --glob '!**/.env.*' 'readFileSync|readdirSync|readdir\(|readFile\(|import\.meta\.glob|printRoutes' src test) && [ -n "$lectores" ] && echo "pruebas que leen el código: $(printf '%s\n' "$lectores" | wc -l)" && npx vitest run test/envivo test/borrado test/clases-archivadas-matriz.integracion.test.ts test/duplicado-de-clase.integracion.test.ts test/foros-admin-01.integracion.test.ts test/foros-01a-r1-tipo-y-validacion.ataque.test.ts test/foros-01b-r1-borrado-carreras.ataque.test.ts src/core/envivo $lectores test/vinculos-01e-r1.ataque.test.ts
+```
+`borrado-01e-r1.ataque.test.ts` entra por el filtro `test/borrado`.
+
+### Hallazgos
+#### T-47 — La sesión que desaparece reparte por un vínculo que ya se quitó o cambió de origen
+Severidad: **media.** Es un caso borde de una carrera de tres operaciones, sin `40P01` ni 500. La grabación de la clase de origen queda visible para la clase que ya no la recibe.
+
+Pruebas, en `backend/test/borrado-01e-r1.ataque.test.ts`:
+- «ATQ-1E-20: el vínculo se quita y el origen se borra en medio: la vinculada no recibe la grabación (queda como lápida, sin referencias)»;
+- «ATQ-1E-22: la vinculada cambia de origen y el origen viejo se borra en medio: no recibe la grabación del origen viejo».
+
+**Montaje.** El origen O tiene una vinculada V y una sesión abierta. El registro hace su primera lectura de sesiones y vinculadas, sin bloqueo, y se pausa con `ejecutorConPausa("claseVinculada.findMany")`, justo después de leer las vinculadas. El registro todavía no retiene ninguna fila. Con la pausa:
+1. se confirma `DELETE /api/admin/clases/V/vinculo` (204), o en ATQ-1E-22, `PUT` V→O2 (200);
+2. se confirma el borrado definitivo de O.
+
+Después, el registro toma las clases. O ya no existe, V sí, y la sesión desapareció, así que la grabación sigue `destinoDeUnaSesionPerdida`. Esa función usa las vinculadas de la **primera** lectura que siguen tomadas, y V está tomada.
+
+**Esperado.** V no recibe la grabación: queda como lápida, sin referencias.
+- El `DELETE` (o el `PUT`) tomó la fila de V **antes** que el registro.
+- Por la regla de VIVO-1E12 («no la recibe si el `DELETE` llega primero») y DH-12 (a) («lo que el origen grabe después ya no le llega»), V ya no debe recibir nada de O.
+- El control **ATQ-1E-21** es la misma carrera sin el borrado de O. Ahí V no la recibe (verde), porque la segunda lectura ya no ve el vínculo.
+
+**Obtenido.** La grabación queda `pendiente`, sin sesión, con referencia **en V**. Lo ve el alumno de V en la ruta 13 y lo reproduce en la 14:
+```
+AssertionError: la vinculada recibió una grabación después de quitar el vínculo: expected [ Array(1) ] to deeply equal []
++   { "claseId": "b9203dfb-40b3-4e14-a5b5-a9b4fd087ce4" }
+AssertionError: la vinculada recibió una grabación de su origen anterior después de cambiar de origen: expected [ Array(1) ] to deeply equal []
+```
+En ATQ-1E-22, V recibe la grabación del origen **anterior** aunque ya está vinculada a O2.
+
+**Resultado.** Que V reciba o no depende de que el borrado de O ocurra en esa misma ventana. Sin el borrado, el resultado es otro: es el control.
+
+Requisito o regla violada:
+- §E-01e.2 («quitar el vínculo… lo que el origen grabe después ya no le llega: el registro reparte por los vínculos que existen al registrar»);
+- DH-12 (a);
+- el resultado fijado por VIVO-1E12.
+
+**Nota.** El código hace al pie de la letra la regla escrita en §E-01e.3 para la sesión que desaparece («recibe referencias de las vinculadas de esa clase que dio la primera lectura y que siguen tomadas»). La regla no contempla un vínculo que cambió entre las dos lecturas: «sigue tomada» no implica «sigue vinculada». El remedio lo decide el programador con el arquitecto. No lo propongo.
+
+### La guarda del orden de `id` de `vincularClase` (decisión 6 del manager)
+- **Casos.** ATQ-1E-01 y ATQ-1E-02 son dos `PUT` cruzados, A→B y B→A:
+  - El que se pausa es el adaptador, con `ejecutorConPausa("clase.updateMany")`, después de tomar su primera clase. El contrario va por la API y se da por formado con `formadasDetrasDe` sobre esa fila.
+  - En 01 recibe la clase de menor `id`; en 02, la de mayor.
+  - Resultado: el pausado da `ok`, el contrario `409 VINCULO_EN_CADENA` («Esa clase ya recibe de otra clase: no puede ser clase de origen.») y queda un solo vínculo.
+- **Mutación.** En `backend/src/adapters/db/vinculos.ts` (núm. 8 de "Se toca"):
+  - el ancla `[claseId, origenId].sort()` aparece una vez y pasa a `[claseId, origenId]`;
+  - corrida: `npx vitest run test/vinculos-01e-r1.ataque.test.ts -t "ATQ-1E-0[127]"`.
+- **Con la mutación,** fallan los tres casos: `Tests  3 failed | 12 skipped (15)`.
+  - ATQ-1E-01 y 02: `expected 500 to be 409`, con `{"error":{"codigo":"ERROR_INTERNO",…}}`.
+  - ATQ-1E-07: `ronda 1: … ERROR_INTERNO …`.
+  - En esa salida: `40P01` 9, `deadlock detected` 5 y `"Error no controlado"` 5.
+- **Restauración.** Volví a copiar el archivo desde la copia previa y `cmp` lo confirma idéntico. SHA-256 de los dos: `cefbc2af1cecf3a94d7f7b56866b183d1f337e0de0b61ff2431953999c40a4f4`.
+- **Conclusión:** el `sort()` sí se vigila. Lo vigilan ATQ-1E-01, ATQ-1E-02 y la ráfaga ATQ-1E-07.
+
+### Atacado sin hallazgos
+| Caso | Qué ataca | Resultado |
+|---|---|---|
+| ATQ-1E-03 (dos variantes) | A→B y B→C a la vez, con el primero o el segundo pausado | un `ok` y un `VINCULO_EN_CADENA`, un vínculo, sin cadena |
+| ATQ-1E-04 (dos variantes) | A→B y C→A a la vez | ídem |
+| ATQ-1E-05 | el mismo `PUT` dos veces a la vez (el segundo formado detrás de la que recibe) | los dos 200, el mismo `creadoEn`, una referencia por grabación |
+| ATQ-1E-06 | quitar dos veces a la vez | 204 y `404 VINCULO_NO_ENCONTRADO` con VC-02; lo recibido se conserva |
+| ATQ-1E-07 | 10 rondas de 8 `PUT`/`DELETE` simultáneos por la API sobre 4 clases (generador fijo) | nunca 500; solo 200, 204, `VINCULO_NO_ENCONTRADO`, `VINCULO_EN_CADENA` y `VINCULO_A_SI_MISMA`; más de 5 vínculos hechos y al menos un `VINCULO_EN_CADENA`; nunca una cadena |
+| ATQ-1E-08 | `:claseId` en mayúsculas y el mismo `origenId` en minúsculas | VC-01 |
+| ATQ-1E-08 | el id de una sala | `404 CLASE_DE_ORIGEN_NO_ENCONTRADA`, sin repetir el id |
+| ATQ-1E-08 | `origenId` con espacios, `null`, número, arreglo, objeto o vacío | 400 «origenId: no es válido», sin escribir |
+| ATQ-1E-08 | `claseId` y `estadoPago` de más en el cuerpo | se ignoran; vincula la clase de la ruta |
+| ATQ-1E-08 (b) | cursor de la lista 19 en mayúsculas | pagina después del cursor, como en minúsculas |
+| ATQ-1E-08 (b) | `HEAD` de la lista 19 | 200 sin cuerpo |
+| ATQ-1E-09 | alumno deudor sin restricción, en las rutas 19, 20 y 21 | `403 ROL_NO_PERMITIDO`, sin escribir y sin `deudor` ni `al_corriente` en el cuerpo |
+| ATQ-1E-10 | DH-39 (a): C→A recibe lo de A y lo que A recibió de B por un vínculo ya quitado | lo recibe, nunca la lápida; lo que B registra después solo queda en B |
+| ATQ-1E-11 | 01g2 en la vinculada: el alumno lista (ruta 13) y reproduce (ruta 14) la grabación del origen | 200 con el reproductor del doble, también después de quitar el vínculo; la lápida del origen da 404 |
+| ATQ-1E-12 | el origen se archiva mientras el `PUT` retiene la que recibe y aún no lo toma | `CLASE_DE_ORIGEN_ARCHIVADA`, sin vínculo ni referencias |
+| ATQ-1E-21 | control de T-47: se quita en medio, sin borrado | la grabación queda solo en el origen |
+| ATQ-1E-23 | reintento: el vínculo aparece en el primer intento y se quita antes de la primera lectura del segundo | dos intentos (4 lecturas), una sola grabación, solo en el origen, nada a medias |
+| ATQ-1E-24 (a) | cambio de origen con el registro del origen viejo primero | la vinculada recibe la del viejo; el `PUT` espera y suma la del nuevo |
+| ATQ-1E-24 (b) | cambio de origen con el `PUT` primero | el registro se forma detrás de la vinculada y la grabación queda solo en el viejo; sin `40P01` |
+| ATQ-1E-25 | tres borrados a la vez (X pausado con las grabaciones tomadas; Y y Z formados detrás): tres compartidas por los tres, una de ellas `lista`, y una cuarta de X y Y | cuatro lápidas sin referencias, la clave de la `lista` una sola vez y ninguna otra de grabaciones, las tres clases y sus vínculos borrados |
+| ATQ-1E-26 | R-29: una lápida con referencia en la vinculada | no sale en la ruta 13; 404 en la 14; 404 al borrarla de nuevo por la 17; no sale en la ruta 15 |
+| ATQ-1E-26 | conteo y borrado de esa vinculada | el conteo dice 1 y 0 (solo la viva); el borrado da 204, sin encolar la clave de la lápida y sin llamadas al doble |
+| ATQ-1E-27 | el conteo (3 y 0) y después: una se vuelve lápida por la ruta 17 y otra pasa a mostrarse en otra clase | el conteo nuevo dice 1 y 1; el borrado da 204; la `lista` compartida se conserva (sin encolar su clave); ninguna grabación con `clases: []` que no sea lápida en la ruta 15 |
+| Selección completa | todo lo de 01e y las vigiladas | verde salvo T-47 |
+| PA-07 | la salida de la selección | sin 500, `40P01` ni `23503` |
+
+**Errores míos, corregidos (no son hallazgos):**
+- La primera versión de ATQ-1E-07 usaba un generador LCG tomando los bits bajos, que tienen periodo 4. Ningún `PUT` salía válido (0 de 80 con 200). Lo cambié por `mulberry32` y la aserción ahora exige más de 5 vínculos hechos.
+- En ATQ-1E-08 afirmaba mal qué vínculos debía tener la clase del cuerpo. Lo corregí antes de correr.
+
+### No atacado y por qué
+- **VIVO-1E15 (c) con otras formas que recorren el índice sin condición:** cambiar la sentencia de `tomarGrabacionesDeClase` es una mutación de código de producción con formas que el plan no nombra. El caso del programador ya se comprobó con la forma anterior (decisión 1 del manager). Queda para la ronda 2 si el manager lo pide.
+- **Una grabación que otra transacción vuelve lápida mientras el borrado la espera:** ATQ-1E-25 la cubre en parte (Y y Z encuentran lápidas que dejó el anterior) y VIVO-1E15 (b) la cubre con la ruta 17. No escribí otro caso.
+- **Que el sondeo propague `REGISTRO_SIN_CONVERGER`:** ya lo fija VIVO-1E07 con `procesarSondeoDeGrabaciones`. ATQ-1E-23 cubre el reintento que converge.
+- **El frontend:** no hay código de producción nuevo. Su selección la corre el manager al cerrar.
+
+### Conteo y huellas
+- `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da 345 versionados, más mis 2 nuevos sin versionar: **347** en el árbol.
+- `npx vitest list` de los dos archivos, contado con `grep -ac 'ATQ-1E-'`: 24 casos.
+- SHA-256:
+  - `f62ac4ff89145435d34769a61363f75151235e98f9f9b8f18baac3d7b56b17b3`  `backend/test/vinculos-01e-r1.ataque.test.ts` (15 casos)
+  - `b726e783654e8baeed36d963a8b6b473db2358a0e8b5a81c7205ad2cd43dc95f`  `backend/test/borrado-01e-r1.ataque.test.ts` (9 casos)
+- **Producción y pruebas ajenas:** no toqué ningún archivo de producción ni ninguna prueba del programador ni de otros encargos. La única mutación fue la del `sort()`, restaurada e idéntica.
+
+## ENVIVO-01e · Ronda 2 (2026-12-01)
+Veredicto: **RESISTE**, sin hallazgos nuevos. T-47 queda corregido: ATQ-1E-20 y ATQ-1E-22 pasan tal como están.
+
+Plan vigente: 3778 líneas, SHA-256 `ed7e61bcada70bee4294a7f972e403badaf782f684baf968c3e7225468d22b12`. Releí §E-01e.3 y §E-01e.4 (DH-42 (a)) y las aristas del manager (`revision.md`, líneas 6071 a 6079).
+
+Verificación propia, desde `backend/` en Git Bash. Una corrida a la vez, con Docker autorizado por el humano hoy. No leí ningún `.env*` y nada llamó al proveedor.
+- **Lint.** `npm run lint` termina con 0; la última línea es `tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`, sin errores.
+- **Pruebas.** La selección literal de §E-01e.8 más mis tres archivos de 01e:
+  - Imprime «pruebas que leen el código: 48».
+  - Resultado: `Test Files  76 passed (76)` y `Tests  1048 passed (1048)`, en 84.50 s.
+  - Son los 75 archivos y 1037 casos de la verificación del manager, más mi archivo nuevo con 11 casos.
+- **El comando** es el mismo de la ronda 1. `borrado-01e-r1` y `borrado-01e-r2` entran por el filtro `test/borrado`; `vinculos-01e-r1` va al final.
+- **PA-07 sobre esa salida,** con `grep -a -c -F`:
+  - `40P01` 0, `deadlock detected` 0, `could not serialize` 0, `too many clients` 0;
+  - `"Error no controlado"` 0;
+  - `"code":"P2028"` 0;
+  - `23503` 0;
+  - `REGISTRO_SIN_CONVERGER` 0.
+
+  El control positivo no aplica: no es la corrida completa.
+
+### Hallazgos
+Ninguno.
+
+### Atacado sin hallazgos
+Todo está en `backend/test/borrado-01e-r2.ataque.test.ts`. El origen tiene dos vinculadas, una de ellas archivada, salvo que la fila diga otra cosa.
+
+| Caso | Qué ataca | Resultado |
+|---|---|---|
+| ATQ-1E-30 | El borrado del origen confirma entre la primera lectura y el `FOR SHARE` del registro, **sin** quitar el vínculo. | La grabación nace lápida (`borrada`, sin sesión ni referencias, una sola fila con su `record_id`). No sale en la ruta 15, ni en la ruta 13 de la vinculada activa, y su ruta 14 da 404. Su clave no está en `BORRAR_OBJETOS` y el doble no recibe llamadas. |
+| ATQ-1E-31 | El borrado del origen retiene la clase y el registro se forma detrás. | La misma lápida, sin `23503`. |
+| ATQ-1E-32 | El registro retiene sus clases y el borrado del origen se forma detrás. | Las dos vinculadas la conservan, `pendiente` y sin sesión; la ruta 15 la muestra con las dos. Ninguna clave de grabación se encola. |
+| ATQ-1E-33 | El borrado de una **vinculada** (archivada) confirma entre la primera lectura y el `FOR SHARE`. | El origen recibe la grabación (con su sesión). Sin `23503`. |
+| ATQ-1E-34 | El borrado de la vinculada retiene su clase y el registro se forma detrás. | El origen la recibe. Sin `23503`. |
+| ATQ-1E-35 | El registro retiene sus clases y el borrado de la vinculada se forma detrás. | El origen la conserva, `pendiente` y con su sesión; el borrado no la vuelve lápida. |
+| ATQ-1E-36 | Una página con una sesión que se pierde y otra viva (cada una con su vinculada). | La perdida nace lápida; la viva va a su clase y a su vinculada; `registradas: 2`. |
+| ATQ-1E-37 | Lo mismo, más un vínculo nuevo hacia la clase viva que fuerza el reintento. | 4 lecturas, o sea dos intentos. La viva llega a sus dos vinculadas. La perdida no deja referencias: en el segundo intento su sesión ya no sale en la primera lectura y no se registra; el caso admite también una lápida sin referencias. |
+| ATQ-1E-38 | Una grabación ya repartida a la vinculada, y su origen se borra en medio de un segundo registro. | `skipDuplicates` no la toca: sigue `pendiente`, en la vinculada, sin sesión, con una sola fila y `registradas: 0`. |
+| ATQ-1E-39 | La lápida nacida, listada otra vez con la sesión perdida y con una sesión viva de otra clase. | `registradas: 0` las dos veces: no revive, no gana referencias y sigue siendo la misma fila. La ruta 17 da `404 GRABACION_NO_ENCONTRADA`. |
+| ATQ-1E-40 | El conteo dice 0 y 0; el `DELETE` de la API borra el origen en medio del registro. | Lápida y nada a medias. El conteo de después da `403 SIN_ACCESO_A_LA_CLASE`, no quedan vínculos del origen y las vinculadas no tienen referencias. |
+
+**Mutaciones** en `backend/src/adapters/db/grabaciones.ts` (núm. 9 de "Se toca"):
+- Para cada una hice una copia previa y usé un ancla que aparece una sola vez.
+- Después restauré desde la copia y `cmp` confirma el archivo idéntico. SHA-256 tras las dos: `880cea51c0c849a68ca9a096aa32aa9098d33c6bb6b50874aee433aea6644286`.
+
+| Mutación | Corrida | Resultado |
+|---|---|---|
+| `? destinoDeUnaSesionPerdida()` → `? ({ estado: "pendiente", clases: [] } as DestinoDeUnaGrabacion)` (DH-42 (b)) | el archivo completo | `Tests  5 failed \| 6 passed (11)`: caen ATQ-1E-30, 31, 36, 39 y 40 |
+| `skipDuplicates: true,` → `skipDuplicates: false,` | `-t "ATQ-1E-3[89]"` | `Tests  2 failed \| 9 skipped (11)`: caen ATQ-1E-38 y 39 |
+
+**Regresión de mis casos anteriores:** ATQ-1E-01 a 12 y 20 a 27 siguen en verde en la misma corrida (los 24 de la ronda 1).
+
+### No atacado y por qué
+- **Una sesión de sala que desaparece:** una sala solo se borra si no se abrió (`borrarSala` exige `abiertaEn: null`), y sin abrirse no tiene grabaciones. El camino no se alcanza; el manager ya lo había anotado.
+- **El frontend:** `shared/` no cambió en esta corrección. Lo corre el manager al cerrar.
+
+### Conteo y huellas
+- `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da 345 versionados. Más mis 3 de 01e sin versionar: **348** en el árbol.
+- SHA-256:
+  - `f62ac4ff89145435d34769a61363f75151235e98f9f9b8f18baac3d7b56b17b3`  `backend/test/vinculos-01e-r1.ataque.test.ts` (sin cambios)
+  - `b726e783654e8baeed36d963a8b6b473db2358a0e8b5a81c7205ad2cd43dc95f`  `backend/test/borrado-01e-r1.ataque.test.ts` (sin cambios)
+  - `20d2a32ed04908ae9bc1be0abea13d2c7ff8a8f943de28b6d988eb14b09b20c8`  `backend/test/borrado-01e-r2.ataque.test.ts` (nuevo, 11 casos)
+- **Producción y pruebas ajenas:** no toqué ningún archivo de producción, salvo las dos mutaciones restauradas, ni ninguna prueba ajena. Sin commit.

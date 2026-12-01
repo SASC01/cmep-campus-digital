@@ -5490,3 +5490,773 @@ Las cifras son las mismas que en mi primera corrida: 416 archivos y 9792 casos. 
 > | Resúmenes devueltos | 0 de 3 (la implementación, la corrección de T-46 y la de M-01). **La revisión final, devuelta una vez (M-01):** un comentario con «Ocultar» rompía V-17 de `components/layout/estatico-r1.ataque`, que no estaba en la selección de las rondas; se corrigió con una línea y la segunda revisión final quedó en verde, sin ronda del tester |
 - **5 (e), `CLAUDE.md`, y 5 (f), comprobación humana:** sin cambio.
 - **La propuesta de regla de "Para el humano"** (sumar a la selección de cada ronda las 36 pruebas que leen todo `src/`) sigue en pie. La decide el humano.
+
+## Revisión de la enmienda de arranque de 01e — ENVIVO-01 (2026-12-01)
+Veredicto: **CAMBIOS REQUERIDOS (M-01 y M-02).**
+- M-01 es de fondo y su remedio es pequeño: dos borrados definitivos a la vez pueden dejar una grabación huérfana.
+- M-02 es la selección del backend.
+- Lo demás está bien hecho: el orden de bloqueo de vincular, quitar y registrar, la carrera de 01d, el corte a 01e2, la autorización, el acceso a datos y las listas cerradas con sus anclas.
+
+**Verificación propia**
+- **El plan:** 3638 líneas, SHA-256 `40a610bcd1cf75ed238c2da69b36dacf158a7eaed2d0ee7fd53a123b3208c33e`. Frente a la copia previa (`6a19fb2c…dc10`, 3183 líneas), `git diff --no-index -U0` da **8 hunks**, iguales a los de `aprobacion.md`:
+  - la línea de estado;
+  - §E-01e (líneas 14 a 465);
+  - seis marcas de una línea que remiten a §E-01e: la nota de §E-01d.8, la pregunta de 01e, §D-3, §D-4, la subentrega 01e y las pruebas requeridas.
+
+  Fuera de §E-01e no se borra nada.
+- **El código:** lo leí en `e615c70` (HEAD): `bloqueo-clase.ts`, `borrado-de-clase.ts`, `grabaciones.ts` (`registrarGrabaciones`, `tomarClasesParaRegistrar`, `borrarGrabacion`), `clases-archivadas.ts`, `duplicado-de-clase.ts`, `workers/envivo.ts`, `enTransaccion` y `traducirErrorDeTransaccion`, la migración de 01b y `schema.prisma`.
+- No corrí suites: es revisión de plan.
+
+### Problemas que bloquean
+#### M-01 — El borrado definitivo decide «se conserva» sin tomar las grabaciones: dos borrados a la vez dejan una huérfana, y con la ruta 17 puede formarse un ciclo
+**Dónde:** §E-01e.4 («Borrado», pasos 1 y 4, y `clasificarGrabacionesDeClase`) y la tabla «quién toma qué» de §E-01e.3.
+
+**El caso, en `READ COMMITTED`:**
+- La grabación G la muestran X e Y; por ejemplo, el origen y su vinculada, archivadas las dos al cerrar el ciclo.
+- El administrador borra X e Y casi a la vez, en dos pestañas o seguidas. Cada borrado puede durar hasta 30 s.
+- El borrado de X solo toma la fila de X (`FOR UPDATE`) y el de Y solo la de Y, así que no se esperan.
+- Cada uno clasifica G antes de su cascada y ve la referencia de la otra clase, todavía sin borrar: los dos dicen «se conserva».
+- Las dos cascadas quitan las dos referencias. G queda `pendiente`, sin referencias y, si su sesión era de X o de Y, con `sesion_id` nulo.
+- Es justo la «sin sesión» huérfana que §E-01e.4 promete que no queda («Ninguna "sin sesión" huérfana de más») y la última aserción de VIVO-1E09.
+- Con una `lista`, además, su objeto nunca iría a `BORRAR_OBJETOS`.
+- Es un sesgo de escritura clásico: ningún bloqueo del plan lo impide.
+
+**El vecino del mismo mecanismo, la ruta 17 contra el borrado:**
+- `borrarGrabacion` toma G (`updateMany`) y después borra las referencias de G en todas las clases.
+- La cascada del borrado de X borra la referencia (X, G) y, por `ON DELETE SET NULL` de `grabaciones.sesion_id`, actualiza G cuando G es de una sesión de X y se conserva.
+- El plan no fija el orden entre esos dos efectos de la cascada. Si el borrado bloquea (X, G) y después espera G mientras la ruta 17 tiene G y espera (X, G), se forma un ciclo: `40P01`, que es un 500.
+- La tabla de §E-01e.3 no incluye la ruta 17.
+
+**Por qué importa:**
+- DH-10 (a) dice «se borra la que ninguna otra clase muestra».
+- §E-01e.4 dice que no queda ninguna grabación huérfana.
+- Los puntos de ataque piden «ningún 500, `40P01` ni `23503`» (PA-07).
+- El carril es sensible.
+
+**Qué se espera:**
+- Cada borrado toma **las filas de las grabaciones de la clase** (las de sus referencias y las de sus sesiones, sin lápidas) en **orden de `id`**, en **una** sentencia con `ORDER BY id FOR NO KEY UPDATE`, justo después de la fila de la clase y antes de clasificar y de la cascada.
+  - La lectura de las «compartidas» (el paso 3 de la clasificación) es una sentencia posterior, así que el segundo borrado ve la referencia que el primero ya quitó y vuelve lápida a G.
+  - No debe ser un `updateMany`, porque no fija el orden de las filas.
+  - `FOR NO KEY UPDATE` no choca con los `FOR KEY SHARE` de las llaves foráneas de la copia del vínculo y del registro.
+  - Con las grabaciones tomadas antes de tocar las referencias, la ruta 17 y la cascada ya no pueden cruzarse.
+- La tabla «quién toma qué» suma la ruta 17: toma G y después las referencias, y no toma clases.
+- Un caso nuevo, por ejemplo VIVO-1E15, con `formadasDetrasDe` sobre la fila de G:
+  - dos borrados de X e Y que comparten G, en los dos órdenes: G queda como lápida, sin referencias, y sin `40P01`;
+  - la ruta 17 y el borrado de la clase de la sesión de G, compartida con su vinculada, en los dos órdenes: un solo resultado, sin `40P01` ni 500.
+- El inventario (1) revisa la sentencia nueva contra E6 de `bloqueo-usuario`, que no cambia si vive en `grabaciones.ts` o en `borrado-de-clase.ts`, y contra `temas-01a-r1:985` (no es `FOR KEY SHARE`).
+- La forma exacta la decide el arquitecto. El resultado es el que pido arriba.
+
+#### M-02 — La selección del backend deja fuera pruebas que el propio plan nombra como vigiladas
+**Dónde:** §E-01e.8, «Pasos», 4 (la línea de `backend/`) contra «Vigiladas que aplican a lo nuevo» de §E-01e.6.
+
+**El problema:** las vigiladas incluyen pruebas que la selección no corre:
+- `calificaciones-estatico` (CAL-1A18);
+- `foros-estatico` (FORO-1A51 y 1A53);
+- `muro-c-r1.ataque` (la línea 633);
+- `arquitectura-cuentas-r1.ataque`.
+
+Las cuatro leen `src/`, y la selección no las alcanza: empieza por `test/envivo`, `test/borrado` y una lista de archivos. De las 45 pruebas del backend que leen el código (`readdirSync`, `readFileSync` o `printRoutes`), **32 quedan fuera** de la selección. Es la misma clase de omisión que M-01 de la revisión final de 01g2: la suite completa del cierre sería el primer lugar donde se ve.
+
+**Qué se espera:** la selección del backend suma, como mínimo, las vigiladas que el plan nombra. Lo mejor es que sume las 45, buscadas por grep, con el mismo criterio que la regla nueva de "Suites por ronda" para el frontend. La regla de `AGENTS.md` habla del frontend; extenderla al backend lo decide el humano ("Para el humano").
+
+### Problemas que no bloquean
+- **N-01 · La tabla «quién toma qué» de §E-01e.3 debe nombrar a todos los que escriben en una clase, para que «ningún par forma ciclo» quede escrito.** Lo revisé en el código y no hay ciclo:
+  - `archivarClase` y `restaurarClase` son un solo `UPDATE` de la fila de la clase (`FOR NO KEY UPDATE` implícito) y no toman nada más.
+  - El duplicado toma la original `FOR SHARE` y después cuentas de maestros. No toca vínculos ni grabaciones.
+  - Unirse con código toma la clase `FOR SHARE`.
+  - Toda escritura de contenido toma solo su clase con `bloquearClase`.
+  - Ninguno toma una segunda clase ni una grabación.
+
+  Que la tabla los sume en una fila («una sola clase, nada después»), junto con la ruta 17 de M-01.
+- **N-02 · El cuarto intento lanza un `Error` simple.**
+  - Se propaga bien: en `workers/envivo.ts` el registro está fuera del `try`, que solo atrapa `ENVIVO_NO_DISPONIBLE`, así que pg-boss reintenta el sondeo.
+  - No deja nada a medias: la marca se lanza antes del `createManyAndReturn`, `traducirErrorDeTransaccion` la deja pasar y la transacción se revierte.
+  - Las páginas anteriores ya confirmadas son idempotentes (`skipDuplicates` y `ON CONFLICT DO NOTHING`).
+  - Aun así, `CLAUDE.md` pide que `adapters/` lance `AppError`. Lo que se espera es un `AppError` con su código (por ejemplo, `REGISTRO_SIN_CONVERGER`, 500), sin datos de la cuenta en el mensaje, o la razón escrita en el plan.
+- **N-03 · DH-40 (a) dice «Así 01e queda completa, como en tu orden (01e → 01i)».** No es exacto: el corte **cambia el orden que fijó el humano** (01d → 01g2 → 01e → 01i → 01d2 → Enmienda 10).
+  - Con (a) queda 01e → **01e2** → 01i.
+  - Con (b), 01e → 01i → **01e2** → 01d2.
+
+  El texto llano de abajo ya lo dice así. Que el arquitecto corrija la frase de §E-01e.9.
+- **N-04 · VC-01:** «Una clase no puede recibir de sí misma.» dice qué pasó, pero no qué hacer (DESIGN.md §9). Sugiero «Una clase no puede recibir de sí misma. Elige otra clase de origen.». VC-02 está bien. Los dos van en tuteo y sin tecnicismos. Lo decide el humano al aprobarlos.
+
+### Lo que revisé y está bien (los siete puntos del encargo)
+1. **Orden de bloqueo y carreras.** Todos toman primero las clases, en orden de `id`:
+   - vincular, con `bloquearClase` de las dos;
+   - quitar, solo la que recibe;
+   - el registro, `FOR SHARE`, en una sentencia ordenada;
+   - el borrado, `FOR UPDATE`.
+
+   Lo comprobé caso por caso:
+   - **Las cadenas a la vez** (A→B con B→C, A→B con C→A, A→B con B→A) comparten una clase y quedan en serie. La segunda relee con sus clases tomadas y responde `VINCULO_EN_CADENA`.
+   - **Un `PUT` que cambia de origen** sin tomar el viejo no forma ciclo con el borrado del viejo: la cascada vuelve a evaluar la fila del vínculo.
+   - **La carrera de 01d queda cerrada en sus dos órdenes:**
+     - en (a), el `PUT` espera a O y su copia ve a G confirmada;
+     - en (b), la segunda lectura ve a V sin tomar y el registro reintenta.
+
+     El reintento no escribe nada antes de revertir.
+   - **El nivel:** todo sigue en `READ COMMITTED`, salvo la lista 19 y el conteo, que van en la instantánea única.
+   - **La sesión que desaparece** da un solo resultado en los dos órdenes, también con vinculadas.
+2. **El borrado contra la migración de 01b:**
+   - Las referencias caen en cascada por `clase_id`. `sesion_id` pasa a nulo (`SET NULL`).
+   - El `CHECK` `estado <> 'lista' OR tamano IS NOT NULL` deja pasar la lápida con `tamano` nulo.
+   - Se cumplen DH-10 (a), DH-28 (a) y la decisión del 2026-11-30: no se llama al proveedor y solo nuestra copia va a `BORRAR_OBJETOS`.
+   - La cola va en la misma transacción. `cancelarVarios` con `{ sql }` ya existe.
+   - El conteo trae dos cifras y la confirmación no cambia (`decidirBorrado` solo pide `confirmado`).
+   - El cambio a VIVO-1D09 es coherente con DH-10: en los dos órdenes queda una lápida.
+   - Lo único que falta es M-01.
+3. **El corte a 01e2:**
+   - Son 30 archivos sin los recursos compartidos y unos 38 con ellos: más de 30 por conteo, no por tema.
+   - 01e queda coherente: no deja nada a medias en el código, y 01e no depende de 01e2.
+   - El cambio de orden va en N-03 y en el texto llano.
+4. **Autorización:**
+   - Las rutas 19 a 21 van por `protegido()`, con la cadena completa y solo para el administrador.
+   - Los casos son 401, la contraseña pendiente, el alumno restringido, el estudiante y el maestro (`ROL_NO_PERMITIDO`), la clase inexistente con el mismo cuerpo que una ajena, el `:claseId` mal formado, y la archivada (`PUT` cerrado y `DELETE` abierto).
+   - Ningún cuerpo lleva `estadoPago`, `accesoRestringido` ni datos del proveedor.
+   - La matriz de archivadas valida el cuerpo dentro del manejador, después del sexto paso, como `PUT /api/admin/clases/:claseId`.
+5. **Consultas sanas:**
+   - Cada consulta nueva encaja en un índice de la migración de 01b, una por una (tabla de §E-01e.7).
+   - `clases_vinculadas` va por llave primaria y por `origen_id`.
+   - `grabaciones_de_clase` va por llave primaria `(clase_id, …)` y por `grabacion_id`.
+   - `sesiones_en_vivo` va por `clase_id`, y `grabaciones` por `sesion_id` y por llave primaria.
+   - No hay N+1. La lista 19 se pagina por llave.
+   - Las dos lecturas sin paginar son de una sola clase, con R-12. La sentencia que pido en M-01 va por llave primaria.
+   - **No hace falta índice nuevo, así que no hay PARADA.**
+6. **Listas cerradas, C-n e inventarios, con mi propio grep:**
+   - Todas las anclas aparecen una vez y en las líneas que dice el plan: `      archivos: 1,` en `borrado-de-clase` y en `borrado-duplicado-r1` (256); `sinCola`, `comprobarSinSesion` y sus dos llamadas (759 y 803); la línea 65 de la matriz; `archivos: 5,` en r1 (150), r2 (146) y r3 (141 y 465, con la de dos líneas que la distingue); `archivos: 2,` (118); y las de C-42, C-43 y C-44.
+   - Las cuatro entradas de C-42 caen en su lugar alfabético: comprobé la línea siguiente de cada ancla.
+   - Los dobles del conteo del frontend son los cinco archivos del plan. Las demás respuestas del conteo en `clases-admin-01c.test.tsx` son errores.
+   - Las llamadas directas a `borrarClaseDefinitivamente` son solo las de VIVO-1D09.
+   - Inventario (7): ninguna prueba fija las claves de `CODIGOS_ENVIVO` ni las exportaciones de `shared/src/index.ts`, y ningún mapa del frontend tiene tipo exhaustivo `Record<CodigoEnVivo, …>`. `AppError.codigo` es `string`.
+   - La selección del frontend suma las 36 que leen `src/`, como manda la regla nueva. La del backend es M-02.
+7. **DH-39 y DH-40:**
+   - Las opciones están completas y la recomendación está razonada.
+   - El ejemplo de DH-39 es correcto: como se prohíben las cadenas, (a) y (b) solo difieren en un vínculo ya quitado.
+   - VC-01 y VC-02 siguen el tono, con la sugerencia de N-04.
+
+### Para el humano
+- **Extender al backend la regla de "Suites por ronda" de 01g2:** que la selección de cada ronda sume las pruebas del backend que leen el código (hoy 45, por grep de `readdirSync`, `readFileSync` y `printRoutes`). Viene de M-02. Lo decides tú.
+- **El texto llano de abajo está listo.** Las correcciones de M-01 y M-02 no lo cambian: son internas.
+
+### Texto llano para el humano (para cuando el arquitecto corrija M-01 y M-02)
+**Qué trae 01e**
+- El administrador podrá **vincular** una clase a una clase de origen y **quitar** ese vínculo. Por ahora solo con la API: la pantalla llega con 01i.
+- **Al vincular,** la clase que recibe ve las grabaciones que el origen ya muestra. Después, cada grabación nueva del origen le llega sola.
+- **Al quitar el vínculo,** conserva lo que ya recibió, pero lo nuevo ya no le llega.
+- **Al borrar definitivamente una clase,** se quitan de la plataforma las grabaciones que solo ella muestra. Se conservan las que otra clase también muestra. **Nada se borra del proveedor.**
+- No hay migración ni cambios de configuración.
+
+**Qué no se ve todavía**
+- No hay pantalla nueva. Si existe un vínculo, la clase que recibe ya ve en Recursos › «Grabaciones» lo del origen.
+- El aviso de «Borrar definitivamente» no menciona las grabaciones hasta 01i, aunque ya las trata así.
+- No hay comprobación en tu navegador en 01e. La primera es la de 01i.
+
+**Los dos textos de error que apruebas (los verá el administrador en 01i)**
+- VC-01: «Una clase no puede recibir de sí misma.» Sugiero agregar «Elige otra clase de origen.».
+- VC-02: «Esta clase no recibe de ninguna clase de origen.»
+
+**DH-39 · Qué recibe una clase al vincularla**
+- El ejemplo: «Historia A» recibió grabaciones de «Historia B» mientras estuvieron vinculadas; luego quitaste ese vínculo. Hoy vinculas «Historia C» a «Historia A».
+- **(a) Recomendada:** C recibe todo lo que A muestra hoy: lo grabado en A y lo que A recibió de B. Es lo que ya dice el plan aprobado («recibe lo ya grabado»), y C ve lo mismo que ve A.
+- **(b):** C recibe solo lo grabado en las clases en vivo de A.
+- En los dos casos, lo que A grabe después le llega a C.
+
+**DH-40 · Cuándo van los recursos compartidos** (lo que publicas en la clase de origen y aparece también en sus vinculadas). Para no pasar de 30 archivos, salen de 01e a una subentrega propia, 01e2. **Esto cambia el orden que fijaste** (01d → 01g2 → 01e → 01i → 01d2):
+- **(a) Recomendada: 01e → 01e2 → 01i → 01d2.** Así, cuando llegue la pantalla de vínculos (01i), los vínculos ya reparten grabaciones y recursos.
+- **(b): 01e → 01i → 01e2 → 01d2.** Ves antes la pantalla de vínculos; los recursos compartidos llegan después.
+- **(c): sin recursos compartidos.** El administrador publica el recurso en las dos clases. Cambia una decisión que ya aprobaste; solo si lo prefieres.
+
+## Verificación de la corrección — enmienda de arranque de 01e (2026-12-01)
+Veredicto: **CAMBIOS REQUERIDOS (M-03 y M-04).** Son dos arreglos literales y pequeños.
+- **Cerrados:** M-01 (el diseño del bloqueo, comprobado par por par contra el código), M-02 (el criterio de la selección) y N-01 a N-04.
+- **Lo que falla es la forma literal de dos cosas:**
+  - la sentencia nueva no puede usar índices sobre `grabaciones` tal como está escrita (M-03);
+  - los comandos de la selección no funcionan en PowerShell 5.1, y ahí fallan sin avisar (M-04).
+- **La siguiente verificación:** basta con revisar esos dos hunks.
+
+**El plan:** 3718 líneas, SHA-256 `adc8ec4cad472d774648ee439d4312fc326b513c78d8fb1fae8f41771f21874e`. `git diff --no-index -U0` contra la copia previa (`40a610bc…c33e`, 3638 líneas) da **26 hunks**, como en `aprobacion.md`.
+- Todos están en la línea de estado, en §E-01e (ahora en las líneas 14 a 544) y en dos marcas de una línea fuera de ella: la de la subentrega y la de las pruebas requeridas, que ahora nombran VIVO-1E15.
+- Fuera de lo corregido no se borra nada.
+
+### M-01: cerrado en el diseño, par por par contra el código de `e615c70`
+- **Dos borrados de X e Y que comparten G.** Cada uno toma primero su clase y después sus grabaciones, en una sola sentencia ordenada.
+  - El segundo espera la fila de G.
+  - En `READ COMMITTED`, al recibirla, la condición `estado <> 'borrada'` se vuelve a evaluar sobre la versión nueva.
+  - El conjunto de grabaciones de la clase no puede crecer mientras se espera: la clase está tomada `FOR UPDATE`, y toda referencia o sesión nueva necesita su `FOR KEY SHARE`.
+  - La clasificación, en sentencias posteriores, ya no ve la referencia que quitó el primero, así que G queda como lápida.
+  - Con varias grabaciones compartidas, las dos sentencias las toman en orden de `id`, sin ciclo.
+- **El caso que me faltaba revisar:** X vinculada a Y, borradas a la vez. Las dos cascadas quieren la misma fila de `clases_vinculadas`. Es una sola fila compartida, así que una espera y no hay ciclo. Las grabaciones de las sesiones de Y que X recibió están en los dos conjuntos, y ahí ya se ponen en serie.
+- **La ruta 17 contra el borrado** (`borrarGrabacion`: el `updateMany` de G y después el `deleteMany` de sus referencias; no toma clases). Como el borrado toma G antes que su cascada, ninguno espera lo que el otro ya tiene. Los dos órdenes de §E-01e.3 son correctos, y el 404 cuando G ya es lápida también.
+- **El registro** (`tomarClasesParaRegistrar` y después `createManyAndReturn` con `skipDuplicates`) solo crea filas nuevas. Su `FOR KEY SHARE` por las llaves foráneas no choca con `FOR NO KEY UPDATE`.
+- **Vincular y quitar** solo toman clases. La copia toma `FOR KEY SHARE` de G y es compatible.
+- **Archivar, restaurar, duplicar, unirse y el contenido** toman una sola clase y nada más (`clases-archivadas.ts`, `duplicado-de-clase.ts` y `clases.ts:552`).
+- **Nadie pide una clase después de una grabación. No queda ningún ciclo.**
+- **VIVO-1E15** cubre las dos carreras en los dos órdenes, con la mutación de la guarda.
+- **Lo demás:**
+  - "Se toca" sigue en 30 (la lista termina en el número 30).
+  - `tomarGrabacionesDeClase` vive en `grabaciones.ts`, que ya está en E6. Como es `FOR NO KEY UPDATE`, `temas-01a-r1:985` y `hilo-01c-r1:718` no cambian.
+  - Ningún remedio pide migración.
+
+### Problemas que bloquean
+#### M-03 — La sentencia nueva no usa índices sobre `grabaciones`: el `OR` de dos `IN (subconsulta)` recorre toda la tabla
+**Dónde:** §E-01e.4, paso 0 (el SQL literal de `tomarGrabacionesDeClase`), y su fila en «Acceso a datos» de §E-01e.7, que dice «llave primaria de `grabaciones`».
+
+**Qué pasa:**
+- PostgreSQL solo convierte un `IN (subconsulta)` en semiunión cuando está en el nivel superior de un `AND`. Bajo un `OR`, las dos quedan como subplanes de filtro (`= ANY(SubPlan)`), que no son condiciones de índice.
+- El plan sale entonces como un recorrido secuencial de `grabaciones`, que filtra fila por fila con las dos subconsultas. Las subconsultas sí usan sus índices; la tabla de afuera, no.
+- Hoy la tabla es chica, pero la regla 4 pide que toda consulta filtre por columna indexada, y crece con cada clase en vivo grabada de la institución.
+
+**Qué se espera:**
+- Una sola sentencia que llegue a `grabaciones` por su llave primaria, con el mismo conjunto, el mismo orden y el mismo modo de bloqueo. Por ejemplo, la unión dentro de un único `IN`, que sí se vuelve semiunión:
+  ```sql
+  SELECT g.id::text AS id
+  FROM grabaciones g
+  WHERE g.id IN (
+          SELECT gc.grabacion_id FROM grabaciones_de_clase gc WHERE gc.clase_id = $claseId::uuid
+          UNION
+          SELECT g2.id FROM grabaciones g2
+          JOIN sesiones_en_vivo s ON s.id = g2.sesion_id
+          WHERE s.clase_id = $claseId::uuid
+        )
+    AND g.estado <> 'borrada'
+  ORDER BY g.id
+  FOR NO KEY UPDATE OF g
+  ```
+  `OF g` deja escrito que solo se bloquean las filas de `g`. La forma final la decide el arquitecto.
+- **La prueba del índice**, con el precedente de PR-B05 (`alumnos.integracion.test.ts:641`): un caso con `SET LOCAL enable_seqscan = off` y `EXPLAIN (FORMAT JSON)` de la sentencia que afirma `grabaciones_pkey` y ningún `Seq Scan` sobre `grabaciones`.
+  - Con el `OR` de hoy, ese caso falla aunque se desactive el recorrido secuencial, porque `= ANY(SubPlan)` no puede usar el índice. Así que el caso distingue las dos formas.
+  - Puede ir dentro de VIVO-1E15, en el mismo archivo, sin sumar archivos.
+- **La fila de «Acceso a datos»** dice cómo se llega a cada tabla.
+
+#### M-04 — Los comandos de la selección están rotulados «PowerShell», pero en PowerShell 5.1 fallan sin avisar
+**Dónde:** §E-01e.8, «Pasos», 4 (los dos bloques de código). Comprobado en este equipo, con PowerShell 5.1.26100 y Git Bash.
+
+**`rg` no existe en PowerShell.**
+- En Git Bash de los agentes, `rg` es una **función** que da Claude Code (`type rg`: «rg is a function», que llama al ripgrep integrado). No es un programa instalado: `Get-Command rg` en PowerShell no encuentra nada.
+- En PowerShell 5.1, `$(rg …)` escribe el error, **pero el comando sigue con los argumentos que quedan y sale con código 0**. Lo probé con un comando inexistente dentro de `$()`.
+- Resultado: la ronda correría sin las pruebas que leen el código, que es lo que M-02 quería evitar.
+
+**El patrón del frontend llega mal en PowerShell 5.1.**
+- PowerShell 5.1 quita las comillas dobles internas al pasar argumentos a un programa nativo. Lo comprobé imprimiendo `process.argv`.
+- `'import\.meta\.glob[^"]*"/src/\*\*'` llega como `import\.meta\.glob[^]*/src/\*\*`, otra expresión que no encuentra lo mismo.
+- El patrón del backend llega intacto.
+
+**En Git Bash sí funcionan:**
+- el grep del backend da **48** archivos y el del frontend **36**, las cifras del plan;
+- las 14 vigiladas que nombra el plan entran por el grep: las comprobé una por una;
+- `rg` escribe las rutas con `\`, y Vitest las acepta como filtro: lo comprobé con `npx vitest list 'src\lib\cache-de-mutaciones.test.ts'`, que da sus 2 casos.
+
+**No pueden leer un `.env`:** `-g '*.test.ts'` deja solo pruebas, ripgrep salta los archivos ocultos y los de `.gitignore`, y las dos exclusiones quedan de respaldo.
+
+**Qué se espera:**
+- Los dos bloques se rotulan **Git Bash, la herramienta Bash de los agentes**, donde `rg` existe, y dicen que no se corren en PowerShell.
+- **Una guarda antes de correr:** el agente guarda la salida del grep en una variable, para si el grep falla o da 0 archivos, y escribe en su resumen la cifra (hoy 48 y 36). Por ejemplo: `lectores=$(rg …) && [ -n "$lectores" ] && npx vitest run … $lectores`.
+- Si se quiere también una forma para PowerShell, que use `Get-ChildItem … | Select-String -List`, no `rg`. No es obligatoria.
+
+### N-01 a N-04: cerrados
+- **N-01:** la tabla «quién toma qué» tiene ahora las filas de la ruta 17 y de las escrituras de una sola clase.
+- **N-02:** el registro lanza el `AppError` `REGISTRO_SIN_CONVERGER`, con estado 500. Su mensaje es interno y no lleva datos. Se propaga a pg-boss, porque `workers/envivo.ts` solo atrapa `ENVIVO_NO_DISPONIBLE`. Ningún archivo de prueba inventaría los códigos de `AppError`: `codigo` es `string`.
+- **N-03:** DH-40 ya dice que el corte cambia el orden del humano, con el orden de cada opción.
+- **N-04:** VC-01 recomendado: «Una clase no puede recibir de sí misma. Elige otra clase de origen.».
+- **DH-41:** está bien planteada. (a) se recomienda con razón y deja en manos del humano la oración nueva de `AGENTS.md`.
+
+### Texto llano final para el humano
+Reemplaza al de la revisión anterior. Sigue valiendo, con DH-41 y el VC-01 recomendado. M-03 y M-04 no lo cambian: son internos.
+
+**Qué trae 01e**
+- El administrador podrá **vincular** una clase a una clase de origen y **quitar** ese vínculo. Por ahora solo con la API: la pantalla llega con 01i.
+- **Al vincular,** la clase que recibe ve las grabaciones que el origen ya muestra. Después, cada grabación nueva del origen le llega sola.
+- **Al quitar el vínculo,** conserva lo que ya recibió, pero lo nuevo ya no le llega.
+- **Al borrar definitivamente una clase,** se quitan de la plataforma las grabaciones que solo ella muestra. Se conservan las que otra clase también muestra. **Nada se borra del proveedor.** Esto vale también si borras dos clases a la vez.
+- No hay migración ni cambios de configuración.
+
+**Qué no se ve todavía**
+- No hay pantalla nueva. Si existe un vínculo, la clase que recibe ya ve en Recursos › «Grabaciones» lo del origen.
+- El aviso de «Borrar definitivamente» no menciona las grabaciones hasta 01i, aunque ya las trata así.
+- No hay comprobación en tu navegador en 01e. La primera es la de 01i.
+
+**Los dos textos de error que apruebas (los verá el administrador en 01i)**
+- VC-01 (recomendado): «Una clase no puede recibir de sí misma. Elige otra clase de origen.»
+- VC-02: «Esta clase no recibe de ninguna clase de origen.»
+
+**DH-39 · Qué recibe una clase al vincularla**
+- El ejemplo: «Historia A» recibió grabaciones de «Historia B» mientras estuvieron vinculadas; luego quitaste ese vínculo. Hoy vinculas «Historia C» a «Historia A».
+- **(a) Recomendada:** C recibe todo lo que A muestra hoy: lo grabado en A y lo que A recibió de B. Es lo que ya dice el plan aprobado («recibe lo ya grabado»), y C ve lo mismo que ve A.
+- **(b):** C recibe solo lo grabado en las clases en vivo de A.
+- En los dos casos, lo que A grabe después le llega a C.
+
+**DH-40 · Cuándo van los recursos compartidos** (lo que publicas en la clase de origen y aparece también en sus vinculadas). Para no pasar de 30 archivos, salen de 01e a una subentrega propia, 01e2. **Esto cambia el orden que fijaste** (01d → 01g2 → 01e → 01i → 01d2):
+- **(a) Recomendada: 01e → 01e2 → 01i → 01d2.** Así, cuando llegue la pantalla de vínculos (01i), los vínculos ya reparten grabaciones y recursos.
+- **(b): 01e → 01i → 01e2 → 01d2.** Ves antes la pantalla de vínculos; los recursos compartidos llegan después.
+- **(c): sin recursos compartidos.** El administrador publica el recurso en las dos clases. Cambia una decisión que ya aprobaste; solo si lo prefieres.
+
+**DH-41 · Las pruebas de cada ronda del servidor.** Viene de lo que pasó en el cierre de 01g2. Desde 01g2, cada ronda del frontend corre también las pruebas que revisan el código de toda la aplicación. La pregunta es si el servidor (backend) hace lo mismo siempre (hoy son 48 pruebas).
+- **(a) Recomendada: sí, en todo encargo.** El orquestador agrega una oración a `AGENTS.md`, con tu autorización. Cuesta unos minutos por ronda y evita que un detalle se vea por primera vez al cierre.
+- **(b): solo en 01e,** que ya lo pide.
+
+## Verificación de M-03 y M-04 — enmienda de arranque de 01e (2026-12-01)
+Veredicto: **APROBADO PARA EL HUMANO.** M-03 y M-04 están cerrados y nada bloquea.
+
+**El plan:** 3746 líneas, SHA-256 `84126df879d9a77c37d756c9e1ea641c08318733ead0c4227c1e118f401a91f5`. Frente a la copia previa (`adc8ec4c…874e`, 3718 líneas) hay **9 hunks**, como dice `aprobacion.md`. Tocan solo:
+- la línea de estado;
+- el paso 0 de §E-01e.4 (el SQL y sus viñetas);
+- la fila de «Acceso a datos»;
+- VIVO-1E15 (c);
+- los comandos de §E-01e.8, paso 4.
+
+No se borra nada más.
+
+**M-03, cerrado.**
+- **El SQL es válido en PostgreSQL 17.** La imagen de `infra/` es `postgres:17.11-trixie`.
+  - PostgreSQL no admite un `FOR … UPDATE` sobre una `UNION` en el nivel donde se aplica el bloqueo. Aquí la `UNION` va dentro de una subconsulta de `IN`, así que no hay restricción.
+  - `FOR NO KEY UPDATE OF g` nombra una tabla del `FROM` de afuera.
+- **Usa los índices.** El `IN` está en el nivel superior de un `AND` y no depende de la consulta de afuera. PostgreSQL lo vuelve semiunión, y la fila de `g` se alcanza por `grabaciones_pkey`.
+- **Los cuatro índices existen en la migración de 01b:**
+  - `grabaciones_de_clase_pkey`, por su prefijo `clase_id`;
+  - `sesiones_en_vivo_clase_id_inicio_id_idx`;
+  - `grabaciones_sesion_id_idx`;
+  - `grabaciones_pkey`.
+- **No es un N+1:** es una sola sentencia.
+- **`estado <> 'borrada'` no deja fuera nada que la clasificación necesite:**
+  - la clasificación ya excluye las lápidas en sus pasos 3 y 4;
+  - nadie cambia una lápida: la ruta 17 responde 404 y el registro la salta con `skipDuplicates`;
+  - el `SET NULL` de la cascada sobre una lápida no espera a nadie;
+  - una grabación que otra transacción vuelve lápida mientras el borrado la espera se vuelve a evaluar y queda fuera, como dice §E-01e.3.
+- **Con `$queryRaw` va parametrizada:** es una plantilla etiquetada con `${claseId}::uuid`, como `tomarClasesParaRegistrar`.
+- **VIVO-1E15 (c) distingue la forma correcta de la anterior.** Con el `OR`, el plan no puede usar el índice aunque `enable_seqscan` esté apagado. Además:
+  - usa el precedente PR-B05;
+  - `EXPLAIN` sin `ANALYZE` no toma filas;
+  - la mutación de la forma anterior es real y se restaura.
+- **Queda abierto para el programador** cómo saca la prueba la sentencia del adaptador sin copiarla. Es aceptable si el texto sale del código. Una forma es exportar el fragmento `Prisma.sql` desde `adapters/db/grabaciones.ts` y anidarlo en `EXPLAIN`. Debe decirlo en su resumen.
+
+**M-04, cerrado.** Corrí los dos comandos en Git Bash, tal como están escritos, hasta el `echo`, sin lanzar Vitest:
+- el backend dio «pruebas que leen el código: 48» y salió con 0;
+- el frontend dio «pruebas que leen todo src/: 36» y salió con 0;
+- **la guarda funciona:** con un patrón que no encuentra nada, `[ -n "$lectores" ]` sale con 1 y no corre lo que sigue;
+- **no pueden leer un `.env`:** ninguna ruta de las dos listas nombra `.env`. Además, `-g '*.test.ts'` y `-g '*.test.{ts,tsx}'` dejan solo pruebas, ripgrep salta los archivos ocultos, y las dos exclusiones quedan de respaldo;
+- `$lectores` va sin comillas a propósito, para que cada ruta sea un argumento. Ninguna ruta tiene espacios;
+- los bloques ya dicen que no se corren en PowerShell y por qué;
+- la variante sin `rg`, con la herramienta Grep del agente, respeta §E1.4 y pide PARADA si la lista sale vacía.
+
+**El texto llano final** de mi sección anterior (línea 5763) **sigue valiendo tal cual.** M-03 y M-04 son internos y no cambian nada de lo que decide el humano.
+
+## Verificación del resumen — ENVIVO-01e (2026-12-01)
+Veredicto: **APROBADO para el ataque.**
+- No hay nada que bloquee. Las cifras coinciden con mi corrida y el código hace lo que pide §E-01e.
+- Arbitré las seis decisiones del programador. Una de ellas corrige un error mío.
+
+**Mis corridas.** Una cosa a la vez. Antes comprobé que no hubiera ningún `vitest` vivo. Usé Docker con la autorización escrita del humano de hoy. No leí ningún `.env*` y no llamé al proveedor.
+
+| Qué | Resumen | Mi corrida |
+|---|---|---|
+| `shared/`: `npm run build` | 0, `> tsc -p tsconfig.json` | 0, `> tsc -p tsconfig.json` |
+| `backend/`: `npm run lint` | 0 | 0, `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (antes, «All matched files use Prettier code style!») |
+| `backend/`: `npm run build` | 0 | 0, `> tsc -p tsconfig.json` |
+| `backend/`: la selección literal de §E-01e.8 (Git Bash) | 48 que leen el código; 73 archivos; 1 rojo (C-43) y 1012 en verde | «pruebas que leen el código: 48»; `Test Files  73 passed (73)` · `Tests  1013 passed (1013)`. Con C-43 ya aplicado, todo en verde |
+| PA-07 en esa salida | 0 | `Error no controlado` 0 · `40P01` 0 · `23503` 0 · `deadlock detected` 0 · `"code":"P2028"` 0 |
+| `frontend/`: `npm run lint` | 0 | 0, `> tsc -b` |
+| `frontend/`: `npm run build` | 0, `✓ built in 1.18s` | 0, `✓ built in 884ms` (solo cambia el tiempo) |
+| `frontend/`: la selección literal | 36; 171 archivos; 3860 casos | «pruebas que leen todo src/: 36»; `Test Files  171 passed (171)` · `Tests  3860 passed (3860)` |
+| `npx vitest list` de los 5 archivos, contados con `grep -ac` | 59 VIVO-1E (4, 24, 8, 25 y 19 por archivo) | 59 VIVO-1E; por archivo 4, 24, 8, 25 y 19 |
+
+**Archivos y "No se toca"** (base `e615c70`):
+- **"Se toca".** `git status` muestra los 23 archivos del programador, todos en la lista de los 30, más los 7 C-n del tester.
+- **Los C-n.** Sus hashes coinciden con `aprobacion.md`:
+  - C-42 `c9ee109b…1260`;
+  - C-43 `0a407d3a…6533`;
+  - C-44 `91c8fd3b…7791`;
+  - C-45 `4f7f0be1…f13d`;
+  - C-46 `9e8eb5bd…84a4`;
+  - C-47 `3c27dd39…dc98`;
+  - C-48 `9ff23f47…1b9e`.
+
+  Acepto que el tester partiera en dos líneas el comentario de C-46 a C-48. Es la forma del literal de C-45.
+- **"No se toca" sigue intacto.** `git diff --quiet e615c70` da 0 para `prisma/`, `infra/`, `config/`, `middleware/`, `workers/`, `backend/.env.example`, `bloqueo-clase.ts`, `sesiones-en-vivo.ts`, `salas.ts`, `proximas.ts`, `publicaciones.ts`, los tres handlers de envivo de 01d, `handlers/clases/muro.ts`, `CLAUDE.md` y `.claude/`.
+- **`AGENTS.md`** es `153b72a2…8ca5`. Lo cambió el orquestador con autorización (DH-41).
+- **Las cinco listas cerradas** cambian solo lo que dicta el plan:
+  - `borrado-de-clase`: dos líneas.
+  - La matriz: tres líneas.
+  - `envivo-grabaciones`: (i) a (iii). `comprobarLapida` afirma `borrada`, `sesionId: null`, sin referencias y ausente de la ruta 15.
+  - Los dos archivos del frontend: los dos campos en cada objeto. Prettier expandió los objetos de una línea, y ninguna frase esperada cambió.
+- **El mapeo de VIVO-1E01 a 1E15:** cada viñeta tiene su archivo y su título, y los casos existen en la lista de Vitest. VIVO-1E13 tiene 24 casos por ruta y actor, más el del conteo.
+
+**El código contra §E-01e.** Lo leí en el árbol de trabajo.
+- **El orden de bloqueo real coincide con la tabla «quién toma qué».**
+  - `vincularClase` toma las dos clases con `bloquearClase` en orden. Las dos son ids canónicos en minúsculas: `claseDe(request).id` y el `origenId` transformado. El `sort()` de cadenas da el mismo orden que el `ORDER BY id` de `uuid`.
+  - `quitarVinculo` toma solo la que recibe.
+  - El registro no cambia sus bloqueos. Suma el reintento antes de escribir.
+  - El borrado sigue este orden: `FOR UPDATE` de la clase, `decidirBorrado`, la lectura de las claves y los recordatorios, `tomarGrabacionesDeClase`, la clasificación, las lápidas, las sesiones con trabajo, los callbacks con la conexión de la transacción y, al final, la cascada.
+  - La ruta 17 no cambia.
+- **Capas:** `core/envivo/vinculos.ts` solo importa `AppError`. `adapters/db` no importa la cola: `cancelarClasesEnVivo` llega como parámetro desde `handlers/clases/gestion.ts`. `handlers/envivo/vinculos.ts` no encola nada ni verifica a mano rol, propiedad o inscripción: usa `protegido()` y `claseDe`.
+- **Consultas:**
+  - Todas van por índice. La lista 19 se pagina por llave.
+  - `clasificarGrabacionesDeClase` hace cuatro lecturas por índice; los ids van en una sola consulta con `in`, no una por fila.
+  - El único ciclo con consultas es el de `vincularClase` sobre exactamente dos clases, que el plan prescribe. No crece con los datos.
+  - El SQL va en plantillas etiquetadas, parametrizado.
+  - `tomarGrabacionesDeClase` es la forma de M-03.
+- **Cola y proveedor:** las claves de las lápidas `lista` van en el mismo `encolarBorrados` y en la misma transacción. No hay ninguna llamada al proveedor ni datos de la cuenta.
+- **Autorización:** las tres rutas van solo para el administrador, con la cadena completa. La 20 está cerrada en una archivada y la 21 queda abierta (`gestion`). La clase inexistente responde con el mismo cuerpo que una ajena. `sinCamposProhibidos` revisa que no haya palabras prohibidas, correos ni claves de objeto.
+- **La tabla de rutas × errores y la de carreras × resultado** coinciden con el código y con los textos aprobados. VC-01 es el recomendado y VC-02 está tal cual.
+- **La sesión de una sala que desaparece** (`destinoDeUnaSesionPerdida` con `claseId: null`) da una lápida. Revisé si eso hace que el resultado dependa del orden de llegada, y no: `borrarSala` solo borra salas que no se abrieron (`abiertaEn: null`), y solo una sesión abierta tiene grabaciones. Ese camino no se alcanza.
+
+### Arbitraje de las decisiones del programador
+1. **VIVO-1E15 (c) reforzado: correcto, se acepta.**
+   - Tal como lo dicta el plan, el caso pasaba también con la forma vieja. Con `enable_seqscan` apagado, PostgreSQL recorre `grabaciones_pkey` entero con un filtro: el plan nombra el índice y no tiene ningún `Seq Scan`.
+   - La aserción que sumó lo distingue: el nodo de `g` usa `grabaciones_pkey` **con un `Index Cond`**. Lo comprobó con la mutación de la forma vieja: 1 caso en rojo.
+   - **Desviación del plan, registrada:** el caso no distinguía las formas.
+   - **Desviación mía, registrada:** en la verificación de M-03 afirmé que «VIVO-1E15 (c) sí distingue la forma correcta de la anterior», y no era cierto. Pensé en el `Seq Scan` y no en el recorrido completo de un índice.
+   - El programador no cambió nada de lo que el plan fija: solo agregó una aserción a una prueba nueva suya.
+2. **`sentenciaParaTomarGrabacionesDeClase(claseId): Prisma.Sql`, exportada: se acepta.** Es la forma que yo mismo sugerí: el texto sale del código y la prueba lo anida en `EXPLAIN`. Vive en `grabaciones.ts`, que ya está en E6, y `lint` y E6 están en verde.
+3. **El reintento: conforme con el plan y con N-02.**
+   - La marca privada `ReintentoDelRegistro` es lo único que atrapa el ciclo.
+   - Se lanza antes de escribir, y la transacción se revierte. `traducirErrorDeTransaccion` la deja pasar.
+   - Son 3 intentos. Después sale el `AppError` `REGISTRO_SIN_CONVERGER` con estado 500, sin ids.
+   - El sondeo lo propaga, porque `workers/envivo.ts` solo atrapa `ENVIVO_NO_DISPONIBLE`.
+4. **`clasificarGrabacionesDeClase` lee el estado de toda la unión: se acepta y mejora el plan.** Una lápida con una referencia de otra clase (R-29) ya no cuenta como «se conserva». `grabacionesDelBorrado` salta las lápidas antes de mirar las compartidas. Sigue siendo una lectura por llave primaria.
+5. **VIVO-1E03 y VIVO-1E11 llaman al adaptador directo, y uno de los órdenes de VIVO-1E11 va en serie: se acepta.**
+   - Por HTTP, el sexto paso filtra antes la archivada. El caso prueba la defensa dentro de la transacción, que es la que cubre «archivada en medio».
+   - «El `PUT` primero» no puede correr a la vez con éxito: una clase archivada no se vincula, y el borrado exige una archivada. En serie cubre el resultado que importa: lo copiado se conserva.
+6. **El orden de `id` de `vincularClase` sin prueba propia: basta con el tester en esta ronda, con una condición, y lo registro como desviación del programador.**
+   - El paso 3 del plan pide que «cada orden de bloqueo declarado» se compruebe quitándolo. El programador no lo hizo, pero lo declaró abiertamente.
+   - El código es correcto: el `sort()` está y los ids son canónicos.
+   - Devolverlo solo para agregar el caso costaría una ronda. El plan ya pone esa carrera como punto de ataque.
+   - **La condición:** el tester ataca exactamente eso, con la mutación (abajo). Si el caso falla, es un hallazgo normal.
+
+### Detalles menores (no bloquean)
+- `vincularClase` lanza dos `Error` simples para estados imposibles: «La clase tomada no se leyó.» y «El vínculo recién escrito no se leyó.». `CLAUDE.md` prefiere `AppError` en `adapters/`. Como no se alcanzan, no pido cambio. Se puede tomar en la limpieza.
+
+### Puntos de ataque para el tester (01e, ronda 1)
+- **El orden de `id` de `vincularClase` (decisión 6):**
+  - dos `PUT` cruzados a la vez, A→B y B→A, con `ejecutorConPausa` después de tomar la primera clase. El resultado esperado: uno da 200, el otro `409 VINCULO_EN_CADENA`, sin `40P01`;
+  - **la mutación de quitar el `.sort()`** (en "Se toca", restaurada con `cmp`) debe dar `40P01`.
+- **Las cadenas por los dos lados:** A→B con B→C, y A→B con C→A. También el mismo `PUT` dos veces a la vez, y quitar dos veces a la vez.
+- **`origenId`:**
+  - igual a `:claseId` con mayúsculas;
+  - el id de una sala (404);
+  - una clase archivada o inexistente;
+  - el origen borrado en medio.
+- **Cambiar de origen mientras el registro reparte desde el origen viejo**, en los dos órdenes.
+- **El reintento:** vínculos que aparecen y desaparecen entre intentos; que nada quede escrito a medias y que el sondeo propague `REGISTRO_SIN_CONVERGER`.
+- **El borrado:**
+  - dos borrados con varias grabaciones compartidas y una `lista`;
+  - una grabación que se vuelve lápida mientras el borrado la espera;
+  - el borrado del origen mientras se registra una grabación para su vinculada;
+  - el conteo y el borrado con los datos cambiando entre los dos;
+  - que no quede ninguna grabación con `clases: []` que no sea lápida en la ruta 15.
+- **La ruta 17 en medio de una copia del vínculo (R-29):** la referencia a la lápida no se ve en ninguna lista ni se cuenta.
+- **VIVO-1E15 (c):** que el caso siga en rojo con otras formas que recorren el índice sin condición.
+- **Las respuestas:** ninguna con estado de pago, acceso restringido, correos, `recordId`, `meetingId` ni `clave_objeto`, incluidos los errores.
+- **PA-07:** ningún 500, `40P01` ni `23503`.
+- **La selección de cada ronda:** la literal de §E-01e.8, con la cifra del grep (48 y 36) en el reporte.
+
+## Verificación de la corrección por T-47 — ENVIVO-01e (2026-12-01)
+Veredicto: **APROBADO PARA EL HUMANO**, con la precisión N-01 sobre la opción (b) de DH-42.
+- La regla nueva cierra T-47 en los tres órdenes y no abre otro hueco.
+- Repasé los hermanos con mi propia lectura del código.
+- «Nace como lápida» es coherente con DH-28, con la decisión del 2026-11-30 y con lo ya aprobado para una clase sin vinculadas.
+- "Se toca" sigue en 30 y no hay migración.
+- **Desviación mía, registrada:** di por buena la regla anterior («las vinculadas de la primera lectura que siguen tomadas») en la revisión de la enmienda y en la verificación del resumen. No vi que, borrado el origen, sus vínculos caen en cascada y la primera lectura ya no dice quién sigue vinculado.
+
+**El plan:** 3778 líneas, SHA-256 `ed7e61bcada70bee4294a7f972e403badaf782f684baf968c3e7225468d22b12`. Frente a la copia previa (`84126df8…91f5`, 3746 líneas) hay **12 hunks**:
+- la línea de estado y la tabla de puntos;
+- el texto llano de lo que se aprueba;
+- §E-01e.3 (la regla, los tres órdenes y los hermanos);
+- §E-01e.4 (las vinculadas que la muestran);
+- VIVO-1E02, VIVO-1E08 y VIVO-1E12;
+- el paso 1;
+- DH-42.
+
+No se borra nada fuera de lo corregido.
+
+### 1. La regla cierra T-47 sin abrir otro hueco
+- **Orden 1, el registro primero:** reparte con la relectura. El borrado conserva G, porque V la muestra.
+- **Orden 2, el borrado primero:** en la relectura la sesión ya no está, y G nace lápida.
+- **Orden 3, quitar o cambiar el vínculo y el borrado en medio (T-47):** igual que el orden 2.
+- **ATQ-1E-21, el control sin borrado:** la relectura ya no ve el vínculo y G queda solo en O.
+- Leí las tres `*.ataque`. ATQ-1E-20 afirma `clases: []` y `estado: "borrada"`; ATQ-1E-22 afirma `clases: []`. Con la (a), las tres pasan tal como están, sin C-n.
+- **Una grabación ya registrada o `lista` no se toca.** El destino solo decide el `estado` de las filas **nuevas** del `createManyAndReturn`. Una `record_id` que ya existe se salta (`skipDuplicates`) y nunca cambia. Una `lista` no puede nacer en el registro.
+- **Lo que nace como lápida no deja objetos sin borrar:** no tiene copia nuestra, así que no va a `BORRAR_OBJETOS`. Conserva `record_id`, así que el sondeo no la vuelve a traer.
+- **Salas:** sin cambio y sin hueco. Una sesión de sala con grabación no puede desaparecer: `borrarSala` solo borra salas con `abiertaEn: null`, y solo una sesión abierta tiene grabaciones. Lo mismo pasa con cancelar una clase en vivo. La única forma de que una sesión con grabación desaparezca es el borrado definitivo de su clase.
+
+### 2. Los hermanos, con mi propia lectura del código
+Revisé `grabaciones.ts`, `vinculos.ts`, `borrado-de-clase.ts` y `core/envivo/grabaciones.ts`. Cada decisión tomada después de los bloqueos usa datos de después:
+- **`registrarGrabaciones`:**
+  - `grabacionesParaRegistrar` usa la primera lectura solo para saber si la reunión es nuestra, y eso no cambia;
+  - `tomarClasesParaRegistrar` sale de la primera lectura por necesidad, y el reintento corrige lo que falte;
+  - las vinculadas de la relectura se leen para las clases de la primera lectura que siguen tomadas. Para una sesión que existe en la relectura es la misma clase, porque una sesión no cambia de clase;
+  - el destino de una sesión que existe usa `segunda` y `vinculadas`, las dos de la relectura;
+  - **el único lugar que usaba la primera lectura para decidir un destino** es `destinoDeUnaSesionPerdida` (`primera.get(…)?.claseId` y `vinculadasAntes`), que es justo lo que corrige el plan.
+- **`vincularClase`:** las reglas de cadena, el `upsert` y la copia se leen después de `bloquearClase`.
+- **`quitarVinculo`:** borra después de tomar la clase.
+- **`borrarClaseDefinitivamente`:** las claves, los recordatorios, las grabaciones tomadas, la clasificación y las sesiones con trabajo se leen después del `FOR UPDATE`.
+- **`borrarGrabacion`:** el `updateMany` y después el `deleteMany`.
+- **El conteo** es una instantánea sin bloqueos, solo para el aviso.
+
+**Ninguna otra regla decide con datos de antes de sus bloqueos.**
+
+### 3. DH-28, la decisión del 2026-11-30 y la corrección M-04 de 01d
+- **Nada se borra del proveedor.** La lápida es solo de la plataforma: la grabación sigue en el proveedor, y su `record_id` evita que vuelva. No contradice DH-28 (a) ni la decisión del 2026-11-30.
+- **Frente a M-04 de 01d:**
+  - En 01d, con el origen borrado antes del registro, la grabación quedaba `pendiente`, sin sesión, visible para el administrador como `sin-sesion`.
+  - Eso **ya lo cambió** la enmienda de 01e aprobada (DH-10 y «nace como lápida» sin vinculadas), con VIVO-1D09 en la lista cerrada (`comprobarLapida`).
+  - T-47 no lo vuelve a cambiar para una clase sin vinculadas: en los dos órdenes sigue la lápida, y **VIVO-1D09 no cambia**. Lo único que cambia es el caso con vinculadas en el orden 2.
+
+### 4. DH-42: bien planteada, con una precisión sobre (b)
+- La (a) está completa y es coherente.
+- La (b) **es, en el fondo, la conducta de 01d (M-04) que el humano ya conoce:** `pendiente`, sin sesión ni referencias, visible solo para el administrador como `sin-sesion`.
+- **N-01 (no bloquea):** el texto de la (b) solo describe el caso con vinculadas. Como la regla nueva ya no lee la primera lectura, `destinoDeUnaSesionPerdida` no puede distinguir «tenía vinculadas» de «no tenía». Con la (b), la regla vale para **toda** sesión perdida, también sin vinculadas. Eso trae tres consecuencias que el plan no escribe:
+  - VIVO-1D09 (lista cerrada) vuelve a la comprobación de 01d;
+  - ATQ-1E-20 necesita un C-n, porque afirma `estado: "borrada"`;
+  - una clase sin vinculadas pierde el «un solo resultado en los dos órdenes» de DH-10: con el registro primero queda lápida, y con el borrado primero, `sin-sesion`.
+- Si el humano elige la (b), el arquitecto escribe esa enmienda corta antes de la corrección del programador. Con la (a) no hace falta nada. El texto llano de abajo ya lo dice.
+- La opción que falta («que le siga llegando a la vinculada») está bien descartada: pediría guardar los vínculos de una clase borrada, con una migración, por un caso raro.
+
+### 5. "Se toca" y migración
+- La lista de §E-01e.6 sigue con 30 entradas (la última es la 30, C-48).
+- Lo corregido vive en archivos que ya están en la lista: `core/envivo/grabaciones.ts` y su prueba, `adapters/db/grabaciones.ts` y `envivo-borrado-de-clase.integracion.test.ts`.
+- No hace falta migración, índice ni C-n con la (a).
+
+### Texto llano de DH-42 para el humano
+**DH-42 · La última grabación de una clase de origen que se borra antes de que la plataforma la registre**
+- **El ejemplo:** «Historia A» tiene una clase vinculada, «Historia A asíncrona». Termina la última clase en vivo de «Historia A». La plataforma registra cada grabación unos 15 minutos después (unos 4 del proveedor y hasta 10 de la revisión periódica). Si en esos minutos archivas y borras definitivamente «Historia A», al registrar esa grabación su clase ya no existe.
+- **El problema de fondo:** al borrar «Historia A» se borran también sus vínculos. La plataforma ya no puede saber si «Historia A asíncrona» seguía vinculada o se había desvinculado justo antes. Si se la diera, podría dársela a una clase que ya no está vinculada (lo que encontró el tester).
+- **Es raro:** una clase se archiva antes de borrarse, y el borrado es lo último de su ciclo. Si la grabación se registra antes del borrado, la vinculada siempre se la queda.
+- **(a) Recomendada: esa grabación queda borrada de la plataforma** y no llega a la vinculada.
+  - Sigue en el proveedor; nada se borra de ahí.
+  - Es lo mismo que ya decidiste para lo que solo muestra la clase que se borra.
+- **(b) Esa grabación queda visible solo para el administrador, como «sin clase»,** y no llega a la vinculada.
+  - Es lo que hacía la plataforma antes de 01e con cualquier clase borrada.
+  - Con (b) vale para **toda** grabación así, aunque su clase no tuviera vinculadas. El resultado dependería de qué llegó primero: si el registro llega primero, la grabación queda borrada; si el borrado llega primero, queda «sin clase».
+  - Necesita una corrección corta del plan antes de seguir.
+
+## Verificación de la corrección de T-47 — ENVIVO-01e (2026-12-01)
+Veredicto: **APROBADO para la ronda 2 del tester.** El remedio es exactamente la regla nueva de §E-01e.3 y §E-01e.4 con DH-42 (a), que el humano decidió hoy. Las cifras coinciden y nada fuera de "Se toca" cambió.
+
+**Cómo corrí.** Una cosa a la vez. Antes comprobé que no hubiera ningún `vitest` vivo. Docker, con la autorización del humano de hoy. No leí ningún `.env*` ni llamé al proveedor.
+
+| Qué | Resumen | Mi corrida |
+|---|---|---|
+| `backend/`: `npm run lint` | 0 | 0, «All matched files use Prettier code style!» y `tsc` de `src` y de las pruebas |
+| `backend/`: `npm run build` | 0 | 0, `> tsc -p tsconfig.json` |
+| La selección literal de §E-01e.8 más `vinculos-01e-r1` y `borrado-01e-r1` | 48; 75 archivos; 1037 casos | «pruebas que leen el código: 48»; `Test Files  75 passed (75)` · `Tests  1037 passed (1037)` |
+| PA-07 sobre esa salida | 0 | `Error no controlado` 0 · `40P01` 0 · `23503` 0 · `deadlock detected` 0 · `"code":"P2028"` 0 · `REGISTRO_SIN_CONVERGER` 0 |
+
+`shared/` no cambió desde la implementación, así que el frontend no hace falta en esta ronda: lo cubre la suite completa del cierre.
+
+**El remedio contra el plan:**
+- `destinoDeUnaSesionPerdida` (`core/envivo/grabaciones.ts:301`) queda sin parámetros y devuelve siempre `{ estado: "borrada", clases: [] }`. Ya no puede recibir datos de la primera lectura. El plan admitía conservarla así o quitarla.
+- `intentarRegistro` la llama sin argumentos (línea 189). `vinculadasAntes` solo se usa para armar el conjunto que se toma (línea 173), que es su único uso legítimo.
+- El reparto de una sesión que existe sigue saliendo de `segunda` y de las vinculadas de la relectura.
+- Los títulos nuevos existen tal como dice el resumen: VIVO-1E02b (T-47), VIVO-1E08 (a) (T-47, DH-42 a) y VIVO-1E08 (b).
+- VIVO-1D09 y VIVO-1E12 no se tocaron desde mi verificación del resumen.
+- Los tres órdenes y los dos controles de su tabla coinciden con §E-01e.3. Las `*.ataque` ATQ-1E-20, 21 y 22 pasan tal como están.
+
+**La tabla de hermanos, contra el código.** Las once filas coinciden. Una precisión sobre la fila del título: el título sale de la sesión de la primera lectura, y es seguro por dos razones:
+- una sesión abierta ya no se edita: la edición exige `abiertaEn: null`, y solo una sesión abierta tiene grabaciones;
+- si la sesión desapareció, la grabación nace lápida y el título solo queda como registro.
+
+**Las dos mutaciones:**
+- volver a repartir por la primera lectura tumba ATQ-1E-20, ATQ-1E-22 y VIVO-1E08 (a);
+- el destino en `pendiente` tumba VIVO-1E02b, VIVO-1E08 (a) y VIVO-1D09 (a).
+
+Las dos vigilan lo que dicen, y los archivos quedaron restaurados idénticos.
+
+**Archivos:**
+- Desde mi verificación del resumen (`find -newer`) solo cambiaron los cuatro de esta corrección: `core/envivo/grabaciones.ts` y su prueba, `adapters/db/grabaciones.ts` y `envivo-borrado-de-clase.integracion.test.ts`. A eso se suman las dos `*.ataque` del tester y el cliente generado de Prisma, que regenera el `build` y no está en git.
+- `adapters/db/vinculos.ts` tiene fecha nueva por la mutación del `.sort()` que hizo el tester en la ronda 1, restaurada idéntica, según su reporte. El programador no lo tocó.
+- Las `*.ataque` de 01e no cambiaron: `vinculos-01e-r1` `f62ac4ff…17b3` y `borrado-01e-r1` `b726e783…c95f`.
+- `git status` sigue con 32 entradas en los paquetes: los 23 del programador, los 7 C-n y las 2 `*.ataque`.
+- "No se toca" frente a `e615c70`: `git diff --quiet` da 0, también para `workers/`, los tres handlers de envivo de 01d, `CLAUDE.md` y `.claude/`.
+
+### Aristas para el tester (ronda 2)
+- **Las variantes de T-47 que la ronda 1 no cubrió:**
+  - el borrado del origen en medio **sin** quitar el vínculo antes: la vinculada no la recibe, y es DH-42 (a);
+  - el borrado en medio con dos vinculadas, una de ellas archivada;
+  - el borrado de una clase **vinculada** (no el origen) en medio del registro de una grabación de su origen: el origen la conserva, y no hay `23503` al insertar la referencia de la clase que ya no existe.
+- **El registro con dos sesiones en la misma página:** una sesión desaparece y la otra existe. La que desaparece nace lápida y la otra se reparte. También el reintento cuando hay una sesión perdida.
+- **Una grabación que ya existe y cuya sesión desaparece** antes de un segundo registro: el `skipDuplicates` no la toca ni la vuelve lápida.
+- **El conteo frente al borrado** de un origen cuya última grabación nace lápida en medio: el aviso puede diferir, pero no queda nada a medias.
+- **PA-07 y la selección:** la literal de §E-01e.8 con la cifra 48 en el reporte, más las `*.ataque` de 01e.
+
+## Revisión final — ENVIVO-01e (2026-12-01)
+Veredicto: **APROBADO.** Nada bloquea el commit de 01e.
+
+**Las corridas:**
+- Una cosa a la vez, nunca dos suites juntas. Antes comprobé que no hubiera ningún `vitest` vivo.
+- Docker, con la autorización escrita del humano de hoy.
+- No hice ninguna llamada al proveedor. No leí ningún `.env*`. De `backend/.env.example` solo comprobé, con `git diff`, que no cambió.
+- No hice mutaciones en esta revisión.
+
+### 1. Cifras
+| Qué | Salida | Última línea |
+|---|---|---|
+| `shared/`: `npm run build` | 0 | `> tsc -p tsconfig.json` |
+| `backend/`: `npm run lint` | 0 | `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (antes, «All matched files use Prettier code style!») |
+| `backend/`: `npm run build` | 0 | `> tsc -p tsconfig.json` |
+| `backend/`: `npm run test` (suite completa) | 0 | `Test Files  346 passed (346)` · `Tests  4376 passed (4376)` · `Duration  280.31s` |
+| `frontend/`: `npm run lint` | 0 | `> tsc -b` |
+| `frontend/`: `npm run build` | 0 | `✓ built in 948ms` |
+| `frontend/`: `npm run test` (suite completa) | 0 | `Test Files  416 passed (416)` · `Tests  9792 passed (9792)` · `Duration  620.11s` |
+
+**El backend frente a su última suite completa** (cierre de 01d, 339 archivos y 4282 casos; 01g2 no lo tocó): **+7 archivos y +94 casos.** Las cifras cuadran:
+- `core/envivo/vinculos.test` 4;
+- `envivo-vinculos.integracion` 8;
+- `envivo-vinculos-autorizacion.integracion` 25;
+- `envivo-borrado-de-clase.integracion` 19;
+- `vinculos-01e-r1.ataque` 15;
+- `borrado-01e-r1.ataque` 9;
+- `borrado-01e-r2.ataque` 11;
+- 3 más en `core/envivo/grabaciones.test` (VIVO-1E02, de 21 a 24).
+- Total: 4 + 8 + 25 + 19 + 15 + 9 + 11 + 3 = 94.
+
+Los C-n, las listas cerradas y la matriz no suman casos.
+
+**El frontend** queda igual que al cierre de 01g2 (416 archivos y 9792 casos). 01e solo agrega campos a los dobles del conteo, no casos.
+
+**PA-07 sobre la suite completa del backend** (`grep -ac`):
+- **Conteo:**
+  - `40P01` 0 · `deadlock detected` 0 · `could not serialize` 0 · `too many clients` 0;
+  - «Error no controlado» 10 · `"code":"P2028"` 5;
+  - `23503` como código, 0;
+  - `REGISTRO_SIN_CONVERGER` 0.
+
+  La búsqueda simple de «23503» encuentra 2 líneas, pero son marcas de tiempo y tiempos de respuesta que contienen esos dígitos. Con el código entre comillas o «foreign key constraint», 0.
+- **Control positivo:** los 5 `P2028` son «Error controlado del servidor» (`SERVICIO_OCUPADO`), el mismo reparto que al cierre de 01d.
+- **Los 10 «Error no controlado» son el inventario conocido de 01d:**
+  - 6 fallos simulados de la base en el inicio de sesión: 5 «en la búsqueda» y 1 «al crear la sesión»;
+  - 3 `ZodError` de formato de URL;
+  - «boom» ×1.
+- Ninguno viene de los vínculos ni del borrado. **PA-07 limpia.**
+
+### 2. Verificación final
+- **"No se toca" sigue intacto** (`git diff --quiet e615c70` da 0):
+  - `backend/prisma`, `infra`, `src/config`, `src/middleware`, `backend/.env.example` y `src/workers`;
+  - `bloqueo-clase.ts`, `sesiones-en-vivo.ts`, `salas.ts`, `proximas.ts` y `publicaciones.ts`;
+  - los tres handlers de envivo de 01d y `handlers/clases/muro.ts`;
+  - `CLAUDE.md`, `.claude`, `docs/ARCHITECTURE-ESSENTIALS.md`, `docs/ARCHITECTURE.md`, `docs/PRD.md` y `docs/DESIGN.md`.
+- **`AGENTS.md`** es `153b72a2…8ca5`, el de DH-41.
+- **"Se toca" (30):** `git status` da 33 entradas en los paquetes: los 23 archivos del programador, los 7 C-n y las 3 `*.ataque` del tester. Nada fuera de la lista. En `frontend/` solo cambian los 5 archivos de prueba del conteo.
+- **`*.ataque`: son 348**, las 345 de git más las 3 nuevas.
+  - **Las nuevas:** `vinculos-01e-r1` `f62ac4ff…17b3`, `borrado-01e-r1` `b726e783…c95f` y `borrado-01e-r2` `20d2a32e…20c8`.
+  - **Los C-n:** C-42 `c9ee109b…1260`, C-43 `0a407d3a…6533`, C-44 `91c8fd3b…7791`, C-45 `4f7f0be1…f13d`, C-46 `9e8eb5bd…84a4`, C-47 `3c27dd39…dc98` y C-48 `9ff23f47…1b9e`.
+  - Todos los hashes coinciden.
+  - De las `*.ataque` de git solo cambian esas 7 frente a `e615c70`. No hay `.only`, `.skip` ni `.todo` en las pruebas nuevas.
+- **Los dos archivos que mutó el tester quedaron restaurados:** `grabaciones.ts` es `880cea51…4286`, igual que el hash completo de su reporte, y `vinculos.ts` es `cefbc2af…a4f4`.
+- **El plan** sigue en 3778 líneas, `ed7e61bc…2b12`.
+
+### 3. Definición de terminado de 01e
+- **El requisito** (§E-01e con DH-39 a DH-42, todas en (a)):
+  - las rutas 19 a 21, solo para el admin, sin cadenas;
+  - la copia al vincular;
+  - quitar conserva lo recibido;
+  - el reintento del registro;
+  - el borrado con lápidas y conservadas, sin tocar el proveedor, con la cola en la transacción y los `CLASE_POR_COMENZAR` cancelados;
+  - el conteo con dos cifras;
+  - T-47 cerrado.
+
+  Los recursos compartidos van a 01e2 por decisión del humano. No hay nada fuera del plan.
+- **Capas y middleware:**
+  - `core/` sin infraestructura;
+  - `adapters/db` no importa la cola;
+  - las rutas usan `protegido()` y `claseDe`, sin verificaciones a mano, y ningún handler encola.
+- **Estado de pago:** fuera de toda respuesta (VIVO-1E13, `sinCamposProhibidos`).
+- **Consultas sanas:**
+  - todas por índice, la sentencia de M-03 incluida y fijada por VIVO-1E15 (c) reforzado;
+  - sin N+1;
+  - la lista 19 se pagina por llave;
+  - el SQL va etiquetado y parametrizado.
+- **Sin migración ni cambios en `infra/` o `config/`.** `.env.example` no cambia.
+- **`lint`, `build` y `test`:** en verde en los dos paquetes y en `shared/`. PA-07 limpia.
+- **Pruebas de autorización:** incluidas para las tres rutas y el conteo.
+- **Documentos:** ver el punto 5 (e).
+
+### 4. Arbitraje de lo pendiente
+| Pendiente | Arbitraje y destino |
+|---|---|
+| Los dos `Error` simples de `vincularClase` | Detalle menor, sin efecto. Fila del punto 5 (a), para la limpieza antes de DEPLOY |
+| R-29, R-30 y R-31 | Aceptados en el plan. R-29 y R-31 quedan como filas; R-30 ya está cubierto, porque pg-boss reintenta el sondeo |
+| La errata «…6286» de `aprobacion.md` | Sin efecto: el archivo coincide con el hash completo del tester. Va en la medición |
+
+### 5. Para el cierre: textos listos para copiar
+
+#### (a) `docs/ESTADO.md` §3
+**Destinos que cambian** (solo la celda de "Destino"; cada fila se identifica por su inicio; un texto por línea):
+- Fila «| ENVIVO-01 (pregunta del humano del 2026-11-18 sobre los niveles de `clases_vinculadas`)»:
+> **Decidida y hecha en 01e (DH-39 a, decisión del humano del 2026-12-01):** al vincularse, la clase recibe todo lo que su origen muestra en ese momento, también lo que el origen recibió por un vínculo ya quitado (`copiarReferenciasDeOrigen`, un solo `INSERT … SELECT`; VIVO-1E03)
+- Fila «| ENVIVO-01c (T-10): el principio de orden de bloqueo»:
+> **01e, hecho para vincular, quitar, el registro y el borrado definitivo (2026-12-01):** la tabla «quién toma qué» de §E-01e.3. Primero las clases, en orden de `id`; después las grabaciones, en orden de `id` (el borrado, con `tomarGrabacionesDeClase`); al final lo que cuelga de ellas. Nadie toma una clase después de una grabación. Las copias de los recursos compartidos lo repasan en la enmienda de 01e2
+- Fila «| ENVIVO-01h (DH-22 a, decisión del humano)»:
+> Sin destino mientras el humano no lo pida (no entró en 01d ni en 01e; §E-01e.9)
+- Fila «| ENVIVO-01d (para la enmienda de 01e)»:
+> **01e, hecho (2026-12-01):** si la relectura trae una vinculada que no tomó, el registro revierte sin escribir y vuelve a empezar, hasta 3 intentos; después lanza el `AppError` `REGISTRO_SIN_CONVERGER` y pg-boss reintenta el sondeo. VIVO-1E07 fija los dos órdenes de llegada
+
+**Filas nuevas** (al final de la tabla, una por línea):
+> | ENVIVO-01e2 (DH-40 a, decisión del humano del 2026-12-01): los recursos de aprendizaje compartidos con las vinculadas (PB-2 (a)), separados de 01e por conteo (unos 38 archivos juntos). Orden vigente: 01e → 01e2 → 01i → 01d2 → Enmienda 10 → adaptador del MP4. Su enmienda de arranque repasa el orden de bloqueo de §E-01e.3, las colas de avisos (`muro-c-r1:633`) y las pruebas del muro y de Recursos | La enmienda de arranque de 01e2 | `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md`, §E-01e y §E-01e.9; `aprobacion.md`, "Aprobación de la enmienda de arranque de 01e por el humano" |
+> | ENVIVO-01e (R-31): lo que la plataforma vuelve lápida (al borrar una grabación con la ruta 17 o una clase definitivamente) sigue en el proveedor mientras no tenga copia nuestra (DH-28 (a)), y su espacio cuenta en el plan del proveedor. Si hace falta liberarlo, se borra en su panel. Con el adaptador del MP4, decidir si una lápida sin copia se borra también del proveedor | DEPLOY y la subentrega del adaptador del MP4 | `plan.md`, §E-01e.8 |
+> | ENVIVO-01e (para la enmienda de 01i): (1) la lista de vínculos (ruta 19) va en orden de `clase_id`, no alfabético; con pocos vínculos la tabla pide `limite=100`, y un orden por nombre pediría un índice (migración, con PARADA); (2) las grabaciones «sin sesión» que dejó en `campus_dev` el tramo entre 01d y 01e se borran desde la pantalla de 01i (ruta 17); (3) el aviso de «Borrar definitivamente» todavía no nombra las grabaciones: 01i agrega a la frase las dos cifras (`grabacionesQueSeBorran` y `grabacionesQueSeConservan`), con texto aprobado por el humano; (4) vincular, quitar y el borrado invalidan las claves de grabaciones de la clase y la lista de vínculos (inventario (3)) | La enmienda de arranque de 01i | `plan.md`, §E-01e.1, §E-01e.3, §E-01e.4 y §E-01e.7 |
+> | ENVIVO-01e (DH-42 a, decisión del humano del 2026-12-01; T-47): si una clase de origen se borra definitivamente antes de que la plataforma registre su última grabación (unos 15 minutos después de la clase en vivo), esa grabación nace como lápida y no llega a sus vinculadas. Sigue en el proveedor. Que llegue pediría guardar los vínculos de una clase borrada (migración) | Sin destino mientras el humano no lo pida | `plan.md`, §E-01e.3 y §E-01e.9; `revision.md`, "Verificación de la corrección por T-47 — ENVIVO-01e" |
+> | ENVIVO-01e (R-29): la carrera entre la copia de un vínculo y la lápida de la ruta 17 puede dejar en `grabaciones_de_clase` una referencia a una lápida. No se ve en ninguna lista ni se cuenta (la clasificación del borrado la salta). Si un día se quiere limpiar, con una tarea de mantenimiento | Sin destino (riesgo aceptado) | `plan.md`, §E-01e.3 y §E-01e.8 |
+> | ENVIVO-01e (detalle menor del manager): `vincularClase` (`backend/src/adapters/db/vinculos.ts`) lanza dos `Error` simples para estados imposibles («La clase tomada no se leyó.» y «El vínculo recién escrito no se leyó.»); `CLAUDE.md` prefiere `AppError` en `adapters/` | El retiro de compatibilidad e higiene antes de DEPLOY | `revision.md`, "Verificación del resumen — ENVIVO-01e" |
+
+#### (b) Mensaje de commit propuesto
+```
+feat(envivo): ENVIVO-01e, clases vinculadas y el borrado definitivo con grabaciones
+
+Solo el administrador vincula una clase a su clase de origen y quita el vínculo (rutas 19 a 21:
+GET /api/admin/vinculos y PUT/DELETE /api/admin/clases/:claseId/vinculo), sin cadenas y con las dos
+clases activas al vincular. Al vincularse, la clase recibe todo lo que el origen muestra (DH-39 a);
+después el registro le reparte cada grabación nueva y reintenta si un vínculo aparece en medio (hasta
+3 intentos, REGISTRO_SIN_CONVERGER); quitar conserva lo recibido. El borrado definitivo toma la clase
+y sus grabaciones en orden de id, vuelve lápida lo que solo ella muestra y conserva lo que otra clase
+muestra (DH-10 a), manda a BORRAR_OBJETOS solo nuestra copia, nunca borra del proveedor (DH-28 a) y
+cancela sus CLASE_POR_COMENZAR; el conteo trae las dos cifras. La sesión que desaparece antes del
+registro deja una lápida (T-47, DH-42 a). Sin migración. VC-01 y VC-02. C-42 a C-48; listas cerradas
+del conteo, VIVO-1D09 y POLITICAS. AGENTS.md: suites por ronda también en el backend (DH-41).
+Tester: r1 ROTO (T-47), r2 RESISTE.
+```
+
+#### (c) Resumen para el humano (máximo 15 líneas)
+> **ENVIVO-01e, cerrada (manager: APROBADO).**
+> 1. El administrador ya puede vincular una clase a su clase de origen y quitar el vínculo. Por ahora solo con la API; la pantalla llega con 01i.
+> 2. Al vincularse, la clase recibe las grabaciones que el origen ya muestra, y después le llega cada grabación nueva. Quitar el vínculo conserva lo recibido.
+> 3. Si hay un vínculo, la clase que recibe ya ve esas grabaciones en Recursos › «Grabaciones», sin cambios en la pantalla.
+> 4. Borrar definitivamente una clase quita de la plataforma las grabaciones que solo ella muestra y conserva las que otra clase también muestra. Nada se borra del proveedor. El aviso de borrar las nombrará desde 01i.
+> 5. Decidiste DH-39 (qué recibe una clase), DH-40 (los recursos compartidos van en 01e2, antes de 01i), DH-41 (la regla de pruebas también en el servidor) y DH-42 (la última grabación de un origen que se borra antes de registrarse queda borrada).
+> 6. El tester hizo dos rondas. Encontró un caso raro en el que una grabación llegaba a una clase ya desvinculada; se corrigió con DH-42, y la segunda ronda no encontró nada.
+> 7. Pruebas completas en verde: el servidor, 346 archivos y 4376 casos, sin interbloqueos ni errores nuevos; la pantalla, 416 archivos y 9792 casos.
+> 8. No hubo migración ni cambios de configuración. Lo pendiente quedó anotado: 01e2, 01i, DEPLOY y el adaptador del MP4.
+> 9. Sigue la enmienda de arranque de 01e2 (los recursos compartidos).
+
+#### (d) La medición de la subentrega (para `docs/ESTADO.md` §6)
+| Concepto | Valor |
+|---|---|
+| Rondas del tester | r0 (C-42 y C-44 a C-48), r0 bis (C-43), r1 **ROTO** (T-47, media) y r2 **RESISTE**. Son 2 rondas de ataque |
+| Rondas extra por hermanos o estados vecinos | **0.** T-47 no era vecino de un hallazgo anterior: era un hueco del plan, en la regla de la sesión que desaparece. La corrección revisó a todos sus hermanos (las decisiones tomadas después de los bloqueos) y la r2 no encontró nada |
+| Resúmenes devueltos | 0 de 2 (la implementación y la corrección de T-47) |
+| PARADAS | 0 |
+| Correcciones de la enmienda antes de aprobarla | **2 vueltas, con 4 hallazgos del manager:** M-01 y M-02 (el borrado sin tomar las grabaciones y la selección del backend) y M-03 y M-04 (la sentencia sin índice y los comandos en PowerShell). Después, en el ataque, **1 corrección por T-47**, con DH-42. El plan pasó de 3183 a 3638, 3718, 3746 y 3778 líneas |
+| Decisiones llevadas al humano | La enmienda, con VC-01 y VC-02. DH-39 (a), DH-40 (a), DH-41 (a) y DH-42 (a), todas las recomendadas. Docker y red del día |
+| Reglas nuevas | `AGENTS.md`, "Suites por ronda", extendida al backend (DH-41; `153b72a2…8ca5`): la selección de cada ronda suma las pruebas que leen el código, por grep. Viene de M-02 de esta enmienda y de M-01 de la revisión final de 01g2 |
+| Interrupciones | ninguna |
+| Desviaciones de proceso | **Mías (3):** (1) en la verificación de M-03 afirmé que VIVO-1E15 (c) distinguía la forma vieja del `OR`, y no era así: con el escaneo secuencial apagado, PostgreSQL recorre el índice entero. El programador lo vio y reforzó el caso. (2) y (3) di por buena dos veces la regla de la sesión que desaparece con la primera lectura, en la revisión de la enmienda y en la verificación del resumen: ese fue el hueco de T-47. **Del programador:** dejó sin prueba propia el orden de `id` de `vincularClase`, que el paso 3 pedía comprobar quitándolo; lo vigilan ATQ-1E-01, 02 y 07 del tester. **Del tester:** guardó por error la salida del lint en un archivo temporal fuera del repositorio, en la carpeta Documentos del humano, y lo borró enseguida; el repositorio no se tocó. **Del plan:** la aserción de VIVO-1E15 (c) no distinguía las formas, y la regla de §E-01e.3 tenía el hueco de T-47. **Del orquestador:** errata en un hash abreviado de `aprobacion.md`: `grabaciones.ts` es `880cea51…4286`, no «…6286», sin efecto en el archivo |
+| Incidentes | ninguno |
+
+#### (e) Documentos al cierre de 01e
+**Propongo actualizar ahora `docs/ARCHITECTURE-ESSENTIALS.md`, en tres puntos.** Desde 01e dice cosas que ya no son ciertas, y es lo primero que leen la enmienda de 01e2 y la de 01i. Está en "No se toca": lo aplica el orquestador con la autorización del humano, como en 01d. Comprobé que las tres anclas aparecen una sola vez.
+1. En "Clases archivadas, borradas y duplicadas", la oración que empieza con «Con clases vinculadas (DOCS-05; RN-12), el objetivo del cliente es que» y termina con «distinguir lo que se borra de lo que se conserva.» se reemplaza completa por:
+> Con clases vinculadas (DOCS-05; RN-12; ENVIVO-01e): archivar no quita el vínculo ni lo recibido; borrar definitivamente una clase vuelve lápida las grabaciones que solo ella muestra y conserva las que otra clase también muestra (DH-10 a), nunca borra nada del proveedor (DH-28 a), y su conteo trae las dos cifras (`grabacionesQueSeBorran` y `grabacionesQueSeConservan`); si un origen se borra antes de que se registre su última grabación, esa grabación nace como lápida y no llega a sus vinculadas (DH-42 a).
+2. En "Clases en vivo", después de la viñeta que empieza con «- Grabaciones (decisiones del humano y del dueño, 2026-11-11, 2026-11-25 y 2026-11-30):», una viñeta nueva:
+> - Clases vinculadas (ENVIVO-01e; DH-12 a y DH-39 a): solo el admin vincula una clase a su clase de origen y quita el vínculo (`GET /api/admin/vinculos`, `PUT` y `DELETE /api/admin/clases/:claseId/vinculo`), sin cadenas (un origen no recibe de otra clase y una clase que recibe no es origen de otra) y con las dos activas al vincular. Al vincularse, la clase recibe todo lo que el origen muestra en ese momento; después, el registro le reparte cada grabación nueva del origen; quitar el vínculo conserva lo recibido. Orden de bloqueo: primero las clases, en orden de `id`; después las grabaciones, en orden de `id`; al final lo que cuelga de ellas. Los recursos compartidos con las vinculadas llegan con ENVIVO-01e2.
+3. En "Tablas", la oración «El código de la aplicación no las usa hasta las subentregas de grabaciones.» pasa a:
+> Las usan desde ENVIVO-01d (el registro y la reproducción) y ENVIVO-01e (los vínculos y el borrado definitivo).
+
+Si el humano prefiere esperar a 01i, estos tres textos se suman a la fila «ENVIVO-01d: documentos que se actualizan al cierre del tramo de grabaciones (01i)», y la enmienda de 01e2 debe leer §E-01e antes que ESSENTIALS. Si se aplican ahora, de esa fila sale la frase de "Tablas"; sigue en ella lo demás: "Archivos", el "Abierto" de "Clases en vivo" (que todavía nombra «las preguntas de clases vinculadas»), ARCHITECTURE §11 y PRD §6.
+
+**No cambian en 01e:**
+- `CLAUDE.md`: 01e no agrega ubicaciones del frontend ni dominios del backend; los vínculos viven en el dominio `envivo`.
+- `AGENTS.md`: ya cambió con DH-41.
+- `docs/ARCHITECTURE.md`, PRD y `docs/DESIGN.md`: van al cierre de 01i (§E1.10). En 01e no hay interfaz.
+
+### Lo que no pude verificar
+- **La conducta del proveedor:** no se le llama; todo se probó con dobles.
+- **`origin/main`:** no hice `git fetch`. La rama sigue desde `9271877`, con 01d en `2d0cb34` y 01g2 en `e615c70`.

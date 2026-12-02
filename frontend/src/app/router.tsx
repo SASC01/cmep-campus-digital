@@ -37,9 +37,12 @@ import { RecursosView } from "@/features/clases/recursos-view"
 import { TrabajoView } from "@/features/clases/trabajo-view"
 import { DiagnosticoView } from "@/features/diagnostico/diagnostico-view"
 import { EditarSalaView } from "@/features/envivo/editar-sala-view"
+import { EnVivoAdminLayout } from "@/features/envivo/en-vivo-admin-layout"
 import { EnVivoView } from "@/features/envivo/en-vivo-view"
+import { GrabacionesAdminView } from "@/features/envivo/grabaciones-admin-view"
 import { NuevaSalaView } from "@/features/envivo/nueva-sala-view"
 import { SalasView } from "@/features/envivo/salas-view"
+import { VinculosView } from "@/features/envivo/vinculos-view"
 import { CrearForoView } from "@/features/tareas/crear-foro-view"
 import { CrearTareaView } from "@/features/tareas/crear-tarea-view"
 import { DetalleTareaView } from "@/features/tareas/detalle-tarea-view"
@@ -203,11 +206,20 @@ export const rutas: RouteObject[] = [
           { path: "maestros", element: <MaestrosView /> },
           { path: "movimientos", element: <MovimientosView /> },
           // ENVIVO-01h (§E8.1): «En vivo» del administrador: sus salas, una nueva y la edición de una.
-          // El literal "nueva" gana a :salaId.
+          // El literal "nueva" gana a :salaId. ENVIVO-01i (§E-01i.1): «Salas», «Grabaciones» y «Clases
+          // vinculadas» comparten una ruta de diseño sin camino (el h1 y el control no se montan de nuevo
+          // al cambiar de opción); «Nueva sala» y «Editar sala» quedan fuera.
           {
             path: "en-vivo",
             children: [
-              { index: true, element: <SalasView /> },
+              {
+                element: <EnVivoAdminLayout />,
+                children: [
+                  { index: true, element: <SalasView /> },
+                  { path: "grabaciones", element: <GrabacionesAdminView /> },
+                  { path: "vinculos", element: <VinculosView /> },
+                ],
+              },
               { path: "salas/nueva", element: <NuevaSalaView /> },
               { path: "salas/:salaId", element: <EditarSalaView /> },
             ],

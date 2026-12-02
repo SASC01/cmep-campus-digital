@@ -1,4 +1,8 @@
 import type {
+  AntiguedadDeGrabaciones as AntiguedadDeLaApi,
+  ListaClasesAdminRespuesta as ListaClasesAdminDeLaApi,
+  ListaDeGrabacionesAdminRespuesta as ListaDeGrabacionesAdminDeLaApi,
+  ListaDeVinculosRespuesta as ListaDeVinculosDeLaApi,
   ListaDeSalasRespuesta as ListaDeSalasDeLaApi,
   Sala as SalaDeLaApi,
   ListaDeSesionesRespuesta,
@@ -132,3 +136,78 @@ export interface ResultadoDeLaRecargaDeLaSala {
 }
 
 export type PedirDeNuevoLaSala = () => Promise<ResultadoDeLaRecargaDeLaSala>
+
+// ---------- ENVIVO-01i: las grabaciones y los vínculos del administrador (§E-01i.1) ----------
+
+export type {
+  AntiguedadDeGrabaciones,
+  ClaseDelVinculo,
+  GrabacionAdmin,
+  ListaDeGrabacionesAdminRespuesta,
+  ListaDeVinculosRespuesta,
+  OrigenDeGrabacion,
+  Vinculo,
+} from "@campus/shared"
+
+// La página siguiente de las grabaciones se pide con el id y la grabadaEn de la última fila.
+export interface CursorDeGrabacionesAdmin {
+  cursor: string
+  cursorGrabadaEn: string
+}
+
+export interface OpcionDeAntiguedad {
+  valor: AntiguedadDeLaApi
+  texto: string
+}
+
+export type ConsultaDeGrabacionesAdmin = UseInfiniteQueryResult<
+  InfiniteData<ListaDeGrabacionesAdminDeLaApi>
+>
+
+export type ConsultaDeVinculos = UseInfiniteQueryResult<InfiniteData<ListaDeVinculosDeLaApi>>
+
+export type ConsultaDeClasesParaVincular = UseInfiniteQueryResult<
+  InfiniteData<ListaClasesAdminDeLaApi>
+>
+
+// Lo que elige la persona en «Vincular una clase»: los ids, o "" con «Elige una clase».
+export interface ValoresDelFormularioDeVinculo {
+  claseId: string
+  origenId: string
+}
+
+// §E-01i.3: el genérico de un error de un vínculo depende de la acción.
+export type AccionDeVinculo = "vincular" | "quitar"
+
+// Una opción de los dos campos de «Vincular» (una clase activa).
+export interface ClaseParaVincular {
+  id: string
+  nombre: string
+}
+
+// DH-53 (a), M-01: de quién recibe hoy la clase elegida, según la lista de vínculos cargada.
+export type OrigenActual =
+  | { tipo: "ninguno" }
+  | { tipo: "mismo" }
+  | { tipo: "otro"; nombre: string }
+  | { tipo: "desconocido" }
+
+// La confirmación en línea de cambiar de origen, con los nombres que pinta.
+export type ConfirmacionDeCambio =
+  | { tipo: "otro"; clase: string; actual: string; nuevo: string }
+  | { tipo: "desconocido"; clase: string; nuevo: string }
+
+// §E-01i.3: qué hace el formulario «Vincular» con el error de su envío.
+export type DestinoDelErrorDeVinculo =
+  | { tipo: "ninguno" }
+  | { tipo: "campos"; errores: ErroresFormularioDeLaSesion }
+  | { tipo: "general"; texto: string }
+
+// §E-01i.3: qué hace el diálogo de borrar una grabación con el error de su envío.
+export type DestinoDelErrorDeGrabacion =
+  { tipo: "ninguno" } | { tipo: "ya-no-existe"; texto: string } | { tipo: "dentro"; texto: string }
+
+// §E-01i.3: qué hace «Sí, quitar vínculo» con su error: siempre un aviso (salvo lo que redirige); si
+// la fila ya no está, sale.
+export type DestinoDelErrorAlQuitar =
+  { tipo: "ninguno" } | { tipo: "aviso"; texto: string; sale: boolean }

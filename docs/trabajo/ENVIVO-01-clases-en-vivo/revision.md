@@ -8221,3 +8221,610 @@ Tester: r1 RESISTE.
 - **Dónde queda de verdad el título**, quién gana frente a la restauración de «atrás», el arrastre de la barra, el lector de pantalla y la pantalla completa real. Las pruebas solo fijan qué se llama y cuándo. Va a la comprobación humana (5 (c)).
 - **Las tres pruebas del backend que recorren `frontend/src`:** no las corrí, sin Docker y con el backend sin cambios. Solo comprobé sus patrones con `grep`.
 - **`origin/main`:** no hice `git fetch`.
+
+## Revisión de la enmienda de arranque de 01i — ENVIVO-01 (2026-12-02)
+Veredicto: **CAMBIOS REQUERIDOS (M-01).**
+- El plan es sólido y lo contrasté con el código de `f67daa8`. Las rutas y los esquemas alcanzan sin servidor, las claves y sus marcas son proporcionales, y los inventarios, la lista cerrada, C-50, C-51 y la selección cuadran.
+- Bloquea una sola cosa: una suposición que es una decisión del humano.
+- Hay detalles que conviene corregir en la misma vuelta.
+- No corrí suites ni Vitest. Sí corrí el comando de la selección sin Vitest.
+
+**El plan:** 6108 líneas, SHA-256 `e9f275b8da11b69f6e4f3dedc57204524bb199255790c914a638e509ac0d71ca`, igual al de `aprobacion.md`.
+- Frente a la copia previa (`4f21775b…58fa`) hay **501 inserciones y 4 eliminaciones en 8 hunks**:
+  - la línea de Estado;
+  - §E-01i (líneas 14 a 506);
+  - las notas en §D-3, §D-4 y §D-5 (dos líneas: «"En vivo" del administrador» y «Conteo del borrado»);
+  - la de la subentrega «ENVIVO-01i»;
+  - la de las pruebas «01f a 01i»;
+  - la del punto 6 de la comprobación humana.
+- Nada más cambia.
+
+**El árbol:** HEAD es `f67daa8`. Solo cambian `plan.md` y `aprobacion.md`.
+
+### Lo que comprobé contra el código
+- **El servidor alcanza** (`shared/src/envivo.ts` y `clases.ts`):
+  - **la ruta 15** da por grabación `titulo`, `grabadaEn`, `duracionSegundos`, `provisional`, `clases` (id y nombre) y `origen` (`clase`, `sala` o `sin-sesion`). Pagina con `cursor` y `cursorGrabadaEn`, y filtra con `antiguedad`;
+  - **la ruta 19** da `clase` y `origen` con `id`, `nombre` y `archivada`. Pagina por `cursor`, con `limite` de 1 a 100;
+  - **`GET /api/admin/clases`** acepta `estado=activas` y `limite` hasta 100 (`paginacionSchema`);
+  - **`CONFIRMAR_BORRADO_DE_GRABACION`** existe.
+  - No hace falta servidor, migración ni índice. Con más de 100 vínculos, la ruta pagina, y R-47 lo dice.
+- **Lo que 01d, 01e y 01e2 dejaron «para 01i» en `ESTADO.md` §3 está todo:**
+  - la clave del administrador bajo el prefijo, con su segmento `"admin"`;
+  - el orden de la lista (DH-50);
+  - las «sin sesión» de `campus_dev` (punto 2 de la comprobación);
+  - la frase del borrado con las dos cifras (EI-33, DH-51);
+  - las marcas al vincular, quitar y borrar;
+  - el punto de 01e2 (el 4).
+- **Lo que se difiere está bien diferido:** el tamaño, el estado de la copia, «Reintentar copia» y el espacio dependen de la copia del MP4 (DH-27; hoy toda grabación es `provisional`). RF-77 no pide más que la lista, el filtro por antigüedad y el borrado por el administrador.
+- **La ruta de diseño:**
+  - entra en la rama `en-vivo` del administrador de `app/router.tsx`, dentro de su guarda por rol;
+  - el índice, `salas/nueva` y `salas/:salaId` no cambian de camino;
+  - el destino «En vivo» de la barra es por prefijo.
+  - **Las pruebas de 01h que miré** no se rompen: `activos()` y los enlaces se buscan dentro de la `nav`; el `h1` «En vivo» sigue; los controles siguen en el contexto opaco; ninguna busca una lista, un enlace o un encabezado sin nombre en toda la página que el control nuevo cambie. Si una cae, es PARADA del programador, como dice el plan.
+- **Las marcas de `["envivo"]` desde `features/clases`** son proporcionales:
+  - son cuatro gestiones del administrador, poco frecuentes;
+  - las consultas inactivas solo quedan viejas;
+  - la entrada al aula es una mutación, no una consulta;
+  - en `/admin/clases` no hay ninguna consulta de en vivo activa, así que no se pide nada de más.
+  - Dejarlas fuera del `Promise.all` evita que archivar espere las listas de en vivo.
+- **C-50 y C-51:**
+  - hoy `rg -o "enEspera="` da **112** en producción, la cifra de V-06;
+  - V-07 lista hoy 6 archivos con `data-material` o `data-densidad`, y el diálogo nuevo hace 7;
+  - `estatico-01f` fija 30 rutas en `ESPERADOS`, y su precondición, la lista exacta;
+  - la lista cerrada (solo `estatico-01f`) y los dos C-n son los únicos conjuntos exactos que lo nuevo alcanza.
+- **La selección**, el comando literal sin Vitest: «36; 100; 10; unión: 142».
+  - Con los dos módulos completos, la unión es de **216 de 422** archivos de prueba (51 %). No es «casi toda la suite», así que se corre la selección.
+  - El umbral de «más de dos tercios» del plan es suyo, no de `AGENTS.md`, pero es razonable y queda escrito.
+- **S-I3 (`VINCULO_EN_CADENA` con el texto del servidor):**
+  - respeta la regla de `CLAUDE.md`, porque pasa por `codigosConMensajeDelServidor` de `lib/errores-de-api.ts`, que es parte del contrato, con `textoVisibleOGenerico` para el vacío;
+  - los dos textos están aprobados desde §D-3.
+- **Los textos EI-01 a EI-33:**
+  - siguen el tono de §9;
+  - EI-16 dice la verdad de DH-28 («No se puede deshacer. En el proveedor de clases en vivo sigue guardada.»);
+  - EI-20 dice lo de DH-39 (a) y PB-2 (a): las grabaciones, las que ya tiene y las nuevas, y los recursos solo desde ahora;
+  - EI-33 maneja bien el singular y el 0.
+- **El diálogo de borrar una grabación** es la confirmación destructiva que §D-5 ya aprobó (2026-11-17). Quitar un vínculo, en línea, como «Borrar sala».
+
+### Problemas que bloquean
+#### M-01 — «Vincular» una clase que ya recibe de otra le cambia el origen sin aviso: es una decisión del humano, no una suposición (S-I2)
+**Dónde:** §E-01i.1, «Vincular una clase», «con éxito» (S-I2).
+
+**Por qué importa:**
+- El `PUT` es un `upsert` (§E-01e.1, 5): lo decidió el plan de 01e para la API, no para la pantalla.
+- En la pantalla, un administrador que elige como «Clase que recibe» una clase que ya recibe de A, y como origen B, **deja de mandarle lo nuevo de A sin que nadie se lo diga**. La tabla se lo muestra solo después.
+- Es una conducta visible para la persona y una consecuencia difícil de notar (lo nuevo de A deja de llegar). Así que es una pregunta para el humano, como manda el modo plan («¿hay suposiciones que deberían ser preguntas?»).
+
+**Qué se espera:** una DH nueva, autocontenida, con ejemplo y recomendación. Por ejemplo:
+- (a) si la clase ya recibe de otra, una confirmación en línea antes de mandar el `PUT` («{clase} recibe hoy de {origen actual}. Si sigues, dejará de recibir lo nuevo de {origen actual}; conserva lo que ya recibió.»);
+- (b) sin aviso, como hoy.
+
+Con (a), el plan dice:
+- de dónde sale el origen actual. La lista de vínculos cargada lo tiene; con más de 100 y la página sin pedir, no, y el plan dice qué hace entonces;
+- sus textos;
+- su foco;
+- su prueba con mutación.
+
+### Problemas que no bloquean (para la misma vuelta)
+- **N-01 — R-50 debe ser una DH, no un «además apruebas».**
+  - La regla del control segmentado de §7.3 («regla para todo control segmentado o de pestañas… el indicador… se desliza») es una decisión del humano.
+  - El control sin deslizamiento se aparta de ella. El plan lo dice en R-50 y lo mete entre los textos a aprobar.
+  - Que sea una DH con sus dos opciones:
+    - (a) sin deslizamiento, con el patrón nuevo de `DESIGN.md` (1);
+    - (b) con deslizamiento, permitiendo en `features/envivo` los valores entre corchetes del indicador (un cambio de VIVO-1F27 (c), con su C-n) o midiéndolo como las secciones de la clase.
+- **N-02 — Las opciones de «Vincular» van en el orden del servidor, y ese orden es por fecha de creación** (`ordenDeEstado`: `creadoEn desc`; `adapters/db/clases.ts:434`).
+  - Con hasta 100 clases en un `NativeSelect`, buscar una por nombre en ese orden es difícil, y la tabla de al lado sí va alfabética (DH-50).
+  - Que el plan las ordene igual (por nombre, sin distinguir acentos), con el mismo costo de R-47 al «Cargar más clases», o que diga por qué no.
+- **N-03 — Las cifras de la selección:** «36; 100; 10; unión: 142» hoy (el plan dice 100 y «unos 105» con las nuevas). Con los dos módulos, 216 de 422. Vale la del comando.
+- **N-04 — Lo que se le dice al humano sobre las marcas de `["envivo"]`:** nada que cambiar en el plan. En llano, editar, archivar, restaurar o borrar una clase hace que las pantallas de en vivo se vuelvan a pedir al abrirse. No hay ningún costo visible.
+
+### Para el humano
+**Nada todavía.** Con M-01 corregido, se le llevan:
+- DH-50 a DH-52, la DH nueva de M-01 y la de N-01;
+- los textos EI-01 a EI-33;
+- los cuatro cambios de `docs/DESIGN.md` y los tres de `CLAUDE.md`.
+
+## Verificación de la corrección — enmienda de arranque de 01i (2026-12-02)
+Veredicto: **APROBADO PARA EL HUMANO.**
+- M-01 y N-01 a N-04 están cerrados.
+- Quedan tres precisiones de texto que no bloquean (P-01 a P-03). El orquestador las puede llevar con las decisiones, o el arquitecto las aplica en una línea cada una.
+- No corrí suites ni Vitest.
+
+**El plan:** 6162 líneas, SHA-256 `3c6bc181a9ef7e2f5d5e8d4fbf7f13710d36a7e014b7d3ce4b149f8b56af3d95`.
+- Frente a la copia previa (`e9f275b8…71ca`, 6108 líneas) hay **81 inserciones y 27 eliminaciones**.
+- Todos los hunks están en la línea 2 (Estado) o entre las líneas 29 y 560, dentro de §E-01i, con §E-01i.R en las líneas 545 a 560.
+- Desde §E-01g2c hasta el final, el texto es idéntico: las líneas 507 de la copia y 561 del plan en adelante dan el mismo SHA-256, `00362c90…2427`.
+
+### 1. DH-53 (a), la confirmación al cambiar de origen (M-01)
+**`desconocido` es honesto y poco molesto.**
+- Pregunta sin nombrar el origen cuando la clase no está en lo cargado y quedan páginas, o cuando la lista de vínculos carga o falló.
+- Con la lista en error o cargando, pregunta también para una clase que no recibe de nadie. Es un clic de más en un caso raro, y EI-35 dice la verdad («No pudimos revisar si…»).
+- No pedir las páginas que faltan está bien: no hay una ruta del vínculo de una sola clase, y recorrer páginas en un clic sería una consulta en un ciclo.
+
+**No hay otro camino para mandar la petición:**
+- la confirmación ocupa el lugar de «Vincular», así que no se puede pulsar otra vez;
+- Enter con la confirmación abierta no envía;
+- `handleConfirmarCambio` comprueba y toma la misma `enviandoRef`, y VIVO-1I22 lo vigila con su mutación;
+- con la petición en vuelo, «No cambiar» no responde;
+- cambiar un campo la cierra;
+- cambiar de opción en el control de tres desmonta el formulario, y con él la confirmación.
+
+**El foco, en los cuatro resultados:**
+- al aparecer, a «No cambiar» o a «No vincular»;
+- al cancelar, a «Vincular»;
+- con éxito, como «Vincular»: el botón que tenía el foco desaparece y el foco va a «Vincular»;
+- con error, al campo del error o a «Vincular».
+
+**Si la lista de vínculos se recarga con la confirmación abierta,** el origen que nombra puede quedar viejo. No importa: el `PUT` es un `upsert`, hace lo que la persona pidió (el origen elegido), y la tabla muestra el resultado. No vale una regla más.
+
+**Es en línea (§7.14), no un diálogo.** «Sí, cambiar de origen» es `primary` y ocupa el lugar de «Vincular», así que sigue habiendo una sola acción principal.
+
+**C-50 en 119 cuadra con mi cuenta:** 112 + 1 (lista de grabaciones) + 1 (diálogo) + 3 (formulario: «Vincular», «Cargar más clases» y el botón de la confirmación, uno solo) + 1 (lista de vínculos) + 1 (fila de vínculo) = **119**. "Se toca" sigue en 29: todo cabe en archivos que ya estaban.
+
+### 2. DH-54, el control sin deslizamiento (N-01)
+**Las dos opciones y sus costos son correctos contra el código:**
+- VIVO-1F27 (c) (`features/envivo/estatico-01f.test.ts`) prohíbe valores entre corchetes en `features/envivo`;
+- `translate-x-[200%]` salió del código en CLASES-03c1 (`components/layout/estatico-r1.ataque.test.ts:152`: «salen translate-x-[200%], [300%] y [400%]»), y esa prueba fija la lista exacta de valores entre corchetes, así que (b1) necesita su C-52;
+- el control de dos opciones de hoy (`clases-admin-view.tsx:172`) se desliza con `translate-x-full`, sin corchetes;
+- las secciones de una clase miden su indicador con variables CSS (`secciones-de-clase.tsx:51-52`), que es (b3).
+
+**La recomendada no esconde una desviación mayor:** solo quita el movimiento. El grupo en `Card`, el fondo `--accent-soft` del contexto opaco, `aria-current` y el color del texto siguen la regla de §7.3.
+
+### 3. N-02, las opciones por nombre
+`ordenarClasesPorNombre` usa la comparación de la tabla, y lo elegido se conserva al «Cargar más clases» porque el campo guarda el `id`. R-51 dice el costo. VIVO-1I09 y 1I18 lo fijan.
+
+### 4. Textos y lista para el humano
+- **EI-34 a EI-37** siguen el tono de §9 y no son ambiguos con el ejemplo de DH-53: «Biología B recibe hoy de Biología A. Si la vinculas a Biología C, …».
+- **La lista para el humano está completa:**
+  - DH-50 a DH-54;
+  - EI-01 a EI-37 (EI-34 a EI-37 solo con DH-53 (a));
+  - los cuatro cambios de `docs/DESIGN.md` y los tres de `CLAUDE.md`.
+  - No falta ninguna decisión.
+
+### Precisiones (no bloquean)
+- **P-01:** el texto (4) de `DESIGN.md` (§7.35) lleva la oración de la confirmación de cambiar de origen. Debe decir que, con DH-53 (b), esa oración sale.
+- **P-02:** con DH-54 (b), el texto (1) de §7.3 no está escrito literal («la viñeta dice en su lugar que…»). Si el humano elige (b), el arquitecto escribe el literal antes de transcribirlo.
+- **P-03:** en EI-35, «de su clase de origen de hoy» se lee mejor como «de su clase de origen actual». Opcional.
+
+### Para el humano: cada decisión, en una frase
+- **DH-50:** «¿La tabla de clases vinculadas se ordena por el nombre de la clase que recibe (recomendado), tal como llega del servidor, o pedimos al servidor que la ordene, lo que requiere una migración?»
+- **DH-51:** «En el aviso de borrar una clase, ¿la línea de las grabaciones aparece siempre, aunque diga 0 y 0 (recomendado), o solo cuando alguna cifra pasa de 0?»
+- **DH-52:** «¿Los documentos de arquitectura y el PRD se actualizan con lo de grabaciones al cierre de todo ENVIVO, en un solo paso (recomendado), o ya en esta subentrega?»
+- **DH-53:** «Si vinculas una clase que ya recibe de otra, ¿la pantalla te pregunta antes de cambiarle el origen, diciéndote de cuál dejará de recibir lo nuevo (recomendado), o lo cambia sin preguntar?»
+- **DH-54:** «En el control "Salas · Grabaciones · Clases vinculadas", ¿la opción activa solo cambia de fondo, sin moverse (recomendado, y hay que registrarlo como excepción a tu regla de §7.3), o la marca se desliza como en los demás controles, lo que pide permitir un valor que hoy las reglas del código prohíben?»
+- **Además:** aprobar los textos EI-01 a EI-37 y los cambios de `docs/DESIGN.md` y `CLAUDE.md`.
+
+## Verificación del resumen — ENVIVO-01i (2026-12-02)
+Veredicto: **APROBADO para la ronda 0 bis y la ronda 1 del tester.**
+- Cada cifra del resumen coincide con la mía, y el único rojo es el esperado (V-06 y V-07).
+- El código hace lo que dicen §E-01i, la matriz y las claves.
+- Hay dos huecos de prueba que paso al tester como sus primeros puntos de ataque: M6, cuya redundancia está mal declarada, y las recargas dobles de «Clases vinculadas».
+- Hay una desviación de proceso que queda registrada: el código se escribió antes que las pruebas.
+
+**Corridas:** solo frontend, sin Docker, una cosa a la vez, el 2026-12-02 desde las 11:32. Ningún navegador, ningún `.env*` y ninguna mutación.
+
+### 1. El cotejo pendiente del plan
+- **El plan:** 6165 líneas, `beb6b4c8…ee30`.
+- **Frente a la copia previa** (`3c6bc181…3d95`) hay **17 inserciones y 14 eliminaciones**, todas entre las líneas 2 y 546 (la línea de Estado y §E-01i):
+  - las cinco DH marcadas como decididas en (a);
+  - EI-35 con P-03 («de su clase de origen actual»);
+  - el orden de los pasos: ronda 0 sin C-n; ronda 0 bis con C-50 y C-51 después del programador; el resumen declara el rojo esperado.
+- Nada más cambia.
+- P-01 y P-02 de mi verificación anterior ya no aplican: el humano eligió (a) en DH-53 y DH-54.
+
+### 2. Cifras
+| Qué | Resumen | Mía |
+|---|---|---|
+| `npm run lint` | salida 0, `> tsc -b` | salida 0, `> tsc -b` |
+| Selección literal de §E-01i.4 | «37; 105; 10; unión: 147»; `Test Files  1 failed \| 220 passed (221)` · `Tests  2 failed \| 5163 passed (5165)` | igual (355.07 s); los dos fallos son V-06 y V-07 de `styles/clases-r1.ataque.test.ts` y ningún otro |
+| `npm run build` | salida 0, `✓ built in 865ms` | salida 0, `✓ built in 875ms` |
+| `npx vitest list` de las cinco nuevas | 161: 45, 60, 23, 15 y 18 | 161: 45, 60, 23, 15 y 18; existe al menos un caso de cada id, de VIVO-1I01 a 1I22 |
+
+- **El 37** se explica porque `lib-01i.test.ts` usa `import.meta.glob("/src/**…")`.
+- **La selección frente a la suite completa:** 221 de 422 archivos. Es menos de dos tercios, así que se corre la selección.
+
+### 3. Las cifras de C-50 y C-51, contadas por mí (para el tester)
+- **C-50 (V-06):** `rg -o "enEspera=" -g '!*.test.*'` da **119** en producción, 7 más que los 112 de hoy.
+  - Los archivos nuevos con espera: `lista-de-grabaciones-admin.tsx` **1**, `dialogo-borrar-grabacion.tsx` **1**, `formulario-vinculo.tsx` **3**, `lista-de-vinculos.tsx` **1** y `fila-de-vinculo.tsx` **1**.
+  - En **0**: `fila-de-grabacion-admin.tsx`, `en-vivo-admin-layout.tsx`, `grabaciones-admin-view.tsx`, `vinculos-view.tsx` y `salas-view.tsx`.
+  - Los de 01f y 01h no cambian: `fila-de-sala` 1, `fila-de-sesion` 1, `formulario-sala` 2, `formulario-sesion` 2, `lista-de-salas` 1, `lista-de-sesiones` 1 y `selector-de-invitados` 2.
+- **C-51 (V-07, la lista exacta de `data-material|data-densidad`):** los archivos de producción son siete, más `styles/tokens.css`. El nuevo va después de `dialogo-borrar-clase.tsx`:
+  1. `components/layout/contenedor-rol.tsx`
+  2. `features/admin/components/dialogo-dar-de-baja.tsx`
+  3. `features/admin/components/dialogo-estado-pago-lote.tsx`
+  4. `features/admin/components/dialogo-restringir-acceso.tsx`
+  5. `features/calificaciones/gradebook-view.tsx`
+  6. `features/clases/components/dialogo-borrar-clase.tsx`
+  7. **`features/envivo/components/dialogo-borrar-grabacion.tsx`**
+
+### 4. El árbol
+- **"Se toca": 26 de 29.**
+  - 11 de producción modificados: `router.tsx`, `envivoService.ts`, 5 de `features/envivo` y 4 de `features/clases`;
+  - 9 nuevos en `features/envivo`;
+  - 5 pruebas nuevas;
+  - `estatico-01f.test.ts`.
+  - Faltan los dos documentos y la `*.ataque` de C-50 y C-51, como corresponde.
+- **"No se toca" sigue intacto frente a `f67daa8`:**
+  - `shared/`, `backend/`, `infra/`, `.claude/`, `AGENTS.md`, `CLAUDE.md` y los documentos de `docs/`;
+  - y, en el frontend, `components/`, `lib/`, `styles/`, `features/admin`, `tareas`, `calificaciones` y `auth`, y `app/providers.tsx`.
+- **`*.ataque`:** 352 versionadas, sin cambio.
+- **El diff de `estatico-01f.test.ts`** solo suma las 9 rutas nuevas a `ESPERADOS`, en orden, y cambia el título («veintinueve… 01i»).
+- **Las pruebas de 01h y de `/admin/clases` siguen en verde sin tocarlas,** dentro de la selección.
+
+### 5. El código
+- **La ruta de diseño:** `EnVivoAdminLayout` envuelve el índice, `grabaciones` y `vinculos`; `salas/nueva` y `salas/:salaId` quedan fuera. M12 vigila que no se monte de nuevo.
+- **Las claves (inventario (4)):**
+  - `CLAVE_PREFIJO_DE_GRABACIONES_ADMIN` y `claveGrabacionesAdmin(antiguedad)` cuelgan de `["envivo", "grabaciones"]` con el segmento fijo `"admin"`;
+  - `CLAVE_VINCULOS` y `CLAVE_CLASES_PARA_VINCULAR` son segmentos distintos;
+  - las tres de mutación llevan el id del servidor después de su segmento fijo.
+- **Las marcas (inventario (3)):**
+  - `marcarViejoEnVivo` marca `["envivo"]` con `void` y `cancelRefetch: false`, en `renovarTrasGestionar` y en `useEditarClase`, fuera del `Promise.all`;
+  - la tabla de marcas del resumen coincide con §E-01i.2;
+  - M10, M11 y M20 vigilan tres de ellas.
+- **Ninguna lista escribe en la caché la respuesta de una mutación:** todas se marcan viejas y se vuelven a pedir.
+- **El foco cuando una fila desaparece:** lo hacen `useFocoDeLaLista` de 01f y `useFocoAlCerrarElDialogo` (con `{ alAbrir, alCerrar }`). M13, M14 y M19 lo vigilan.
+- **El formulario «Vincular»** (`formulario-vinculo.tsx:135-205`):
+  - `handleVincular`, `handleConfirmarCambio` y `handleNoCambiar` comprueban `enviandoRef` al empezar, y `handleEnviar` la toma y la suelta en el `finally` de `mutateAsync`. CH4-01 a 04 y ATQ-CH4-30 a 34 pasan.
+  - El error vive en el estado del formulario, y la validación local lo reemplaza: un solo mensaje por envío.
+  - Con un código que redirige, nada.
+  - Con la vista desmontada, un aviso.
+  - `autoComplete` no aplica a un `select`.
+- **Los textos:** EI-01 a EI-37 son literales y viven solo en `data.ts` (EI-33 en `features/clases/data.ts`); VIVO-1F27 (b) pasa. Revisé EI-01, EI-06, EI-16, EI-33, EI-34, EI-35 y EI-36.
+- **DH-50 a DH-54 están en el código:**
+  - DH-50: `ordenarVinculos`;
+  - DH-51: la frase sale siempre (VIVO-1I19);
+  - DH-52: no se toca ningún documento de arquitectura;
+  - DH-53: la confirmación, con M7;
+  - DH-54: sin `translate-x-[` ni `in-data-[` (VIVO-1I21).
+- **Tokens y módulos:** sin valores entre corchetes en `features/envivo` (VIVO-1F27 (c)). `features/clases` solo importa claves de `services/envivoService.ts` (regla 9, VIVO-1G15 (a)).
+
+### 6. Arbitrajes
+- **(1) El código antes que las pruebas: es una desviación de proceso; se registra y no se devuelve.**
+  - El paso 3 del plan pide «las pruebas en rojo primero».
+  - Las 18 mutaciones cubren cada guarda y cada mutación que el plan nombra:
+    - la ruta de diseño, M12;
+    - las cuatro guardas de doble envío, M1, M3, M4 y M8;
+    - los «No…» y «Cancelar» con la petición en vuelo, M2, M5 y M9;
+    - la confirmación de DH-53, M7;
+    - las marcas de `renovarTrasGestionar` y `useEditarClase`, M10 y M11;
+    - el foco, M13, M14 y M19;
+    - la frase de las grabaciones, M16.
+  - Pero cuatro de ellas sobrevivieron al principio (M9, M14, M15 y M20) y hubo que reforzar sus casos. Ese es justo el riesgo de escribir el código primero, y queda en la medición.
+  - **No tienen mutación propia** las marcas de «Vincular» con éxito (`CLAVE_VINCULOS` y `CLAVE_PREFIJO_DE_GRABACIONES`) y de «Quitar vínculo». Sus casos (VIVO-1I10 (b) y 1I14 (b)) las afirman. Punto de ataque 3.
+- **(2) Las cinco desviaciones se aceptan:**
+  - **VIVO-1I17 en `features/clases`:** la regla 9 de ESLint impide importar `@/features/clases/hooks` desde `features/envivo`.
+  - **`origenActualDe` con el `origenId`:** el resultado `mismo` lo necesita.
+  - **`useFocoAlCerrarElDialogo`:** conserva su firma y devuelve `{ alAbrir, alCerrar }`.
+  - **`TEXTO_SIN_PERMISO`:** extrae el texto sin cambiar valores ni claves de `TRADUCCION_DE_ERRORES_EN_VIVO` (VIVO-1G11 (h) pasa).
+  - **Un solo gancho de aviso para «Clases vinculadas»,** con un id de `sonner`: es lo que pide §E-01i.3 («un solo aviso de recarga por vista aunque fallen las dos lecturas»). Así no salen dos avisos.
+- **(3) «Historia A e Historia B» es correcto:** en español, «y» pasa a «e» ante una palabra que empieza con el sonido «i». EI-16 se aprobó con `{clases}` armadas por `Intl.ListFormat("es")`, que es lo que hace.
+- **(4) `VINCULO_EN_CADENA` con el mensaje vacío está bien resuelto.**
+  - El cuerpo no pasa el `errorApiSchema` de `apiClient`: el servidor nunca manda ese código vacío, así que es fuera de contrato.
+  - La persona lee un solo mensaje legible (EI-25), lo elegido se conserva y el botón sale de la espera. Es lo que pide §E-01i.3 para un `VALIDACION` fuera de contrato, y VIVO-1I11 lo fija («un mensaje vacío da EI-25»).
+  - Que la tabla no se vuelva a pedir en ese caso no cambia nada: el siguiente «Vincular» trae el error de verdad.
+- **(5) M6 (`if (confirmacion !== null) return`): la guarda se queda, pero la redundancia está mal declarada.**
+  - No es como F7: sí hay un camino. Si la confirmación se abrió con `desconocido` (la lista de vínculos cargando o en error) y la lista llega después sin vínculo para esa clase, sin la guarda un Enter volvería a calcular `ninguno` y mandaría el `PUT` sin la confirmación que la persona tiene a la vista.
+  - Lo mismo pasa con `otro` que pasa a `mismo` tras una recarga.
+  - El caso de hoy no cambia la lista entre abrir y pulsar Enter, por eso la mutación sobrevive.
+  - No devuelvo el resumen: la conducta es la correcta y el hueco es solo de prueba. Es el **punto de ataque 1**, y si su caso cae sin la guarda, la vigila.
+- **(6) Los dos avisos sin caso propio son huecos de prueba, y los toma el tester.**
+  - `AGENTS.md` pide, en una vista que recarga dos lecturas a la vez, las cuatro combinaciones de fallo. VIVO-1I09 (f) las tiene para la primera carga, no para la recarga con datos.
+  - La guarda de antigüedad del aviso de grabaciones tampoco tiene caso.
+  - Son el **punto de ataque 2**. Es un hueco que también se me pasó en la revisión del plan: queda en la medición.
+
+### Puntos de ataque para el tester (ronda 0 bis y ronda 1)
+**Ronda 0 bis:** C-50 con **119** y los `fijos` de la sección 3; C-51 con las **7 rutas** de la sección 3.
+
+**Ronda 1:**
+1. **M6:**
+   - la confirmación abierta con `desconocido` (vínculos en vuelo o en error), y después la lista llega sin vínculo para esa clase, o con el mismo origen: un Enter no manda ningún `PUT`;
+   - lo mismo con `otro`, tras una recarga que deja `mismo`.
+2. **Las recargas de «Clases vinculadas» con las dos lecturas conservadas:**
+   - las cuatro combinaciones de fallo (vínculos, clases, las dos, ninguna), con **un solo** aviso y su texto;
+   - el aviso de grabaciones al cambiar de filtro con un fallo ya visto.
+3. **Las marcas sin mutación propia:** «Vincular» con éxito, que debe invalidar `CLAVE_VINCULOS` y todas las grabaciones, y «Quitar vínculo», que solo debe invalidar `CLAVE_VINCULOS`. Una mutación de cada una.
+4. **El foco** en cada forma en que un control desaparece: la lápida de otra pestaña con el foco en «Borrar», el `404` con el diálogo abierto, la confirmación de quitar con la tabla recargándose, y la opción elegida que sale de la lista renovada.
+5. **Los dobles envíos:** el diálogo montado de nuevo; Enter repetido; «Sí, cambiar de origen» con la lista recargándose.
+6. **El orden y las páginas:** nombres con acentos o que solo difieren en mayúsculas; más de 100 vínculos y más de 100 clases (R-47 y R-51); la opción elegida que se reacomoda.
+7. **Los textos fuera de contrato** en cada código, y `VINCULO_EN_CADENA` con una ruta en el mensaje.
+8. **Lo estático en los archivos nuevos:** valores entre corchetes, `disabled`, `pathname`, textos sueltos y tipos fuera de `types.ts`.
+
+## Verificación del resumen — ENVIVO-01i — corrección de T-49 (2026-12-02)
+Veredicto: **APROBADO para la ronda 2 del tester.**
+- El remedio cumple §E-01i.3 en los dos órdenes y en los estados vecinos.
+- Cada cifra del resumen coincide con la mía.
+- C-50 y C-51 están aplicados como los conté.
+
+**Corridas:** solo frontend, sin Docker, una cosa a la vez, el 2026-12-02 de las 12:11 a las 12:19. Ningún navegador, ningún `.env*` y ninguna mutación.
+
+| Qué | Resumen | Mía |
+|---|---|---|
+| `npm run lint` | salida 0, `> tsc -b` | salida 0 |
+| Selección literal de §E-01i.4 (`tr '\134' '/'`) | «37; 106; 10; unión: 148»; `Test Files  222 passed (222)` · `Tests  5185 passed (5185)` | igual (362.52 s), ATQ-1I-03 en verde |
+| `npm run build` | salida 0, `✓ built in 905ms` | salida 0, `✓ built in 903ms` |
+| Los nueve casos nuevos | VIVO-1I09 (g) en cinco variantes y (h), VIVO-1I22 (f) en dos y VIVO-1I04 (f) | existen con esos títulos; 5185 = 5176 del tester + 9 |
+
+### El árbol
+- **"Se toca":**
+  - los 26 del programador, con `hooks.ts` (`0c79f30b…2753`), `vinculos-01i.test.tsx` y `grabaciones-admin-01i.test.tsx`;
+  - las dos `*.ataque` del tester: `admin-01i-r1.ataque.test.tsx` (`2e0cfc53…b68e`, sin cambio desde la ronda 1) y `styles/clases-r1.ataque.test.ts` (`4c93b7dc…29f1`).
+- **"No se toca" sigue intacto frente a `f67daa8`.**
+- **De las `*.ataque` versionadas solo cambia `clases-r1`,** que es C-50 y C-51.
+- **C-50 y C-51**, el diff contra `f67daa8`:
+  - en V-06, el título y la cifra pasan de 112 a **119**, con las nueve filas de `fijos` de mi conteo (1, 1, 3, 1, 1 y cuatro en 0) y su comentario;
+  - en V-07, **una** ruta nueva, `dialogo-borrar-grabacion.tsx`, con su comentario.
+  - Nada más cambia.
+
+### El remedio (`useAvisoDeRecargaFallidaDeVinculos`, `features/envivo/hooks.ts`)
+- **Cómo decide:**
+  - un fallo nuevo es un `errorUpdateCount` distinto del visto, en una lectura que se conserva con datos y con un error de red o del servidor;
+  - con un fallo nuevo de cualquiera de las dos lecturas, **un** `toast.error` con el id `envivo-vinculos-recarga`;
+  - el texto sale del estado de las dos en ese momento: EI-29 mientras la tabla siga en su fallo conservado; si no, S-19.
+- **Los dos órdenes:** «primero la tabla» da [EI-29, EI-29], y «primero las clases» da [S-19, EI-29]. Al final, a la vista, siempre EI-29: cumple §E-01i.3.
+- **Los estados vecinos, contra el código:**
+  - **la primera carga sin datos** no avisa, porque la lista se reemplaza (VIVO-1I09 (f));
+  - **fallo y después recuperación:** con la tabla bien, un fallo posterior de las clases dice S-19 (VIVO-1I09 (h), N4);
+  - **fallos seguidos:** un aviso por fallo con el mismo id;
+  - **«Ver más clases vinculadas» y «Cargar más clases»** pasan por los mismos `errorUpdateCount`;
+  - **la vista montada de nuevo con la recarga en vuelo:** la `ref` empieza con el `errorUpdateCount` de ese momento, así que un fallo ya ocurrido no avisa (VIVO-1I16).
+- **`StrictMode` no necesita un caso propio:**
+  - el doble efecto de desarrollo solo ocurre al montar, y la `ref` se inicializa con los contadores de ese render: la primera pasada no ve nada nuevo y la segunda tampoco;
+  - en las actualizaciones no hay doble efecto;
+  - y el efecto escribe la `ref` antes de decidir, así que no se puede avisar dos veces por el mismo contador.
+- **¿Un solo aviso a la vista?** Sí.
+  - `toast.error(…, { id })` con un id que ya está a la vista lo **actualiza en su lugar**: no abre un segundo aviso.
+  - Si el texto es el mismo ([EI-29, EI-29]), el contenido no cambia, y un lector de pantalla no tiene nada nuevo que anunciar. Si cambia (S-19 → EI-29), se anuncia el texto nuevo, que es lo que debe saber la persona.
+  - Es el mismo mecanismo que ya usan EI-12 de las grabaciones y los avisos de recarga de las salas de 01h: un aviso por fallo, con un id por vista.
+  - Evitar la segunda llamada escondería el segundo fallo, y el plan pide «un aviso por fallo». **Es aceptable.**
+- **La tabla de hermanos coincide con el código:**
+  - el aviso de grabaciones tiene una lectura y un texto, y su guarda de antigüedad ahora tiene caso (VIVO-1I04 (f), N3);
+  - el de las salas de 01h usa el mismo texto en las dos listas;
+  - S-19 de las invitables es de 01h y tiene su propio id;
+  - los avisos de las mutaciones no comparten id.
+- **Las mutaciones vigilan lo que dicen los casos:**
+  - **N1** (el texto del fallo nuevo, la conducta de antes) tumba justo «las dos, primero la tabla», el caso de T-49;
+  - **N4** (el texto según «la tabla falló alguna vez») tumba (h);
+  - **N2** (sin la guarda de M6) tumba los dos caminos reales de VIVO-1I22 (f), así que la declaración de M6 queda corregida;
+  - **N3** (sin la guarda de antigüedad) tumba VIVO-1I04 (f).
+
+### Puntos de ataque para la ronda 2
+1. **El aviso compartido en secuencias largas:**
+   - tabla falla → clases fallan → tabla se recupera → clases fallan otra vez (debe decir S-19);
+   - y «Ver más clases vinculadas» fallido con las clases ya en su fallo.
+2. **La vista desmontada y montada de nuevo** entre dos fallos de lecturas distintas: ningún aviso por el fallo viejo, y uno por el nuevo.
+3. **Lo que quedó de la ronda 1,** si el tester lo ve útil: el foco en cada forma en que desaparece un control (punto 4 de mi verificación anterior) y el orden con más de 100 vínculos o clases (punto 6).
+
+## Revisión final — ENVIVO-01i (2026-12-02)
+Veredicto: **APROBADO.** Nada bloquea el commit de 01i.
+- Antes del commit, el orquestador aplica un reemplazo de una línea en `docs/DESIGN.md`: la marca de la viñeta nueva de §7.3 pasa a «propuesta aprobada», punto 2.
+- Después siguen las comprobaciones humanas de 01g2c y de 01i.
+
+**Las corridas:**
+- Solo frontend, sin Docker, una cosa a la vez, el 2026-12-02 de las 14:26 a las 14:45.
+- Ningún navegador, ningún `.env*` y ninguna mutación.
+
+### 1. Cifras
+| Qué | Salida | Última línea |
+|---|---|---|
+| `frontend/`: `npm run lint` | 0 | `> tsc -b` |
+| `frontend/`: `npm run build` | 0 | `✓ built in 948ms` |
+| `frontend/`: `npm run test` (suite completa) | 0 | `Test Files  429 passed (429)` · `Tests  10070 passed (10070)` · `Duration  641.69s` |
+| `frontend/`: `npx vitest list` (contado con `grep -a`) | 0 | 429 archivos y 10070 casos |
+
+**Frente al cierre de 01g2c** (422 archivos y 9882 casos): **+7 archivos y +188 casos.** Por `npx vitest list`, las cinco pruebas del programador suman 170: `grabaciones-admin-01i` 46, `vinculos-01i` 68 (con los de T-49), `caminos-01i` 23, `lib-01i` 15 y `borrar-clase-01i` 18. Las dos del tester suman 18: `admin-01i-r1.ataque` 11 y `admin-01i-r2.ataque` 7. En total, 170 + 18 = 188. C-50 y C-51 cambian una prueba que ya existía, sin sumar casos.
+
+**El backend no cambió** (`git diff --quiet f67daa8 -- backend shared` da 0) y no lo corrí. Contrasté sus tres pruebas que recorren `frontend/src` con los **29** archivos nuevos o cambiados del frontend (`router.tsx`, `envivoService.ts`, los nueve nuevos de `features/envivo`, los demás de producción y las pruebas):
+- `envivo-sin-livekit` busca el nombre del servidor retirado, en la ruta y en el texto de todo archivo;
+- `muro-c-r1.ataque` busca `Default_Ignorable_Code_Point`, U+2800, U+1D159, `contarCaracteresVisibles =` y `CARACTER_VISIBLE`;
+- `muro-c-r2.ataque` busca `normalizarTextoLargo =` y `\r\n|\r` en los de producción.
+- El script está en el directorio temporal, `contraste-backend.py`, con los patrones literales. Da **0 hallazgos**.
+
+### 2. El árbol y los documentos
+- **"Se toca" (29) más las dos `*.ataque` nuevas del tester:**
+  - los 26 del programador (`hooks.ts` en `0c79f30b…2753`);
+  - `docs/DESIGN.md` (`15462bdc…04e9`) y `CLAUDE.md` (`16599580…b1fc`);
+  - `styles/clases-r1.ataque.test.ts` con C-50 y C-51 (`4c93b7dc…29f1`);
+  - `admin-01i-r1.ataque.test.tsx` (`2e0cfc53…b68e`) y `admin-01i-r2.ataque.test.tsx` (`23e2439e…043b`).
+  - `git status` muestra 31 entradas fuera de `docs/trabajo/`, que son estas.
+- **"No se toca" sigue intacto frente a `f67daa8`:** `shared/`, `backend/`, `infra/`, `.claude/`, `AGENTS.md` (`0f4948a7…5422`), los documentos de arquitectura, PRD y `ESTADO.md`, `components/`, `lib/`, `features/admin`, `tareas`, `calificaciones` y `auth`, y `app/providers.tsx`.
+- **De las `*.ataque` versionadas solo cambia `clases-r1`,** en V-06 y V-07, como lo verifiqué en la corrección de T-49. Con las dos nuevas son **354** en el árbol.
+- **`docs/DESIGN.md` y `CLAUDE.md`, cotejados de forma mecánica contra §E-01i.6 (líneas 505 a 517):** apliqué los textos literales a las versiones de `f67daa8` con un script.
+  - **En `DESIGN.md`:**
+    - (1) es una línea nueva al final de §7.3, después de «Control segmentado de dos botones en contexto opaco»;
+    - (2) agrega el texto al final de la viñeta de ADMIN-01c, después de un espacio;
+    - (3) es una subviñeta nueva después de «Dar de baja y restringir el acceso (ADMIN-01f)»;
+    - (4) es una línea nueva al final de §7.35.
+    - Los 4 cambios están ahí, y no hay nada más (4 líneas que entran y 1 que cambia).
+  - **`CLAUDE.md`** sale igual byte a byte, con los 3 cambios. Hay una sola diferencia con el literal: un espacio antes de «(su aviso suma…)», que la oración necesita.
+  - Describen lo construido: el control sin deslizamiento, el diálogo de borrar una grabación, «Grabaciones» y «Clases vinculadas» con la confirmación de cambiar de origen, y la frase del borrado de una clase. **Todo patrón visual nuevo de 01i quedó en `DESIGN.md`.**
+- **Arbitraje (a), la sangría de «Borrar una grabación»: es correcta.**
+  - El plan la pide «después de «Dar de baja y restringir el acceso»», que en §7.11 es una subviñeta (dos espacios) de «Diálogos del administrador», junto a sus hermanas «Borrar una clase archivada, con conteo».
+  - Sin sangría saldría de ese grupo. El texto del plan cita la viñeta sin su sangría porque la cita en un bloque `>`.
+- **Arbitraje (b), la marca «propuesta»: debe cambiar.**
+  - `DESIGN.md` §11 dice: «Al aprobarlo el humano, la marca pasa a "propuesta aprobada (fecha)"; no se borra».
+  - El humano aprobó DH-54 (a) y el texto el 2026-12-02.
+  - De los cuatro textos, solo (1) lleva la marca; (2), (3) y (4) no la llevan.
+  - El encabezado «### 7.35 Clases en vivo (propuesta (ENVIVO-01))» es anterior y no es de este encargo: no se toca.
+  - **El reemplazo exacto** (el ancla aparece una sola vez en `docs/DESIGN.md`, línea 420):
+    - el ancla «**Control segmentado entre vistas con su propia ruta (ENVIVO-01i, propuesta):**» pasa a:
+> **Control segmentado entre vistas con su propia ruta (ENVIVO-01i, propuesta aprobada (2026-12-02)):**
+
+### 3. Definición de terminado de 01i
+- **El requisito:**
+  - **RF-75:** «Salas» sigue igual, en el índice.
+  - **RF-76:** vincular y quitar desde la pantalla, la confirmación al cambiar de origen y la vinculada que recibe las grabaciones.
+  - **RF-77:** todas las grabaciones, con dónde se ven, el filtro de más de un año y «Borrar» solo para el administrador, que deja la grabación guardada en el proveedor (DH-28).
+  - **RN-12:** el aviso de borrar una clase dice las grabaciones que se borran y las que se conservan.
+  - **Lo diferido al MP4:** el tamaño, el estado de la copia, «Reintentar copia» y el espacio (§D-5 corregido).
+- **Lo aprobado:**
+  - DH-50 a DH-54, todas (a), en el código (lo comprobé en la verificación del resumen);
+  - EI-01 a EI-37, literales y solo en `data.ts`, con P-03 en EI-35.
+- **Las reglas de `CLAUDE.md` y `DESIGN.md`:**
+  - tokens sin corchetes ni colores sueltos, con el control sin deslizamiento registrado en §7.3;
+  - componentes de `components/ui/`;
+  - guardas con ref en manejadores con nombre;
+  - `enEspera` (119, C-50);
+  - errores traducidos por `lib/errores-de-api.ts`, con un solo mensaje por envío;
+  - regla 9;
+  - el diálogo solo para el borrado destructivo, y en línea quitar un vínculo y cambiar de origen.
+- **`lint`, `build` y `test` en verde.** Sin endpoints, sin migración, sin `infra/` ni configuración.
+
+### 4. Arbitraje de lo pendiente
+| Pendiente | Arbitraje y destino |
+|---|---|
+| El código antes que las pruebas (desviación del programador) | Registrada en la medición y como lección en §3. No cambia el resultado: cuatro mutaciones que sobrevivían se reforzaron, y el tester cubrió lo demás |
+| M6, la redundancia mal declarada | Corregida en T-49: dos casos y la mutación N2. Queda como lección |
+| Las recargas dobles sin caso en el plan | Cubiertas por VIVO-1I09 (g) y (h) y ATQ-1I-03. Queda como lección para el inventario del arquitecto (y la mía, en la revisión del plan) |
+| El reemplazo de la marca de §7.3 | Antes del commit (punto 2) |
+| Las dos llamadas a `sonner` con el mismo id | Aceptadas en la corrección de T-49: un solo aviso a la vista |
+
+### 5. Para el cierre: textos listos para copiar
+Cada ancla la comprobé contra el `docs/ESTADO.md` de hoy y aparece una sola vez. Un texto por cita.
+
+#### (a) `docs/ESTADO.md`
+**Línea «Última actualización»** (dos reemplazos):
+- El ancla «(5611 líneas, SHA-256 `4f21775b…`, con las Enmiendas 1 a 9 y las enmiendas de arranque de 01d, de 01g2, de 01e, de 01e2, de 01g2b y de 01g2c)» pasa a:
+> (6165 líneas, SHA-256 `beb6b4c8…`, con las Enmiendas 1 a 9 y las enmiendas de arranque de 01d, de 01g2, de 01e, de 01e2, de 01g2b, de 01g2c y de 01i)
+- El ancla «01g2c («Ir a Recursos» sostiene «Grabaciones» a la vista) cerrada el 2026-12-02 con la revisión final del manager, APROBADO; siguen su comprobación humana y la enmienda de arranque de 01i**» pasa a:
+> 01g2c cerrada, commit `f67daa8`; 01i («Grabaciones» y «Clases vinculadas» del administrador) cerrada el 2026-12-02 con la revisión final del manager, APROBADO; siguen las comprobaciones humanas de 01g2c y de 01i y la enmienda de arranque de 01d2**
+
+**Sección 2, párrafo de ENVIVO** (un reemplazo):
+- El ancla «**La comprobación humana de 01g2c (7 puntos) queda pendiente del humano** (`revision.md`, "Revisión final — ENVIVO-01g2c", 5 (c)). **Orden vigente:** 01g2c → 01i → 01d2 → Enmienda 10 (clases recurrentes) → adaptador del MP4 → cierre y PR final. **Sigue:** con el commit de 01g2c, su comprobación humana y la enmienda de arranque de 01i.» pasa a:
+> 01g2c tiene commit: `f67daa8` (14 archivos). **La comprobación humana de 01g2c (7 puntos) sigue pendiente del humano** (`revision.md`, "Revisión final — ENVIVO-01g2c", 5 (c)). **Enmienda de arranque de 01i, aprobada por el humano el 2026-12-02** (sección `§E-01i`; el manager pidió una vuelta de corrección: M-01, vincular una clase que ya recibe de otra le cambiaba el origen sin aviso, y N-01, el control sin deslizamiento; DH-50 a DH-54, todas (a); textos EI-01 a EI-37, con P-03 en EI-35). **01i cerrada el 2026-12-02 con la revisión final del manager, APROBADO** (solo frontend, 29 archivos, sin backend ni migración): «En vivo» del administrador lleva arriba el control «Salas · Grabaciones · Clases vinculadas»; «Grabaciones» lista todas las grabaciones de la plataforma con dónde se ven, el filtro de más de un año y «Borrar» (sale de la plataforma y sigue en el proveedor); «Clases vinculadas» permite vincular una clase a su origen, con una confirmación si ya recibía de otra, y quitar el vínculo; el aviso de borrar definitivamente una clase suma las grabaciones que se borran y las que se conservan. Recorrido: ronda 0 sin C-n, ronda 0 bis (C-50 y C-51), r1 ROTO (T-49, baja: con las dos listas de «Clases vinculadas» fallando en la misma recarga, el aviso de las clases tapaba el de la tabla) y r2 RESISTE. Suite completa del manager: frontend 429 archivos y 10070 casos, `lint` y `build` en verde; el backend no cambió; 354 `*.ataque`. Con autorización del humano: `docs/DESIGN.md` (§7.3, §7.11 y §7.35) y `CLAUDE.md`. **La comprobación humana de 01i (7 puntos) queda pendiente del humano** (`revision.md`, "Revisión final — ENVIVO-01i", 5 (c)). **Orden vigente:** 01i → 01d2 → Enmienda 10 (clases recurrentes) → adaptador del MP4 → cierre y PR final. **Sigue:** con el commit de 01i, las comprobaciones humanas de 01g2c y de 01i y la enmienda de arranque de 01d2.
+
+**§3, destinos que cambian** (solo la celda de "Destino"; cada fila por su inicio):
+- Fila «| ENVIVO-01g2 (para la enmienda de 01i)»:
+> **Hecho en 01i (2026-12-02), commit de 01i:** `claveGrabacionesAdmin(antiguedad)` cuelga de `CLAVE_PREFIJO_DE_GRABACIONES` con el segmento fijo `"admin"`; la lápida invalida de una vez la lista del administrador y las de cada clase
+- Fila «| ENVIVO-01e (para la enmienda de 01i)»:
+> **Hecho en 01i (2026-12-02), commit de 01i:** (1) la tabla se ordena por nombre en la pantalla (DH-50 a), con `limite=100`; (2) las «sin sesión» se ven y se borran desde «Grabaciones» (punto 2 de la comprobación de 01i); (3) el aviso de borrar una clase suma las dos cifras (EI-33, DH-51 a); (4) vincular, quitar y el borrado marcan viejas las claves de grabaciones y de vínculos (§E-01i.2)
+- Fila «| ENVIVO-01e2 (para la enmienda de 01i)»:
+> **Planeada en 01i:** es el punto 4 de la comprobación humana de 01i (`revision.md`, "Revisión final — ENVIVO-01i", 5 (c))
+- Fila «| ENVIVO-01d: documentos que se actualizan al cierre del tramo de grabaciones (01i)»:
+> **Por DH-52 (a) (2026-12-02), el cierre de ENVIVO**, con los textos que deja escritos `plan.md` §E-01i.4. `docs/DESIGN.md` y `CLAUDE.md` ya se actualizaron en 01i
+
+**§3, filas nuevas** (al final de la tabla, una por línea):
+> | ENVIVO-01i: su comprobación humana (7 puntos, `revision.md`, "Revisión final — ENVIVO-01i", 5 (c)), con la API, el worker y Vite, después del commit. Sin borrar la única grabación real del humano | El humano | `plan.md`, §E-01i.5 |
+> | ENVIVO-01i (R-46): dos clases activas con el mismo nombre se ven iguales en «Vincular» | El encargo de UX, si el uso lo pide | `plan.md`, §E-01i.5 |
+> | ENVIVO-01i (R-47, R-51, R-52 y DH-50): con más de 100 vínculos o de 100 clases activas, la pantalla reacomoda las filas y las opciones al pedir más, y la confirmación de cambiar de origen puede no saber el origen actual (dice EI-35); un orden del servidor por nombre pediría un índice (migración, con PARADA) | Sin destino mientras no haya tantos | `plan.md`, §E-01i.5 y §E-01i.7 |
+> | ENVIVO-01i (§D-5 corregido): el tamaño, el estado de la copia, «Reintentar copia» y las cifras de espacio de «Grabaciones» del administrador | La subentrega del adaptador del MP4 | `plan.md`, §E-01i.1 |
+> | Guardas que una mutación no tumba (lección de ENVIVO-01i, M6): antes de declarar redundante una guarda, el programador busca el estado vecino que la alcanza (aquí, la lista que cambia con la confirmación abierta); si existe, escribe el caso. F7 de 01g2c era inalcanzable; M6 no lo era | El programador, en las próximas subentregas | `revision.md`, "Verificación del resumen — ENVIVO-01i" y su corrección de T-49 |
+> | Las pruebas en rojo primero (lección de ENVIVO-01i): el programador escribió el código antes que las pruebas; cuatro mutaciones sobrevivían y hubo que reforzar sus casos | El programador, en las próximas subentregas | `revision.md`, "Verificación del resumen — ENVIVO-01i" |
+> | Inventario de la matriz (lección de ENVIVO-01i, T-49): en una vista que recarga dos lecturas a la vez, el plan pide las cuatro combinaciones de fallo también en la **recarga con datos** y en los dos órdenes de llegada, no solo en la primera carga | Las próximas enmiendas (el arquitecto); la revisión del plan (el manager) | `reporte-tester.md`, "ENVIVO-01i · Ronda 1" |
+
+**§4, decisiones** (sub-viñeta nueva, después de la que empieza con «  - **Enmienda de arranque de 01g2c y 01g2c»):
+>   - **Enmienda de arranque de 01i y 01i (2026-12-02), por escrito:** la enmienda, aprobada tras su corrección (M-01 y N-01 a N-04 del manager); DH-50 (a), la tabla de vínculos por nombre en la pantalla; DH-51 (a), la frase de las grabaciones siempre, también con 0 y 0; DH-52 (a), ESSENTIALS, ARCHITECTURE y PRD al cierre de ENVIVO; DH-53 (a), confirmar antes de cambiar el origen de una clase vinculada; DH-54 (a), el control sin deslizamiento, como excepción registrada a §7.3; los textos EI-01 a EI-37, con P-03 en EI-35; los cuatro cambios de `docs/DESIGN.md` y los tres de `CLAUDE.md`, transcritos al cierre; y Docker y red del 2026-12-02, «docker encedido y red de casa», que 01i no usó (solo frontend).
+
+**§6, medición** (bloque nuevo, antes de la línea que empieza con «**Medición en ENVIVO-01g2c** (»):
+> **Medición en ENVIVO-01i** (datos del manager en `docs/trabajo/ENVIVO-01-clases-en-vivo/revision.md`, "Revisión final — ENVIVO-01i (2026-12-02)"). `programador` en `opus`, esfuerzo `medium` (el agente de frontend de 01g2 a 01g2c).
+>
+> | Concepto | Valor |
+> |---|---|
+> | Rondas del tester | r0 (sin C-n), r0 bis (C-50 y C-51), r1 **ROTO** (T-49, baja) y r2 **RESISTE**. Son 2 rondas de ataque |
+> | Rondas extra por hermanos o estados vecinos | **0.** T-49 salió en la primera ronda, en el punto de ataque 2 que el manager dejó por el hueco de las recargas dobles; la corrección revisó sus hermanos y estados vecinos, y la r2 no encontró nada |
+> | Resúmenes devueltos | 0 de 2 (la implementación y la corrección de T-49) |
+> | PARADAS | 0 |
+> | Correcciones del plan | La enmienda de arranque, **1 vuelta** (M-01: S-I2 era una decisión del humano; N-01: el control sin deslizamiento debía ser una DH; N-02 a N-04), y después P-03 y el orden de los pasos (ronda 0 sin C-n y ronda 0 bis después del programador; una contradicción que encontró el arquitecto). El plan pasó de 5611 a 6108, 6162 y 6165 líneas |
+> | Decisiones llevadas al humano | DH-50 a DH-54, todas las recomendadas; EI-01 a EI-37; los cuatro cambios de `DESIGN.md` y los tres de `CLAUDE.md`. Docker y red del día, sin usar |
+> | Reglas nuevas | ninguna. Tres filas de lección en §3: las guardas que una mutación no tumba (M6), las pruebas en rojo primero y las cuatro combinaciones en la recarga |
+> | Interrupciones | **2 hoy por el límite de uso:** el manager, en la verificación del resumen de 01g2c (ya contada en su medición) y en esta revisión final; las dos se reanudaron sin nada a medias |
+> | Desviaciones de proceso | **Mías (1):** en la revisión del plan no vi que la matriz pedía las cuatro combinaciones de fallo solo en la primera carga, y no en la recarga con datos; lo vi en la verificación del resumen y el tester lo rompió (T-49). **Del programador (2):** escribió el código antes que las pruebas, contra el paso 3 del plan; y declaró redundante la guarda M6, que no lo era (corregido en T-49). **Del arquitecto (1):** el orden de los pasos contradecía «ronda 0 sin C-n»; lo corrigió él mismo antes de programar. **Del orquestador:** ninguna; en las transcripciones agregó el espacio que la oración pedía y la sangría de sus hermanas |
+> | Incidentes | ninguno |
+
+#### (b) Otros documentos
+- **`docs/DESIGN.md`:** el reemplazo de la marca del punto 2.
+- **Nada más.** ESSENTIALS, ARCHITECTURE y PRD esperan al cierre de ENVIVO (DH-52 (a)), con los textos de §E-01i.4.
+
+#### (c) La comprobación humana de 01i
+Son 7 puntos y máximo 10 minutos, después del commit. La hace el humano en su navegador, en desarrollo y como administrador; ningún agente abre un navegador.
+
+**La única grabación real (la del 26 de noviembre) no se borra.** El punto 2 abre el diálogo y lo cancela. Si en «Grabaciones» aparece una con «Ninguna clase: su clase se borró» (las de `campus_dev` del tramo entre 01d y 01e), esa sí se puede borrar de verdad.
+
+**Antes, y fuera de los 10 minutos:**
+- **Las clases:**
+  - **A**, la clase de prueba con la grabación del 26 de noviembre;
+  - **B** y **C**, otras dos clases activas, de prueba, sin vínculo;
+  - un alumno inscrito en B.
+- **Los servidores.** Los levanta el humano, en una sola copia de trabajo:
+  - los servicios de `infra/` (`docker compose up -d`, desde `infra/`; PostgreSQL y MinIO);
+  - la API (`npm run dev` en `backend/`);
+  - **el worker** (`npm run dev:worker` en `backend/`, para copiar el adjunto del punto 4);
+  - el frontend (`npm run dev` en `frontend/`, `http://127.0.0.1:5173`).
+
+**Los 7 puntos:**
+1. **«En vivo» del administrador:**
+   - arriba, «Salas · Grabaciones · Clases vinculadas». Con Tab y Enter, pasa por las tres: el foco se queda en la opción pulsada;
+   - a 360 px (el modo de dispositivo del navegador), el control se desplaza dentro de sí y la página no se desplaza en horizontal.
+2. **«Grabaciones»:**
+   - la del 26 de noviembre aparece con su fecha, su duración y «Se ve en: A»;
+   - «Mostrar: Las de más de un año» dice que no hay;
+   - «Borrar» de la grabación real: el aviso dice «Dejará de verse en A.» y «No se puede deshacer. En el proveedor de clases en vivo sigue guardada.». Pulsa **«Cancelar»**: el foco vuelve a su «Borrar».
+   - Si hay una «sin sesión», bórrala con «Sí, borrar grabación»: sale de la lista.
+3. **«Clases vinculadas»: «Clase que recibe» B, «Clase de origen» A, «Vincular».**
+   - Sale «Clase vinculada.», y la tabla muestra B ← A.
+   - En «Recursos» › «Grabaciones» de B (como admin o como el alumno de B) aparece la grabación de A.
+   - En «Grabaciones» del administrador dice «Se ve en: A y B».
+4. **(El punto de 01e2.)** En «Recursos» de A, como admin, publica un recurso de aprendizaje con un adjunto.
+   - En «Recursos» de B aparece la copia, firmada «Administración».
+   - Unos minutos después, descarga su adjunto desde B.
+5. **Cambiar de origen:** elige otra vez B y, como origen, C, y pulsa «Vincular».
+   - Sale, en el mismo formulario: «B recibe hoy de A. Si la vinculas a C, dejará de recibir lo nuevo de A y conservará lo que ya recibió.», con el foco en «No cambiar».
+   - Con el foco en un campo, pulsa Enter: no pasa nada.
+   - Pulsa «No cambiar»: el foco vuelve a «Vincular» y la tabla sigue con B ← A.
+6. **«Quitar vínculo» de B, y «Sí, quitar vínculo»:** la fila sale, y en «Recursos» de B la grabación y la copia del recurso siguen.
+7. **Archiva B y ábrela en «Borrar definitivamente»:**
+   - debajo de la consecuencia de siempre, un párrafo aparte: «Se borrarán de la plataforma 0 grabaciones que solo muestra esta clase y se conservará 1 grabación que también muestra otra clase.»;
+   - pulsa «Cancelar» y restaura B (o bórrala, si es solo de prueba).
+
+**Si un punto falla:**
+- **1:** si el foco cae fuera de la opción o la página se desplaza en horizontal, se anota con el ancho. Va al arquitecto.
+- **2:** si el diálogo no dice dónde se ve o qué pasa en el proveedor, es un defecto de texto. Si el foco no vuelve, va al arquitecto. **Nunca se confirma el borrado de la grabación real.**
+- **3 y 6:** si la tabla no cambia o la grabación no aparece o desaparece en B, se anota la hora y va al arquitecto antes del PR.
+- **4:**
+  - si la copia no aparece en B, es de 01e2;
+  - si el adjunto no se descarga a los 10 minutos con el worker encendido, se anota y el orquestador revisa el log del worker (`COPIAR_OBJETOS`) antes del PR.
+- **5:** si Enter manda la petición o la confirmación no aparece, es un defecto: va al arquitecto.
+- **7:** si las cifras no son 0 y 1 con B vinculada antes a A, se anotan las del aviso y va al arquitecto.
+
+**Lo demás queda «no verificado por decisión del humano, cubierto por pruebas automáticas»:**
+- los errores y las frases de recuperación;
+- los cursores y «Ver más»;
+- más de 100 vínculos o clases;
+- el foco en cada forma en que desaparece un control;
+- las marcas de otros módulos;
+- los textos fuera de contrato.
+
+#### (d) Mensaje de commit propuesto
+Van las 29 de "Se toca" (con `docs/DESIGN.md`, ya con el reemplazo de la marca, y `CLAUDE.md`), las dos `*.ataque` nuevas del tester, la de C-50 y C-51, y los archivos del encargo en `docs/trabajo/ENVIVO-01-clases-en-vivo/`, más `docs/ESTADO.md`. `docs/trabajo/DEPLOY-investigacion-vps.md` sigue fuera.
+```
+feat(envivo): ENVIVO-01i, «Grabaciones» y «Clases vinculadas» del administrador
+
+«En vivo» del administrador suma el control «Salas · Grabaciones · Clases vinculadas» en una ruta de
+diseño (sin deslizamiento, DH-54 a). «Grabaciones» lista todas las grabaciones con dónde se ven,
+el filtro de más de un año en la URL y «Borrar» con su diálogo (sale de la plataforma y sigue en el
+proveedor, DH-28). «Clases vinculadas» vincula una clase a su origen, con las opciones y la tabla
+por nombre (DH-50 a) y una confirmación en línea si ya recibía de otra (DH-53 a), y quita el
+vínculo. El aviso de borrar definitivamente una clase suma las grabaciones que se borran y las que
+se conservan (DH-51 a). Editar, archivar, restaurar o borrar una clase marcan viejo ["envivo"].
+Solo frontend, sin servidor ni migración. DESIGN.md §7.3, §7.11 y §7.35; CLAUDE.md. C-50 y C-51.
+Tester: r1 ROTO (T-49), r2 RESISTE.
+```
+
+#### (e) Resumen para el humano (máximo 15 líneas)
+> **ENVIVO-01i, cerrada (manager: APROBADO).**
+> 1. «En vivo» tiene arriba tres opciones: «Salas», «Grabaciones» y «Clases vinculadas».
+> 2. En «Grabaciones» ves todas las grabaciones, dónde se ven y las de más de un año; «Borrar» las quita de la plataforma y siguen en el proveedor.
+> 3. En «Clases vinculadas» vinculas una clase a su clase de origen, con las listas por nombre, y quitas el vínculo; si la clase ya recibía de otra, primero te pregunta (DH-53).
+> 4. El aviso de borrar definitivamente una clase dice cuántas grabaciones se borran y cuántas se conservan.
+> 5. El tester encontró un detalle de avisos: si fallaban a la vez las dos listas de «Clases vinculadas», el aviso equivocado quedaba arriba. Se corrigió, y la segunda ronda no encontró nada.
+> 6. Pruebas completas de la pantalla, en verde: 429 archivos y 10070 casos. El servidor no cambió.
+> 7. Quedan dos comprobaciones tuyas: la de 01g2c (7 puntos) y la de 01i (7 puntos, con la API, el worker y Vite; punto 5 (c)). En la de 01i no se borra tu única grabación real: solo se abre el aviso y se cancela.
+> 8. Sigue la enmienda de arranque de 01d2.
+
+### Lo que no pude verificar
+- **Todo lo que exige un navegador:**
+  - el control a 360 px y con el teclado real;
+  - el borrado y la vinculación contra la base de desarrollo;
+  - la copia del adjunto por el worker y su descarga;
+  - el aviso de borrar una clase con datos reales.
+  - Va a la comprobación humana (5 (c)).
+- **Las tres pruebas del backend que recorren `frontend/src`:** sin Docker, solo comprobé sus patrones.
+- **`origin/main`:** no hice `git fetch`.

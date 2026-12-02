@@ -882,6 +882,14 @@ export const consecuenciaDelBorrado = (conteo: ConteoDeBorradoRespuesta): string
   })
 }
 
+// ENVIVO-01i (EI-33): las grabaciones que se borran con la clase (solo las muestra ella) y las que se
+// conservan (también las muestra otra clase), cada mitad con su singular.
+export const consecuenciaDeLasGrabaciones = (conteo: ConteoDeBorradoRespuesta): string =>
+  TEXTOS_BORRAR_CLASE.grabaciones({
+    seBorran: TEXTOS_BORRAR_CLASE.grabacionesQueSeBorran(conteo.grabacionesQueSeBorran),
+    seConservan: TEXTOS_BORRAR_CLASE.grabacionesQueSeConservan(conteo.grabacionesQueSeConservan),
+  })
+
 const esCodigo = (error: unknown, codigos: readonly string[]): boolean =>
   esApiError(error) && codigos.includes(error.codigo)
 

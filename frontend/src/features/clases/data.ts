@@ -241,6 +241,16 @@ export const TEXTOS_BORRAR_CLASE = {
     calificaciones: { una: "calificación", varias: "calificaciones" },
     archivos: { una: "archivo", varias: "archivos" },
   },
+  // ENVIVO-01i (EI-33; DH-51 (a)): las grabaciones, en su propio párrafo, siempre (también con 0 y 0);
+  // cada mitad con su singular.
+  grabaciones: (partes: { seBorran: string; seConservan: string }) =>
+    `${partes.seBorran} que solo muestra esta clase y ${partes.seConservan} que también muestra otra clase.`,
+  grabacionesQueSeBorran: (n: number) =>
+    n === 1
+      ? "Se borrará de la plataforma 1 grabación"
+      : `Se borrarán de la plataforma ${String(n)} grabaciones`,
+  grabacionesQueSeConservan: (n: number) =>
+    n === 1 ? "se conservará 1 grabación" : `se conservarán ${String(n)} grabaciones`,
   siBorrar: "Sí, borrar definitivamente",
   cancelar: "Cancelar",
   errorConteo: "No pudimos contar lo que se borraría. Cierra y vuelve a intentarlo.",

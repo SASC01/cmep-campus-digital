@@ -1,4 +1,7 @@
 import {
+  antiguedadDeGrabacionesSchema,
+  CODIGOS_ENVIVO,
+  CONFIRMAR_BORRADO_DE_GRABACION,
   crearSalaSchema,
   editarSalaSchema,
   editarSesionSchema,
@@ -18,36 +21,61 @@ import {
   mensajeDeErrorDeConsulta,
 } from "@/lib/errores-de-api"
 import { fechaLocalAIso, isoAFechaLocal } from "@/lib/fecha-local"
+import { unirPaginasSinRepetidas } from "@/lib/unir-paginas"
 import { CODIGOS_QUE_REDIRIGE_EL_CLIENTE, esApiError } from "@/services/apiClient"
 
 import {
   CAMPOS_DE_CURSOR,
+  CAMPOS_DE_CURSOR_DE_GRABACIONES,
   CAMPOS_PINTADOS,
   CAMPOS_PINTADOS_DE_LA_SALA,
+  CAMPOS_PINTADOS_DEL_VINCULO,
   CODIGOS_CON_AVISO,
+  CODIGOS_DE_LA_CLASE,
+  CODIGOS_DEL_ORIGEN,
+  CODIGOS_QUE_RENUEVAN_LAS_OPCIONES,
+  CODIGOS_QUE_SACAN_EL_VINCULO,
   CODIGOS_SIN_PROMESA,
   CODIGOS_QUE_REEMPLAZAN_LA_SALA,
   CODIGOS_QUE_RENUEVAN_LA_LISTA,
   CODIGOS_QUE_RENUEVAN_LAS_SALAS,
   GENERICOS_DE_SALAS,
+  GENERICOS_DE_VINCULOS,
   GENERICOS_POR_ACCION,
   GENERICOS_SIN_PROMESA,
   LIMITE_DE_CLASES_INVITABLES,
+  LIMITE_DE_CLASES_PARA_VINCULAR,
+  LIMITE_DE_GRABACIONES_ADMIN,
   LIMITE_DE_PERSONAS_INVITABLES,
+  LIMITE_DE_VINCULOS,
   LIMITE_POR_PAGINA,
   OPCIONES_DE_DURACION,
+  RUTA_DE_LAS_GRABACIONES_ADMIN,
   RUTA_DE_LAS_SALAS,
+  RUTA_DE_LOS_VINCULOS,
   TEXTOS_EN_VIVO,
+  TEXTOS_GRABACIONES_ADMIN,
   TEXTOS_SALAS,
+  TEXTOS_VINCULOS,
   TRADUCCION_DE_ERRORES_EN_VIVO,
+  TRADUCCION_DE_ERRORES_GRABACIONES_ADMIN,
   TRADUCCION_DE_ERRORES_SALAS,
+  TRADUCCION_DE_ERRORES_VINCULOS,
 } from "./data"
 import type {
   AccionDeSala,
+  AccionDeVinculo,
   AccionEnVivo,
+  AntiguedadDeGrabaciones,
+  ClaseParaVincular,
+  ConfirmacionDeCambio,
   CrearSala,
+  CursorDeGrabacionesAdmin,
   CursorDeSesiones,
+  DestinoDelErrorAlQuitar,
+  DestinoDelErrorDeGrabacion,
   DestinoDelErrorDeLaSala,
+  DestinoDelErrorDeVinculo,
   DestinoDelErrorAlCancelar,
   DestinoDelErrorAlGuardar,
   EditarSala,
@@ -55,16 +83,20 @@ import type {
   ErroresFormulario,
   EstadoDeLaListaDeSesiones,
   EstadoDeLaSalaEditada,
+  GrabacionAdmin,
   ModoDelFormulario,
   ModoDelFormularioDeSala,
   MomentoDeSesiones,
   OpcionDeDuracion,
+  OrigenActual,
   ProgramarSesion,
   RevisionDeLaBusqueda,
   Sala,
   SesionEnVivo,
   ValoresDelFormularioDeSala,
   ValoresDelFormularioDeSesion,
+  ValoresDelFormularioDeVinculo,
+  Vinculo,
 } from "./types"
 
 // ENVIVO-01f (§E6.B.2, §E6.B.5): funciones puras de la página «Clases en vivo».
@@ -561,3 +593,273 @@ export const pideFocoAlTitulo = (estado: unknown): boolean =>
   estado !== null &&
   "enfocarTitulo" in estado &&
   estado.enfocarTitulo === true
+
+// ---------- ENVIVO-01i: las grabaciones y los vínculos del administrador (§E-01i.1, §E-01i.3) ----------
+
+// Los errores de las grabaciones: el genérico EI-19 al borrar; en la lista, EI-13 si un cursor ya no
+// sirve y, si no, el texto fijo EI-11, nunca el del servidor.
+export const mensajeDeErrorDeGrabacionAdmin = (error: unknown): string =>
+  mensajeDeErrorDeApi(error, {
+    ...TRADUCCION_DE_ERRORES_GRABACIONES_ADMIN,
+    generico: TEXTOS_GRABACIONES_ADMIN.generico,
+  })
+
+export const mensajeDeConsultaDeGrabacionesAdmin = (error: unknown): string => {
+  if (esErrorDeCursor(error, CAMPOS_DE_CURSOR_DE_GRABACIONES)) {
+    return TEXTOS_GRABACIONES_ADMIN.cursorVencido
+  }
+  return mensajeDeErrorDeConsulta(
+    error,
+    { ...TRADUCCION_DE_ERRORES_GRABACIONES_ADMIN, generico: TEXTOS_GRABACIONES_ADMIN.cargaFallida },
+    TEXTOS_GRABACIONES_ADMIN.cargaFallida,
+  )
+}
+
+// Los errores de los vínculos: el genérico de cada acción (EI-25 o EI-31); en la lista, el texto fijo
+// EI-29 (el cursor de los vínculos es la llave y no vence: no hay frase de cursor).
+export const mensajeDeErrorDeVinculo = (error: unknown, accion: AccionDeVinculo): string =>
+  mensajeDeErrorDeApi(error, {
+    ...TRADUCCION_DE_ERRORES_VINCULOS,
+    generico: GENERICOS_DE_VINCULOS[accion],
+  })
+
+export const mensajeDeConsultaDeVinculos = (error: unknown): string =>
+  mensajeDeErrorDeConsulta(
+    error,
+    { ...TRADUCCION_DE_ERRORES_VINCULOS, generico: TEXTOS_VINCULOS.cargaFallida },
+    TEXTOS_VINCULOS.cargaFallida,
+  )
+
+// K-01, con los cursores de cada lista: sin datos, el error o la carga; con datos, el error si un cursor
+// venció o si el fallo no es de la red o del servidor; si lo es, la lista se conserva.
+export const estadoDeLaListaAdmin = (
+  consulta: { data: unknown; isError: boolean; error: unknown },
+  camposDeCursor: readonly string[],
+): EstadoDeLaListaDeSesiones => {
+  if (consulta.data === undefined) return consulta.isError ? "error" : "cargando"
+  if (!consulta.isError) return "datos"
+  if (esErrorDeCursor(consulta.error, camposDeCursor)) return "error"
+  return esFalloDeRedOServidor(consulta.error) ? "datos" : "error"
+}
+
+// Las rutas de la API: la lista de grabaciones (ruta 15), el borrado confirmado (ruta 17), los vínculos
+// (rutas 19 a 21) y las clases activas que se pueden vincular.
+export const rutaDeLasGrabacionesAdmin = (
+  antiguedad: AntiguedadDeGrabaciones,
+  pagina: CursorDeGrabacionesAdmin | null,
+): string => {
+  const parametros = new URLSearchParams({
+    antiguedad,
+    limite: String(LIMITE_DE_GRABACIONES_ADMIN),
+  })
+  if (pagina !== null) {
+    parametros.set("cursor", pagina.cursor)
+    parametros.set("cursorGrabadaEn", pagina.cursorGrabadaEn)
+  }
+  return `${RUTA_DE_LAS_GRABACIONES_ADMIN}?${parametros.toString()}`
+}
+
+export const rutaDeBorrarGrabacion = (grabacionId: string): string => {
+  const parametros = new URLSearchParams({ confirmar: CONFIRMAR_BORRADO_DE_GRABACION })
+  return `${RUTA_DE_LAS_GRABACIONES_ADMIN}/${grabacionId}?${parametros.toString()}`
+}
+
+export const rutaDeLosVinculos = (cursor: string | null): string => {
+  const parametros = new URLSearchParams({ limite: String(LIMITE_DE_VINCULOS) })
+  if (cursor !== null) parametros.set("cursor", cursor)
+  return `${RUTA_DE_LOS_VINCULOS}?${parametros.toString()}`
+}
+
+export const rutaDelVinculo = (claseId: string): string => `/api/admin/clases/${claseId}/vinculo`
+
+export const rutaDeClasesParaVincular = (cursor: string | null): string => {
+  const parametros = new URLSearchParams({
+    estado: "activas",
+    limite: String(LIMITE_DE_CLASES_PARA_VINCULAR),
+  })
+  if (cursor !== null) parametros.set("cursor", cursor)
+  return `/api/admin/clases?${parametros.toString()}`
+}
+
+// La página siguiente de las grabaciones lleva los dos cursores; sin uno de los dos no hay.
+export const paginaSiguienteDeGrabacionesAdmin = (respuesta: {
+  siguienteCursor: string | null
+  siguienteCursorGrabadaEn: string | null
+}): CursorDeGrabacionesAdmin | undefined => {
+  if (respuesta.siguienteCursor === null || respuesta.siguienteCursorGrabadaEn === null) {
+    return undefined
+  }
+  return { cursor: respuesta.siguienteCursor, cursorGrabadaEn: respuesta.siguienteCursorGrabadaEn }
+}
+
+// El filtro de la URL: un valor que no es de la lista (o ninguno) es «Todas».
+export const antiguedadDeLaUrl = (valor: string | null): AntiguedadDeGrabaciones => {
+  const resultado = antiguedadDeGrabacionesSchema.safeParse(valor)
+  return resultado.success ? resultado.data : "todas"
+}
+
+// «Duración»: los minutos redondeados al más cercano, nunca 0; sin duración conocida, EI-07.
+export const textoDeDuracionDeGrabacionAdmin = (segundos: number | null): string => {
+  if (segundos === null) return TEXTOS_GRABACIONES_ADMIN.sinDato
+  const minutos = Math.max(1, Math.round(segundos / 60))
+  if (minutos === 1) return TEXTOS_GRABACIONES_ADMIN.unMinuto
+  return textoDeDuracion(minutos)
+}
+
+const LISTA_DE_NOMBRES = new Intl.ListFormat("es", { type: "conjunction" })
+
+// «Se ve en»: los nombres en el orden del servidor, unidos como se dicen; sin clases, EI-06 según el
+// origen de la grabación.
+export const textoDeDondeSeVe = (grabacion: GrabacionAdmin): string => {
+  if (grabacion.clases.length === 0) return TEXTOS_GRABACIONES_ADMIN.sinClases[grabacion.origen]
+  return LISTA_DE_NOMBRES.format(grabacion.clases.map((clase) => clase.nombre))
+}
+
+// EI-16: dónde deja de verse y que no se puede deshacer.
+export const cuerpoDelDialogoDeBorrar = (grabacion: GrabacionAdmin): readonly string[] => {
+  const donde =
+    grabacion.clases.length === 0
+      ? TEXTOS_GRABACIONES_ADMIN.ningunaClaseLaMuestra
+      : TEXTOS_GRABACIONES_ADMIN.dejaraDeVerseEn(
+          LISTA_DE_NOMBRES.format(grabacion.clases.map((clase) => clase.nombre)),
+        )
+  return [donde, TEXTOS_GRABACIONES_ADMIN.noSePuedeDeshacer]
+}
+
+// DH-50 (a): sin distinguir mayúsculas ni acentos.
+const compararNombres = (a: string, b: string): number =>
+  a.localeCompare(b, "es", { sensitivity: "base" })
+
+// DH-50 (a): por el nombre de la clase que recibe; a igualdad, por el de la clase de origen y por el id.
+export const ordenarVinculos = (vinculos: readonly Vinculo[]): Vinculo[] =>
+  [...vinculos].sort(
+    (a, b) =>
+      compararNombres(a.clase.nombre, b.clase.nombre) ||
+      compararNombres(a.origen.nombre, b.origen.nombre) ||
+      a.clase.id.localeCompare(b.clase.id),
+  )
+
+// N-02: las opciones de «Vincular», por nombre con la misma comparación; a igualdad, por el id.
+export const ordenarClasesPorNombre = (clases: readonly ClaseParaVincular[]): ClaseParaVincular[] =>
+  [...clases].sort((a, b) => compararNombres(a.nombre, b.nombre) || a.id.localeCompare(b.id))
+
+// M-01, DH-53 (a): de quién recibe hoy la clase elegida, leído de la lista de vínculos cargada
+// (`undefined` si la lista está cargando o en error). Sin ella en lo cargado: ninguno si la lista está
+// completa; desconocido si quedan páginas sin pedir.
+export const origenActualDe = (
+  claseId: string,
+  origenId: string,
+  vinculos: readonly Vinculo[] | undefined,
+  hayMasPaginas: boolean,
+): OrigenActual => {
+  if (vinculos === undefined) return { tipo: "desconocido" }
+  const vinculo = vinculos.find((fila) => fila.clase.id === claseId)
+  if (vinculo === undefined) return hayMasPaginas ? { tipo: "desconocido" } : { tipo: "ninguno" }
+  if (vinculo.origen.id === origenId) return { tipo: "mismo" }
+  return { tipo: "otro", nombre: vinculo.origen.nombre }
+}
+
+// El texto de la confirmación de cambiar de origen (EI-34 o EI-35).
+export const textoDeLaConfirmacionDeCambio = (confirmacion: ConfirmacionDeCambio): string => {
+  if (confirmacion.tipo === "otro") {
+    return TEXTOS_VINCULOS.cambioDeOrigen(
+      confirmacion.clase,
+      confirmacion.actual,
+      confirmacion.nuevo,
+    )
+  }
+  return TEXTOS_VINCULOS.origenDesconocido(confirmacion.clase, confirmacion.nuevo)
+}
+
+// EI-23 y VC-01: los dos campos elegidos y distintos.
+export const validarFormularioDeVinculo = (
+  valores: ValoresDelFormularioDeVinculo,
+): ErroresFormulario => {
+  const errores: ErroresFormulario = {}
+  if (valores.claseId === "") errores.claseId = TEXTOS_VINCULOS.eligeLaClase
+  if (valores.origenId === "") errores.origenId = TEXTOS_VINCULOS.eligeElOrigen
+  if (valores.claseId !== "" && valores.claseId === valores.origenId) {
+    errores.origenId = TEXTOS_VINCULOS.aSiMisma
+  }
+  return errores
+}
+
+// Lo elegido se conserva salvo que la opción ya no esté en la lista renovada.
+export const eleccionVigente = (
+  id: string,
+  clases: readonly ClaseParaVincular[] | undefined,
+): string => {
+  if (id === "" || clases === undefined) return id
+  return clases.some((clase) => clase.id === id) ? id : ""
+}
+
+// §E-01i.3: dónde va el error de «Vincular». Nada ante lo que redirige; bajo «Clase de origen» o «Clase
+// que recibe» según el código o el campo de un VALIDACION sin ruta; cualquier otro, al formulario.
+export const destinoDelErrorDeVinculo = (error: unknown): DestinoDelErrorDeVinculo => {
+  if (errorQueRedirigeElCliente(error)) return { tipo: "ninguno" }
+  const texto = mensajeDeErrorDeVinculo(error, "vincular")
+  if (esApiError(error) && CODIGOS_DEL_ORIGEN.includes(error.codigo)) {
+    return { tipo: "campos", errores: { origenId: texto } }
+  }
+  if (esApiError(error) && CODIGOS_DE_LA_CLASE.includes(error.codigo)) {
+    return { tipo: "campos", errores: { claseId: texto } }
+  }
+  const errores = erroresDeFormularioDeApi(error, CAMPOS_PINTADOS_DEL_VINCULO, (otro) =>
+    mensajeDeErrorDeVinculo(otro, "vincular"),
+  )
+  if (errores !== null) return { tipo: "campos", errores }
+  return { tipo: "general", texto }
+}
+
+// §E-01i.2: los errores de vincular que cambian las opciones o la tabla.
+export const renuevaLasOpciones = (error: unknown): boolean =>
+  esApiError(error) && CODIGOS_QUE_RENUEVAN_LAS_OPCIONES.includes(error.codigo)
+
+export const renuevaLosVinculos = (error: unknown): boolean =>
+  tieneCodigo(error, CODIGOS_ENVIVO.VINCULO_EN_CADENA) || tieneCodigo(error, "CLASE_ARCHIVADA")
+
+// La grabación ya no existe: el 404 o un VALIDACION de grabacionId (sin ruta).
+export const grabacionQueYaNoExiste = (error: unknown): boolean =>
+  tieneCodigo(error, CODIGOS_ENVIVO.GRABACION_NO_ENCONTRADA) ||
+  campoDeErrorDeApi(error) === "grabacionId"
+
+// §E-01i.3: qué hace el diálogo con el error del borrado.
+export const destinoDelErrorDeGrabacion = (error: unknown): DestinoDelErrorDeGrabacion => {
+  if (errorQueRedirigeElCliente(error)) return { tipo: "ninguno" }
+  const texto = mensajeDeErrorDeGrabacionAdmin(error)
+  if (grabacionQueYaNoExiste(error)) return { tipo: "ya-no-existe", texto }
+  return { tipo: "dentro", texto }
+}
+
+// El vínculo ya no está como la tabla lo muestra: VC-02, sin acceso o un VALIDACION de claseId.
+export const vinculoQueYaNoEsta = (error: unknown): boolean =>
+  (esApiError(error) && CODIGOS_QUE_SACAN_EL_VINCULO.includes(error.codigo)) ||
+  campoDeErrorDeApi(error) === "claseId"
+
+// §E-01i.3: «Sí, quitar vínculo» avisa siempre (salvo lo que redirige); si el vínculo ya no está, la
+// fila sale.
+export const destinoDelErrorAlQuitar = (error: unknown): DestinoDelErrorAlQuitar => {
+  if (errorQueRedirigeElCliente(error)) return { tipo: "ninguno" }
+  return {
+    tipo: "aviso",
+    texto: mensajeDeErrorDeVinculo(error, "quitar"),
+    sale: vinculoQueYaNoEsta(error),
+  }
+}
+
+// Las opciones de «Vincular»: las clases de las páginas cargadas, sin repetidas y por nombre (N-02).
+export const clasesParaVincularDe = (
+  paginas: readonly { clases: readonly ClaseParaVincular[] }[],
+): ClaseParaVincular[] =>
+  ordenarClasesPorNombre(
+    unirPaginasSinRepetidas(paginas.map((pagina) => pagina.clases)).map((clase) => ({
+      id: clase.id,
+      nombre: clase.nombre,
+    })),
+  )
+
+// Los vínculos de las páginas cargadas, en orden alfabético (DH-50 (a)). El cursor de los vínculos es la
+// llave de la clase que recibe: una clase no se repite entre páginas.
+export const vinculosDeLasPaginas = (
+  paginas: readonly { vinculos: readonly Vinculo[] }[],
+): Vinculo[] => ordenarVinculos(paginas.flatMap((pagina) => pagina.vinculos))

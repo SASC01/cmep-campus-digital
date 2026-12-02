@@ -4292,3 +4292,218 @@ Mis casos solo fijan qué se llama, cuándo, cuántas veces, cuándo se deja de 
 - `npx vitest list src/features/clases/llegada-01g2c-r1.ataque.test.tsx`, contado con `grep -ac 'ATQ-1G2C-'`: 16 casos.
 - SHA-256: `b8a0c83e9daef952217c4a449ee37476a9fac0a5ed8cf6969df60417f628afa5`  `frontend/src/features/clases/llegada-01g2c-r1.ataque.test.tsx`.
 - **Producción y pruebas ajenas:** no toqué ningún archivo de producción, salvo las cinco mutaciones restauradas e idénticas. Tampoco ninguna prueba normal ni `*.ataque` ajena. Sin commit.
+
+## ENVIVO-01i · Ronda 0 bis (2026-12-02)
+Apliqué C-50 y C-51 en `frontend/src/styles/clases-r1.ataque.test.ts`, como los escribe §E-01i.4. Sin PARADA.
+
+**Base.** Plan de 6165 líneas, SHA-256 `beb6b4c843749234a0734c04a58b5b7dec277bb9d38033fe0d08b790eaa7ee30`. Base de "No se toca": `f67daa8`. El archivo valía `aea31ed1acc2b0b356cfe8f7cd54465f1b5bcddc24da15b7179b0c74471cd3bd` antes de editarlo.
+
+**Mi conteo antes de escribir.** Usé `rg` sobre los `.tsx` de producción, con la misma regla que V-06 (excluye `*.test.tsx`):
+- **`enEspera=`:** 119 en total.
+  - `lista-de-grabaciones-admin.tsx` 1, `dialogo-borrar-grabacion.tsx` 1, `formulario-vinculo.tsx` 3, `lista-de-vinculos.tsx` 1 y `fila-de-vinculo.tsx` 1.
+  - En 0: `fila-de-grabacion-admin.tsx`, `en-vivo-admin-layout.tsx`, `grabaciones-admin-view.tsx`, `vinculos-view.tsx` y `salas-view.tsx`.
+  - Coincide con el manager.
+- **`data-material|data-densidad`:** 7 rutas en `.ts` y `.tsx`. Las 6 de antes más `features/envivo/components/dialogo-borrar-grabacion.tsx`; `tokens.css` no entra en el `glob`.
+
+**Las anclas.** Cada una aparece una sola vez:
+- el título del `it` de V-06 con «112 enEspera»;
+- `expect(usos).toHaveLength(112)`;
+- la fila de `reproductor-de-grabacion.tsx` en `fijos`;
+- `"/src/features/clases/components/dialogo-borrar-clase.tsx",` seguida de `])`.
+
+**El diff** (`git diff -U0 -- frontend/src/styles/clases-r1.ataque.test.ts`):
+```diff
+@@ -244 +244,10 @@
+-  it("V-06: ningún control con `disabled` en JSX; aria-busy y aria-disabled solo en Button; 112 enEspera", () => {
++  // ENVIVO-01i ronda 0 bis (C-50, §E-01i.4): de 112 a 119 enEspera=. Entran
++  // features/envivo/components/lista-de-grabaciones-admin.tsx (1: «Ver más grabaciones»),
++  // dialogo-borrar-grabacion.tsx (1: «Sí, borrar grabación»), formulario-vinculo.tsx (3: «Vincular»,
++  // «Cargar más clases» y el botón que confirma el cambio de origen), lista-de-vinculos.tsx (1: «Ver
++  // más clases vinculadas») y fila-de-vinculo.tsx (1: «Sí, quitar vínculo»), y en 0
++  // fila-de-grabacion-admin.tsx, en-vivo-admin-layout.tsx, grabaciones-admin-view.tsx y
++  // vinculos-view.tsx. Sigue protegiendo lo mismo: ningún `disabled` en JSX, aria-busy y
++  // aria-disabled solo en Button, y que el número y el lugar de los botones con espera cambien solo
++  // con el plan.
++  it("V-06: ningún control con `disabled` en JSX; aria-busy y aria-disabled solo en Button; 119 enEspera", () => {
+@@ -251 +260 @@
+-    expect(usos).toHaveLength(112)
++    expect(usos).toHaveLength(119)
+@@ -448,0 +458,10 @@
++      // ENVIVO-01i ronda 0 bis (C-50, §E-01i.4): «Grabaciones» y «Clases vinculadas» del administrador.
++      "/src/features/envivo/components/lista-de-grabaciones-admin.tsx": 1,
++      "/src/features/envivo/components/dialogo-borrar-grabacion.tsx": 1,
++      "/src/features/envivo/components/formulario-vinculo.tsx": 3,
++      "/src/features/envivo/components/lista-de-vinculos.tsx": 1,
++      "/src/features/envivo/components/fila-de-vinculo.tsx": 1,
++      "/src/features/envivo/components/fila-de-grabacion-admin.tsx": 0,
++      "/src/features/envivo/en-vivo-admin-layout.tsx": 0,
++      "/src/features/envivo/grabaciones-admin-view.tsx": 0,
++      "/src/features/envivo/vinculos-view.tsx": 0,
+@@ -561,0 +581,4 @@
++      // ENVIVO-01i ronda 0 bis (C-51, §E-01i.4; E-23): suma el diálogo de borrar una grabación, con sus
++      // atributos propios en el DialogContent del portal. Sigue protegiendo lo mismo, con igualdad
++      // exacta.
++      "/src/features/envivo/components/dialogo-borrar-grabacion.tsx",
+```
+`salas-view.tsx` ya estaba en `fijos` con 0, así que no la repetí.
+
+**Corrida.** `npx vitest run src/styles/clases-r1.ataque.test.ts` da `Test Files  1 passed (1)` y `Tests  11 passed (11)`, en 6.51 s. V-06 y V-07 quedan en verde, y ningún otro `it` cambió.
+- Prettier `--check` y ESLint sobre el archivo: sin errores.
+
+**SHA-256 nuevo:** `4c93b7dc2c67c8741bcb39c4e483c39aa0adcb739a0465ec6cf5f37a044929f1`  `frontend/src/styles/clases-r1.ataque.test.ts`.
+
+## ENVIVO-01i · Ronda 1 (2026-12-02)
+Veredicto: **ROTO**. Un hallazgo, de severidad baja (T-49).
+
+**Base.** Plan de 6165 líneas, `beb6b4c8…ee30`, §E-01i con .R. Base de "No se toca": `f67daa8`. Leí el resumen del programador y la verificación del manager con sus ocho puntos (`revision.md`, líneas 8396 a 8529).
+
+**Condiciones.**
+- Solo el frontend, sin Docker y sin ningún navegador. Corrí una cosa a la vez, de las 11:42 a las 11:58.
+- Las salidas quedaron solo en el directorio temporal de la sesión. No leí ningún `.env*`, y las pruebas solo usan dominios de prueba.
+
+### Verificación propia (desde `frontend/`, en el mismo shell de la herramienta Bash)
+- **Selección.** Pegué tal cual el comando de §E-01i.4, que ya trae `tr '\134' '/'`, después de la ronda 0 bis.
+  - Imprime «pruebas que leen todo src/: 37; pruebas de las pantallas, las rutas y las funciones que cambian: 106; otras que leen código: 10; unión: 148».
+  - Frente al «37; 105; 10; unión: 147» del manager sube una: mi archivo usa `/admin/en-vivo` y entra por el grep de las pantallas. También va por `src/features/envivo`.
+- **Resultado:** `Test Files  1 failed | 221 passed (222)` y `Tests  1 failed | 5175 passed (5176)`, en 359.05 s.
+  - Son los 221 archivos y 5165 casos del manager, más mi archivo con 11 casos.
+  - El único rojo es T-49. V-06 y V-07 quedan en verde con C-50 y C-51.
+- **Lint.** `npm run lint` termina con 0 y su última línea es `> tsc -b`.
+
+### Hallazgos
+#### T-49 — Cuando las dos lecturas de «Clases vinculadas» fallan en una misma recarga pero en renders distintos, el S-19 posterior reemplaza el aviso EI-29
+Severidad: **baja.** No se pierde ni se daña nada, y la tabla y lo elegido se conservan. Pero el único aviso que queda a la vista dice que no cargaron las clases, aunque la tabla tampoco se actualizó.
+
+Prueba: `frontend/src/features/envivo/admin-01i-r1.ataque.test.tsx`, «ATQ-1I-03 (las dos, primero los vínculos): un solo aviso a la vista, con EI-29 si fallaron los vínculos y S-19 si solo las clases; lo elegido y la tabla se conservan».
+
+**Cómo se reproduce:**
+1. «Clases vinculadas» tiene datos en las dos lecturas: los vínculos y las clases para vincular.
+2. Las dos se vuelven a pedir, como al pulsar la opción, y las dos fallan sin red.
+3. Fallan en momentos distintos, que es lo normal con la red real y con el reintento de `app/providers.tsx`: primero la de los vínculos y después la de las clases.
+
+**Obtenido:**
+- `toast.error` se llama dos veces con el mismo id: primero EI-29 («No pudimos actualizar las clases vinculadas. Mostramos la última versión que tenemos.») y después S-19 («No pudimos cargar las clases. Revisa tu conexión e inténtalo de nuevo.»).
+- Con el mismo id, sonner **reemplaza** el texto: lo último a la vista es S-19.
+```
+AssertionError: ["No pudimos actualizar las clases vinculadas. Mostramos la última versión que tenemos.","No pudimos cargar las clases. Revisa tu conexión e inténtalo de nuevo."]: expected 'No pudimos cargar las clases. Revisa…' to be 'No pudimos actualizar las clases vinculadas. …'
+```
+En el orden contrario (primero las clases), lo último es EI-29 y el caso pasa. El texto que ve la persona depende del orden de llegada.
+
+**Esperado:** si falló la lectura de los vínculos, que quede a la vista EI-29. Así lo dicen:
+- §E-01i.3, fila «Vínculos, recarga con datos»: «conserva y un aviso EI-29 (la segunda oración) por fallo»;
+- el comentario de `useAvisoDeRecargaFallidaDeVinculos`: «EI-29 si falló la de los vínculos; si solo falló la de las clases…, S-19».
+
+**El origen:**
+- `useAvisoDeRecargaFallidaDeVinculos` (`features/envivo/hooks.ts`) decide la prioridad solo dentro de un mismo render: «aunque fallen las dos lecturas… en el mismo render», §E-01i.3, línea 34 de la sección.
+- Cuando el fallo de las clases llega en un render posterior, `nuevoEnVinculos` ya es falso y avisa S-19 con el mismo id de `sonner`, que pisa a EI-29.
+- El remedio lo decide el programador con el arquitecto. No lo propongo.
+
+**Requisito o regla violada:** §E-01i.3 (la matriz, «un aviso EI-29 por fallo»; la prioridad de EI-29), y `AGENTS.md`, «Inventarios del plan» (en una vista que recarga dos lecturas a la vez, la matriz trae las cuatro combinaciones de fallo). Este orden es el hueco del punto 2 del manager.
+
+### Atacado sin hallazgos
+Todos los casos están en `frontend/src/features/envivo/admin-01i-r1.ataque.test.tsx`. Usan el router real (`rutas`) y la configuración de `app/providers.tsx`: `Providers`, o un `QueryClient` con sus opciones cuando la prueba necesita la caché. El servidor doble es una copia del de `vinculos-01i.test.tsx`, que no toqué.
+
+| Caso | Punto | Qué ataca | Resultado |
+|---|---|---|---|
+| ATQ-1I-01 | 1 (M6) | La confirmación se abre con «desconocido» (los vínculos todavía en vuelo) y la lista llega después sin vínculo para esa clase; luego, un envío del formulario. | Ningún `PUT`, y EI-35 sigue a la vista. |
+| ATQ-1I-02 | 1 (M6) | La confirmación se abre con «otro» (EI-34) y una recarga deja el vínculo con el mismo origen elegido; luego, un envío del formulario. | Ningún `PUT`, y EI-34 sigue a la vista. |
+| ATQ-1I-03 (otras 4 variantes) | 2 | Solo los vínculos, solo las clases, las dos con las clases primero, y ninguna. | Un solo id de aviso, con EI-29 o S-19 según corresponda; ninguno sin fallos. La tabla y lo elegido se conservan. |
+| ATQ-1I-04 | 2 | Un fallo de recarga en «Todas» y después ir a «más de un año» y volver, con el fallo ya visto. | Un solo aviso de grabaciones, el del fallo. |
+| ATQ-1I-05 (a) | 3 | «Vincular» con éxito. | Marca viejas `CLAVE_VINCULOS` y el prefijo de todas las grabaciones. |
+| ATQ-1I-05 (b) | 3 | «Quitar vínculo» con éxito. | Marca vieja `CLAVE_VINCULOS` y ninguna clave que toque las grabaciones (lo recibido se conserva). |
+| ATQ-1I-06 | 5 | «Sí, cambiar de origen» dos veces mientras la tabla se vuelve a pedir. | Un solo `PUT`, con el origen elegido. |
+
+**Mutaciones** en archivos de "Se toca". En cada una hice copia previa y usé un ancla que aparece una vez; después restauré desde la copia y `cmp` confirma el archivo idéntico. SHA-256 antes y después: `formulario-vinculo.tsx` `c398c2b4…b2c9` y `features/envivo/hooks.ts` `883701d0…4721`. La corrida fue `npx vitest run src/features/envivo/admin-01i-r1.ataque.test.tsx`. En todas, el rojo de T-49 cae además de los que se listan.
+
+| Mutación | Caen |
+|---|---|
+| **M6:** sin `if (confirmacion !== null) return` en `handleVincular` | ATQ-1I-01 y 02: el `PUT` se manda. **M6 ya no sobrevive.** |
+| Sin la guarda `enviandoRef` de `handleConfirmarCambio` | ATQ-1I-06: dos `PUT` |
+| «Vincular» sin `marcarViejasLasGrabaciones` | ATQ-1I-05 (a) |
+| «Quitar vínculo» que además marca las grabaciones | ATQ-1I-05 (b) |
+| `useAvisoDeRecargaFallidaDeGrabaciones` sin la guarda de antigüedad | ATQ-1I-04: un segundo aviso al volver a «Todas» |
+
+**Una nota sobre M6 en un navegador real (para la comprobación humana; no verificado).**
+- El formulario «Vincular» solo tiene dos `select` y ningún campo de texto. Con la confirmación abierta no hay botón `submit`: «Sí, cambiar de origen» y «No cambiar» son `type="button"`.
+- Enter en un `select` no hace un envío implícito en la mayoría de los navegadores. Mis casos, como VIVO-1I22 (a), disparan el `submit` del formulario directamente.
+- La guarda sigue siendo la defensa correcta, porque cualquier envío del formulario pasa por ella. Que un Enter real llegue a enviarlo depende del navegador, y no se puede comprobar sin uno.
+
+### No atacado y por qué
+- **El foco en cada forma en que desaparece un control** (punto 4): lo vigilan M13, M14 y M19 del programador (la lápida, el `404` y el cierre del diálogo) y VIVO-1I14 (quitar el vínculo y la vecina). No escribí casos nuevos en esta ronda.
+- **Más de 100 vínculos o clases** (punto 6, R-51 y R-52): son riesgos conocidos, y VIVO-1I09 (b) y (e) y VIVO-1I13 (a) ya los recorren. No encontré pérdida ni daño.
+- **Los textos fuera de contrato** (punto 7):
+  - VIVO-1I12 ya cubre el campo no pintado, el mensaje vacío y el prefijo con ruta, con la secuencia de un rechazo seguido de un envío que la validación local rechaza.
+  - Un `VINCULO_EN_CADENA` con una ruta en el mensaje se muestra tal cual. `quitarRutaDelMensaje` solo aplica en `VALIDACION` (`CLAUDE.md`), así que es la conducta de diseño, no un hallazgo.
+- **Lo estático** (punto 8): `estatico-01f` y las 37 que leen todo `src/` están en verde en la selección.
+- **El aviso de borrar una clase en `features/clases`:** VIVO-1I17 a 1I19 lo cubren. No escribí un caso aparte.
+- **En navegador real (comprobación humana):** el control «Salas · Grabaciones · Clases vinculadas» a 360 px, y Enter sobre un `select` con la confirmación abierta (arriba).
+
+### Conteo y huellas
+- `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da 352 versionados. Más mi archivo nuevo sin versionar: **353** en el árbol. `clases-r1.ataque` ya estaba versionada; cambió con C-50 y C-51.
+- `npx vitest list src/features/envivo/admin-01i-r1.ataque.test.tsx`, contado con `grep -ac 'ATQ-1I-'`: 11 casos.
+- SHA-256:
+  - `2e0cfc53e53fdb5570c7b89e6b4738e1e72ecdd086eb68c9965b29d9f9b7b68e`  `frontend/src/features/envivo/admin-01i-r1.ataque.test.tsx` (nuevo)
+  - `4c93b7dc2c67c8741bcb39c4e483c39aa0adcb739a0465ec6cf5f37a044929f1`  `frontend/src/styles/clases-r1.ataque.test.ts` (C-50 y C-51)
+- **Producción y pruebas ajenas:** no toqué ningún archivo de producción, salvo las cinco mutaciones restauradas e idénticas. Tampoco ninguna prueba normal ni `*.ataque` ajena, salvo C-50 y C-51. Sin commit.
+
+## ENVIVO-01i · Ronda 2 (2026-12-02)
+Veredicto: **RESISTE**, sin hallazgos nuevos. T-49 queda corregido: ATQ-1I-03 está en verde en sus cinco variantes.
+
+**Base.** La corrección del programador, `useAvisoDeRecargaFallidaDeVinculos` en `features/envivo/hooks.ts` (`0c79f30b…2753`). Leí la verificación del manager (`revision.md`, líneas 8531 a 8594).
+
+**Condiciones.**
+- Solo el frontend, sin Docker y sin ningún navegador. Corrí una cosa a la vez, de las 12:20 a las 12:33.
+- Las salidas quedaron solo en el directorio temporal de la sesión. No leí ningún `.env*`, y las pruebas solo usan dominios de prueba.
+
+### Verificación propia (desde `frontend/`, en el mismo shell de la herramienta Bash)
+- **Selección.** Pegué tal cual el comando de §E-01i.4, con `tr '\134' '/'`.
+  - Imprime «pruebas que leen todo src/: 37; pruebas de las pantallas, las rutas y las funciones que cambian: 107; otras que leen código: 10; unión: 149».
+  - Frente al «37; 106; 10; unión: 148» del manager sube una: mi archivo nuevo usa `/admin/en-vivo` y entra por el grep de las pantallas.
+- **Resultado:** `Test Files  223 passed (223)` y `Tests  5192 passed (5192)`, en 363.00 s. Son los 222 archivos y 5185 casos del manager, más mi archivo con 7 casos.
+- **Lint.** `npm run lint` termina con 0 y su última línea es `> tsc -b`.
+
+### Hallazgos
+Ninguno.
+
+**Un error de mi prueba, corregido (no es hallazgo).** En ATQ-1I-10 esperaba que el aviso del `404` llevara un segundo argumento. El diálogo llama `toast.error(texto)` sin opciones, y así lo deja el plan.
+
+### Atacado sin hallazgos
+Todos los casos están en `frontend/src/features/envivo/admin-01i-r2.ataque.test.tsx`. Usan el router real (`rutas`) y la configuración de `app/providers.tsx`, con el servidor doble copiado de `vinculos-01i.test.tsx`, que no toqué.
+
+| Caso | Punto | Qué ataca | Resultado |
+|---|---|---|---|
+| ATQ-1I-07 | 1 | La tabla falla, las clases fallan, la tabla se recupera y las clases vuelven a fallar. | Tres avisos con el mismo id: EI-29, EI-29 (la tabla sigue en su fallo) y S-19 (ya recuperada). La tabla se conserva. |
+| ATQ-1I-08 | 1 | Con 101 vínculos y las clases ya en su fallo (S-19), «Ver más clases vinculadas» falla. | El siguiente aviso es EI-29, con el mismo id. |
+| ATQ-1I-09 | 2 | La vista se desmonta (se va a «Salas») después del fallo de la tabla y se vuelve; después fallan las clases. | Montar no avisa por el fallo viejo, y el nuevo da un S-19. |
+| ATQ-1I-10 | 3 (foco) | `404` «Esa grabación ya no existe.» con el diálogo abierto (otra pestaña ya la borró). | Un solo aviso y un solo `DELETE`. El diálogo se cierra, la fila sale y el foco va al «Borrar» de una fila que sigue, nunca a `<body>`. |
+| ATQ-1I-11 | 3 (diálogo y doble envío) | El diálogo según cuántas clases muestran la grabación: ninguna (sala), una o dos (con `Intl.ListFormat("es")`); luego «Sí, borrar grabación» dos veces. | «Ninguna clase la muestra.» o «Dejará de verse en …», siempre con «No se puede deshacer. En el proveedor de clases en vivo sigue guardada.». Un solo `DELETE`, a `/api/admin/grabaciones/{id}?confirmar=borrar`. Ninguna petición sale de `/api/` de la plataforma: nada del proveedor. |
+| ATQ-1I-12 | 3 (control y filtro) | `?antiguedad=de-hace-mil-anos` en la URL, y después cambiar de opción en el control. | El filtro muestra «Todas», la URL no se reescribe y no se pide ese valor. `aria-current="page"` solo en la opción activa. Al cambiar a «Clases vinculadas», `aria-current` pasa a ella y el foco se queda en el enlace pulsado: el control no se monta de nuevo. |
+| ATQ-1I-13 | 3 (doble envío) | «Ver más grabaciones» pulsado dos veces mientras la lista se recarga. | El botón está en espera (`aria-busy`) y no se pide ninguna página con cursor. |
+
+**Mutaciones** en `features/envivo/hooks.ts` (de "Se toca"). En cada una hice copia previa y usé un ancla que aparece una vez; después restauré desde la copia y `cmp` confirma el archivo idéntico. SHA-256 antes y después: `0c79f30b0138540a533a55417b23e6dc6e31913f7546cdc40b2ebd58259d2753`.
+
+| Mutación | Caen |
+|---|---|
+| El texto sale de `nuevoEnVinculos` (la forma de antes) y no de `vinculosConservados` | ATQ-1I-07 |
+| `vistos` empieza en 0 y no en las cuentas del montaje | ATQ-1I-09: avisa al volver por el fallo viejo |
+
+### Lo que ya cubren las pruebas del programador (no repetí)
+- **El párrafo de las grabaciones al borrar una clase:** VIVO-1I19 recorre 0 y 0, 1 y 0, 0 y 1, 2 y 3 (singulares y plurales, DH-51), la consecuencia que no cambia y el conteo congelado.
+- **Más de 100 vínculos o clases** (R-51 y R-52): VIVO-1I09 (b) y (e) y VIVO-1I13 (a). En ATQ-1I-08 usé 101 vínculos y no vi pérdida ni repetidos.
+- **Los textos fuera de contrato:** VIVO-1I12, con el campo no pintado, el mensaje vacío o de espacios, el prefijo con ruta y la secuencia de un rechazo seguido de un envío que la validación local rechaza.
+- **Quitar el vínculo:** VIVO-1I14 (b) cubre el doble clic con una sola petición y el foco a la vecina.
+- **El foco al cerrar o cancelar el diálogo, la lápida y el `409`:** M13, M14 y M19 del programador.
+- **Lo estático en los archivos nuevos:** `estatico-01f` y las 37 que leen todo `src/`, en verde.
+
+### No verificado (lo exige un navegador real)
+- El control a 360 px, su desplazamiento horizontal y el orden de Tab en un navegador.
+- Enter sobre un `select` con la confirmación de cambiar de origen abierta (ronda 1).
+
+### Conteo y huellas
+- `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da 352 versionados. Más mis 2 nuevos sin versionar (`admin-01i-r1` y `admin-01i-r2`): **354** en el árbol.
+- `npx vitest list src/features/envivo/admin-01i-r2.ataque.test.tsx`, contado con `grep -ac 'ATQ-1I-'`: 7 casos.
+- SHA-256:
+  - `23e2439e00ce2865c9b8aa9bcb22f3546271b161d1409edcb1096d1e5b3a043b`  `frontend/src/features/envivo/admin-01i-r2.ataque.test.tsx` (nuevo)
+  - `2e0cfc53e53fdb5570c7b89e6b4738e1e72ecdd086eb68c9965b29d9f9b7b68e`  `frontend/src/features/envivo/admin-01i-r1.ataque.test.tsx` (sin cambios)
+  - `4c93b7dc2c67c8741bcb39c4e483c39aa0adcb739a0465ec6cf5f37a044929f1`  `frontend/src/styles/clases-r1.ataque.test.ts` (sin cambios)
+- **Producción y pruebas ajenas:** no toqué ningún archivo de producción, salvo las dos mutaciones restauradas e idénticas. Tampoco ninguna prueba normal ni `*.ataque` ajena. Sin commit.

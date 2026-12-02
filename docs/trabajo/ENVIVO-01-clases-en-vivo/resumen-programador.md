@@ -4933,3 +4933,444 @@ bb65b73051e9646bab129e0266b9bde2bd5bcf7bc05cf3ba5e3f52f63eb2b468  src/features/c
 - Sin `requestAnimationFrame`, la comprobación diferida del foco (`relatedTarget` en `null`) usa `setTimeout` de 0 como el «cuadro siguiente». El sostén no tiene cuadro siguiente sin `requestAnimationFrame`, como dice el plan.
 
 **Estado: TERMINADO.** No quedan procesos en segundo plano: las corridas y sus esperas terminaron con su notificación.
+
+## ENVIVO-01i · Implementación (2026-12-02)
+
+Plan: `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md` (6165 líneas, SHA-256 `beb6b4c843749234a0734c04a58b5b7dec277bb9d38033fe0d08b790eaa7ee30`, comprobado al empezar), §E-01i completa (líneas 14 a 563), con §E-01i.R, que manda.
+- Base de "No se toca": `f67daa8`.
+- Decisiones del humano: DH-50 a DH-54, todas (a). Textos EI-01 a EI-37 copiados literales de §E-01i.6, solo en `data.ts` (EI-33 en `features/clases/data.ts`).
+- Solo `frontend/`: sin `backend/`, `shared/`, migración ni Docker. No toqué `docs/DESIGN.md`, `CLAUDE.md` ni `styles/clases-r1.ataque.test.ts`.
+
+### Lo que se hizo, en el orden de §E-01i.5 (pasos, 3)
+1. **`services/envivoService.ts`:** las claves de §E-01i.2: `CLAVE_PREFIJO_DE_GRABACIONES_ADMIN`, `claveGrabacionesAdmin(antiguedad)`, `CLAVE_VINCULOS`, `CLAVE_CLASES_PARA_VINCULAR`, `claveBorrarGrabacion(id)`, `CLAVE_VINCULAR` y `claveQuitarVinculo(claseId)`. Solo claves.
+2. **`features/envivo/types.ts`:** reexporta de `shared/` `AntiguedadDeGrabaciones`, `ClaseDelVinculo`, `GrabacionAdmin`, `ListaDeGrabacionesAdminRespuesta`, `ListaDeVinculosRespuesta`, `OrigenDeGrabacion` y `Vinculo`. Declara los de la interfaz: `CursorDeGrabacionesAdmin`, `OpcionDeAntiguedad`, las tres `Consulta…`, `ValoresDelFormularioDeVinculo`, `AccionDeVinculo`, `ClaseParaVincular`, `OrigenActual`, `ConfirmacionDeCambio` y los tres `DestinoDelError…`.
+3. **`features/envivo/data.ts`:**
+   - EI-01 a EI-37 en `TEXTOS_EN_VIVO_ADMIN`, `TEXTOS_GRABACIONES_ADMIN`, `OPCIONES_DE_ANTIGUEDAD`, `TEXTOS_VINCULOS` y `GENERICOS_DE_VINCULOS`;
+   - las dos traducciones, `TRADUCCION_DE_ERRORES_GRABACIONES_ADMIN` y `TRADUCCION_DE_ERRORES_VINCULOS` (esta con `codigosConMensajeDelServidor: ["VINCULO_EN_CADENA"]`);
+   - las rutas, los límites (20, 100 y 100), los ids de `sonner`, los campos y los códigos de cada destino.
+   - **T-38 escrito una vez:** el texto «No tienes permiso para hacer esto.» pasó a una constante del módulo, `TEXTO_SIN_PERMISO`. La usan `TRADUCCION_DE_ERRORES_EN_VIVO` (mismo valor, mismas claves; VIVO-1G11 y VIVO-1I21 (c) en verde) y las dos traducciones nuevas.
+   - Motivo: la referencia `TRADUCCION_DE_ERRORES_EN_VIVO.mensajesPorCodigo.ROL_NO_PERMITIDO` que pide §E-01i.3 tiene tipo `string | undefined` y no compila dentro de un `Record<string, string>`.
+4. **`features/envivo/lib.ts`:**
+   - las traducciones `mensajeDeErrorDeGrabacionAdmin`, `mensajeDeConsultaDeGrabacionesAdmin`, `mensajeDeErrorDeVinculo` y `mensajeDeConsultaDeVinculos`;
+   - `estadoDeLaListaAdmin` (K-01 con los cursores de cada lista);
+   - las rutas de la API;
+   - `paginaSiguienteDeGrabacionesAdmin` y `antiguedadDeLaUrl`, que valida con el esquema de `shared/`;
+   - `textoDeDuracionDeGrabacionAdmin`, `textoDeDondeSeVe` y `cuerpoDelDialogoDeBorrar`, con `Intl.ListFormat("es", { type: "conjunction" })`;
+   - `ordenarVinculos`, `ordenarClasesPorNombre`, `clasesParaVincularDe` y `vinculosDeLasPaginas`;
+   - `origenActualDe`, `textoDeLaConfirmacionDeCambio`, `validarFormularioDeVinculo` y `eleccionVigente`;
+   - los destinos `destinoDelErrorDeVinculo`, `destinoDelErrorDeGrabacion` y `destinoDelErrorAlQuitar`, y sus predicados.
+5. **`features/envivo/hooks.ts`:**
+   - las consultas `useGrabacionesAdmin`, `useVinculos` y `useClasesParaVincular`;
+   - las mutaciones `useBorrarGrabacion`, `useVincular` y `useQuitarVinculo`, con las marcas de §E-01i.2;
+   - `useAvisoDeRecargaFallidaDeGrabaciones` y `useAvisoDeRecargaFallidaDeVinculos`;
+   - `useFocoAlCerrarElDialogo`.
+6. **La ruta de diseño:** `en-vivo-admin-layout.tsx`, `salas-view.tsx` (sin su `Card` del `h1` ni `useLocation`) y `app/router.tsx`. Corrí `npx vitest run src/features/envivo` y la suite de 01h quedó en verde. El único rojo fue la precondición de `estatico-01f` (la lista cerrada, que se cambió después, paso 9): `Tests  1 failed | 506 passed (507)`.
+7. **«Grabaciones»:**
+   - `grabaciones-admin-view.tsx`, con el filtro en `?antiguedad=`;
+   - `lista-de-grabaciones-admin.tsx`, `fila-de-grabacion-admin.tsx` y `dialogo-borrar-grabacion.tsx`.
+8. **«Clases vinculadas»:** `vinculos-view.tsx`, `formulario-vinculo.tsx` (con la confirmación de M-01), `lista-de-vinculos.tsx` y `fila-de-vinculo.tsx`.
+9. **`features/clases`:**
+   - `data.ts`: `TEXTOS_BORRAR_CLASE.grabaciones` y sus dos mitades con singular;
+   - `lib.ts`: `consecuenciaDeLasGrabaciones`;
+   - el diálogo: un segundo párrafo con el mismo `conteoVisible`;
+   - `hooks.ts`: `marcarViejoEnVivo`, que llaman `renovarTrasGestionar` (fuera del `Promise.all` que se espera) y el `onSuccess` de `useEditarClase`. Los dos usan `void` y `cancelRefetch: false`.
+10. **La lista cerrada:** en `estatico-01f.test.ts`, `ESPERADOS` pasa de 20 a 29 (los nueve nuevos, en orden alfabético) y cambia el título. Nada más.
+
+**El orden de las pruebas, dicho como fue:** escribí el código de producción de cada paso antes que su prueba. Las pruebas nuevas pasaron al primer intento salvo tres ajustes de la propia prueba (abajo). Por eso cada guarda y cada mecanismo que las pruebas dicen vigilar se comprueba con una mutación real, restaurada (tabla de mutaciones): esa es la prueba de que cada caso ve lo que dice ver.
+
+Los ajustes de prueba, todos por conducta real del código y no por relajar nada:
+- **`Intl.ListFormat` dice «Historia A e Historia B»** delante de «Hi» (la regla del español), no «y». La prueba fija lo que da `ListFormat`, que es lo que pide el plan.
+- **Un `VINCULO_EN_CADENA` con mensaje vacío no pasa el formato de error de `apiClient`** (`errorApiSchema`). Llega sin código: da EI-25, como pide el plan, pero sin la recarga de la tabla, que es de ese código.
+- **`Cargando` es un `<p>`:** la aserción de «ninguna frase» mira los textos, no el número de párrafos.
+
+### Desviaciones del plan
+1. **VIVO-1I17 vive en `features/clases/borrar-clase-01i.test.tsx`, no en `features/envivo/caminos-01i.test.tsx`.**
+   - Motivo: ESLint (`no-restricted-imports`, regla 9) impide que un archivo de `features/envivo`, también una prueba, importe `@/features/clases/hooks`, y la prueba necesita los ganchos de gestión.
+   - Los dos archivos están en "Se toca" y el contenido es el de la viñeta.
+   - `caminos-01i.test.tsx` lo dice en su encabezado.
+2. **`origenActualDe(claseId, origenId, vinculos, hayMasPaginas)` recibe además el origen elegido:** el resultado `mismo` lo necesita. El plan escribe la firma con tres argumentos. Con la lista de vínculos en error o cargando, la vista pasa `undefined`, que da `desconocido`.
+3. **`useFocoAlCerrarElDialogo(listaRef, encabezadoRef, ids)` conserva la firma y devuelve `{ alAbrir, alCerrar }`.**
+   - `alAbrir` marca la grabación del diálogo, y el gancho recuerda la última lista de ids que la tenía.
+   - `alCerrar` pide el foco para después del render.
+4. **`TEXTO_SIN_PERMISO`** en `features/envivo/data.ts` (paso 3): `TRADUCCION_DE_ERRORES_EN_VIVO` conserva sus valores y sus claves.
+5. **Un solo aviso por vista en «Clases vinculadas».** `useAvisoDeRecargaFallidaDeVinculos` cubre los dos fallos con un solo id de `sonner` (`envivo-vinculos-recarga`):
+   - el de la tabla, con EI-29 (la segunda oración);
+   - y, si solo falló la lectura de las clases con opciones a la vista (también «Cargar más clases»), S-19.
+   - No se usa `useAvisoDeClasesSinCargar` de 01h, para que nunca salgan dos avisos.
+
+### Matriz de avisos y recargas (§E-01i.3), con el caso que la fija
+R = la vista se reemplaza por el error; D = `apiClient` redirige y no se avisa.
+
+| Vista y disparador | Error que reemplaza (R) | 404 / 409 | 5xx o red | En vuelo a la vez | Vista desmontada |
+|---|---|---|---|---|---|
+| Grabaciones, primera carga | EI-11 en la tabla, sin aviso (1I02 a) | cursor: EI-13 | EI-11 (1I02 a) | — | — |
+| Grabaciones, recarga con datos | 403 → «No tienes permiso…» en la tabla (1I04 e) | cursor → EI-13, sin «Ver más» (1I04 d) | conserva + **un** EI-12 con id `envivo-grabaciones-recarga` (1I04 c) | `cancelRefetch: false` | sin aviso (`useAvisoDeRecargaFallidaDeGrabaciones` vive en la vista) |
+| «Ver más grabaciones» | otro 4xx: se reemplaza | `cursor` o `cursorGrabadaEn` → EI-13 (1I04 d) | conserva, un EI-12 y el botón (1I04 c) | `enEspera={isFetching}` | — |
+| Cambiar el filtro | otra consulta con sus estados (1I03 a) | ídem | ídem | la anterior queda en la caché; se marca vieja si quedó en error (1I15 1 d) | — |
+| Vista montada de nuevo con la lista conservada y la recarga en vuelo | — | — | la lista sigue, sin EI-11; con otro fallo, un aviso (1I16) | una recarga | — |
+| «Sí, borrar grabación» | — | 404 o VALIDACION de `grabacionId` → cierra, **un** aviso «Esa grabación ya no existe.», la fila sale y la caché se marca (1I06 a); 409 CONFIRMACION_REQUERIDA → `MensajeError` dentro (1I06 b) | EI-19 dentro, el botón sale de la espera y se puede repetir (1I06 c) | guarda con ref: una petición; «Cancelar» y Escape no cierran (1I05 b) | un aviso: EI-18 o el error (1I08 a). D: nada (1I06 d) |
+| Vínculos y clases, primera carga | tabla: EI-29; campos: S-19 en su lugar, sin «Vincular». Las cuatro combinaciones, sin aviso (1I09 f) | — | ídem | dos lecturas independientes | — |
+| Vínculos, recarga con datos | otro 4xx: se reemplaza | — | conserva + **un** EI-29 (segunda oración) (1I16) | `cancelRefetch: false` | sin aviso |
+| «Ver más clases vinculadas» | otro 4xx: se reemplaza | — | conserva, un aviso y el botón | `enEspera={isFetching}` (1I09 e) | — |
+| «Cargar más clases» | — | — | con opciones, las conserva + **un** S-19 (1I13 b) | `enEspera={isFetching}` | — |
+| «Vincular» | — | cada código en su campo con su texto fijo y su recarga (1I11 a, b); la opción que ya no está vuelve a «Elige una clase» (1I11 c) | EI-25 en el `MensajeError`; lo elegido se conserva (1I11 d) | guarda con ref: una petición (1I10 c) | un aviso: EI-26 o EI-25 (1I11 f). D: nada (1I11 e) |
+| «Vincular» a una clase que ya recibe de otra (M-01) | — | igual que «Vincular»; la confirmación se cierra con la respuesta (1I22 c) | ídem | la misma guarda: una petición; con la confirmación abierta, Enter no envía (1I22 a, b) | ídem |
+| «Sí, quitar vínculo» | — | VC-02, `SIN_ACCESO_A_LA_CLASE` o VALIDACION de `claseId` → un aviso y la fila sale (1I14 c) | un aviso EI-31 (el genérico) y la confirmación sigue (1I14 d) | guarda con ref: una petición (1I14 b) | un aviso (1I14 e) |
+| Conteo y «Sí, borrar definitivamente» (`features/clases`) | sin cambio: la matriz de ADMIN-01c; la frase nueva sigue al conteo congelado (1I19 c) | — | — | — | — |
+
+### El foco (§E-01i.3), estado por estado
+- **Cambio de opción en el control:** el foco se queda en el enlace pulsado y el `h1` es el mismo elemento (1I01 b). La mutación M12 lo confirma: con un encabezado montado de nuevo por vista, el caso falla.
+- **Diálogo de borrar:**
+  - al abrir, «Cancelar»;
+  - con «Cancelar» o Escape, al «Borrar» de esa fila (1I05 a);
+  - si la fila salió mientras el diálogo estaba abierto (una recarga), al cerrar va a la vecina (1I06 e);
+  - tras borrar, a la vecina, a la anterior y, sin filas, al `h2` (1I05 c, d);
+  - tras el 404, a la vecina (1I06 a).
+- **Una recarga quita la fila con el foco en su «Borrar»:** a la vecina (1I08 b).
+- **La lista reemplazada por su error con el foco dentro:** al `h2`. `useFocoDeLaLista` de 01f no cambia.
+- **«Quitar vínculo»:**
+  - al pedir la confirmación, «No quitar»; «No quitar» vuelve a «Quitar vínculo» (1I14 a);
+  - tras quitar, a la vecina, a la anterior y al `h2` (1I14 b).
+- **«Vincular»:**
+  - con un error de campo, el primer campo con error (1I10 a, 1I11 a);
+  - con un `MensajeError` o con éxito, «Vincular» (1I10 b, 1I22 c);
+  - con la confirmación de cambiar de origen, «No cambiar» o «No vincular» al aparecer y «Vincular» al cancelar (1I22 a, d);
+  - si una recarga quita los campos con el foco en uno, al `h2` «Vincular una clase» (1I13 d).
+- **«Ver más» y «Cargar más clases»:** `useFocoAlCargarMas`. En las opciones, como la opción no recibe foco, va al campo «Clase que recibe» y, si no existe, al `h2`.
+
+### Las claves que marca cada mutación (todas con `cancelRefetch: false`, sin `await`)
+| Mutación | Marca | Prueba |
+|---|---|---|
+| «Sí, borrar grabación»: éxito, 404 o VALIDACION de `grabacionId` | `CLAVE_PREFIJO_DE_GRABACIONES` | 1I05 c (la de una clase queda `isInvalidated` y la del administrador se pide otra vez); 1I06 a (la del administrador se pide otra vez tras el 404) |
+| «Vincular»: éxito | `CLAVE_VINCULOS` y `CLAVE_PREFIJO_DE_GRABACIONES` | 1I10 b |
+| «Vincular»: `VINCULO_EN_CADENA` | `CLAVE_VINCULOS` | 1I11 b |
+| «Vincular»: `CLASE_DE_ORIGEN_NO_ENCONTRADA`, `CLASE_DE_ORIGEN_ARCHIVADA`, `CLASE_ARCHIVADA` o `SIN_ACCESO_A_LA_CLASE` | `CLAVE_CLASES_PARA_VINCULAR`, más `CLAVE_VINCULOS` con `CLASE_ARCHIVADA` | 1I11 a (las clases se piden otra vez; con `VINCULO_A_SI_MISMA`, no) |
+| «Sí, quitar vínculo»: éxito, 404, 403 `SIN_ACCESO_A_LA_CLASE` o VALIDACION de `claseId` | `CLAVE_VINCULOS` | 1I14 b, c |
+| Archivar, restaurar o borrar una clase (`renovarTrasGestionar`) y editarla (`useEditarClase`) | `CLAVE_PREFIJO_EN_VIVO`, fuera del `Promise.all` esperado | 1I17 a y c |
+| Crear o duplicar una clase | nada de en vivo | 1I17 b |
+
+### Pruebas requeridas → archivo y título exacto
+Los títulos salen de `npx vitest list` (`lista-01i.txt` del scratchpad). Cuando una viñeta tiene muchos casos, se dan el prefijo del `it` y su forma.
+
+**`frontend/src/features/envivo/grabaciones-admin-01i.test.tsx`**
+- **VIVO-1I01:**
+  - «VIVO-1I01 (a, %s): el h1, la lista «Secciones de En vivo» con sus tres enlaces, la opción activa, «En vivo» de la barra y «Nueva sala» solo en Salas». Cinco rutas: las tres, `/ADMIN/EN-VIVO/GRABACIONES` y `/admin/en-vivo/vinculos/`.
+  - «VIVO-1I01 (b): con el teclado, al pasar a «Grabaciones» y a «Clases vinculadas» el foco sigue en el enlace pulsado y el h1 es el mismo elemento». Lo vigila M12.
+  - «VIVO-1I01 (c): los controles y encabezados viven en el contexto opaco y denso (también el diálogo) y los nombres ocultos de las celdas, dentro de un ancestro posicionado».
+  - «VIVO-1I01 (d): al volver de crear o guardar una sala, el foco va al h1 del diseño».
+- **VIVO-1I02:**
+  - «VIVO-1I02 (a): la primera carga fallida dice EI-11 en la tabla, sin aviso».
+  - «VIVO-1I02 (b): cargando y los dos vacíos».
+  - «VIVO-1I02 (c): las columnas, la fecha larga con año y hora en 24 h, la duración redondeada y «Se ve en» con una, dos y tres clases y sin clases».
+- **VIVO-1I03:**
+  - «VIVO-1I03 (a): elegir «Las de más de un año» lo escribe y lo pide; «Todas» lo quita; atrás vuelve a «Todas» sin pedir otra vez lo fresco».
+  - «VIVO-1I03 (b): un valor desconocido en la URL muestra «Todas» sin escribir nada».
+- **VIVO-1I04:**
+  - «VIVO-1I04 (a): la página siguiente lleva cursor y cursorGrabadaEn; una fila repetida aparece una vez».
+  - «VIVO-1I04 (b): sin uno de los dos cursores no hay «Ver más»».
+  - «VIVO-1I04 (c, %s): la recarga y «Ver más» fallidos conservan las filas y avisan una vez EI-12 con su id», con red y con 500.
+  - «VIVO-1I04 (d, %s): un VALIDACION de un cursor dice EI-13, sin «Ver más» ni aviso», con `cursor` y con `cursorGrabadaEn`.
+  - «VIVO-1I04 (e): un 403 en la recarga reemplaza la tabla por su error».
+- **VIVO-1I05:** de (a) a (d). Las vigilan M1, M2 y M13.
+  - «VIVO-1I05 (a): el título y el cuerpo en sus tres formas, el foco en «Cancelar»; «Cancelar» y Escape devuelven el foco al «Borrar» de esa fila».
+  - «VIVO-1I05 (b): «Sí, borrar grabación» manda un DELETE con confirmar=borrar; dos clics, una petición; en vuelo, «Cancelar» y Escape no cierran».
+  - «VIVO-1I05 (c): con éxito, EI-18, la fila sale en ese render y el foco va al «Borrar» de la vecina, a la vecina anterior y, sin filas, al h2; las listas de grabaciones quedan inválidas y la del administrador se vuelve a pedir».
+  - «VIVO-1I05 (d): borrar la última fila lleva el foco al «Borrar» de la anterior».
+- **VIVO-1I06:**
+  - «VIVO-1I06 (a, %s): el diálogo se cierra, un aviso «Esa grabación ya no existe.», la fila sale y el foco a la vecina», con un 404 con otro mensaje y con un VALIDACION de `grabacionId`. Afirma además que la lista se pide otra vez (M20).
+  - «VIVO-1I06 (b): 409 CONFIRMACION_REQUERIDA se lee dentro y el diálogo sigue».
+  - «VIVO-1I06 (c, %s): EI-19 dentro, el botón sale de la espera y repetirlo manda otra petición que termina bien».
+  - «VIVO-1I06 (d, %s %s): lo que redirige no avisa ni se pinta», con los tres códigos.
+  - «VIVO-1I06 (e): una recarga que quita la fila con el diálogo abierto; al cerrar con «Cancelar», el foco va a la vecina».
+  - «VIVO-1I06 (f): con filas nuevas arriba antes de que la del diálogo salga, la vecina sale de la última lista que la tenía». Lo vigila M14.
+- **VIVO-1I07:**
+  - «VIVO-1I07 (i) …» a «VIVO-1I07 (iv) …: un solo mensaje dentro, legible; el diálogo sigue», cinco casos.
+  - «VIVO-1I07 (v): un 500 y después un 404: un solo mensaje, el aviso del 404, con el diálogo cerrado».
+- **VIVO-1I08:**
+  - «VIVO-1I08 (a, %s): con el DELETE retenido se navega a «Salas»; al soltarlo, un aviso y nada navega», con el éxito y con un error.
+  - «VIVO-1I08 (b): una recarga que quita la fila con el foco en su «Borrar» lleva el foco a la vecina».
+  - «VIVO-1I08 (c, %s): en /admin/en-vivo/grabaciones termina donde manda la guarda por rol, sin pedir /api/admin/grabaciones».
+
+**`frontend/src/features/envivo/vinculos-01i.test.tsx`**
+- **VIVO-1I09:**
+  - «VIVO-1I09 (a): los dos h2, la nota, los campos con «Elige una clase» primero y las clases por nombre (una petición al montar)».
+  - «VIVO-1I09 (b): con más de 100 clases, «Cargar más clases» las reacomoda por nombre y conserva lo elegido».
+  - «VIVO-1I09 (c): la tabla, la insignia «Archivada» con texto y el orden sin acentos ni mayúsculas; a igualdad, por el origen».
+  - «VIVO-1I09 (d): vacío, cargando y error de la tabla».
+  - «VIVO-1I09 (e): «Ver más clases vinculadas» con cursor y limite=100».
+  - «VIVO-1I09 (f, %s): las dos primeras cargas son independientes y ninguna avisa», con las cuatro combinaciones.
+- **VIVO-1I10:**
+  - «VIVO-1I10 (a): la validación local, sin petición y con el foco en el primer campo con error».
+  - «VIVO-1I10 (b): con éxito, el PUT con { origenId }, EI-26, los campos a «Elige una clase», el foco en «Vincular», la tabla se pide otra vez y las grabaciones quedan inválidas».
+  - «VIVO-1I10 (c): dos envíos con fireEvent.submit, una petición». Lo vigila M3.
+- **VIVO-1I11:**
+  - «VIVO-1I11 (a, %s, %i): el texto fijo bajo «%s», aunque el servidor mande otro; lo elegido se conserva y el foco va al campo», cinco códigos.
+  - «VIVO-1I11 (b, VINCULO_EN_CADENA con %s): un MensajeError sobre «Vincular» y, con su código, la tabla se pide otra vez», con los dos textos y con el vacío.
+  - «VIVO-1I11 (c): la opción que ya no está en la lista renovada vuelve a «Elige una clase» y su error se queda». Lo vigila M15.
+  - «VIVO-1I11 (d, %s): EI-25 en el MensajeError, lo elegido se conserva y el botón sale de la espera».
+  - «VIVO-1I11 (e, %s %s): lo que redirige no avisa ni se pinta».
+  - «VIVO-1I11 (f, %s con la vista desmontada): un aviso y nada navega».
+- **VIVO-1I12:**
+  - «VIVO-1I12 (i) …» a «VIVO-1I12 (iv) …: un solo mensaje legible, lo elegido se conserva y el botón sale de la espera», siete casos.
+  - «VIVO-1I12 (v, %s y después la validación local): se lee solo VC-01 bajo «Clase de origen»».
+- **VIVO-1I13:**
+  - «VIVO-1I13 (a): con más de 100, «Cargar más clases» pide la página siguiente y las opciones crecen».
+  - «VIVO-1I13 (b): su fallo con opciones a la vista las conserva y avisa una vez S-19».
+  - «VIVO-1I13 (c): mientras cargan, EI-32; sin opciones, S-19 en lugar de los campos y sin «Vincular»».
+  - «VIVO-1I13 (d): si la recarga quita los campos con el foco en uno, el foco va al h2 «Vincular una clase»». Lo vigila M19.
+- **VIVO-1I14:**
+  - «VIVO-1I14 (a): la confirmación en línea con su texto y el foco en «No quitar»; «No quitar» devuelve el foco a «Quitar vínculo»».
+  - «VIVO-1I14 (b): «Sí, quitar vínculo» manda el DELETE; dos clics, una petición; con éxito, EI-31, la fila sale y el foco al «Quitar vínculo» de la vecina, a la anterior y al h2». Lo vigila M8.
+  - «VIVO-1I14 (c, %s): un aviso y la fila sale».
+  - «VIVO-1I14 (d, %s): un aviso legible y la confirmación sigue», con red, (ii) y (iii).
+  - «VIVO-1I14 (e): con la vista desmontada, un aviso».
+  - «VIVO-1I14 (f): una vinculada archivada también se quita».
+  - «VIVO-1I14 (g): con «Sí, quitar vínculo» en vuelo, «No quitar» no responde». Lo vigila M9.
+- **VIVO-1I22:**
+  - «VIVO-1I22 (a): ningún PUT; EI-34 con los tres nombres y el foco en «No cambiar»; «No cambiar» cierra y vuelve a «Vincular»; Enter no envía; cambiar un campo la cierra». Lo vigila M7, que es la conducta de DH-53 (b).
+  - «VIVO-1I22 (b): «Sí, cambiar de origen» manda un PUT con el nuevo origen; dos clics, una petición; en vuelo, «No cambiar» no responde; con éxito, EI-26 y la confirmación se cierra». Lo vigilan M4 y M5.
+  - «VIVO-1I22 (c): con un 500, la confirmación se cierra y EI-25 en el MensajeError».
+  - «VIVO-1I22 (d, origen desconocido %s): EI-35 con «Sí, vincular» y «No vincular», y el mismo resultado», con la página pendiente, con error y cargando.
+  - «VIVO-1I22 (e, %s): un PUT directo, sin confirmación», con `ninguno` y con `mismo`.
+
+**`frontend/src/features/envivo/caminos-01i.test.tsx`**
+- **VIVO-1I15:**
+  - «VIVO-1I15 (1, EI-11, %s): vuelve a pedir la lista y la frase desaparece» y «VIVO-1I15 (1, EI-13, %s): …», cuatro caminos cada una: pulsar, otra opción, historial y filtro.
+  - «VIVO-1I15 (2, EI-29, %s): vuelve a pedir la tabla y la frase desaparece», tres caminos.
+  - «VIVO-1I15 (3a, S-19 con opciones): «Cargar más clases» repite la página y las opciones crecen».
+  - «VIVO-1I15 (3, S-19 sin opciones, %s): vuelve a pedir las clases y los campos vuelven», tres caminos.
+  - «VIVO-1I15 (4a, EI-19)…», «VIVO-1I15 (4b, EI-19)…», «VIVO-1I15 (4a, EI-25)…» y «VIVO-1I15 (EI-31, %s): manda la petición otra vez y termina bien», con (4a) y (4b).
+  - «VIVO-1I15 (VC-01 y EI-24): elegir otra opción y «Vincular» manda la petición».
+- **VIVO-1I16:** «VIVO-1I16 (%s): la lista sigue sin la frase de carga; al soltarla con éxito, la nueva; con otro fallo de red, se queda y un aviso», en Grabaciones y en Clases vinculadas.
+
+**`frontend/src/features/clases/borrar-clase-01i.test.tsx`**
+- **VIVO-1I17** (está aquí por la desviación 1):
+  - «VIVO-1I17 (a, %s): deja inválidas las grabaciones del administrador y los vínculos», con archivar, restaurar, borrar definitivamente y editar. Lo vigilan M10 y M11.
+  - «VIVO-1I17 (b, %s): no marca nada de en vivo», con crear y duplicar.
+  - «VIVO-1I17 (c): con la de vínculos activa y retenida, archivar sale de la espera igual y la consulta en vuelo no se cancela».
+- **VIVO-1I19:**
+  - «VIVO-1I19 (a, %i y %i): EI-33 en su propio párrafo, después de la consecuencia, que no cambia», con 0-0, 1-0, 0-1 y 2-3. Lo vigila M16.
+  - «VIVO-1I19 (b): con el conteo cargando o fallido, ninguna de las dos frases».
+  - «VIVO-1I19 (c): tras «Sí, borrar definitivamente», el conteo congelado congela también la frase aunque el conteo se pida otra vez con otras cifras».
+- **VIVO-1I20:** «VIVO-1I20 (%i y %i): cada mitad con su singular o su plural», cinco casos, incluidos números grandes.
+
+**`frontend/src/features/envivo/lib-01i.test.ts`**
+- **VIVO-1I18**, de «VIVO-1I18 (a)» a «VIVO-1I18 (l)»:
+  - las rutas, `paginaSiguienteDeGrabacionesAdmin` y `antiguedadDeLaUrl`;
+  - la duración, «Se ve en» y el cuerpo del diálogo;
+  - los dos órdenes (N-02), `origenActualDe` con sus cuatro resultados, la validación y `eleccionVigente`;
+  - los destinos de cada código;
+  - las cuatro traducciones contra `ENTRADAS_FUERA_DE_CONTRATO`, en (j);
+  - los textos fijos y el estado de las listas, en (k);
+  - las claves y su alcance con `matchQuery`, en (l).
+- **VIVO-1I21:**
+  - «VIVO-1I21 (a): ningún archivo de 01i tiene translate-x-[ ni in-data-[».
+  - «VIVO-1I21 (b): en-vivo-admin-layout.tsx usa useMatch y no lee pathname».
+  - «VIVO-1I21 (c): TRADUCCION_DE_ERRORES_EN_VIVO y TRADUCCION_DE_ERRORES_SALAS siguen iguales».
+
+### Conteos
+- **Casos nuevos: 161.** Salen de `npx vitest list` sobre los cinco archivos nuevos, contados con `grep -ac` por archivo:
+  - `grabaciones-admin-01i`: 45
+  - `vinculos-01i`: 60
+  - `caminos-01i`: 23
+  - `lib-01i`: 15
+  - `borrar-clase-01i`: 18
+- **La selección de §E-01i.4.** Corrí el comando literal en Git Bash desde `frontend/`. Imprime «pruebas que leen todo src/: 37; pruebas de las pantallas, las rutas y las funciones que cambian: 105; otras que leen código: 10; unión: 147». Antes daba «36; 100; 10; 142». Por qué cambia:
+  - `lib-01i.test.ts` usa `import.meta.glob("/src/**…")` para VIVO-1I21: por eso 37.
+  - Los cinco archivos nuevos nombran rutas o funciones del patrón: por eso 105.
+- **Selección o suite completa.** Con los dos módulos, la corrida vio 221 archivos de prueba, menos de dos tercios de la suite. Por eso corrí la selección y no la suite completa.
+
+### Verificación (comando exacto y última línea)
+- **lint:** `npm run lint` en `frontend/`. Salió con 0; su última línea es `> tsc -b`, sin errores.
+- **selección:** el comando literal de §E-01i.4 (`… && npx vitest run src/features/envivo src/features/clases $seleccion`). Sus dos últimas líneas de resultado:
+  - `Test Files  1 failed | 220 passed (221)`
+  - `Tests  2 failed | 5163 passed (5165)`
+- **Cambio posterior a la selección:** solo corregí el título de VIVO-1I11 (a), cuyos `%s` mostraban el código HTTP en lugar del campo. Volví a correr ese archivo con `npx vitest run src/features/envivo/vinculos-01i.test.tsx` y dio `Tests  60 passed (60)`, con `eslint` y `prettier --check` limpios.
+- **build:** `npm run build` terminó con `✓ built in 865ms`.
+- **prisma validate:** n/a.
+
+### En rojo esperado
+**En rojo esperado: V-06 y V-07 de `styles/clases-r1.ataque.test.ts`, pendientes de C-50 y C-51 (ronda 0 bis).**
+- **Títulos exactos de los dos `it`:**
+  - «V-06: ningún control con `disabled` en JSX; aria-busy y aria-disabled solo en Button; 112 enEspera»
+  - «V-07: vidrio, vidrio fuerte y vidrio azul solo en la lista final del plan (igualdad exacta)»
+- **`enEspera=` de producción:** con `rg -c 'enEspera=' src --glob '!**/*.test.*'`, el total es **119**: antes eran 112, son 7 más, que es la cifra de C-50. Por archivo nuevo:
+  - `lista-de-grabaciones-admin.tsx`: 1.
+  - `dialogo-borrar-grabacion.tsx`: 1.
+  - `formulario-vinculo.tsx`: 3 («Vincular», «Cargar más clases» y el botón que confirma el cambio de origen).
+  - `lista-de-vinculos.tsx`: 1.
+  - `fila-de-vinculo.tsx`: 1.
+  - En 0: `fila-de-grabacion-admin.tsx`, `en-vivo-admin-layout.tsx`, `grabaciones-admin-view.tsx`, `vinculos-view.tsx` y `salas-view.tsx`.
+- **`data-material|data-densidad` de producción:** `rg -l` da 8 archivos:
+  - `components/layout/contenedor-rol.tsx`
+  - `features/admin/components/dialogo-dar-de-baja.tsx`
+  - `features/admin/components/dialogo-estado-pago-lote.tsx`
+  - `features/admin/components/dialogo-restringir-acceso.tsx`
+  - `features/calificaciones/gradebook-view.tsx`
+  - `features/clases/components/dialogo-borrar-clase.tsx`
+  - **`features/envivo/components/dialogo-borrar-grabacion.tsx`**, el nuevo de C-51
+  - `styles/tokens.css`
+- **Ningún otro rojo.** La última línea de la corrida es la de arriba: 2 fallidos de 5165, los de V-06 y V-07. `estatico-01f.test.ts`, la lista cerrada, queda en verde.
+
+### Mutaciones
+Una por guarda o mecanismo. Cada una: copia previa, un solo cambio en un ancla que aparece una vez, restauración desde la copia y comparación byte a byte con `filecmp`. El script es `mutar-01i.py` y la salida está en `mutaciones-01i.txt`, los dos en el scratchpad. Todas quedaron restauradas idénticas (`True`), y todas en archivos de "Se toca".
+
+| Id | Lo que se quita | Caso | Resultado |
+|---|---|---|---|
+| M1 | `dialogo-borrar-grabacion`: guarda con ref de `handleBorrar` | VIVO-1I05 (b) | falla |
+| M2 | ídem: guarda de `cerrar` en vuelo | VIVO-1I05 (b) | falla |
+| M3 | `formulario-vinculo`: guarda con ref de `handleVincular` | VIVO-1I10 (c) | falla |
+| M4 | ídem: guarda de `handleConfirmarCambio` | VIVO-1I22 (b) | falla |
+| M5 | ídem: guarda de `handleNoCambiar` | VIVO-1I22 (b) | falla |
+| M6 | ídem: `if (confirmacion !== null) return` (Enter con la confirmación abierta) | VIVO-1I22 (a) | **pasa: redundante.** Sin esa línea, el envío vuelve a calcular el origen actual con los mismos campos, da `otro` y abre la misma confirmación, sin ningún `PUT`. Se queda como guarda escrita. |
+| M7 | ídem: la confirmación (`otro` sin rama, la conducta de DH-53 (b)) | VIVO-1I22 (a) | falla |
+| M8 | `fila-de-vinculo`: guarda con ref de `handleQuitar` | VIVO-1I14 (b) | falla |
+| M9 | ídem: guarda de `handleNoQuitar` | VIVO-1I14 (g) | falla. La primera vez sobrevivió, y por eso agregué el caso (g). |
+| M10 | `clases/hooks`: la marca en `renovarTrasGestionar` | VIVO-1I17 (a, archivar) | falla |
+| M11 | ídem: la marca en `useEditarClase` | VIVO-1I17 (a, editar) | falla |
+| M12 | `en-vivo-admin-layout`: la ruta de diseño montada de nuevo en cada ruta (`key={useLocation().pathname}`) | VIVO-1I01 (b) | falla |
+| M13 | `hooks`: `alCerrar` sin pedir el foco | VIVO-1I05 (a) y VIVO-1I06 (e) | fallan las 2 |
+| M14 | ídem: sin recordar la última lista que tenía la grabación | VIVO-1I06 (f) | falla. Contra (e) sobrevivía, y por eso agregué (f). |
+| M15 | `formulario-vinculo`: sin `eleccionVigente` | VIVO-1I11 (c) | falla. Antes sobrevivía, porque el DOM ya mostraba «Elige una clase»; agregué al caso que el envío siguiente no manda el origen viejo. |
+| M16 | `dialogo-borrar-clase`: sin el párrafo de las grabaciones | VIVO-1I19 | fallan 5 |
+| M19 | `formulario-vinculo`: sin llevar el foco al h2 cuando una recarga quita los campos | VIVO-1I13 (d) | falla |
+| M20 | `hooks`: sin la marca de `useBorrarGrabacion` ante el 404 | VIVO-1I06 (a) | fallan 2. Agregué la aserción de que la lista se pide otra vez. |
+
+**Sin caso propio:**
+- La guarda de antigüedad de `useAvisoDeRecargaFallidaDeGrabaciones`: cambiar de filtro con un fallo ya visto no avisa.
+- La regla de un solo aviso de `useAvisoDeRecargaFallidaDeVinculos` cuando fallan a la vez las dos lecturas que se conservan.
+
+Ninguna prueba dice vigilarlas; quedan como pendiente para el tester.
+
+### Hermanos y estados vecinos revisados
+- **La guarda de doble envío.** Está en `handleBorrar`, `handleVincular`, `handleConfirmarCambio` y `handleQuitar`, y en los dos «No …» con la petición en vuelo. Cada una tiene su mutación, salvo M6, que es redundante.
+- **El foco cuando desaparece un control:**
+  - el diálogo: abrir, cancelar, Escape, éxito, 404, la fila que sale con el diálogo abierto y las filas que se suman antes;
+  - la recarga con el foco en una fila;
+  - la lista reemplazada por su error;
+  - la confirmación de quitar;
+  - los campos de «Vincular» que desaparecen.
+- **La vista desmontada:** borrar, vincular y quitar, cada uno con éxito y con error.
+
+### Pendiente o fuera de alcance
+- Los dos avisos sin caso propio de arriba.
+- La comprobación humana de §E-01i.5 la hace el humano; no abrí ningún navegador.
+- `docs/DESIGN.md` y `CLAUDE.md` los transcribe el orquestador. C-50 y C-51 son del tester.
+
+**Estado: TERMINADO.** No dejé procesos en segundo plano: las corridas terminaron antes de escribir este resumen.
+
+### SHA-256 de los archivos tocados (26)
+    6720485da770a1b64a860bc7b733acbc24d8f16b39721665edbb151f7c58dd94 *frontend/src/app/router.tsx
+    693ecd5e71b1bcdb3379415924d433c6f77d785a7de6e79ed17e81cecdc8e7da *frontend/src/features/clases/borrar-clase-01i.test.tsx
+    5b447079cecce8a990001bb0945f58ed67622221ddb12edeb0736a6a0d5e1f34 *frontend/src/features/clases/components/dialogo-borrar-clase.tsx
+    dd5f18aef3c61a267518f304eafbc6c1ee3d490daddd0f45760a32808ab205b0 *frontend/src/features/clases/data.ts
+    595232e2c6c488d9db69bdd579531f856b3402a7afefb398686b26a3aada86cf *frontend/src/features/clases/hooks.ts
+    4541ef90e926d24691387e9bea1233967583b4f8dc1c8515633d0a05b5f38c48 *frontend/src/features/clases/lib.ts
+    8a837133ee548e3c1eb198a725cc0326f2de7a98ad3050c59bb7df0656226385 *frontend/src/features/envivo/caminos-01i.test.tsx
+    2cfedab14a70f59be4c5a141ef185871fbb4de725209640e8a3d3eab530d2e91 *frontend/src/features/envivo/components/dialogo-borrar-grabacion.tsx
+    22bd6e5b840c5092377b90036ca83e486817472aad1c8c8a2e8d089e8bcb3128 *frontend/src/features/envivo/components/fila-de-grabacion-admin.tsx
+    ca230b5deec9a17026d4d6cf9fbdfa513b6a9733f10ff076ed28ac8ee4006d00 *frontend/src/features/envivo/components/fila-de-vinculo.tsx
+    c398c2b40e2555798de73490bc676e6b088bc8644908bdcfe53492d8c4c8b2c9 *frontend/src/features/envivo/components/formulario-vinculo.tsx
+    c9ca5c7478787b263176a0fdade049f3368eb1bc4e0982bd20e89d22b2580bd5 *frontend/src/features/envivo/components/lista-de-grabaciones-admin.tsx
+    5dec73133f3f8455bb8f4ce4dd73d13548136481140195ecc273d17ed17bd86e *frontend/src/features/envivo/components/lista-de-vinculos.tsx
+    f00d4fa57fd205b552d3eacdf47a2f8e34a14aaae72b17418dcf1851c78a37a4 *frontend/src/features/envivo/data.ts
+    a0d64b308fe5a8c15fe2b62f14b4c4d3724393f9c7d0080b983e5ea9f22b7b81 *frontend/src/features/envivo/en-vivo-admin-layout.tsx
+    be4e04ec38ef3167a9d8239bf43f65a646eec9670acfeafa9bb09004e162214d *frontend/src/features/envivo/estatico-01f.test.ts
+    af8adedb3a4dbaa70d13a876e712298d75a4794406a505ff3f41168e3b1f546d *frontend/src/features/envivo/grabaciones-admin-01i.test.tsx
+    90d005b477045ace17251d777f47a843a8e33002aa7bfcbb42f05238558a2b46 *frontend/src/features/envivo/grabaciones-admin-view.tsx
+    883701d02099677cf6cdfc36edba9b0267c28a8f45997a7c9140b55247304721 *frontend/src/features/envivo/hooks.ts
+    15b0eecf338ddc6fae4c41629d53139f99578245f5ee247ea25b19d111530ff0 *frontend/src/features/envivo/lib-01i.test.ts
+    712fb35bf045eba85f46079bc49c6d96c4e4d5aba13f0fab4c069c3db45e388d *frontend/src/features/envivo/lib.ts
+    7112bddc5a9970f3cdd90a5abb58e5be7c1599f7a678c5960f42b1f7559156b0 *frontend/src/features/envivo/salas-view.tsx
+    fdd3a254ed1530de7830c326d93f3dd00a28cf368cc4db7b079b1480cdee89d8 *frontend/src/features/envivo/types.ts
+    eb94ee6603ed33602411e7eae80b21787692907be6c21a021563d88f648fb573 *frontend/src/features/envivo/vinculos-01i.test.tsx
+    25b3aa8657d23534f979316d7ae0f994183b820421caf11d5077ca3c2f4c0542 *frontend/src/features/envivo/vinculos-view.tsx
+    080ee30c85dc0c6aca812a93df83e938f8fb497d8f0af4e353b19cf625263733 *frontend/src/services/envivoService.ts
+
+## ENVIVO-01i · Corrección de T-49 (2026-12-02)
+
+Hallazgo: T-49, del reporte del tester, ronda 1. Caso: «ATQ-1I-03 (las dos, primero los vínculos)», en `admin-01i-r1.ataque.test.tsx`. **No lo toqué:** su SHA-256 sigue en `2e0cfc53…b68e`.
+Atiendo también los arbitrajes 5 y 6 del manager, de `revision.md` (líneas 8396 a 8529). Sin cambios en el plan ni fuera de "Se toca".
+
+### T-49 · corregido
+- **Dónde:** `useAvisoDeRecargaFallidaDeVinculos`, en `features/envivo/hooks.ts`. Copia previa: `hooks-antes-t49.ts` (scratchpad).
+- **Antes:** elegía el texto según cuál fallo era el nuevo en ese render. Si el fallo de las clases llegaba en un render posterior al de la tabla, S-19 pisaba a EI-29, porque los dos usan el mismo id.
+- **Ahora:** con cada fallo nuevo de cualquiera de las dos lecturas sale **un** aviso con el mismo id, `envivo-vinculos-recarga`. El texto sale del **estado de las dos** al llegar el fallo, no del orden:
+  - EI-29 mientras la tabla siga en su fallo conservado;
+  - si no, S-19.
+- **Resultado:** EI-29 queda por encima de S-19 en cualquier orden de llegada. Si la tabla se recupera antes, el fallo posterior de las clases vuelve a decir S-19.
+
+### M6 · corrijo la declaración (arbitraje 5)
+En el resumen de la implementación declaré redundante la guarda `if (confirmacion !== null) return` de `handleVincular`. **Era falsa.** Con la confirmación abierta, lo que se sabe del origen puede cambiar, y sin la guarda un envío manda el `PUT` sin confirmar:
+- **`desconocido` que pasa a `ninguno`:** llega la tabla, y la clase no tiene vínculo;
+- **`otro` que pasa a `mismo`:** una recarga deja el vínculo con el mismo origen elegido.
+
+Ahora lo prueban VIVO-1I22 (f) y la mutación N2. El tester ya lo había mostrado en ATQ-1I-01 y ATQ-1I-02.
+
+### Pruebas nuevas (archivo y título exacto)
+**`frontend/src/features/envivo/vinculos-01i.test.tsx`:**
+- «VIVO-1I09 (g, %s): un aviso por fallo, siempre con el mismo id, y a la vista EI-29 si falló la tabla». Cinco variantes:
+  - «ninguna»: ningún aviso.
+  - «solo la tabla»: [EI-29].
+  - «solo las clases»: [S-19].
+  - «las dos, primero la tabla»: [EI-29, EI-29].
+  - «las dos, primero las clases»: [S-19, EI-29].
+  - En las cinco, cada fallo llega en su propia tanda, con compuertas, y todos los avisos usan el mismo id.
+- «VIVO-1I09 (h): falla la tabla (EI-29), se recupera y después fallan las clases: el aviso es S-19». Es el estado vecino «fallo de una y éxito posterior».
+- «VIVO-1I22 (f, desconocido que pasa a ninguno): con EI-35 abierta llega la tabla sin la clase; un envío del formulario no manda nada».
+- «VIVO-1I22 (f, otro que pasa a mismo): con EI-34 abierta, una recarga deja el vínculo con el origen elegido; un envío del formulario no manda nada».
+
+**`frontend/src/features/envivo/grabaciones-admin-01i.test.tsx`:**
+- «VIVO-1I04 (f): un fallo de recarga en «Todas» avisa una vez; ir a «Las de más de un año» y volver a «Todas» no vuelve a avisar por el fallo ya visto». Es la guarda de antigüedad (arbitraje 6).
+
+### Mutaciones
+Cada una con copia previa, un ancla que aparece una sola vez, restauración desde la copia y comparación byte a byte con `filecmp`. Script `mutar-01i.py`, salida `mutaciones-t49.txt` (los dos en el scratchpad). Todas quedaron restauradas idénticas.
+
+| Id | Lo que se cambia | Caso | Resultado |
+|---|---|---|---|
+| N1 | `hooks.ts`: el texto vuelve a salir del fallo nuevo (`const texto = nuevoEnVinculos`), como antes | VIVO-1I09 (g) | falla 1: «las dos, primero la tabla» |
+| N4 | `hooks.ts`: el texto sale de «la tabla falló alguna vez» (`vinculos.errorUpdateCount > 0`) | VIVO-1I09 (h) | falla |
+| N2 | `formulario-vinculo.tsx`: sin `if (confirmacion !== null) return` (M6) | VIVO-1I22 (f) | fallan los 2 |
+| N3 | `hooks.ts`: sin `if (previos.antiguedad !== antiguedad) return` | VIVO-1I04 (f) | falla |
+
+### Hermanos y estados vecinos
+**Avisos con id compartido o con memoria:**
+
+| Aviso | ¿Le aplica el remedio? | ¿Se aplicó? |
+|---|---|---|
+| `useAvisoDeRecargaFallidaDeVinculos`: tabla, clases y «Cargar más clases», con un id | sí: es el hallazgo | sí |
+| «Ver más clases vinculadas» fallido | sí: pasa por el mismo gancho (`errorUpdateCount` de los vínculos) | sí, por el mismo cambio |
+| «Cargar más clases» fallido con opciones (S-19) | sí: mismo gancho; dice EI-29 si la tabla sigue en su fallo, si no S-19 | sí |
+| `useAvisoDeRecargaFallidaDeGrabaciones` (EI-12, un id) | no: una sola lectura, no hay prioridad entre dos textos. Su guarda de antigüedad ahora tiene caso (VIVO-1I04 (f), N3) | n/a |
+| «Ver más grabaciones» fallido | no: mismo gancho de una lectura, con un solo texto | n/a |
+| S-19 de las clases invitables en el formulario de una sala (`useAvisoDeClasesSinCargar`, 01h, id propio) | no: una lectura y un texto. 01i no lo usa ni lo toca | n/a |
+| `useAvisoDeRecargaFallidaDeSalas` (01h) | no: las dos listas dicen el mismo texto, así que el orden no cambia lo visible | n/a |
+| Avisos de las mutaciones: borrar grabación (EI-18, «Esa grabación ya no existe.», EI-19), vincular (EI-26, EI-25), quitar (EI-31 y los de la fila) | no: uno por acción, sin id compartido ni memoria entre fallos | n/a |
+
+**Estados por los que pasa el mecanismo:**
+
+| Estado | ¿Le aplica el remedio? | ¿Se aplicó, y dónde se prueba? |
+|---|---|---|
+| Primera carga | no: sin datos no hay fallo conservado, ni aviso | VIVO-1I09 (f) |
+| Recarga, cuatro combinaciones y dos órdenes | sí | VIVO-1I09 (g), N1 |
+| Fallo de una y éxito posterior | sí: la tabla recuperada ya no tapa a S-19 | VIVO-1I09 (h), N4 |
+| Fallos seguidos | sí: un aviso por fallo con el mismo id; el texto lo decide el estado | «las dos, primero la tabla» = [EI-29, EI-29] |
+| Cambio de filtro, grabaciones | guarda de antigüedad | VIVO-1I04 (f), N3 |
+| Vista desmontada con la recarga en vuelo | sin cambio: el gancho vive en la vista y, al montarla de nuevo, un fallo ya ocurrido no avisa | VIVO-1I16 |
+| `StrictMode` | no cambia: la memoria es una `ref` que el efecto actualiza antes de comparar. El doble efecto de desarrollo no ve un `errorUpdateCount` nuevo y no avisa dos veces | sin caso propio; las pruebas no montan `StrictMode` |
+
+### Corridas (desde `frontend/`)
+- **lint:** `npm run lint` sale con 0; su última línea es `> tsc -b`.
+- **Selección literal de §E-01i.4**, con `tr '\134' '/'`:
+  - imprime «pruebas que leen todo src/: 37; pruebas de las pantallas, las rutas y las funciones que cambian: 106; otras que leen código: 10; unión: 148»;
+  - termina con `Test Files  222 passed (222)` y `Tests  5185 passed (5185)`;
+  - pasa ATQ-1I-03, sin tocarla. Los 5185 son los 5176 del tester más 9 casos nuevos.
+- **build:** `npm run build` termina con `✓ built in 905ms`.
+
+### SHA-256 de lo que cambió
+    0c79f30b0138540a533a55417b23e6dc6e31913f7546cdc40b2ebd58259d2753 *frontend/src/features/envivo/hooks.ts
+    8dae5a3ab43df2f12f49116c991b262a1014cd450b90a4daca12f08373144fe1 *frontend/src/features/envivo/vinculos-01i.test.tsx
+    25dd7b2a43fd9481d12c725dd331c7fb59bf6b399bbcb0cb14cd8e7befb7fc90 *frontend/src/features/envivo/grabaciones-admin-01i.test.tsx
+    2e0cfc53e53fdb5570c7b89e6b4738e1e72ecdd086eb68c9965b29d9f9b7b68e *frontend/src/features/envivo/admin-01i-r1.ataque.test.tsx (sin cambio, del tester)
+
+**Estado: TERMINADO.** No dejé procesos en segundo plano.

@@ -241,14 +241,23 @@ describe("ataque (DESIGN-01a r1): foco, espera y materiales (V-05 a V-07)", () =
   // reproductor-de-grabacion.tsx (0). Sigue protegiendo lo mismo: ningún `disabled` en JSX,
   // aria-busy y aria-disabled solo en Button, y que el número y el lugar de los botones con espera
   // cambien solo con el plan.
-  it("V-06: ningún control con `disabled` en JSX; aria-busy y aria-disabled solo en Button; 112 enEspera", () => {
+  // ENVIVO-01i ronda 0 bis (C-50, §E-01i.4): de 112 a 119 enEspera=. Entran
+  // features/envivo/components/lista-de-grabaciones-admin.tsx (1: «Ver más grabaciones»),
+  // dialogo-borrar-grabacion.tsx (1: «Sí, borrar grabación»), formulario-vinculo.tsx (3: «Vincular»,
+  // «Cargar más clases» y el botón que confirma el cambio de origen), lista-de-vinculos.tsx (1: «Ver
+  // más clases vinculadas») y fila-de-vinculo.tsx (1: «Sí, quitar vínculo»), y en 0
+  // fila-de-grabacion-admin.tsx, en-vivo-admin-layout.tsx, grabaciones-admin-view.tsx y
+  // vinculos-view.tsx. Sigue protegiendo lo mismo: ningún `disabled` en JSX, aria-busy y
+  // aria-disabled solo en Button, y que el número y el lugar de los botones con espera cambien solo
+  // con el plan.
+  it("V-06: ningún control con `disabled` en JSX; aria-busy y aria-disabled solo en Button; 119 enEspera", () => {
     expect(coincidencias(/\sdisabled(=|\s|\/?>|$)/, soloTsx)).toEqual([])
     // Atributos JSX, no la variante `aria-busy:` de las clases (button-variants.ts, §D-5).
     expect(rutasDe(coincidencias(/aria-(busy|disabled)=/, soloTsx))).toEqual([
       "/src/components/ui/button.tsx",
     ])
     const usos = coincidencias(/enEspera=/, soloTsx)
-    expect(usos).toHaveLength(112)
+    expect(usos).toHaveLength(119)
 
     const porArchivo = new Map<string, number>()
     for (const uso of usos) {
@@ -446,6 +455,16 @@ describe("ataque (DESIGN-01a r1): foco, espera y materiales (V-05 a V-07)", () =
       "/src/features/clases/components/bloque-de-grabaciones.tsx": 1,
       "/src/features/clases/components/fila-de-grabacion.tsx": 1,
       "/src/features/clases/components/reproductor-de-grabacion.tsx": 0,
+      // ENVIVO-01i ronda 0 bis (C-50, §E-01i.4): «Grabaciones» y «Clases vinculadas» del administrador.
+      "/src/features/envivo/components/lista-de-grabaciones-admin.tsx": 1,
+      "/src/features/envivo/components/dialogo-borrar-grabacion.tsx": 1,
+      "/src/features/envivo/components/formulario-vinculo.tsx": 3,
+      "/src/features/envivo/components/lista-de-vinculos.tsx": 1,
+      "/src/features/envivo/components/fila-de-vinculo.tsx": 1,
+      "/src/features/envivo/components/fila-de-grabacion-admin.tsx": 0,
+      "/src/features/envivo/en-vivo-admin-layout.tsx": 0,
+      "/src/features/envivo/grabaciones-admin-view.tsx": 0,
+      "/src/features/envivo/vinculos-view.tsx": 0,
     }
     for (const [ruta, cuantos] of Object.entries(fijos)) {
       expect(porArchivo.get(ruta) ?? 0, `enEspera= en ${ruta}`).toBe(cuantos)
@@ -559,6 +578,10 @@ describe("ataque (DESIGN-01a r1): foco, espera y materiales (V-05 a V-07)", () =
       "/src/features/admin/components/dialogo-restringir-acceso.tsx",
       "/src/features/calificaciones/gradebook-view.tsx",
       "/src/features/clases/components/dialogo-borrar-clase.tsx",
+      // ENVIVO-01i ronda 0 bis (C-51, §E-01i.4; E-23): suma el diálogo de borrar una grabación, con sus
+      // atributos propios en el DialogContent del portal. Sigue protegiendo lo mismo, con igualdad
+      // exacta.
+      "/src/features/envivo/components/dialogo-borrar-grabacion.tsx",
     ])
   })
 })

@@ -70,6 +70,7 @@ import { consultaMe } from "@/services/sesionService"
 import { api, esApiError } from "@/services/apiClient"
 import { clavePrefijoDeCalificaciones } from "@/services/calificacionesService"
 import {
+  CLAVE_PREFIJO_EN_VIVO,
   CLAVE_PROXIMAS,
   CLAVE_REPRODUCCION_DE_GRABACION,
   claveGrabacionesDeClase,
@@ -389,6 +390,8 @@ export const useEditarClase = () => {
       void queryClient.invalidateQueries({ queryKey: claveClaseDetalle(claseId) })
       void queryClient.invalidateQueries({ queryKey: CLAVE_CLASES_ADMIN })
       void invalidarListasDeClases(queryClient)
+      // ENVIVO-01i (§E-01i.2): el nombre sale en «Se ve en», en los vínculos y en el detalle de una sala.
+      marcarViejoEnVivo(queryClient)
       if (!montado.current) toast.success(TEXTOS_FORMULARIO_CLASE.avisoGuardada)
     },
     onError: (error, { claseId }) => {
@@ -524,10 +527,19 @@ export const useRecuperarListaDeClasesAdmin = (estado: EstadoDeClases) => {
 // ADMIN-01c (matriz de 01c): tras archivar, restaurar o borrar, las dos listas del administrador y las
 // listas propias de maestros y alumnos (con la barra lateral, que cuelga de ellas). Con el `claseId`,
 // también el detalle de esa clase. Enmienda 10 (E10-6): sin claveClasesAnteriores.
+// ENVIVO-01i (§E-01i.2): archivar, restaurar, borrar y editar una clase cambian lo que muestran las
+// vistas de en vivo (la insignia «Archivada», las opciones de vincular e invitar, «Se ve en» y los
+// vínculos). Todo ["envivo"] se marca viejo sin esperarlo ni cancelar lo que ya vuela: la gestión sigue
+// pendiente solo hasta que sus listas de clases se renuevan.
+const marcarViejoEnVivo = (queryClient: ReturnType<typeof useQueryClient>) => {
+  void queryClient.invalidateQueries({ queryKey: CLAVE_PREFIJO_EN_VIVO }, { cancelRefetch: false })
+}
+
 const renovarTrasGestionar = async (
   queryClient: ReturnType<typeof useQueryClient>,
   claseId?: string,
 ) => {
+  marcarViejoEnVivo(queryClient)
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: CLAVE_CLASES_ADMIN }),
     invalidarListasDeClases(queryClient),

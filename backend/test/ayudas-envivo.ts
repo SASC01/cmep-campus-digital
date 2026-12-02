@@ -686,3 +686,161 @@ export const estadoDeGrabacion = async (grabacionId: string) =>
     where: { id: grabacionId },
     select: { estado: true, sesionId: true },
   })
+
+// ENVIVO-01e2 (§E-01e2): los recursos de aprendizaje compartidos con las clases vinculadas. Solo
+// agrega: un origen con vinculadas, un adjunto pendiente con su objeto en el almacén en memoria y la
+// lectura de las copias y de sus trabajos.
+
+export interface EscenarioDeRecursosCompartidos {
+  e: EscenarioDeEnVivo
+  origen: string
+  // V1 y V2 activas, V3 archivada; las tres vinculadas al origen.
+  v1: string
+  v2: string
+  v3: string
+  maestroV1: UsuarioDePrueba
+  tokenMaestroV1: string
+  tokenAlumnoV1: string
+  tokenRestringidoV1: string
+}
+
+export const crearEscenarioDeRecursosCompartidos = async (
+  idsUsuarios: string[],
+  idsClases: string[],
+): Promise<EscenarioDeRecursosCompartidos> => {
+  const e = await crearEscenarioDeEnVivo(idsUsuarios, idsClases)
+  const maestroV1 = await crearUsuarioDePrueba(idsUsuarios, {
+    rol: "maestro",
+    nombre: "Maestra Vinculada",
+  })
+  const alumnoV1 = await crearUsuarioDePrueba(idsUsuarios, { nombre: "Alumna Vinculada" })
+  const restringidoV1 = await crearUsuarioDePrueba(idsUsuarios, {
+    nombre: "Restringido Vinculada",
+    accesoRestringido: true,
+    motivoRestriccion: "Prueba",
+  })
+  const v1 = (await crearClaseDePrueba(idsClases, { maestroId: maestroV1.id, nombre: "V1" })).id
+  const v2 = (await crearClaseDePrueba(idsClases, { maestroId: maestroV1.id, nombre: "V2" })).id
+  const v3 = (await crearClaseDePrueba(idsClases, { maestroId: maestroV1.id, nombre: "V3" })).id
+  await inscribirDePrueba(v1, alumnoV1.id)
+  await inscribirDePrueba(v1, restringidoV1.id)
+  for (const vinculada of [v1, v2, v3]) await vincularClasesDePrueba(vinculada, e.claseId)
+  await obtenerDb().clase.update({
+    where: { id: v3 },
+    data: { activa: false, archivadaEn: new Date() },
+    select: { id: true },
+  })
+  return {
+    e,
+    origen: e.claseId,
+    v1,
+    v2,
+    v3,
+    maestroV1,
+    tokenMaestroV1: await firmarTokenDePrueba({ usuarioId: maestroV1.id }),
+    tokenAlumnoV1: await firmarTokenDePrueba({ usuarioId: alumnoV1.id }),
+    tokenRestringidoV1: await firmarTokenDePrueba({ usuarioId: restringidoV1.id }),
+  }
+}
+
+// Un adjunto pendiente del usuario en la clase, con su objeto «subido» al almacén en memoria.
+export const adjuntoPendienteDePrueba = async (
+  almacen: AlmacenEnMemoria,
+  {
+    claseId,
+    subidoPor,
+    nombre = "guia.pdf",
+  }: { claseId: string; subidoPor: string; nombre?: string },
+): Promise<{ id: string; claveObjeto: string }> => {
+  const id = randomUUID()
+  const claveObjeto = `materiales/${claseId}/${id}`
+  await obtenerDb().archivo.create({
+    data: {
+      id,
+      claveObjeto,
+      claseId,
+      subidoPor,
+      estado: "pendiente",
+      nombre,
+      tipo: "application/pdf",
+      tamano: 1000,
+    },
+    select: { id: true },
+  })
+  almacen.subir(claveObjeto, { tamano: 1000, tipo: "application/pdf" })
+  return { id, claveObjeto }
+}
+
+export const urlPublicaciones = (claseId: string): string => `/api/clases/${claseId}/publicaciones`
+
+// Las copias que recibió una clase: los materiales de aprendizaje cuyos archivos tienen copia_de o
+// que se crearon desde un original (mismo título), con su tema y sus archivos.
+export const recursosDeClase = (claseId: string) =>
+  obtenerDb().publicacion.findMany({
+    where: { claseId, tipo: "material" },
+    select: {
+      id: true,
+      titulo: true,
+      texto: true,
+      autorId: true,
+      temaId: true,
+      bloque: true,
+      version: true,
+      archivos: {
+        select: {
+          id: true,
+          estado: true,
+          copiaDe: true,
+          claveObjeto: true,
+          claseId: true,
+          nombre: true,
+        },
+        orderBy: { creadoEn: "asc" },
+      },
+    },
+    orderBy: { creadoEn: "asc" },
+  })
+
+export interface TrabajoDeCola {
+  id: string
+  name: string
+  datos: Record<string, unknown>
+  retry_limit: number
+  retry_backoff: boolean
+  dead_letter: string | null
+  retention_seconds: number
+}
+
+// Los trabajos de una cola que mencionan un id (en el id del trabajo o en sus datos).
+export const trabajosQueMencionan = (cola: string, id: string) =>
+  obtenerDb().$queryRaw<TrabajoDeCola[]>`
+    SELECT id::text AS id, name, data AS datos, retry_limit, retry_backoff, dead_letter,
+      EXTRACT(EPOCH FROM (keep_until - start_after))::int AS retention_seconds
+    FROM pgboss.job
+    WHERE name = ${cola} AND (id::text = ${id} OR data::text LIKE ${`%${id}%`})
+    ORDER BY created_on ASC, id ASC`
+
+// La fila que crearPublicacion espera de un adjunto pendiente (la que daría buscarArchivosParaConfirmar).
+export const archivoParaPublicarDePrueba = (adjunto: { id: string; claveObjeto: string }) => ({
+  id: adjunto.id,
+  nombre: "guia.pdf",
+  tipo: "application/pdf",
+  tamano: 1000,
+  claveObjeto: adjunto.claveObjeto,
+})
+
+// Un ejecutor que anota cada llamada de modelo (`modelo.metodo`) que se hace con él, también dentro
+// de sus transacciones; el SQL etiquetado ($queryRaw) no se anota. Para contar sentencias por forma.
+export const ejecutorQueAnotaLlamadas = (): {
+  ejecutor: ReturnType<typeof obtenerDb>
+  llamadas: string[]
+} => {
+  const llamadas: string[] = []
+  return {
+    ejecutor: conGancho(obtenerDb(), (hecha) => {
+      llamadas.push(hecha)
+      return Promise.resolve()
+    }),
+    llamadas,
+  }
+}

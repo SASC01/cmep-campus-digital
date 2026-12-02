@@ -757,7 +757,13 @@ describe("VIVO-1E15 (M-01): las grabaciones del borrado, tomadas en orden de id"
     expect(await referenciasDeGrabacion(g.id)).toEqual([])
   }, 60_000)
 
-  it("VIVO-1E15 (c): con enable_seqscan apagado, el plan de la sentencia de tomarGrabacionesDeClase llega a grabaciones por grabaciones_pkey, sin Seq Scan sobre grabaciones", async () => {
+  // §E-01e2.P (PARADA del programador del 2026-12-01): la versión anterior de este caso afirmaba la
+  // elección del planificador (un Index Cond sobre g), que depende de las estadísticas: en una base con
+  // muchas grabaciones, un Merge Join que recorre grabaciones_pkey entero es una elección legítima. Ahora
+  // se comprueba la propiedad de la sentencia con fallasDelPlan, que no depende del orden de la unión,
+  // del método de unión ni del de acceso, y un control demuestra que sigue distinguiendo las formas malas
+  // (el OR de dos IN, que no se vuelve semiunión, y la conversión de id, que rompe la llave).
+  it("VIVO-1E15 (c): con enable_seqscan apagado, la sentencia de tomarGrabacionesDeClase es una semiunión sin SubPlan que lee grabaciones por índice (por grabaciones_pkey donde la une con una condición de índice) y la une por id sin conversión, con cualquier método de unión; la forma con OR y la de id::text no pasan la misma comprobación", async () => {
     const e = await escenario()
     const objetivo = await clase(e, "Clase del plan")
     const sesion = await crearSesionDePrueba({
@@ -770,12 +776,39 @@ describe("VIVO-1E15 (M-01): las grabaciones del borrado, tomadas en orden de id"
 
     const REVERTIR = new Error("revertir la transacción de VIVO-1E15 (c)")
     let plan: unknown
+    let planConOr: unknown
+    let planConConversion: unknown
     await obtenerDb()
       .$transaction(
         async (tx) => {
           await tx.$executeRaw`SET LOCAL enable_seqscan = off`
           plan =
             await tx.$queryRaw`EXPLAIN (FORMAT JSON) ${sentenciaParaTomarGrabacionesDeClase(objetivo)}`
+          // El control: la forma anterior de M-03 (el OR de dos IN) y la del índice roto (id::text).
+          planConOr = await tx.$queryRaw`EXPLAIN (FORMAT JSON)
+            SELECT g.id::text AS id
+            FROM grabaciones g
+            WHERE (g.id IN (SELECT gc.grabacion_id FROM grabaciones_de_clase gc WHERE gc.clase_id = ${objetivo}::uuid)
+                OR g.id IN (SELECT g2.id FROM sesiones_en_vivo s JOIN grabaciones g2 ON g2.sesion_id = s.id WHERE s.clase_id = ${objetivo}::uuid))
+              AND g.estado <> 'borrada'
+            ORDER BY g.id
+            FOR NO KEY UPDATE OF g`
+          planConConversion = await tx.$queryRaw`EXPLAIN (FORMAT JSON)
+            SELECT g.id::text AS id
+            FROM grabaciones g
+            WHERE g.id::text IN (
+                    SELECT gc.grabacion_id::text
+                    FROM grabaciones_de_clase gc
+                    WHERE gc.clase_id = ${objetivo}::uuid
+                    UNION
+                    SELECT g2.id::text
+                    FROM sesiones_en_vivo s
+                    JOIN grabaciones g2 ON g2.sesion_id = s.id
+                    WHERE s.clase_id = ${objetivo}::uuid
+                  )
+              AND g.estado <> 'borrada'
+            ORDER BY g.id
+            FOR NO KEY UPDATE OF g`
           throw REVERTIR
         },
         { timeout: 15_000, maxWait: 15_000 },
@@ -784,51 +817,113 @@ describe("VIVO-1E15 (M-01): las grabaciones del borrado, tomadas en orden de id"
         if (error !== REVERTIR) throw error
       })
 
-    const texto = JSON.stringify(plan)
-    expect(texto, `plan elegido: ${texto}`).toContain("grabaciones_pkey")
-    const nodos: {
-      tipo: unknown
-      relacion: unknown
-      indice: unknown
-      condicion: unknown
-      alias: unknown
-    }[] = []
-    const recorrer = (nodo: unknown): void => {
-      if (Array.isArray(nodo)) {
-        for (const hijo of nodo) recorrer(hijo)
-        return
+    // Las cinco reglas de §E-01e2.P, punto 2 (b): «subplan», «secuencial», «sin la llave»,
+    // «conversión» y «sin la unión por id». Devuelve el nombre de cada regla que el plan no cumple.
+    const fallasDelPlan = (arbol: unknown): string[] => {
+      const nodos: Record<string, unknown>[] = []
+      const recorrer = (nodo: unknown): void => {
+        if (Array.isArray(nodo)) {
+          for (const hijo of nodo) recorrer(hijo)
+          return
+        }
+        if (nodo === null || typeof nodo !== "object") return
+        const registro = nodo as Record<string, unknown>
+        if ("Node Type" in registro) nodos.push(registro)
+        for (const valor of Object.values(registro)) recorrer(valor)
       }
-      if (nodo === null || typeof nodo !== "object") return
-      const registro = nodo as Record<string, unknown>
-      if ("Node Type" in registro) {
-        nodos.push({
-          tipo: registro["Node Type"],
-          relacion: registro["Relation Name"],
-          indice: registro["Index Name"],
-          condicion: registro["Index Cond"],
-          alias: registro.Alias,
-        })
+      recorrer(arbol)
+      const texto = (valor: unknown): string | null => (typeof valor === "string" ? valor : null)
+      const descendientes = (nodo: Record<string, unknown>): Record<string, unknown>[] => {
+        const encontrados: Record<string, unknown>[] = []
+        const bajar = (valor: unknown): void => {
+          if (Array.isArray(valor)) {
+            for (const hijo of valor) bajar(hijo)
+            return
+          }
+          if (valor === null || typeof valor !== "object") return
+          const registro = valor as Record<string, unknown>
+          if ("Node Type" in registro) encontrados.push(registro)
+          for (const v of Object.values(registro)) bajar(v)
+        }
+        bajar(nodo.Plans)
+        return encontrados
       }
-      for (const valor of Object.values(registro)) recorrer(valor)
+      const COLUMNA_SOLA = /\(id = |= id\)/
+      const COLUMNA_SOLA_DE_G = /\(g\.id = |= g\.id\)/
+      const CONVERSION = /\((?:g\.)?id\)::|\b\w+\((?:g\.)?id\)/
+      const NOMBRA_G = /(?<![\w.])g\./
+      const fallas = new Set<string>()
+
+      if (nodos.some((n) => n["Parent Relationship"] === "SubPlan")) fallas.add("subplan")
+      if (
+        nodos.some((n) => n["Node Type"] === "Seq Scan" && n["Relation Name"] === "grabaciones")
+      ) {
+        fallas.add("secuencial")
+      }
+
+      const nodosDeG = nodos.filter((n) => n.Alias === "g" && n["Relation Name"] === "grabaciones")
+      const condicionesDeG: string[] = []
+      const condicionesDeUnion: string[] = []
+      if (nodosDeG.length === 0) fallas.add("sin la llave")
+      for (const g of nodosDeG) {
+        const tipo = g["Node Type"]
+        const indexCond = texto(g["Index Cond"])
+        for (const llave of ["Index Cond", "Recheck Cond", "Filter"]) {
+          const condicion = texto(g[llave])
+          if (condicion !== null) condicionesDeG.push(condicion)
+        }
+        if (tipo === "Index Scan" || tipo === "Index Only Scan") {
+          if (
+            indexCond !== null &&
+            (g["Index Name"] !== "grabaciones_pkey" || !COLUMNA_SOLA.test(indexCond))
+          ) {
+            fallas.add("sin la llave")
+          }
+          continue
+        }
+        if (tipo === "Bitmap Heap Scan") {
+          const deLaLlave = descendientes(g).filter(
+            (hijo) =>
+              hijo["Node Type"] === "Bitmap Index Scan" &&
+              hijo["Index Name"] === "grabaciones_pkey" &&
+              COLUMNA_SOLA.test(texto(hijo["Index Cond"]) ?? ""),
+          )
+          if (deLaLlave.length === 0) fallas.add("sin la llave")
+          for (const hijo of descendientes(g)) {
+            const condicion = texto(hijo["Index Cond"])
+            if (hijo["Node Type"] === "Bitmap Index Scan" && condicion !== null) {
+              condicionesDeG.push(condicion)
+            }
+          }
+          continue
+        }
+        fallas.add("sin la llave")
+      }
+      for (const nodo of nodos) {
+        for (const llave of ["Join Filter", "Merge Cond", "Hash Cond"]) {
+          const condicion = texto(nodo[llave])
+          if (condicion !== null && NOMBRA_G.test(condicion)) condicionesDeUnion.push(condicion)
+        }
+      }
+
+      if ([...condicionesDeG, ...condicionesDeUnion].some((c) => CONVERSION.test(c))) {
+        fallas.add("conversión")
+      }
+      const uneConG =
+        condicionesDeG.some((c) => COLUMNA_SOLA.test(c)) ||
+        condicionesDeUnion.some((c) => COLUMNA_SOLA_DE_G.test(c))
+      if (!uneConG) fallas.add("sin la unión por id")
+      return [...fallas]
     }
-    recorrer(plan)
-    expect(nodos.length, "Precondición: el plan tiene nodos").toBeGreaterThan(0)
+
+    expect(fallasDelPlan(plan), `plan elegido: ${JSON.stringify(plan)}`).toEqual([])
     expect(
-      nodos.filter((n) => n.tipo === "Seq Scan" && n.relacion === "grabaciones"),
-      `plan elegido: ${texto}`,
-    ).toEqual([])
-    // La de afuera (alias g) llega a cada fila por la llave, con una condición de índice: un recorrido
-    // completo de grabaciones_pkey con un filtro (lo que hace la forma del OR con el escaneo secuencial
-    // apagado) no la cumple.
+      fallasDelPlan(planConOr),
+      `plan de la forma con OR: ${JSON.stringify(planConOr)}`,
+    ).toContain("subplan")
     expect(
-      nodos.some(
-        (n) =>
-          n.alias === "g" &&
-          n.indice === "grabaciones_pkey" &&
-          typeof n.condicion === "string" &&
-          n.condicion.includes("id"),
-      ),
-      `plan elegido: ${texto}`,
-    ).toBe(true)
+      fallasDelPlan(planConConversion),
+      `plan de la forma con id::text: ${JSON.stringify(planConConversion)}`,
+    ).toContain("conversión")
   })
 })

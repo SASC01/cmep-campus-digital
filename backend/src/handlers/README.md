@@ -99,6 +99,9 @@ archivos }`; de una activa, `409 CLASE_NO_ARCHIVADA`), `DELETE /admin/clases/:cl
   (`core/clases/texto.ts`) antes de validarse (§D-C4). Cada alta encola su aviso en la misma transacción que el dato
   (`PUBLICACION_CREADA`, `MATERIAL_CREADO` o `COMENTARIO_CREADO`, con el id del dato como id del
   trabajo); sin consumidor hasta NOTIFICACIONES. Ninguna respuesta lleva `estadoPago` ni correos.
+  ENVIVO-01e2 (§E-01e2.2 y .4): el callback de publicar (`encolarLoDeLaPublicacion`) encola además,
+  en la misma transacción, el `MATERIAL_CREADO` de cada copia de un recurso compartido (id y clase
+  de la copia) y `COPIAR_OBJETOS` de sus archivos copia, en lotes.
 
 Ningún handler llama a `adapters/notifier` (bloque de ESLint en la raíz): quien necesita avisar por
 correo encola el evento y solo el worker usa `adapters/notifier`. Los repositorios compuestos que

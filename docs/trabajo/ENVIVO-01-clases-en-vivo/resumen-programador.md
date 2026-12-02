@@ -4299,3 +4299,238 @@ Las dos, en "Se toca", con copia previa, ancla única, restauración y `cmp -s`;
 - `backend/src/core/envivo/grabaciones.ts` y `grabaciones.test.ts`
 - `backend/src/adapters/db/grabaciones.ts`
 - `backend/test/envivo-borrado-de-clase.integracion.test.ts`
+
+## ENVIVO-01e2 · Implementación (2026-12-01)
+
+```
+Plan: docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md (SHA-256 2e1f5e48d9f985cf367d905b35d33f3ee90471ea8e75cb85176f0fe03947e295; §E-01e2 y §E-01e2.P)
+Pasos completados: todos los de §E-01e2 (core, adapter, handler, ayudas, pruebas, README) y la corrección de §E-01e2.P
+Estado: TERMINADO
+```
+
+### La PARADA y su resolución
+- **PARADA (primera pasada):** en la selección de §E-01e2.8, paso 4, VIVO-1E15 (c) (de 01e, en `envivo-borrado-de-clase.integracion.test.ts`) salió en rojo (`Tests  1 failed | 1700 passed (1701)`); sola pasaba. Con más filas en `grabaciones`, el planificador eligió un `Merge Join` con `Merge Cond: (g.id = "ANY_subquery".grabacion_id)` que recorre `grabaciones_pkey` entero sin `Index Cond`, y el caso afirmaba un `Index Cond` sobre g.
+- **Resolución:** §E-01e2.P (corrección del plan verificada por el manager y autorizada por el humano: «Autorizo el cambio»). Solo cambió ese caso: el título nuevo; el bloque desde `const texto = JSON.stringify(plan)` hasta el final, que ahora es `fallasDelPlan` local con las cinco reglas («subplan», «secuencial», «sin la llave», «conversión», «sin la unión por id») y `expect(fallasDelPlan(plan), …).toEqual([])`; los dos `EXPLAIN (FORMAT JSON)` de control (la forma con OR y la de `g.id::text IN … UNION …`, con `FOR NO KEY UPDATE OF g`) dentro de la misma transacción revertida; y el comentario que cita §E-01e2.P. No cambió el escenario, `sentenciaParaTomarGrabacionesDeClase(objetivo)`, `SET LOCAL enable_seqscan = off` (sin `enable_mergejoin`, `enable_hashjoin` ni `ANALYZE`), la transacción con `REVERTIR`, `timeout: 15_000` ni `maxWait: 15_000`, ni el resto del archivo (`diff` contra la copia previa: solo hunks entre las líneas 760 y 927, todos dentro del caso). Ningún código de producción.
+- **Comprobación de las reglas sobre el plan de la PARADA:** con el JSON que imprimió la corrida roja (guardado de su salida), `fallasDelPlan` devuelve `[]`: el `Index Scan` de g sin `Index Cond` es legítimo y la `Merge Cond` `(g.id = …)` cumple «sin la unión por id». No hubo que ampliar ninguna expresión.
+- **Controles:** en la corrida del archivo solo (`npx vitest run test/envivo-borrado-de-clase.integracion.test.ts -t "VIVO-1E15"` → `Tests  6 passed | 13 skipped (19)`) y en la selección, la forma con OR da «subplan» y la de `id::text` da «conversión».
+- **VIVO-1E2-11 (precisión aceptada):** el alumno del origen fuera de V1 recibe `403 SIN_ACCESO_A_LA_CLASE` en la lista «Recursos» de V1 y `403 ROL_NO_PERMITIDO` en el detalle de la copia (el detalle es solo de maestro y administrador). El caso afirma exactamente eso, ya sin el ciclo que aceptaba los dos códigos.
+
+### Archivos (los 11 de "Se toca"; `sha256sum` desde la raíz)
+```
+ac68d0c05625c618fb204b0c4949c55e3ba12f90892496446afeff7eb535d7de  backend/src/core/envivo/recursos-compartidos.ts (nuevo)
+d039379785fb96b5edb34f54f11995d9962271862712b608d098be79c785515d  backend/src/core/envivo/recursos-compartidos.test.ts (nuevo)
+74567a68ccd900f9dd496749dd229868dbffd2af56b18e0169739b33d9ab36c9  backend/src/adapters/db/publicaciones.ts
+ecbe2ec67a6e80de7bc39bf795d308057aeab60b342a2c7eadc670081eca130a  backend/src/handlers/clases/muro.ts
+1521e345675adbce71683142ab69d5710f6127e46e6b0bc7fa0483992e9b1ca6  backend/test/ayudas-envivo.ts (solo agregados)
+911ec18504bb0ec48c6210db73e2ff8f2fcf2abf4d4766a8c6caad949142d3b8  backend/test/envivo-recursos-compartidos.integracion.test.ts (nuevo)
+e6bed8a705836f7be979d5ab17be3bfdde5e86670367b8e1e1aa3f650b87f6a5  backend/test/envivo-recursos-compartidos-carreras.integracion.test.ts (nuevo)
+d3459b709f54ec421f2514c90bd657cf6f230ff962f4503fa0ee6c16dd1acd28  backend/test/envivo-recursos-compartidos-autorizacion.integracion.test.ts (nuevo)
+c779e428567f0d26b850147333e93c11ca933f2bc5a9793bee20055b41a1580f  backend/src/adapters/README.md
+c158a0c8dc25c06453b7f34b669638cab26c798a969adcf754534a152f502752  backend/src/handlers/README.md
+0033ec38bdb110e30c706ff47c3e8e47bddf4e0985eb5a9f73504df62ca3285d  backend/test/envivo-borrado-de-clase.integracion.test.ts (solo VIVO-1E15 (c), §E-01e2.P)
+```
+`git status --short` no muestra otro archivo de los paquetes cambiado por mí. Los de `docs/`, `AGENTS.md` y `DEPLOY-investigacion-vps.md` son del orquestador.
+
+### Quién toma qué (leído del código)
+| Camino | Qué toma, en qué orden | Archivo |
+|---|---|---|
+| Publicar un recurso de aprendizaje (`tipo` material, bloque aprendizaje) | Primero lee las vinculadas del origen. Toma origen + vinculadas `FOR SHARE` en **una** sentencia (`tomarClasesParaCopiar`, `ORDER BY id`); sin origen, `403 SIN_ACCESO_A_LA_CLASE`. Relee las vinculadas; si hay una sin tomar, reintenta (máx. 3; después, `500 PUBLICACION_SIN_CONVERGER`). Reciben solo las de la relectura tomadas y no archivadas. El tema del original, con `bloquearTemaParaUsar` | `adapters/db/publicaciones.ts` |
+| Publicar cualquier otra cosa (anuncio, recurso del docente) | Ninguna clase; una sola transacción, como antes | `adapters/db/publicaciones.ts` |
+| Vincular (PUT V→O) | `bloquearClase` (`FOR NO KEY UPDATE`) de V y O en orden de id | `adapters/db/vinculos.ts` |
+| Quitar el vínculo | `bloquearClase` de la que recibe; no toma el origen | `adapters/db/vinculos.ts` |
+| Archivar o restaurar | `UPDATE` de la fila de la clase (choca con `FOR SHARE`) | `adapters/db/clases-archivadas.ts` |
+| Borrado definitivo | La clase `FOR UPDATE`; después `tomarGrabacionesDeClase` (`FOR NO KEY UPDATE OF g`) | `adapters/db/borrado-de-clase.ts`, `adapters/db/grabaciones.ts` |
+| Registrar grabaciones (sondeo) | Clases de las sesiones + vinculadas `FOR SHARE` (`tomarClasesParaRegistrar`), con relectura | `adapters/db/grabaciones.ts` |
+
+Dos publicaciones no se excluyen entre sí con `FOR SHARE` (VIVO-1E2-09, dos publicaciones a la vez). `FOR SHARE` sí choca con el `FOR NO KEY UPDATE` del vínculo, con el `UPDATE` del archivado y con el `FOR UPDATE` del borrado, que se forman detrás o delante (VIVO-1E2-07, 08 y 09).
+
+### Pruebas requeridas: archivo y título exacto
+- **VIVO-1E2-01**, en `backend/src/core/envivo/recursos-compartidos.test.ts`:
+  - «VIVO-1E2-01a: una copia por receptora con el autor, el título y el texto del original, bloque aprendizaje, versión 0 y creadoEn = ahora»
+  - «VIVO-1E2-01b: el tema por claveDeNombre (capitalización, acento, dos espacios o un invisible siguen coincidiendo); sin coincidencia, o con el original sin tema, null»
+  - «VIVO-1E2-01c: por cada (receptora, adjunto), un archivo confirmado con copiaDe, la clave de su clase, el subidoPor del original y creadoEn creciente en el orden (creadoEn, id) del original; los ids son distintos»
+  - «VIVO-1E2-01d: sin receptoras, el plan va vacío»
+- **VIVO-1E2-02**, en el mismo archivo:
+  - «VIVO-1E2-02a: vinculadasQueReciben: solo las de la relectura tomadas y no archivadas, en orden de id y sin repetidas»
+  - «VIVO-1E2-02b: errorPublicacionSinConverger: código, 500 y el texto RC-01; INTENTOS_AL_PUBLICAR es 3»
+- **VIVO-1E2-03**, en `backend/test/envivo-recursos-compartidos.integracion.test.ts`: «VIVO-1E2-03: cada vinculada activa recibe su copia con el tema que coincide y sus archivos en copia; la archivada no; los trabajos llevan solo ids; la copia se ve en la vinculada y su adjunto se descarga al terminar la copia»
+- **VIVO-1E2-04**, en el mismo archivo: «VIVO-1E2-04: un recurso del docente, un anuncio, un recurso en una clase sin vinculadas y uno en V1 no copian nada; las llaves de más en el cuerpo no cambian el resultado»
+- **VIVO-1E2-05**, en el mismo archivo:
+  - «VIVO-1E2-05: editar, mover o borrar el original no cambia la copia; borrar el original con la copia en curso no la impide; los comentarios son de cada clase; el maestro de V1 no toca la copia y el admin sí»
+  - «VIVO-1E2-05: quitar el vínculo o cambiar de origen conserva la copia; vincular no copia lo ya publicado; una archivada no recibe ni recupera al restaurarse (DH-43 a), y después sí recibe»
+- **VIVO-1E2-06**, en el mismo archivo: «VIVO-1E2-06: con la copia de objetos en curso, borrar el origen o la vinculada da 409; después, borrar el origen deja la copia en V1 y solo lleva claves del origen; borrar V1 solo lleva las suyas»
+- **VIVO-1E2-07**, en `backend/test/envivo-recursos-compartidos-carreras.integracion.test.ts`:
+  - «VIVO-1E2-07 (a): el PUT V→O retiene sus filas y la publicación se forma detrás: reintenta una vez y V recibe la copia»
+  - «VIVO-1E2-07 (b): la publicación retiene sus clases y el PUT se forma detrás: V no recibe la copia»
+- **VIVO-1E2-08**, en el mismo archivo:
+  - «VIVO-1E2-08: quitar el vínculo primero: V1 no recibe; publicar primero: V1 la recibe y la conserva»
+  - «VIVO-1E2-08: cambiar el origen de V1 primero: no recibe; publicar primero: la recibe»
+  - «VIVO-1E2-08: archivar V1 primero: no recibe; publicar primero: la recibe»
+  - «VIVO-1E2-08: restaurar V3 primero: la recibe; publicar primero: no la recibe (DH-43 a)»
+- **VIVO-1E2-09**, en el mismo archivo:
+  - «VIVO-1E2-09 (a): el origen se archiva y se borra antes de la toma: 403 SIN_ACCESO_A_LA_CLASE, sin filas ni trabajos»
+  - «VIVO-1E2-09 (b): con el origen archivado y un adjunto, la publicación retiene el origen y el borrado se forma detrás: 409 CLASE_CON_COPIAS_EN_CURSO»
+  - «VIVO-1E2-09 (b, control sin adjunto): sin copia_de el borrado sigue; el origen se borra y la copia de V1 queda intacta»
+  - «VIVO-1E2-09: publicar y el borrado definitivo de V3 (archivada), en los dos órdenes: sin error y sin copia»
+  - «VIVO-1E2-09: dos publicaciones a la vez en el origen no se esperan y dejan dos copias en V1»
+  - Los seis casos del tema de la vinculada, uno por título:
+    - «VIVO-1E2-09 (tema de la vinculada): crear el tema, primero»
+    - «VIVO-1E2-09 (tema de la vinculada): crear el tema, después»
+    - «VIVO-1E2-09 (tema de la vinculada): renombrar el tema, primero»
+    - «VIVO-1E2-09 (tema de la vinculada): renombrar el tema, después»
+    - «VIVO-1E2-09 (tema de la vinculada): borrar el tema, primero»
+    - «VIVO-1E2-09 (tema de la vinculada): borrar el tema, después»
+- **VIVO-1E2-10**, en el mismo archivo: «VIVO-1E2-10: un vínculo nuevo en cada intento: 500 PUBLICACION_SIN_CONVERGER sin publicación, copias, archivos confirmados ni trabajos; un envío posterior con los mismos archivos publica»
+- **VIVO-1E2-11**, en `backend/test/envivo-recursos-compartidos-autorizacion.integracion.test.ts`:
+  - «VIVO-1E2-11: un estudiante que intenta publicar en el origen: 403 ROL_NO_PERMITIDO, sin copias»
+  - «VIVO-1E2-11: el maestro de V1 publicando en el origen: 403 SIN_ACCESO_A_LA_CLASE»
+  - «VIVO-1E2-11: un alumno del origen fuera de V1 pidiendo «Recursos» (403 SIN_ACCESO_A_LA_CLASE) y el detalle de la copia (403 ROL_NO_PERMITIDO)»
+  - «VIVO-1E2-11: un alumno restringido de V1: 403 ACCESO_RESTRINGIDO»
+  - «VIVO-1E2-11: el maestro de V1 editando, moviendo y borrando la copia: 403, y la copia sigue»
+  - «VIVO-1E2-11: los cuerpos de publicar, «Recursos» y el detalle de la copia no llevan datos de pago, correos ni claves»
+- **VIVO-1E2-12**, en `backend/test/envivo-recursos-compartidos.integracion.test.ts`: «VIVO-1E2-12: las mismas llamadas con 1, 2 y 5 vinculadas y con 1 y 5 adjuntos».
+  - **Condición de la diferencia aceptada:** `ejecutorQueAnotaLlamadas` anota cada `modelo.metodo` de Prisma, pero **no** anota el SQL etiquetado.
+  - En este camino hay dos sentencias etiquetadas fijas: `tomarClasesParaCopiar` y el `bloquearTemaParaUsar` del origen. Ninguna de las dos está dentro de un ciclo.
+- **§E-01e2.P**, en `backend/test/envivo-borrado-de-clase.integracion.test.ts`: «VIVO-1E15 (c): con enable_seqscan apagado, la sentencia de tomarGrabacionesDeClase es una semiunión sin SubPlan que lee grabaciones por índice (por grabaciones_pkey donde la une con una condición de índice) y la une por id sin conversión, con cualquier método de unión; la forma con OR y la de id::text no pasan la misma comprobación»
+
+### Conteos
+- Casos VIVO-1E2: **36**, con `npx vitest list src/core/envivo/recursos-compartidos.test.ts test/envivo-recursos-compartidos.integracion.test.ts test/envivo-recursos-compartidos-carreras.integracion.test.ts test/envivo-recursos-compartidos-autorizacion.integracion.test.ts | grep -a -c "VIVO-1E2"`. Se reparten así:
+  - 6 de core;
+  - 6 de la integración;
+  - 18 de las carreras;
+  - 6 de la autorización.
+- La selección imprime: `pruebas que leen el código: 48; pruebas de publicar: 49; unión: 85`. Las de publicar son 47 de antes más los 2 archivos nuevos que llaman a `crearPublicacion` o a `/publicaciones`.
+
+### Verificación (Git Bash, una corrida a la vez; Docker autorizado hoy en la red de casa)
+- **lint**, `cd backend && npm run lint`: salida 0. Última línea: `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`.
+- **build**, `cd backend && npm run build`: salida 0. Última línea: `> tsc -p tsconfig.json`.
+- **Selección literal** de §E-01e2.8, paso 4 (plan, línea 1012), ejecutada desde `backend/`:
+  - Se ejecutó en el mismo shell (`. sel.sh`), porque en Git Bash `rg` es una función del shell y un `bash` hijo no la ve.
+  - Imprime `pruebas que leen el código: 48; pruebas de publicar: 49; unión: 85`, y después `Test Files  130 passed (130)` · `Tests  1701 passed (1701)` (`Duration  126.74s`).
+  - Errores `40P01` o `23503`: 0.
+  - Hay 3 «Error no controlado»: son los `ZodError` deliberados de la URL del almacén, los mismos que en la primera pasada.
+- **Frontend, solo:** `cd frontend && npx vitest run src/lib/errores-ch3-r2.ataque.test.ts`. Resultado: `Test Files  1 passed (1)` · `Tests  85 passed (85)`.
+
+### Mutaciones
+Hechas con `mutar.sh`: copia previa, ancla única, corrida, restauración desde la copia y `cmp`. Todas, en archivos de "Se toca".
+
+| Mutación | Archivo y ancla | Resultado | Restauración |
+|---|---|---|---|
+| Sin reintento | `publicaciones.ts`: `throw new ReintentoDeLaPublicacion()` cambiado por `void 0` | `Tests  2 failed \| 16 passed (18)`: VIVO-1E2-07 (a) y VIVO-1E2-10 | idéntico (cmp) |
+| Sin el 403 del origen | `publicaciones.ts`: `if (!tomadas.has(datos.claseId)) throw sinAccesoALaClase()` cambiado por `void 0` | `Tests  1 failed \| 17 passed (18)`: VIVO-1E2-09 (a) | idéntico (cmp) |
+| Sin el filtro de archivada | `recursos-compartidos.ts`: `tomadas.get(claseId)?.archivada === false` cambiado por `tomadas.has(claseId)` | `Tests  7 failed \| 23 passed (30)`: VIVO-1E2-08 (2), 03, 04, 05, 06 y 02a | idéntico (cmp) |
+| Decidir sin la toma ni la relectura | `publicaciones.ts`: `const receptoras = vinculadasQueReciben(relectura, tomadas)` cambiado por `[...new Set(primera.map((v) => v.claseId))].sort()` | `Tests  9 failed \| 15 passed (24)`: VIVO-1E2-08 (4), 09, 03, 04, 05 y 06 | idéntico (cmp) |
+| `createMany` por receptora en un ciclo | `publicaciones.ts`: `await tx.publicacion.createMany({ data: plan.publicaciones })` cambiado por un `for` con `createMany({ data: [p] })` | `Tests  1 failed \| 5 passed (6)`: VIVO-1E2-12 | idéntico (cmp) |
+
+La sentencia de `grabaciones.ts` es de "No se toca" en 01e2, así que no se mutó. Lo que la vigila son los dos controles de VIVO-1E15 (c): con la forma con OR la comprobación da «subplan», y con la de `id::text`, «conversión».
+
+### Desviaciones del plan
+Ninguna. Una nota de ejecución: la selección se corrió con `.` (source) en lugar de `bash`, sin cambiar su texto, por lo de `rg` de arriba.
+
+### Pendiente o fuera de alcance
+- Ninguno nuevo.
+
+## ENVIVO-01e2 · Corrección de T-48 (2026-12-01)
+
+```
+Plan: docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md (SHA-256 90648bc42f1a979fc7b9fe6e4cf8338ad1f2128c4b51ad0feb6e9203b14a3cef; manda §E-01e2.T)
+Hallazgo: T-48, corregido
+Estado: TERMINADO
+```
+
+### El cambio
+- **Producción**, una sola palabra de `tomarClasesParaCopiar` (`backend/src/adapters/db/publicaciones.ts`): `FOR SHARE` pasa a `FOR NO KEY UPDATE`. Su comentario ahora explica T-48: con `FOR NO KEY UPDATE`, o la publicación espera a que duplicar confirme, o duplicar espera y responde `409`. También dice que otra publicación y el registro van en serie.
+- No se tocaron `duplicado-de-clase.ts`, el worker de objetos ni nada de ADMIN-01.
+- **`backend/src/adapters/README.md`** (número 9 de "Se toca"): el párrafo de `db/publicaciones.ts` dice ahora `FOR NO KEY UPDATE` y explica por qué.
+- **Pruebas**, todas en `backend/test/envivo-recursos-compartidos-carreras.integracion.test.ts` (número 7):
+  - VIVO-1E2-09 «dos publicaciones» se reescribe con `formadasDetrasDe`.
+  - Se agregan VIVO-1E2-13 (a) y (b) y VIVO-1E2-14.
+  - El encabezado del archivo nombra los casos nuevos.
+  - Se agrega la marca `carreras-1e2-…` para el `recordID` de las grabaciones, con `borrarGrabacionesDePrueba(marca)` al inicio de `afterAll`.
+- **"Se toca" sigue en 11.** `backend/test/recursos-01e2-r1.ataque.test.ts`, del tester, no lo toqué: su `sha256sum` sigue siendo `45ea9583333494b46c494ab91650cb83dbc2ac08dffa245b9bd547e028b19bcd`.
+
+### Pruebas: archivo y título exacto
+Todas están en `backend/test/envivo-recursos-compartidos-carreras.integracion.test.ts`, salvo ATQ-1E2-01.
+- **VIVO-1E2-09, reescrita:** «VIVO-1E2-09: dos publicaciones a la vez en el origen van en serie: la segunda se forma detrás de la fila de una clase que la primera retiene, y las dos dejan su copia en V1, sin 40P01».
+  - La primera publicación se pausa en `publicacion.create`, después de la toma. La segunda se lanza y se da por formada solo cuando `formadasDetrasDe(pid)` la ve esperando; el caso afirma que no terminó.
+  - Al soltar, las dos dejan su copia en V1 y en V2.
+- **VIVO-1E2-13 (a):** «VIVO-1E2-13 (a): duplicar retiene V1 después de su comprobación de copias en curso y la publicación se forma detrás: el duplicado no tiene la copia nueva ni copia desde un archivo en copia; al soltar, V1 recibe su copia».
+  - Duplicar se pausa en `archivo.findFirst`, como ATQ-1E2-01, y la publicación va con un adjunto.
+- **VIVO-1E2-13 (b):** «VIVO-1E2-13 (b): la publicación retiene sus clases y duplicar se forma detrás: 409 CLASE_CON_COPIAS_EN_CURSO, sin clase nueva ni trabajos».
+  - La publicación se pausa en `publicacion.createMany`, antes de `alGuardar`.
+  - El caso afirma que duplicar se formó detrás, el `409`, ninguna clase con ese nombre, ningún `encolarCopias` y la copia en V1.
+- **VIVO-1E2-14:** «VIVO-1E2-14: el registro retiene el origen y la publicación se forma detrás; la publicación retiene el origen y el registro se forma detrás; en los dos, la publicación deja sus copias y el registro sus referencias, sin 40P01».
+  - El registro se pausa en `grabacion.createManyAndReturn`, después de su toma; la publicación, en `publicacion.create`.
+  - En los dos órdenes, el registro devuelve `{ registradas: 1 }` con referencias que contienen origen, V1 y V2, y la publicación deja sus copias.
+- **ATQ-1E2-01**, del tester (`backend/test/recursos-01e2-r1.ataque.test.ts`): «ATQ-1E2-01: la copia del duplicado nunca sale de un archivo que todavía se está copiando (o duplicar responde 409 CLASE_CON_COPIAS_EN_CURSO)». Pasa a verde sin tocarla.
+
+Un 40P01 o un 23503 no es `AppError`: haría fallar el caso al esperar su promesa (`codigoDelError` lo vuelve a lanzar). Cada transacción de la prueba vive dentro de la del adaptador (15 s la publicación, 30 s duplicar), con una espera máxima de 10 s (`esperarFormada`), sin esperas por tiempo ciegas.
+
+### Conteos
+`npx vitest list test/envivo-recursos-compartidos-carreras.integracion.test.ts test/recursos-01e2-r1.ataque.test.ts`, contado con `grep -a -c` sobre el nombre de cada archivo: 21 casos en el de carreras (eran 18; suman 13 (a), 13 (b) y 14) y 5 en la `*.ataque` del tester.
+
+### Hermanos y estados vecinos (las operaciones que toman esas clases)
+| Operación | Su modo sobre la clase | ¿El modo nuevo le cambia algo? | ¿Probado? |
+|---|---|---|---|
+| Otra publicación del mismo origen | `FOR NO KEY UPDATE` (antes, `FOR SHARE`) | Sí: van en serie; las dos dejan su copia | VIVO-1E2-09 «dos publicaciones» |
+| Registro de grabaciones | `FOR SHARE` (`tomarClasesParaRegistrar`) | Sí: en serie sobre las clases que comparten, con el mismo resultado | VIVO-1E2-14, en los dos órdenes |
+| Duplicar la vinculada | `FOR SHARE` de la original (ADMIN-01) | Sí, es T-48: en serie; o el duplicado no ve la copia, o responde `409` | VIVO-1E2-13 (a) y (b), y ATQ-1E2-01 |
+| Duplicar el origen | `FOR SHARE` | Sí, va en serie. No había fallo: los archivos que se confirman en el origen son subidas nuevas con objeto | No tiene caso propio; es el mismo mecanismo que VIVO-1E2-13 sobre otra fila |
+| Unirse con código (`clases.ts:552`, N-01) | `FOR SHARE` de la clase por su código | Sí, solo espera: un alumno que se une a una clase que esta publicación tiene tomada espera a que confirme (antes no esperaba). El resultado no cambia, porque la inscripción no decide copias | No probado: solo cambia la espera, hasta 15 s |
+| Vincular (PUT V→O) | `bloquearClase` (`FOR NO KEY UPDATE`) | No: ya chocaba con `FOR SHARE` | VIVO-1E2-07 (a) y (b), en verde |
+| Quitar el vínculo | `bloquearClase` de la que recibe | No | VIVO-1E2-08 «quitar», en verde |
+| Archivar o restaurar | `UPDATE` de la fila | No | VIVO-1E2-08 «archivar» y «restaurar», en verde |
+| Borrado definitivo | `FOR UPDATE` | No | VIVO-1E2-09 (a), (b), (b, control) y V3, en verde |
+| Temas de la vinculada | `bloquearClase` en V1 | No | VIVO-1E2-09 (tema de la vinculada), los seis casos en verde |
+| Inserciones con llave foránea hacia `clases` (temas, comentarios, inscripciones, archivos y las copias mismas) | `FOR KEY SHARE` | No: es compatible con `FOR NO KEY UPDATE`, igual que con `FOR SHARE` | Indirecto: las copias insertan con esa llave en todas las carreras verdes |
+| Camino sin copias (maestro; recurso del docente; anuncio) | No toma ninguna clase | No | VIVO-1E2-04 y ATQ-1E2-05, en verde |
+
+**Estados vecinos del mismo mecanismo:** quién llega primero (los dos órdenes en 13, 14 y en las dos publicaciones); con adjunto y sin adjunto (13 con adjunto; 09 (b) y su control; las dos publicaciones, sin adjunto); el reintento con un vínculo nuevo (VIVO-1E2-07 (a) y 10, en verde); y el origen que desaparece antes de la toma (09 (a), en verde).
+
+### Mutación de VIVO-1E2-13
+Hecha con `mutar.sh`: copia previa, ancla única, restauración desde la copia y `cmp`.
+- **El cambio:** en `src/adapters/db/publicaciones.ts`, la línea `    FOR NO KEY UPDATE\`` pasa a `    FOR SHARE\``. El ancla aparece una vez.
+- **Corrida:** `test/envivo-recursos-compartidos-carreras.integracion.test.ts` y `test/recursos-01e2-r1.ataque.test.ts`.
+- **Resultado:** `Tests  5 failed | 21 passed (26)`. Fallan:
+  - VIVO-1E2-09 «dos publicaciones»: «La segunda publicación esperó la fila de una clase».
+  - VIVO-1E2-13 (a): «La publicación esperó la fila de V1».
+  - VIVO-1E2-13 (b): «Duplicar esperó la fila de V1».
+  - VIVO-1E2-14: «La publicación esperó la fila del origen».
+  - ATQ-1E2-01: «el duplicado copia desde un archivo de V1 cuyo objeto todavía no existe».
+- **Restauración:** idéntica (`cmp`).
+- **Ajuste antes de la versión final:** en la primera corrida de la mutación, VIVO-1E2-13 (b) dejaba una clase duplicada sin registrar y el `afterAll` del archivo fallaba (`clases_maestro_id_fkey`). El caso ahora:
+  - registra en `idsClases` toda clase con su nombre antes de afirmar;
+  - guarda si duplicar esperó, en lugar de afirmarlo dentro de la pausa.
+  
+  Con ese ajuste, la mutación solo reprueba los cinco casos de arriba.
+
+### Verificación (Git Bash, una corrida a la vez)
+- **lint**, `cd backend && npm run lint`: salida 0. Última línea: `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`.
+- **build**, `cd backend && npm run build`: salida 0. Última línea: `> tsc -p tsconfig.json`.
+- **Selección literal** de §E-01e2.8, paso 4 (plan, línea 1012), ejecutada con `.` desde `backend/`. Imprime `pruebas que leen el código: 48; pruebas de publicar: 50; unión: 86`.
+  - **Primera corrida:** `Tests  1 failed | 1708 passed (1709)`.
+    - Falló una `*.ataque` de CLASES-03a: «CL3a-r2-05: editar con un adjunto nuevo, comentar y borrar, formados en ese orden sobre el recurso: 200, 201 y 204, sin deadlock ni huérfanos». Recibió `404 PUBLICACION_NO_ENCONTRADA` en lugar de `201` al comentar.
+    - Su recurso es del docente: no pasa por `tomarClasesParaCopiar` ni toma ninguna clase.
+    - Sola, `npx vitest run test/recursos-clases03a-r2.ataque.test.ts` dio `Tests  8 passed (8)` tres veces seguidas.
+    - No la toqué. Es intermitente bajo carga y no la causa este cambio.
+  - **Segunda corrida completa:** `Test Files  131 passed (131)` · `Tests  1709 passed (1709)` (`Duration  183.53s`).
+- **PA-07**, sobre la segunda corrida (`grep -a -c -w`): `40P01` 0, `23503` 0, `P2028` 0.
+  - Un `grep -c '23503'` sin `-w` cuenta 2, que son marcas de tiempo del log (`"time":1796167235036`).
+  - Hay 3 respuestas 500: son los 3 `ZodError` deliberados de la URL del almacén (`…/archivos/…/descarga`), los mismos de las corridas anteriores. Ningún 500 viene de publicar.
+- **Frontend, solo:** `cd frontend && npx vitest run src/lib/errores-ch3-r2.ataque.test.ts`. Resultado: `Test Files  1 passed (1)` · `Tests  85 passed (85)`.
+
+### `sha256sum` de lo que cambió
+```
+876015c120533f9400cd5073dcf67f545cdf6504d08e8f799eaa121c6019c97c  backend/src/adapters/db/publicaciones.ts
+abd0e656e4dbf5af424312c17d6aa72fa43291b83eda3daf1aa3d4184fbbbd44  backend/test/envivo-recursos-compartidos-carreras.integracion.test.ts
+c7b55ba2c68165c060752b08b741cde72412ee1b10c487ddb4752da580260eb8  backend/src/adapters/README.md
+```
+Sin cambios: `backend/test/recursos-01e2-r1.ataque.test.ts`, `45ea9583333494b46c494ab91650cb83dbc2ac08dffa245b9bd547e028b19bcd`.
+
+### Desviaciones
+- **README:** además de lo que nombra §E-01e2.T, actualicé `backend/src/adapters/README.md`, que ya era de "Se toca". Su párrafo decía `FOR SHARE` y habría quedado falso.
+- **Pruebas de soporte:** la marca y la limpieza de grabaciones en el archivo de carreras, que VIVO-1E2-14 necesita.
+- Nada más.
+
+### Pendiente o fuera de alcance
+- **CL3a-r2-05** (CLASES-03a) falló una vez bajo la carga de la selección y pasa sola. Lo anoto para el manager.

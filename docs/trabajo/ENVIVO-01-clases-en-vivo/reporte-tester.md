@@ -3840,3 +3840,293 @@ Todo está en `backend/test/borrado-01e-r2.ataque.test.ts`. El origen tiene dos 
   - `b726e783654e8baeed36d963a8b6b473db2358a0e8b5a81c7205ad2cd43dc95f`  `backend/test/borrado-01e-r1.ataque.test.ts` (sin cambios)
   - `20d2a32ed04908ae9bc1be0abea13d2c7ff8a8f943de28b6d988eb14b09b20c8`  `backend/test/borrado-01e-r2.ataque.test.ts` (nuevo, 11 casos)
 - **Producción y pruebas ajenas:** no toqué ningún archivo de producción, salvo las dos mutaciones restauradas, ni ninguna prueba ajena. Sin commit.
+
+## ENVIVO-01e2 · Ronda 1 (2026-12-01)
+Veredicto: **ROTO**. Un hallazgo, de severidad media (T-48).
+
+**Base.** Leí el plan vigente: 5016 líneas, SHA-256 `2e1f5e48d9f985cf367d905b35d33f3ee90471ea8e75cb85176f0fe03947e295`, §E-01e2 con .R y .P. También el resumen del programador («ENVIVO-01e2 · Implementación») y los puntos del manager (`revision.md`, líneas 6859 a 6872). Base de "No se toca": `523c16d`.
+
+**Condiciones.** Docker, con la autorización del humano de hoy (red de casa). Corrí una cosa a la vez. Los servidores de desarrollo del humano no los toqué. Todas las salidas quedaron en el directorio temporal de la sesión. No leí ningún `.env*` y nada llamó al proveedor ni a un almacén real.
+
+### Verificación propia (desde `backend/`, en el mismo shell de la herramienta Bash)
+- **Selección.** Pegué tal cual el comando de §E-01e2.8, paso 4, y le sumé al final `test/recursos-01e2-r1.ataque.test.ts`, que también entra por el filtro `test/recursos`.
+  - Imprime «pruebas que leen el código: 48; pruebas de publicar: 50; unión: 86».
+  - Frente a las cifras del manager («48; 49; unión: 85»), sube una porque mi archivo llama a `crearPublicacion(` y entra por el grep de las publicadoras.
+- **Resultado:** `Test Files  1 failed | 130 passed (131)` y `Tests  1 failed | 1705 passed (1706)`, en 125.34 s.
+  - Son los 130 archivos y 1701 casos del manager, más mi archivo con sus 5 casos.
+  - El único rojo es T-48.
+- **PA-07 sobre esa salida,** con `grep -a -c -F`:
+  - `40P01` 0, `deadlock detected` 0, `could not serialize` 0, `too many clients` 0;
+  - `"code":"P2028"` 0;
+  - `"23503"` 0 (y `23503` 0).
+  - «Error no controlado» 3, los tres `"type":"ZodError"`: son los del inventario conocido que el manager ya identificó (formato de URL en las pruebas de archivos).
+  - Ningún `40P01`, `23503` ni 500 viene de mis casos.
+- **Lint.** `npm run lint` termina con 0. Prettier da «All matched files use Prettier code style!» y la última línea es `tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`.
+
+### Hallazgos
+#### T-48 — Duplicar una vinculada mientras su origen publica copia adjuntos desde objetos que todavía no existen
+Severidad: **media.** El duplicado pierde en silencio el adjunto de la copia, y el administrador no recibe ningún aviso. El original y la copia de la vinculada siguen intactos, así que el adjunto se puede volver a poner.
+
+Prueba: `backend/test/recursos-01e2-r1.ataque.test.ts`, «ATQ-1E2-01: la copia del duplicado nunca sale de un archivo que todavía se está copiando (o duplicar responde 409 CLASE_CON_COPIAS_EN_CURSO)».
+
+**Cómo se reproduce:**
+1. `duplicarClase` sobre V1 corre con `ejecutorConGancho("archivo.findFirst")`. El gancho salta justo después de la comprobación M-02 de ADMIN-01 (`duplicado-de-clase.ts:75-79`: «nunca se copia desde un objeto que todavía no existe»), que no encuentra nada en copia.
+2. En el gancho, el administrador publica en el origen un recurso de aprendizaje con un adjunto (`crearPublicacion` con `encolarLoDeLaPublicacion`).
+   - La publicación toma V1 `FOR SHARE`, igual que duplicar: los dos modos son compatibles y no se esperan.
+   - Confirma su copia en V1, con un archivo `confirmado` y `copia_de` apuntando al original. El objeto de V1 todavía no existe.
+3. Duplicar sigue en READ COMMITTED. Sus lecturas de recursos y archivos (`:90-126`) ven la copia recién confirmada, y el duplicado copia ese archivo: su `copia_de` apunta al archivo de V1 **que todavía se está copiando**.
+4. Corro `procesarCopiaDeObjetos` con el `COPIAR_OBJETOS` del duplicado. En el almacén en memoria solo existe el objeto del original, porque el de V1 todavía no se copió. El worker no encuentra el origen (`workers/objetos.ts:73-79`, `sinOrigen`) y **descarta** el archivo del duplicado sin reintentarlo.
+
+**Esperado.** Uno de dos resultados:
+- duplicar responde `409 CLASE_CON_COPIAS_EN_CURSO`, como cuando no hay carrera (el control ATQ-1E2-02 está en verde);
+- o el duplicado no copia desde un archivo en copia: ninguna fuente con `copia_de` y ningún descarte.
+
+**Obtenido:**
+```
+AssertionError: el duplicado copia desde un archivo de V1 cuyo objeto todavía no existe (M-02 de ADMIN-01)
+-   "descartadasPorElWorker": 0,
+-   "fuentesEnCopia": [],
++   "descartadasPorElWorker": 1,
++   "fuentesEnCopia": [ "83ac5cda-ac81-4f19-968f-6255955f427a" ],
+```
+
+**Requisito o regla violada:**
+- M-02 de ADMIN-01: nunca se copia desde un objeto que todavía no existe (`duplicado-de-clase.ts:74`).
+- La regla 6 y ESSENTIALS, "Archivos": duplicar copia los objetos del lado del almacén.
+
+**Nota.**
+- Antes de 01e2, nadie creaba filas con `copia_de` dentro de una clase **ya existente**: solo duplicar, y siempre en la clase nueva. Por eso la comprobación M-02 antes de leer bastaba.
+- 01e2 abre la carrera, y §E-01e2.3 la da por inocua: «P y otra P en el mismo origen, el registro de grabaciones o duplicar: los `FOR SHARE` son compatibles; no se esperan».
+- El remedio lo deciden el programador y el arquitecto. Duplicar está en "No se toca" de 01e2.
+
+### La guarda de los lotes de `COPIAR_OBJETOS`, vigilada
+Mutación en `backend/src/handlers/clases/muro.ts`, que está en "Se toca":
+- **Cambio:** el ancla `partirEnLotes(copias.archivoIds, MAXIMO_COPIAS_POR_TRABAJO)`, que aparece una vez, pasa a un solo lote con todos los ids. Hice copia previa.
+- **Corrida:** `npx vitest run test/recursos-01e2-r1.ataque.test.ts -t "ATQ-1E2-03"` da `Tests  1 failed | 4 skipped (5)`, con `expected [ 105 ] to deeply equal [ 5, 100 ]`.
+- **Restauración:** copié de vuelta desde la copia previa y `cmp` lo confirma idéntico, SHA-256 `ecbe2ec67a6e80de7bc39bf795d308057aeab60b342a2c7eadc670081eca130a`.
+
+### Atacado sin hallazgos
+| Caso | Qué ataca | Resultado |
+|---|---|---|
+| ATQ-1E2-02 | Control de T-48: duplicar V1 sin carrera, con la copia en curso. | `409 CLASE_CON_COPIAS_EN_CURSO` |
+| ATQ-1E2-03 | 21 vinculadas activas por 5 adjuntos, por la API. | 201, sin palabras prohibidas. 21 copias, una por vinculada activa, y ninguna en la archivada. 105 archivos con claves `materiales/{su clase}/…`, todas distintas. `COPIAR_OBJETOS` en dos lotes (100 y 5) sin repetidos, que cubren exactamente los 105. 22 `MATERIAL_CREADO` (el original y las 21 copias), con solo `claseId` y `publicacionId` y sin textos ni correos. Procesados los dos lotes, ningún archivo queda en copia ni descartado. |
+| ATQ-1E2-04 | Reintento: el vínculo de W aparece en el primer intento y se quita en la primera lectura del segundo. | 4 lecturas, o sea dos intentos. Una sola publicación. V1 y V2 reciben, y V3 (archivada) y W no. |
+| ATQ-1E2-05 | El maestro del origen con llaves de más (`bloque: "aprendizaje"`, `vinculadas`, `copiar`, `claseId` de V1). | 201. Queda como recurso del docente en el origen y ninguna vinculada recibe copia. |
+| Selección completa | Las carreras de los puntos del manager: vincular, quitar, cambiar de origen, archivar y restaurar; el borrado del origen y de la vinculada; dos publicaciones; los temas; el reintento agotado; la autorización. Más `admin-muro-02b-r1`, `autoria-02b-r1` y `logs-02b-r1` por el camino con copias. | En verde: ya las cubren VIVO-1E2-03 a 12 con sus mutaciones. No las repetí. |
+
+### No atacado y por qué
+- **Temas con nombres que solo difieren en invisibles o espacios dobles, por la API:** la validación de nombres de tema de TAREAS-01a probablemente los normaliza antes de guardarlos. El caso puro ya lo cubre VIVO-1E2-01 sobre `claveDeNombre`. No escribí un caso de integración.
+- **El frontend (`src/lib/errores-ch3-r2.ataque.test.ts`):** no cambió nada del backend que esa prueba lea desde la verificación del manager (85 de 85), y mi archivo es solo de pruebas. Queda para el cierre del manager.
+
+### Conteo y huellas
+- `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da 348 versionados. Más mi archivo nuevo sin versionar: **349** en el árbol.
+- `npx vitest list test/recursos-01e2-r1.ataque.test.ts`, contado con `grep -ac 'ATQ-1E2-'`: 5 casos.
+- SHA-256: `137f061e1dcea763b7fd8a1b7771a2a0af9a2a0cf6b9010f30eaf8f3e2ffa004`  `backend/test/recursos-01e2-r1.ataque.test.ts`.
+- **Producción y pruebas ajenas:** no toqué ningún archivo de producción, salvo la mutación de `muro.ts`, restaurada e idéntica. Tampoco ninguna prueba normal ni `*.ataque` ajena. Sin commit.
+
+## ENVIVO-01e2 · C-49 (2026-12-01)
+Ronda 0 de la corrección de T-48. **Apliqué C-49 sin PARADA.**
+
+**Base.** Plan de 5127 líneas, SHA-256 `90648bc42f1a979fc7b9fe6e4cf8338ad1f2128c4b51ad0feb6e9203b14a3cef`. Leí §E-01e2.T (líneas 1250 a 1360) y el arbitraje del manager con N-02 (`revision.md`, líneas 6874 a 6941).
+
+**Condiciones.** Docker, con la autorización del humano de hoy (red de casa). Corrí una cosa a la vez. Las salidas quedaron solo en el directorio temporal de la sesión. No leí ningún `.env*` y nada llamó al proveedor ni a un almacén real.
+
+### Qué cambia
+- **El ancla** `      titulo = (await publicarDirecto(r.origen, [archivoParaPublicarDePrueba(adjunto)])).titulo` aparecía una sola vez. La comprobé antes de editar.
+- **El gancho** lanza la publicación sin esperarla y guarda su promesa. Después espera a que pase lo primero de dos cosas, y vuelve:
+  - que la publicación se forme detrás de la fila de V1: `formadasDetrasDe` sobre el `pid` de la transacción de duplicar;
+  - o que la publicación termine.
+- **El `pid` (N-02).** Cambié `ejecutorConGancho` por `ejecutorConPausa`, de la misma ayuda (`ayudas-envivo.ts:472-488`). Corre la acción una vez, después de la misma llamada (`archivo.findFirst`), y le pasa el `pid` que lee con `SELECT pg_backend_pid()` **dentro de la transacción de duplicar**. Así el `pid` sale de esa transacción y no hubo PARADA.
+- **Después de `resultadoDe(…)`**, el caso espera la promesa y toma `titulo` de ella, antes de la precondición `copiaEnV1`.
+- **Dos precondiciones nuevas:**
+  - la publicación se lanzó;
+  - la publicación se formó o terminó.
+- **Lo que no cambia:** las aserciones de siempre (de `expect(disparado())` al `toEqual` final) y el control ATQ-1E2-02.
+- **Los comentarios** del encabezado y del `describe` («dos `FOR SHARE` compatibles», «no se esperan») pasan a describir la toma `FOR NO KEY UPDATE`, con la nota «C-49 (§E-01e2.T)».
+
+**Cómo distingue el gancho los dos modos sin quedar ciego.** `formadaOTerminada` sondea cada 25 ms y devuelve lo que pase primero:
+- **«terminada»**, el modo de hoy. Con `FOR SHARE`, la publicación no espera a nadie y termina dentro de la pausa.
+- **«formada»**, el remedio. Con `FOR NO KEY UPDATE`, la publicación no puede terminar mientras duplicar retiene V1, así que solo puede formarse detrás. `formadasDetrasDe` la ve esperando esa fila (`wait_event` `transactionid` o `tuple`).
+- **Si no pasa ninguna en 10 s**, lanza «Precondición: la publicación no se formó detrás de V1 ni terminó en 10 s». Duplicar recibe el error, `resultado` deja de ser `ok` o `409` y el caso falla con ese texto. Nunca hay una espera por tiempo ni un cuelgue hasta el `timeout` de duplicar (30 s), y el límite queda por debajo del de la publicación (15 s).
+
+### Diff
+El archivo no está versionado. Reconstruí la versión anterior invirtiendo los cambios y su SHA-256 da `137f061e1dcea763b7fd8a1b7771a2a0af9a2a0cf6b9010f30eaf8f3e2ffa004`, el de la ronda 1. Con eso, este diff (`diff -u`) queda verificado:
+```diff
+@@ -18,14 +18,15 @@
+ } from "./ayudas-clases.js"
++import { formadasDetrasDe } from "./ayudas-concurrencia.js"
+ import {
+@@
+   crearVinculoDePrueba,
+-  ejecutorConGancho,
+   ejecutorConGanchoRepetido,
++  ejecutorConPausa,
+   palabrasProhibidasEn,
+@@ -37,7 +38,8 @@
+ // duplicar, «nunca se copia desde un objeto que todavía no existe», frente a las copias que 01e2 crea
+-// en la vinculada con dos FOR SHARE compatibles); 21 vinculadas por 5 adjuntos (dos lotes de
++// en la vinculada; C-49 (§E-01e2.T): la publicación toma sus clases FOR NO KEY UPDATE, y ya no FOR
++// SHARE compatible con el de duplicar); 21 vinculadas por 5 adjuntos (dos lotes de
+@@ -92,6 +94,36 @@
++const esperar = (ms: number): Promise<void> => new Promise((resolver) => setTimeout(resolver, ms))
++
++const seguir = <T>(promesa: Promise<T>): { promesa: Promise<T>; terminada: () => boolean } => {
++  let terminada = false
++  promesa.then(
++    () => (terminada = true),
++    () => (terminada = true),
++  )
++  return { promesa, terminada: () => terminada }
++}
++
++// C-49: la operación lanzada se formó detrás de la fila que retiene el proceso pid (wait_event
++// transactionid o tuple, formadasDetrasDe) o ya terminó; lo que pase primero. Ninguna en 10 s es una
++// precondición que falla, nunca una espera ciega.
++const formadaOTerminada = async (
++  pid: number,
++  terminada: () => boolean,
++): Promise<"formada" | "terminada"> => {
++  const limite = Date.now() + 10_000
++  while (Date.now() < limite) {
++    if (terminada()) return "terminada"
++    if ((await formadasDetrasDe(pid)) >= 1) {
++      await esperar(100)
++      return "formada"
++    }
++    await esperar(25)
++  }
++  throw new Error("Precondición: la publicación no se formó detrás de V1 ni terminó en 10 s")
++}
++
+@@ -120,9 +152,11 @@
+   // ADMIN-01) y después lee sus recursos y sus archivos, cada lectura con su propia instantánea (READ
+-  // COMMITTED). La publicación con copias toma la vinculada también FOR SHARE: no se esperan. Con la
+-  // pausa justo después de la comprobación, la publicación confirma su copia en V1 (archivos con
+-  // copia_de, objeto todavía sin copiar) y el duplicado la lee.
++  // COMMITTED). C-49 (§E-01e2.T): la publicación con copias toma la vinculada FOR NO KEY UPDATE, que
++  // choca con el FOR SHARE de duplicar: con la pausa justo después de la comprobación, la publicación
++  // se forma detrás de V1 y deja su copia después de que duplicar confirma, y el duplicado no la lee.
++  // Con la toma anterior (FOR SHARE, compatible) la publicación confirmaba su copia en V1 (archivos con
++  // copia_de, objeto todavía sin copiar) y el duplicado la leía (T-48).
+@@ -131,9 +165,19 @@
+     const encoladas: string[] = []
+-    let titulo = ""
+-    const { ejecutor, disparado } = ejecutorConGancho("archivo.findFirst", async () => {
+-      titulo = (await publicarDirecto(r.origen, [archivoParaPublicarDePrueba(adjunto)])).titulo
++    // C-49 (§E-01e2.T): el gancho lanza la publicación sin esperarla y vuelve cuando la publicación se
++    // forma detrás de la fila de V1 que retiene duplicar (formadasDetrasDe sobre el pid de esa
++    // transacción, que ejecutorConPausa lee con SELECT pg_backend_pid() dentro de ella) o cuando
++    // termina, lo que pase primero. Con FOR SHARE termina sin esperar («terminada»); con
++    // FOR NO KEY UPDATE se forma detrás («formada»). Si no pasa ninguna en 10 s, la precondición falla.
++    const carrera: {
++      publicacion: ReturnType<typeof seguir<{ id: string; titulo: string }>> | null
++      como: "formada" | "terminada" | "sin lanzar"
++    } = { publicacion: null, como: "sin lanzar" }
++    const { ejecutor, disparado } = ejecutorConPausa("archivo.findFirst", async (pid) => {
++      const publicacion = seguir(publicarDirecto(r.origen, [archivoParaPublicarDePrueba(adjunto)]))
++      carrera.publicacion = publicacion
++      carrera.como = await formadaOTerminada(pid, publicacion.terminada)
+     })
+@@ -156,6 +200,11 @@
+       })(),
+     )
++    if (carrera.publicacion === null) throw new Error("Precondición: la publicación se lanzó")
++    const { titulo } = await carrera.publicacion.promesa
++    expect(carrera.como, "Precondición: la publicación se formó detrás de V1 o terminó").not.toBe(
++      "sin lanzar",
++    )
+     expect(disparado()).toBe(true)
+```
+- Recorté a mano las líneas de contexto que no cambian. El diff completo de 116 líneas está en el directorio temporal de la sesión, `c49.diff`.
+- Prettier corrió con `--write` solo sobre este archivo, desde `backend/`.
+- ESLint y `tsc -p tsconfig.test.json` quedaron sin errores.
+
+**SHA-256 nuevo:** `45ea9583333494b46c494ab91650cb83dbc2ac08dffa245b9bd547e028b19bcd`  `backend/test/recursos-01e2-r1.ataque.test.ts`.
+
+### Corridas (solo mi archivo, desde `backend/`)
+**1. Contra el código de hoy (`FOR SHARE`).** Comando: `npx vitest run test/recursos-01e2-r1.ataque.test.ts`.
+- Resultado: `Tests  1 failed | 4 passed (5)`, `Duration  13.68s`. ATQ-1E2-01 tarda 622 ms: no se cuelga.
+- Falla por la misma razón que en la ronda 1:
+  ```
+  AssertionError: el duplicado copia desde un archivo de V1 cuyo objeto todavía no existe (M-02 de ADMIN-01): expected { …(2) } to deeply equal { fuentesEnCopia: [], …(1) }
+  -   "descartadasPorElWorker": 0,
+  -   "fuentesEnCopia": [],
+  +   "descartadasPorElWorker": 1,
+  +   "fuentesEnCopia": [ "98bf97ef-61eb-4fc5-8a9a-e702d8b68878" ],
+  ```
+- ATQ-1E2-02 a 05 quedan en verde.
+- En la salida: `40P01` 0, `23503` 0, `P2028` 0 y «Error no controlado» 0.
+
+**2. Con el modo del remedio**, para comprobar que el gancho no queda ciego en «formada». Fue una mutación temporal en `backend/src/adapters/db/publicaciones.ts`, que está en "Se toca":
+- **Cambio:** con copia previa, el ancla de dos líneas `    ORDER BY id\n    FOR SHARE\`` de `tomarClasesParaCopiar`, que aparece una vez, pasa a `FOR NO KEY UPDATE`. El otro `FOR SHARE` del archivo, el de los comentarios en la línea 571, no se toca.
+- **Corrida:** el mismo comando da `Tests  5 passed (5)`, `Duration  11.42s` (tests 2.83 s). Con este modo la publicación no puede terminar mientras duplicar retiene V1, así que el gancho solo pudo volver por «formada»; si no, la precondición de 10 s habría fallado. ATQ-1E2-01 pasa: duplicar no lee la copia y V1 la recibe después.
+- En la salida: `40P01` 0, `23503` 0, `P2028` 0 y «Error no controlado» 0.
+- **Restauración:** copié de vuelta desde la copia previa y `cmp` lo confirma idéntico. SHA-256 de `publicaciones.ts`: `74567a68ccd900f9dd496749dd229868dbffd2af56b18e0169739b33d9ab36c9`.
+
+**3. Lint del backend.** `npm run lint` termina con 0. Prettier da «All matched files use Prettier code style!» y la última línea es `tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`, sin errores.
+
+No corrí la selección completa: va en la ronda 2. Sin commit. Las `*.ataque` siguen en 348 versionadas más mi archivo sin versionar, 349 en el árbol.
+
+## ENVIVO-01e2 · Ronda 2 (2026-12-01)
+Veredicto: **RESISTE**, sin hallazgos nuevos. T-48 queda cerrado: ATQ-1E2-01 está en verde con el código de hoy.
+
+**Base.** Plan `90648bc42f1a979fc7b9fe6e4cf8338ad1f2128c4b51ad0feb6e9203b14a3cef` (§E-01e2.T). `publicaciones.ts` es `876015c1…` y tiene `FOR NO KEY UPDATE` en `tomarClasesParaCopiar`. Leí la corrección del programador y la verificación del manager (`revision.md`, líneas 6943 a 7062).
+
+**Condiciones.** Docker, con la autorización del humano de hoy (red de casa). Corrí una cosa a la vez, entre las 17:40 y las 17:50, lejos de la medianoche. Las salidas quedaron solo en el directorio temporal de la sesión. No leí ningún `.env*` y nada llamó al proveedor ni a un almacén real.
+
+### Verificación propia (desde `backend/`, en el mismo shell de la herramienta Bash)
+- **Selección.** El comando literal de §E-01e2.8, paso 4, pegado tal cual, con `test/recursos-01e2-r1.ataque.test.ts test/recursos-01e2-r2.ataque.test.ts` al final (también entran por `test/recursos`).
+  - Imprime «pruebas que leen el código: 48; pruebas de publicar: 51; unión: 87».
+  - Frente al «48; 50; unión: 86» del manager, sube una: mi archivo nuevo llama a `crearPublicacion(`.
+- **Resultado:** `Test Files  132 passed (132)` y `Tests  1718 passed (1718)`, en 142.40 s. Son los 130 archivos y 1709 casos del manager, más mis dos archivos de 01e2 (5 + 9 casos).
+- **PA-07 sobre esa salida,** con `grep -a -c -F`:
+  - `40P01` 0, `deadlock detected` 0, `could not serialize` 0, `too many clients` 0;
+  - `"23503"` 0 (y `23503` 0);
+  - «Error no controlado» 3, los tres `"type":"ZodError"`, los del inventario conocido;
+  - `"code":"P2028"` 1. Es el que **provoca a propósito ATQ-1E2-09**: `POST /api/clases/:claseId/publicaciones`, llamada `tx.claseVinculada.findMany()` (la relectura, después de que la toma recibió la fila), traducido a `503 SERVICIO_OCUPADO` («Error controlado del servidor», nivel `warn`). Es el R-33 esperado.
+  - Ningún otro `P2028` y ningún 500.
+- **CL3a-r2-05** (`recursos-clases03a-r2.ataque`): en verde en esta corrida. No la vi fallar.
+- **Lint.** `npm run lint` termina con 0. Prettier da «All matched files use Prettier code style!» y la última línea es `tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`.
+
+### Hallazgos
+Ninguno.
+
+### Atacado sin hallazgos
+Todos los casos están en `backend/test/recursos-01e2-r2.ataque.test.ts`. En las carreras, la operación pausada da su `pid` desde dentro de su transacción (`ejecutorConPausa`). La otra se da por formada con `formadasDetrasDe` sobre esa fila, con un límite de 10 s que falla como precondición.
+
+| Caso | Qué ataca | Resultado |
+|---|---|---|
+| ATQ-1E2-06 | La publicación (con adjunto) retiene O, V1, V2 y V3. Duplicar V1 y duplicar V2 se forman detrás a la vez, las dos. | Los dos dan `409 CLASE_CON_COPIAS_EN_CURSO`. No hay clase nueva (el conteo de clases del maestro no cambia) ni trabajos de copia. V1 y V2 tienen su copia. |
+| ATQ-1E2-07 (a) | La publicación retiene O y duplicar el **origen** se forma detrás. | Duplicar da `ok`. El duplicado trae el recurso nuevo y copia desde el original del origen, que no está en copia: `fuentesEnCopia` vacío. |
+| ATQ-1E2-07 (b) | Duplicar el origen retiene O y la publicación se forma detrás. | El duplicado no trae el recurso. V1 lo recibe después. |
+| ATQ-1E2-08 | Dos publicaciones seguidas con una duplicación de V1 en medio. | La primera publicación, con adjunto, hace que duplicar V1 dé 409. Con la copia terminada por el worker y la segunda publicación formada detrás de V1 («formadas»), el duplicado trae la primera (desde su copia ya terminada) y no la segunda, con `fuentesEnCopia` vacío. V1 recibe la segunda. |
+| ATQ-1E2-09 | Duplicar retiene V1 más de 15 s y la publicación por la API se forma detrás (R-33). | `503 SERVICIO_OCUPADO` y nada escrito: ninguna publicación con ese título en O ni en las vinculadas, el adjunto sigue `pendiente` y sin publicación, ninguna fila con `copia_de` hacia él y ningún `MATERIAL_CREADO` del origen. Después, el mismo envío da 201 y V1 recibe la copia. |
+| ATQ-1E2-10 (a) | Unirse con código (`unirseConCodigo`) retiene V1 `FOR SHARE` y la publicación se forma detrás. | El alumno queda inscrito una vez y V1 recibe la copia. Sin `40P01`. |
+| ATQ-1E2-10 (b) | La publicación retiene sus clases y `POST /api/clases/unirse` se forma detrás. | 2xx, inscrito, y V1 con la copia. **Unirse resiste** en los dos órdenes. |
+| ATQ-1E2-11 | Con la publicación reteniendo O, V1, V2 y V3: un anuncio del maestro del origen, un recurso del docente en V1 (el camino sin copias) y dos comentarios (en O y en V1), lanzados a la vez. | Los cuatro terminan **durante** la pausa, en menos de 5 s, con 201. Ninguno espera a la publicación: `FOR KEY SHARE` y el camino sin copias son compatibles. |
+| ATQ-1E2-12 | Ráfaga de 6 rondas con 10 operaciones simultáneas cada una, sobre 2 orígenes y 4 vinculadas: tres publicaciones (una con adjunto), el registro de grabaciones de dos sesiones (O1 y O2), duplicar V1 y V3, unirse a V1 y a O1, cambiar el origen de V2 (O1 ↔ O2) y archivar o restaurar V4. | Las 60 operaciones dan resultados del contrato: `ok`, y `CLASE_CON_COPIAS_EN_CURSO` en los duplicados. Ningún `REGISTRO_SIN_CONVERGER` ni `PUBLICACION_SIN_CONVERGER` (permitidos por R-30 y R-32; no salió ninguno). Sin 500, `40P01` ni `23503`. Ningún duplicado copia desde un archivo en copia. |
+| Selección completa | VIVO-1E2-09 reescrita, VIVO-1E2-13 (a) y (b), VIVO-1E2-14 (el registro en los dos órdenes), el reintento (VIVO-1E2-10) y los ciclos con vincular, quitar, cambiar de origen, archivar, restaurar y el borrado (VIVO-1E2-07 a 09, ATQ-1E2-04). | En verde. |
+
+**Mutación** en `backend/src/adapters/db/publicaciones.ts`, que está en "Se toca", para comprobar que mis casos vigilan el modo nuevo:
+- **Cambio:** con copia previa, el ancla de dos líneas `    ORDER BY id\n    FOR NO KEY UPDATE\``, que aparece una vez, vuelve a `FOR SHARE`.
+- **Corrida:** `npx vitest run test/recursos-01e2-r2.ataque.test.ts test/recursos-01e2-r1.ataque.test.ts` da `Tests  8 failed | 6 passed (14)`.
+  - Caen ATQ-1E2-01, 06, 07 (a), 07 (b), 08, 09, 10 (a) y 10 (b): la otra operación ya no se forma detrás y termina sin esperar, o el duplicado copia desde un archivo en copia.
+  - Siguen en verde ATQ-1E2-02 a 05 y, de este archivo, ATQ-1E2-11 y la ráfaga ATQ-1E2-12.
+- **Restauración:** copié de vuelta desde la copia previa y `cmp` lo confirma idéntico. SHA-256 `876015c120533f9400cd5073dcf67f545cdf6504d08e8f799eaa121c6019c97c`.
+
+**Límites de dos casos:**
+- **ATQ-1E2-11 pasa con los dos modos.** Es lo esperado: afirma que esas operaciones no esperan, y no esperaban tampoco con `FOR SHARE`.
+- **La ráfaga ATQ-1E2-12 no abrió la ventana de T-48 con `FOR SHARE`.** Su valor es la ausencia de interbloqueos y de 500 bajo carga mixta, no la detección de T-48. T-48 lo vigilan las carreras dirigidas (01, 06 a 10).
+
+### No atacado y por qué
+- **`PUBLICACION_SIN_CONVERGER` con el modo nuevo, con vínculos reales concurrentes:** con `FOR NO KEY UPDATE` sobre el origen, un `PUT` V→O no puede confirmar mientras la publicación lo tiene. La única ventana es entre la primera lectura y la toma, y esa la provocan VIVO-1E2-10 y ATQ-1E2-04 (r1) con ganchos. Los dos están en verde en esta selección.
+- **El borrado definitivo con el modo nuevo:** ya chocaba con `FOR SHARE` (`FOR UPDATE`), y VIVO-1E2-09 lo cubre en los dos órdenes, en verde.
+- **El frontend (`src/lib/errores-ch3-r2.ataque.test.ts`):** mi ronda no toca producción, y el manager ya la corrió (85 de 85).
+
+### Conteo y huellas
+- `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da 348 versionados. Más mis 2 de 01e2 sin versionar: **350** en el árbol.
+- `npx vitest list test/recursos-01e2-r2.ataque.test.ts`, contado con `grep -ac 'ATQ-1E2-'`: 9 casos.
+- SHA-256:
+  - `a197bcbde62d4c81d313d5a615b65c9faef497c348e7ba03ef70a7bbf0b8af4a`  `backend/test/recursos-01e2-r2.ataque.test.ts` (nuevo)
+  - `45ea9583333494b46c494ab91650cb83dbc2ac08dffa245b9bd547e028b19bcd`  `backend/test/recursos-01e2-r1.ataque.test.ts` (sin cambios desde C-49)
+- **Producción y pruebas ajenas:** no toqué ningún archivo de producción, salvo la mutación restaurada e idéntica. Tampoco ninguna prueba normal ni `*.ataque` ajena. Sin commit.

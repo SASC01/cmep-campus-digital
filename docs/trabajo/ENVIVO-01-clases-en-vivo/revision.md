@@ -6260,3 +6260,1028 @@ Si el humano prefiere esperar a 01i, estos tres textos se suman a la fila «ENVI
 ### Lo que no pude verificar
 - **La conducta del proveedor:** no se le llama; todo se probó con dobles.
 - **`origin/main`:** no hice `git fetch`. La rama sigue desde `9271877`, con 01d en `2d0cb34` y 01g2 en `e615c70`.
+
+## Revisión de la enmienda de arranque de 01e2 — ENVIVO-01 (2026-12-01)
+Veredicto: **CAMBIOS REQUERIDOS (M-01).** Hay un solo hallazgo que bloquea: la selección de cada ronda deja fuera pruebas de la ruta que cambia. El remedio es pequeño.
+- El diseño está bien: el alcance contra PB-2 (a), el orden de bloqueo par por par, las reglas 4 a 6, los avisos, la lista cerrada vacía y «sin C-n».
+- Los cinco detalles que no bloquean van abajo y se pueden corregir en la misma vuelta.
+
+**Verificación propia:**
+- **El plan:** 4365 líneas, SHA-256 `28229f07cac2441a59a5a477c3ffcc8c50de424dc5f84ed1f88eef7299c1d303`. Frente a la copia previa (`ed7e61bc…2b12`, 3778 líneas), `git diff --no-index --numstat` da 591 inserciones y 4 eliminaciones, en **6 hunks**:
+  - la línea de Estado;
+  - §E-01e2 (líneas 14 a 599);
+  - cuatro notas de una línea «(Enmienda de arranque de 01e2…)»: §D-4 «Copias de recursos», la subentrega 01e, la `VIVO-1E06` de antes y el punto de ataque 9.
+
+  Las 4 eliminaciones son esas mismas líneas, reescritas con su nota al frente. Fuera de eso no se borra nada.
+- **El árbol:** HEAD es `523c16d`. Solo cambiaron `plan.md` y `aprobacion.md`; `DEPLOY-investigacion-vps.md` sigue fuera del encargo.
+- **El código, leído en `523c16d`:**
+  - `crearPublicacion` y el muro: `publicaciones.ts:124-187` y `muro.ts:90-135`;
+  - las llamadas directas a `crearPublicacion` en las pruebas;
+  - lo que se reutiliza: `bloqueo-clase.ts`, `temas.ts`, `vinculos.ts`, `grabaciones.ts`, `clases-archivadas.ts`, `duplicado-de-clase.ts`, `core/clases/duplicado.ts` (tipos), `core/archivos/politica.ts`, `core/eventos/objetos.ts` y `avisos-de-clase.ts`, `core/clases/borrado.ts` (`partirEnLotes`) y `gestion.ts` (`encolarVarios` de duplicar);
+  - las migraciones: los índices de `archivos`, el `CHECK` `archivos_copia_solo_confirmado` y `publicaciones_tema_id_fkey` con `SET NULL`;
+  - y las pruebas que retienen filas.
+- No corrí suites: es una revisión de plan, sin Docker.
+
+### Problemas que bloquean
+#### M-01 — La selección de cada ronda no corre todas las pruebas de la ruta que cambia
+**Dónde:** §E-01e2.8, «Pasos», 4 (el comando del backend) y el inventario (2) de §E-01e2.7.
+
+**Qué pasa:**
+- Con 01e2, **todo** recurso de aprendizaje que publica el administrador por `POST /api/clases/:claseId/publicaciones` va por el camino con copias:
+  - toma `FOR SHARE` del origen;
+  - tiene dos lecturas más;
+  - corre con su propio `timeout` y su reintento.
+
+  Pasa aunque la clase no tenga vinculadas.
+- La selección cubre las pruebas cuyo nombre empieza por `test/muro`, `test/recursos` o `test/archivos`, más las 48 que leen el código. Pero las pruebas de esa ruta no siguen esos prefijos.
+- Un grep de las pruebas que tocan la ruta o llaman a `crearPublicacion` (`rg -l -g '*.test.ts' 'publicaciones`|crearPublicacion\(|/publicaciones"' src test`) da **47**. De ellas, **22 quedan fuera** de la selección, y **tres publican recursos de aprendizaje como administrador**, es decir, van por el camino nuevo:
+  - `admin-muro-02b-r1.ataque`, con 7 materiales y el token del admin;
+  - `autoria-02b-r1.ataque`;
+  - `logs-02b-r1.ataque`.
+- Es la misma clase de omisión que M-01 de la revisión final de 01g2 y M-02 de esta misma enmienda de 01e: la suite completa del cierre sería el primer lugar donde se vería un rojo.
+
+**Qué se espera:**
+- La selección del backend suma, por grep en cada corrida, las pruebas que tocan la ruta de publicar o llaman a `crearPublicacion` (hoy 47).
+- La guarda de lista no vacía y la cifra en el resumen van igual que para las 48 lectoras.
+- Como mínimo, la selección nombra las tres de arriba, y el inventario (2) las cuenta entre las que ahora van por el camino con copias.
+- La forma exacta la decide el arquitecto.
+
+### Problemas que no bloquean (corregir en la misma vuelta)
+- **N-01 · R-33 dice «más allá, 500 sin escribir».**
+  - Pasado el `timeout` de 15 s, Prisma responde `P2028`, y `traducirErrorDeTransaccion` (`adapters/db/errores.ts:84`) lo vuelve `503 SERVICIO_OCUPADO`, no 500.
+  - El caso típico es esperar detrás del borrado definitivo de una vinculada archivada, que puede durar hasta 30 s: esa vinculada se toma aunque no vaya a recibir nada.
+  - Que el texto de R-33 y la fila de `ESTADO.md` digan `503 SERVICIO_OCUPADO`. Que PA-07 cuente ese `P2028` como esperado solo si una prueba lo provoca.
+- **N-02 · `planDeCopiasDeRecurso` desestructura `{ ahora, generarId }: DatosDeLaCopia`, pero `DatosDeLaCopia` (`core/clases/duplicado.ts:72`) exige `claseId`.**
+  - Con varias receptoras, ese `claseId` no significa nada.
+  - Que el plan diga `Omit<DatosDeLaCopia, "claseId">` o `Pick<…, "ahora" | "generarId">`, para que el programador no invente un `claseId` de relleno.
+- **N-03 · Los avisos y `configuracion`.** §E-01e2.4 no lo nombra. Que diga que el `MATERIAL_CREADO` de cada copia sigue los mismos interruptores que cualquier otro: el consumidor de NOTIFICACIONES los aplica, y 01e2 no cambia nada.
+  - Sobre el doble aviso (un alumno inscrito en el origen y en la vinculada): la explicación del plan basta. Sugiero una fila de `ESTADO.md` para el encargo de NOTIFICACIONES, por si quiere agruparlos.
+- **N-04 · Los documentos del cierre.** `docs/ARCHITECTURE-ESSENTIALS.md:124` («Clases vinculadas», aplicado al cierre de 01e) termina con «Los recursos compartidos con las vinculadas llegan con ENVIVO-01e2.». Al cerrar 01e2 esa frase ya no es cierta.
+  - Que §E-01e2.9 proponga su reemplazo. Por ejemplo: «Los recursos de aprendizaje que el admin publica en el origen llegan como copias a cada vinculada activa (ENVIVO-01e2, PB-2 (a)).».
+- **N-05 · VIVO-1E2-09 (b)** («la publicación retiene O y el borrado se forma detrás: `409 CLASE_CON_COPIAS_EN_CURSO`») solo responde 409 si la publicación lleva **un adjunto**: sin archivos no hay `copia_de` y el borrado sigue. Que el caso lo diga.
+
+### Lo que revisé y está bien (los nueve puntos del encargo)
+1. **Alcance contra RF-76, RN-12 y PB-2 (a).** La tabla de §E-01e2.1 cubre cada evento: publicar, editar o mover, borrar, comentar, vincular, quitar o cambiar de origen, archivar y restaurar las dos clases, borrar definitivamente y duplicar.
+   - Coincide con PB-2 (a), aprobada: copia al publicar, sin sincronizar, cada clase con sus comentarios, al vincular no se copia lo anterior y borrar el origen no toca la vinculada.
+   - Coincide también con N-11 (una archivada no recibe) y con DH-12 (a) (quitar conserva lo recibido).
+   - La diferencia con DH-39 (a), que trae las grabaciones al vincular, está explicada y es la que aprobó PB-2 (a).
+   - RN-12 deja abierto «si borrar o editar alcanza a la vinculada»: lo cierra PB-2 (a), y §E-01e2.9 propone el texto.
+   - El único hueco era restaurar una vinculada archivada, y es DH-43.
+2. **El orden de bloqueo, contra el código.**
+   - Hoy `crearPublicacion` no toma la clase: solo las llaves foráneas toman `FOR KEY SHARE`.
+   - El camino nuevo toma `FOR SHARE` del origen y de las vinculadas en una sentencia ordenada, **antes** de escribir. Después toma el tema (`FOR KEY SHARE`), las filas nuevas y los archivos del original. No hay **ningún ascenso** sobre las filas de clase: lo que viene después es más débil, `FOR KEY SHARE` por las llaves foráneas.
+   - Lo comprobé par por par:
+     - **Vincular:** `PUT` V→O toma V y O en orden de `id`, igual que P. No hay ciclo en ninguno de los dos órdenes.
+     - **Quitar:** toma V con `FOR NO KEY UPDATE`, que choca con `FOR SHARE`, así que van en serie.
+     - **Archivar y restaurar:** un `UPDATE` de la fila de la clase, que choca con `FOR SHARE`.
+     - **Registro de grabaciones y duplicar:** los dos son `FOR SHARE`, compatibles.
+     - **Borrado definitivo:** `FOR UPDATE`, en serie con P.
+     - **Temas y categorías:** `temas.ts`, `categorias.ts` y `maestros-de-clase.ts` toman `bloquearClase` antes de lo suyo, así que el tema que coincide no cambia mientras P tiene la clase. `publicaciones_tema_id_fkey` es `SET NULL`.
+     - **Ruta 17 y `COPIAR_OBJETOS`:** no toman clases.
+   - Nadie toma una clase después de algo que cuelga de ella. La regla de la relectura repite la lección de T-47.
+3. **Reglas 4, 5 y 6.**
+   - **Índices:** cada lectura nueva usa uno existente:
+     - `clases_vinculadas` por `origen_id`;
+     - `clases` por llave primaria;
+     - `temas` por llave primaria y por `(clase_id, orden, id)`, con tope de 30;
+     - `archivos` por `publicacion_id` (`archivos_publicacion_id_idx`), con hasta 5.
+   - **Sin ciclos:** las copias se escriben con un `createMany` por tabla, y VIVO-1E2-12 fija que el número de sentencias no cambia con 1, 2 o 5 vinculadas.
+   - **Cola:** los trabajos se encolan en la misma transacción, por el callback de `muro.ts`, que ya importa `encolar`. `encolarVarios`, `partirEnLotes`, `COLA_COPIAR_OBJETOS`, `MAXIMO_COPIAS_POR_TRABAJO` y `COLA_MATERIAL_CREADO` ya existen.
+   - **Archivos:** la copia de objetos es del lado del almacén, con el worker de ADMIN-01 sin cambios. No se pide nada nuevo de `adapters/storage`.
+   - **Las copias en curso:** quitar un adjunto en copia ya pone `copiaDe: null` al descartarlo (`recursos.ts:265`, `publicaciones.ts:339`), así que el `CHECK` no se rompe.
+4. **Avisos:** un `MATERIAL_CREADO` por copia, con su id, en la misma transacción. El doble aviso al alumno inscrito en las dos clases está explicado. `muro-c-r1:633` no cambia, porque las colas de avisos se nombran solo en `muro.ts`. Falta N-03.
+5. **Inventarios, lista cerrada y C-n, con mi grep.**
+   - Las seis llamadas directas a `crearPublicacion` van por el camino sin copias: anuncios, o un material sin `bloque` (`archivos.integracion:452` y `recursos.integracion:309`). Sus callbacks de cero o un parámetro siguen compilando. **La lista cerrada vacía es correcta.**
+   - `SIN_CONVERGER` solo aparece en lo de 01e. Ninguna prueba fija el conjunto de códigos del backend: `AppError.codigo` es `string`. `PUBLICACION_SIN_CONVERGER` no entra en `CODIGOS_ENVIVO` ni en ningún mapa del frontend. **«Sin C-n» es correcto.**
+   - `temas-01a-r1:985` solo admite `FOR KEY SHARE` en `referencias.ts` y `entregas.ts`, y la toma nueva es `FOR SHARE`.
+   - Las retenciones de la fila de la clase (`clases-archivadas-r1` ADM-T1A04, que publica un **anuncio**, y `duplicado-de-clase`) no publican recursos de aprendizaje.
+   - "Se toca" son 10: los dos `README` existen y ninguna prueba los lee.
+6. **La selección.**
+   - Los comandos son los de 01e, en Git Bash, con la guarda de lista no vacía. Los archivos que nombra existen.
+   - En el frontend, la única prueba que lee `backend/src` es `lib/errores-ch3-r2.ataque`. Lo comprobé por grep: las otras coincidencias son comentarios. Como no cambia ningún archivo del frontend ni de `shared/`, basta con ella.
+   - Falta M-01.
+7. **Pruebas requeridas:**
+   - Autorización: rol incorrecto, el maestro de otra clase, el alumno de O fuera de V, el alumno restringido y `PALABRAS_QUE_NUNCA_SALEN` con `estadoPago`.
+   - Carreras con "Bloqueos en las pruebas", en los dos órdenes.
+   - Una mutación por guarda: el reintento, el filtro de archivadas, la toma, el origen tomado y las dos sentencias.
+   - Falta N-05.
+8. **DH-43 y RC-01.** La pregunta se entiende sola, con el ejemplo de julio a septiembre, y las opciones son honestas: la (b) pide una migración o fechas frágiles. RC-01 tiene el tono de §9.
+   - No falta ninguna decisión del humano.
+   - Conviene que el humano **sepa**, sin decidir nada, dos cosas: que publicar un recurso puede esperar hasta 15 s (R-33) y que el alumno inscrito en las dos clases recibirá dos avisos.
+9. **El carril** sigue siendo el sensible del encargo, con aprobación por escrito. Los documentos del cierre son correctos (PRD RN-12 y RF-76, ESSENTIALS «Archivos», ARCHITECTURE §8), y falta N-04.
+
+### Para el humano (después de la corrección)
+- **DH-43 · Restaurar una vinculada archivada: ¿recibe los recursos que su clase de origen publicó mientras estuvo archivada?** Ejemplo: «Historia A asíncrona» se archiva en julio. En agosto publicas «Guía de la unidad 3» en «Historia A». En septiembre restauras la asíncrona.
+  - **(a) Recomendada: no la recibe.** Conserva lo que ya tenía y recibe lo que publiques desde que la restauras. Si quieres esa guía ahí, la publicas en la asíncrona. Es la misma regla que al vincular: solo llega lo que se publica mientras la vinculada puede recibirlo.
+  - **(b) Al restaurarla, recibe lo que se publicó mientras estuvo archivada.** Hace falta guardar a quién no le llegó cada recurso (una migración) o calcularlo por fechas, que falla si se archiva y se restaura varias veces.
+- **RC-01**, un texto del servidor que la pantalla no muestra: «No pudimos publicar el recurso. Inténtalo de nuevo.»
+- **Para que lo sepas** (no lo decides):
+  - publicar un recurso de aprendizaje puede esperar hasta 15 segundos si alguien está cambiando su clase o una vinculada en ese momento;
+  - un alumno inscrito en la clase de origen y en la vinculada recibirá dos avisos del mismo recurso, uno por clase, cuando existan los avisos.
+
+## Verificación de la propuesta de la comprobación de 01g2 (2026-12-01)
+Veredicto: **LISTA PARA EL HUMANO.** Nada bloquea llevarla al humano.
+- Las tres soluciones recomendadas (A1, B1 y C1) se pueden hacer con el código de `523c16d`, sin romper pruebas existentes, sin C-n y con la lista cerrada vacía.
+- Los cinco puntos de abajo no cambian ninguna decisión. Dos de ellos (N-01 y N-02) cambian un poco lo que el humano debe leer en DH-45 y DH-46. Lo demás lo pasa el arquitecto a la enmienda de arranque de 01g2b, si el humano la elige.
+
+**La propuesta:** `propuesta-comprobacion-01g2.md`, 319 líneas, SHA-256 `20bfb003aefb1d68fb4c8a4538caf6ea3b1968d1f38ae37bf246bc5ae78d8280`. Las tres observaciones coinciden con `aprobacion.md`, "Resultado de la comprobación humana de 01g2". No cotejé `plan.md`, como pidió el orquestador. No corrí suites.
+
+### Lo que comprobé contra el código de `523c16d`
+1. **A1 genera CSS con nuestros tokens.**
+   - `tokens.css` anula colores, tamaños de letra, fuentes, pesos, radios, sombras y desenfoques (líneas 103-112). No anula `--spacing`, `--breakpoint-*` ni `--aspect-*`.
+   - Por eso `h-105` (105 × 0.25 rem = 420 px, DESIGN.md §5: «la escala es la de Tailwind… `--spacing: 0.25rem`»), `max-h-svh`, `aspect-auto` y la variante `max-sm:` generan CSS. `max-sm:` ya se usa 5 veces en `src/`.
+   - Sin corchetes, la lista exacta de valores arbitrarios (`components/layout/estatico-r1.ataque:138`) no cambia.
+   - **El orden:** ninguna prueba de 01g2 fija el orden del DOM. Solo usan `closest("section")`, `closest("li")`, `closest("[id]")` y `closest('[data-…]')`, ni en `reproductor-01g2`, ni en `caminos-01g2`, ni en `grabaciones-01g2`, ni en las dos `*.ataque` de 01g2.
+   - VIVO-1G2-04 (`iframe?.closest("[id]")`) sigue si el `id` queda en el `div` exterior, como dice la propuesta.
+   - Mover la nota y el enlace antes del `iframe` deja el orden del DOM, el visual y el del foco iguales. No usa `order-*`.
+2. **B1, la pantalla completa:**
+   - Que nuestra página ponga en pantalla completa su propio `iframe` no depende del `sandbox`. `allow="fullscreen"` y `allowFullScreen` solo gobiernan lo que pide el contenido de dentro, así que la propuesta acierta.
+   - No es una mutación, así que no la alcanzan ni `enEspera` ni `guardas-de-doble-clic-estatico` (busca `.mutate(` y `.mutateAsync(`). La guarda con ref de la propuesta es de más y no estorba.
+   - `clases-r1.ataque` V-06 cuenta `enEspera=` por archivo (`reproductor-de-grabacion.tsx`: 0) y prohíbe `disabled`. El botón no lleva ninguno de los dos: se oculta con `fullscreenEnabled`, así que la cuenta no cambia.
+   - El manejo de errores (`try/catch/finally` con un solo aviso y `useMontado`) sigue `CLAUDE.md`.
+   - La prueba con `Object.defineProperty`, un espía en `HTMLIFrameElement.prototype` y `fullscreenchange` es la forma correcta sin la API en jsdom.
+3. **C1, el estado de la navegación:**
+   - `location.state` ya tiene precedente: `features/auth/login-view.tsx:17`.
+   - El `hash` lo lee `features/auth/hooks.ts:218` para el token, así que evitarlo es correcto.
+   - `lib/ruta-de-clase.ts` lo comparten los dos módulos, así que la regla 9 se cumple. `refactor-01c-r1.ataque:420` («ningún archivo de `lib/` importa de `features/`») y `:429` (dónde se define cada símbolo movido) no cambian con dos exportaciones nuevas.
+   - Llegar desde «Clases en vivo» es otra ruta, así que Recursos se monta de nuevo y `useAlPulsarLaSeccionActiva` no lo toma como pulsar la sección.
+   - El `h2` se pinta desde el primer render (`bloque-de-grabaciones.tsx:177-180`).
+   - Los ganchos de foco del bloque (líneas 98-125) solo actúan con el foco perdido o al cambiar de clase.
+   - VIVO-1G2-15 (`caminos-01g2:503-530`) solo afirma el `href` y que aparece el `h2`.
+4. **Las 36 pruebas que leen todo `src/`, contra los 11 archivos.** Las que nombran alguno de ellos son 13. Todas siguen en verde con lo propuesto:
+   - `clases-r1` (cuenta `enEspera=`);
+   - `estatico-01f` (VIVO-1F27 (c) prohíbe en `en-vivo-view.tsx` `target=`, `rel=` y «Ocultar»; `state=` no);
+   - `layout/estatico-r1` (V-17);
+   - `estatico-02c-r1` (quién llama a `perspectivaDeRuta`);
+   - `refactor-01c-r1`;
+   - `entregas-01d-r1` (`_blank` una vez);
+   - `ver-mas-01e-r3` y `estatico-03c1-r1`, sobre `features/clases/hooks.ts`: sin tipos fuera de `types.ts` y ciertos ganchos exportados;
+   - `apiClient-ch3-r1`, `estatico-ch3-r1` y `guardas-ch4-r1`: líneas fijas que no cambian;
+   - `traduccion-01g2`;
+   - `barra-inferior-01h2`.
+
+   **Lista cerrada vacía y sin C-n: correcto.**
+5. **Los conteos:** A1 = 3, B1 = 7, C1 = 7, y juntas 11. Son los archivos que comparten A1 y B1 (la prueba nueva y DESIGN.md) y B1 y C1 (`hooks.ts`, DESIGN.md y `CLAUDE.md`). **Cuadran.**
+   - **El carril:** normal para B1 y C1, que son conducta. Trivial si va solo A1, porque no toca `*.ataque` ni lógica (`AGENTS.md`, "Trabajo visual").
+6. **Decisiones y textos:**
+   - DH-44 a DH-47 se entienden solas, con ejemplo y opciones honestas. Ninguna promete lo que no se sabe: A1′ queda condicionada al punto 2.
+   - GR-19 («Ver en pantalla completa») lleva verbo y objeto, y GR-20 dice qué pasó y qué hacer, como pide §9.
+   - Los textos para `DESIGN.md` §7.35 y para `CLAUDE.md` coinciden con lo propuesto.
+   - La comprobación humana trae 7 puntos y se limita a lo que jsdom no ve.
+
+### Puntos para la enmienda de 01g2b (no bloquean llevarla al humano)
+- **N-01 · C1: falta decir qué pasa al recargar, y «una vez por `location.key`» no sobrevive a un montaje nuevo.**
+  - React Router guarda `state` y `key` en `history.state`. Recargar esa página, o volver a ella con atrás después de haber subido, vuelve a llevar el foco y la página a «Grabaciones».
+  - Atrás y adelante los da por buenos la propuesta. Recargar no lo menciona.
+  - Una ref en el componente se pierde si el bloque se monta de nuevo con la misma `key`.
+  - Lo que se espera:
+    - fijar la conducta al recargar (lo natural es que también vuelva a «Grabaciones»), con su caso en `caminos-01g2b`;
+    - decir dónde vive la memoria de las llaves ya atendidas. Con una ref basta si se justifica que no hay remontaje con la misma `key`; si no, en memoria fuera del componente, como pide `CLAUDE.md` para lo que debe durar más que el montaje.
+  - Que **no** se limpie el estado con `navigate(…, { replace: true })`: crea otra `location.key` en la misma ruta y `useRecargarAlPulsarLaSeccion` lo tomaría como pulsar la sección.
+  - DH-46 (a) debe decir en llano que atrás y recargar vuelven a llevar a «Grabaciones».
+- **N-02 · B1: el momento de la llamada y el iPad.**
+  - `requestFullscreen()` necesita la activación del clic. El manejador la llama antes de cualquier `await`, con la guarda síncrona primero. Que el plan lo diga, y que la prueba lo vigile: la llamada ocurre en el mismo turno del clic.
+  - En iPad (iPadOS 16.4 y después) `fullscreenEnabled` es verdadero y el botón aparece. DH-45 (a) debe decir «en computadora, Android y iPad sí; en iPhone no».
+- **N-03 · A1: el salto de 640 px contra los 768 px del marco.**
+  - Entre 640 y 767 px el marco ya está en modo de teléfono (barra inferior), pero el reproductor vuelve a 16:9: a unos 700 px de ancho son unos 390 px de alto, casi lo mismo que 420.
+  - No cambia la recomendación. Que la enmienda diga por qué `sm` y no `md`: es el mismo salto que la fila de la grabación, `sm:flex-row`.
+- **N-04 · La selección de cada ronda de 01g2b suma `src/lib`.** C1 cambia `lib/ruta-de-clase.ts`, así que se suma esa carpeta a `src/features/clases`, `src/features/envivo` y las 36 que leen todo `src/`.
+- **N-05 · Recordatorios para el programador, por las 36 pruebas:**
+  - ningún «Ocultar» en un `.tsx`, tampoco en comentarios (V-17, la lección de 01g2);
+  - ningún tipo nuevo en `hooks.ts` ni en `lib.ts` (van en `types.ts`);
+  - el botón de B1 se oculta, nunca lleva `disabled`;
+  - los dos textos van en `data.ts`.
+
+### Qué cambia de lo que lleva el orquestador al humano
+- **DH-45 (a):** «aparece en computadora, en Android y en iPad; en iPhone no». La propuesta dice solo «en computadora y en Android sí; en iPhone no».
+- **DH-46 (a):** agregar «Si vuelves a esa página con atrás o la recargas, también te lleva a «Grabaciones».».
+- Lo demás (DH-44, DH-47, GR-19, GR-20 y la comprobación de 7 puntos) va tal cual.
+
+## Verificación de la corrección — enmienda de arranque de 01e2 (2026-12-01)
+Veredicto: **APROBADO PARA EL HUMANO.** M-01 queda cerrado, y N-01 a N-05 también.
+- Corrí el comando literal del plan, solo la parte que arma la lista: da las cifras que declara el arquitecto, y la guarda se detiene con una lista vacía.
+- Recomiendo la regla nueva para `AGENTS.md`, con un ajuste opcional.
+
+**El plan:** 4405 líneas, SHA-256 `fe10162cc3e97d888e2cd5bb880d662a6663508a86f83291694cafcde8e66796`. Frente a la copia que revisé (`plan-antes-01e2-c1.md`, `28229f07…d303`, 4365 líneas), `git diff --no-index` da **50 inserciones y 10 eliminaciones en 17 hunks**:
+- la línea de Estado;
+- 16 hunks dentro de §E-01e2. El último es §E-01e2.R, que va de la línea 619 a la 639; §E-01e empieza en la 640.
+
+No cambia nada fuera de §E-01e2 ni se borra nada fuera de lo corregido.
+
+### M-01: cerrado
+- **El comando del paso 4**, en Git Bash desde `backend/`, hasta el `echo` y sin Vitest, imprime: «pruebas que leen el código: 48; pruebas de publicar: 47; unión: 83». Sale con 0.
+  - Las dos listas comparten 12 archivos (`uniq -d`). Ninguna ruta nombra `.env`.
+- **La guarda funciona:** con un patrón que no encuentra nada, `rg` sale con 1 y la cadena `&&` se detiene. Con la variable vacía, `[ -n "$publicadoras" ]` sale con 1.
+- **Las tres pruebas del camino nuevo** existen y van nombradas en el comando: `admin-muro-02b-r1.ataque`, `autoria-02b-r1.ataque` y `logs-02b-r1.ataque`.
+- **El inventario (2)** las cuenta, y si alguna que cuenta sentencias, transacciones o líneas de log queda en rojo, es PARADA. Es lo correcto.
+- **Lo demás está bien:**
+  - el patrón con el acento grave va entre comillas simples, así que es literal en Git Bash;
+  - `sort -u` une sin repetidos las rutas con `\` que escribe `rg`, y Vitest las acepta (lo comprobé en 01e);
+  - el tester usa la misma selección.
+- **Hermanos:** `crearPublicacion` es la única función de producción con un camino nuevo, y las pruebas del borrado, de duplicar y de `COPIAR_OBJETOS` ya estaban en la selección. Coincide con mi lectura de 01e2.
+
+### N-01 a N-05: cerrados
+- **N-01:** R-33 y su fila de `ESTADO.md` dicen `503 SERVICIO_OCUPADO`, con el caso típico y la nota para PA-07.
+- **N-02:** la firma lleva `Omit<DatosDeLaCopia, "claseId">`.
+- **N-03:** el `MATERIAL_CREADO` de cada copia sigue los interruptores de `configuracion`, que aplica el consumidor de NOTIFICACIONES. Hay fila de `ESTADO.md` por el doble aviso.
+- **N-04:** la oración de ESSENTIALS:124 tiene su reemplazo en §E-01e2.9.
+- **N-05:** VIVO-1E2-09 (b) lleva un adjunto y una vinculada activa, más el control sin adjunto. El par de §E-01e2.3 dice lo mismo.
+
+### La regla propuesta para `AGENTS.md`
+- **Es correcta y no se pisa con lo que ya dice la viñeta.** "Suites por ronda" ya pide la suite del módulo tocado, las pruebas que el plan nombre y, desde 01g2 y 01e, las que leen el código. La oración nueva suma un cuarto grupo, las que ejercitan la ruta o llaman a la función cuyo camino cambia, buscadas por grep. Ninguna parte contradice a otra.
+- **El motivo es real:** son tres omisiones de la misma clase seguidas (M-01 de 01g2, M-02 de 01e y M-01 de 01e2).
+- **La recomiendo.** Dos ajustes opcionales, que decide el humano:
+  - decir que vale en los dos paquetes: en el frontend, «la ruta» es la URL de la API o la de la pantalla, y «la función», el gancho o el componente;
+  - decir que si el grep reúne casi toda la suite (por ejemplo, porque cambia `enTransaccion` o `apiClient`), la ronda corre la suite completa del paquete.
+- El texto lleva `<fecha>`: se llena con la de la autorización.
+
+### Lo que lleva el orquestador al humano
+- **DH-43 · Restaurar una vinculada archivada: ¿recibe lo que su origen publicó mientras estuvo archivada?** Va con el ejemplo de julio a septiembre de §E-01e2.9 y en mi revisión anterior.
+  - **(a) Recomendada: no lo recibe.** Conserva lo que tenía y recibe lo que se publique desde la restauración.
+  - **(b) Al restaurarla, lo recibe.** Hace falta una migración o un cálculo por fechas, que es frágil.
+- **RC-01**, un texto del servidor que la pantalla no muestra: «No pudimos publicar el recurso. Inténtalo de nuevo.»
+- **La regla de `AGENTS.md`:** el texto de §E-01e2.R, con mis dos ajustes opcionales si los quiere.
+- **Para que lo sepa** (no decide nada):
+  - publicar un recurso de aprendizaje puede esperar hasta 15 s si alguien cambia en ese momento su clase o una vinculada; más allá, la publicación no se hace y la pantalla pide intentarlo de nuevo;
+  - un alumno inscrito en las dos clases recibirá dos avisos del mismo recurso cuando existan los avisos.
+
+## Revisión de la enmienda de arranque de 01g2b — ENVIVO-01 (2026-12-01)
+Veredicto: **CAMBIOS REQUERIDOS (M-01).** Hay un solo hallazgo que bloquea: con dos grabaciones abiertas, la salida de la pantalla completa puede llevar el foco al botón de la otra fila. El remedio es pequeño.
+- El resto cumple lo que el humano aprobó en DH-44 a DH-46, y el `WeakSet` por objeto `location` funciona con la versión de React Router del proyecto.
+- La selección da las cifras que declara el arquitecto, y las anclas de los documentos existen una sola vez.
+
+**Verificación propia (sin suites ni Vitest; el backend está corriendo las rondas de 01e2):**
+- **El plan:** 4802 líneas, SHA-256 `9c4260bce08b8d75086dca41c81236dea81e6f9952ad93c5d2f23637b7757d43`. Frente a la copia previa (`fe10162c…6796`, 4405 líneas), `git diff --no-index` da 398 inserciones y 1 eliminación, en **3 hunks**:
+  - la línea de Estado;
+  - §E-01g2b (líneas 14 a 409);
+  - una nota de una línea bajo «### §E-01g2.1. Diseño», en la línea 1651.
+- **§E-01e2 no cambió ni un byte:** sus 626 líneas, la 14 a la 639 de la copia y la 410 a la 1035 de hoy, dan el mismo SHA-256 (`d7f085f0…`).
+- **`AGENTS.md`:** `0f4948a7…5422`, el que registró el orquestador.
+- **El código:** lo leí en el árbol de hoy (`523c16d`; 01e2 no toca `frontend/`):
+  - el reproductor, el bloque, `useFocoAlTituloDeLaClase` y `useFocoAlPerderseElControl`;
+  - `main.tsx`, que usa `StrictMode` y `RouterProvider` con `createBrowserRouter`;
+  - `react-router` 7.18.4: el `<Router>` interno arma el objeto `location` con `useMemo` sobre `[basename, pathname, search, hash, state, key, navigationType, mask]` (`node_modules/react-router/dist/development/chunk-OB3PAWPO.mjs:7168-7184`).
+
+### Problemas que bloquean
+#### M-01 — Con dos grabaciones abiertas, la salida de la pantalla completa puede mover el foco al botón de la otra fila
+**Dónde:** §E-01g2b.2, «Salir» (`usePantallaCompleta(botonRef)`), y VIVO-1G2B-05.
+
+**Qué pasa:**
+- DH-38 (a) permite varias grabaciones abiertas a la vez, y cada `ReproductorDeGrabacion` monta su propio gancho, que escucha `fullscreenchange` en `document`.
+- Al salir de la pantalla completa de la fila 1 con el foco perdido, **todos** los ganchos montados ven `fullscreenElement === null` y `focoPerdido(document)`, y cada uno enfoca su botón.
+- El foco termina en el botón del último que escuchó, que puede ser el de la fila 2, no el de la fila desde la que la persona entró.
+- La firma propuesta ni siquiera recibe el `iframe`, así que el gancho no puede saber si era el suyo.
+- El plan lo nombra como punto de ataque («dos grabaciones abiertas a la vez y la pantalla completa de una»), pero el diseño no lo resuelve: sería una ronda segura del tester.
+
+**Qué se espera:**
+- El gancho recibe también la ref del `iframe` y actúa solo en el reproductor cuyo `iframe` estuvo en pantalla completa. Por ejemplo, al entrar (`fullscreenchange` con `document.fullscreenElement === iframeRef.current`) se recuerda en una ref de ese gancho; al salir, solo ese mueve el foco, a su botón, y olvida.
+- VIVO-1G2B-05 suma el caso con dos filas abiertas: salir de la pantalla completa de la segunda con el foco perdido lleva el foco al botón de la segunda, y la primera no se mueve, en los dos órdenes de apertura. Va con su mutación: sin esa memoria, el caso falla.
+- La forma exacta la decide el arquitecto.
+
+### Problemas que no bloquean (en la misma vuelta)
+- **N-01 · VIVO-1G2B-08, «recargar», no necesita `vi.resetModules`, y conviene evitarlo.**
+  - La llave del `WeakSet` es el **objeto** `location`, no su `key`. Un router nuevo (`createMemoryRouter` con la entrada y su `state`) arma un objeto nuevo que el `WeakSet` nunca vio, así que el caso ya cubre la recarga con la memoria del módulo de siempre.
+  - `vi.resetModules` con importaciones dinámicas puede cargar otra copia de React y de `react-router` distinta de la de `@testing-library`, y fallar por razones ajenas.
+  - Que el plan diga «un router nuevo, sin reiniciar módulos», y que el caso afirme que la memoria del módulo sí tiene la llegada anterior: el remontaje sin navegar no enfoca (VIVO-1G2B-10).
+- **N-02 · La guarda de B1 compara `document.fullscreenElement !== null`.**
+  - En jsdom, y en un navegador con la API solo prefijada, la propiedad es `undefined`, y la guarda cortaría siempre. Hoy no importa: el botón solo se pinta con `fullscreenEnabled === true`, y las pruebas definen el getter.
+  - Que diga `(document.fullscreenElement ?? null) !== null`, o `!= null`, y lo mismo en la salida.
+- **N-03 · C1: decir dónde corre lo del `WeakSet`.** Marcar la llegada y enfocar van **en un efecto** (`useEffect` sobre `location`), nunca durante el render.
+  - En `StrictMode` el render corre dos veces. Con el efecto, la segunda pasada del efecto encuentra la llegada ya marcada y no hace nada, que es lo correcto.
+  - Que VIVO-1G2B-10 monte bajo `StrictMode` (como `contrasena-r1.ataque`), además del componente que monta el gancho dos veces.
+
+### Lo que revisé y está bien
+1. **Lo que aprobó el humano.**
+   - **DH-44 (A1):** las clases, el orden (nota, línea con el enlace y el botón, y después el `iframe`), el `id` en el `div` exterior y la rama `video` en 16:9 sin cambios.
+   - **DH-45 (B1):** el botón aparece en computadora, Android y iPad, y no en iPhone; se oculta, nunca `disabled`. Los textos son GR-19 y GR-20, y `ATRIBUTOS_DEL_REPRODUCTOR` no cambia.
+   - **DH-46 (C1):** «atrás», «adelante» y recargar llevan a «Grabaciones», y «Recursos» de la barra no lleva estado. Todo coincide con el texto de §E-01g2b.
+2. **El `WeakSet` por objeto `location` funciona** con React Router 7.18.4:
+   - el objeto sale del `useMemo` del `<Router>`, así que es el mismo entre renders sin navegar (un remontaje no roba el foco) y nuevo en cada navegación;
+   - volver a la misma entrada con «atrás» o «adelante» pasa por otra página antes, así que el objeto es nuevo;
+   - recargar crea un router nuevo, con objeto nuevo y memoria nueva.
+   - **`StrictMode`:** ver N-03.
+   - **`key={claseId}`:** no aplica. Llegar desde «Clases en vivo» es otra ruta, así que Recursos se monta de nuevo, y saltar a otra clase no lleva estado.
+   - **Recursos en carga, en error o sin grabaciones:** el `h2` existe en todos esos estados (`bloque-de-grabaciones.tsx:177-180`).
+   - **Si la vista se reemplaza por un mensaje:** el bloque no se monta y el estado se ignora.
+   - **Al recargar no se pisan los focos:** `useFocoAlTituloDeLaClase` solo actúa si el foco está en la raíz de la vista, y `useFocoAlPerderseElControl` solo si se perdió un control. Ninguno de los dos quita el foco del `h2`. Los efectos del hijo corren antes que los de `ClaseLayout`.
+3. **B1:**
+   - la llamada en el mismo turno, dentro del `try`, y su afirmación sin esperar en VIVO-1G2B-03;
+   - un solo aviso, ninguno desmontado;
+   - el foco al salir (salvo M-01);
+   - `sandbox` y `allow` sin cambios;
+   - la regla de errores del frontend.
+4. **Inventarios, lista cerrada y C-n**, con mi grep de la revisión anterior y las vigiladas de §E-01g2b.6:
+   - V-06 (`enEspera=`), los valores arbitrarios, VIVO-1F27 (c) en `en-vivo-view.tsx`, VIVO-1G2-18 (c), (d) y (f), `_blank` (`entregas-01d-r1:896`), `estatico-02c-r1`, `refactor-01c-r1`, `ver-mas-01e-r3:314` (tipos en `hooks.ts`; `WeakSet<object>` es un argumento de tipo, no una declaración) y VIVO-1G2-15.
+   - Ninguna fija el orden del DOM, las llaves de `TEXTOS_GRABACIONES` ni el `state` del enlace.
+   - **Lista cerrada vacía y sin C-n: correcto. "Se toca" (11): correcto.**
+5. **La selección.** Corrí en Git Bash, desde `frontend/`, el comando literal hasta el `echo`, sin Vitest:
+   - imprime «pruebas que leen todo src/: 36; pruebas de las pantallas: 63; unión: 96» y sale con 0;
+   - las dos listas comparten 3 archivos: `barra-inferior-01h2`, `traduccion-01g1` y `estatico-01f`;
+   - ninguna ruta nombra `.env`;
+   - con un patrón que no encuentra nada, la guarda sale con 1.
+6. **Pruebas, comprobación y carril.**
+   - Las pruebas usan el router real y `app/providers.tsx`. La matriz de §E-01g2b.4 está completa. GR-20 tiene sus dos caminos probados, y hay una mutación por guarda: la ref, el orden del clic, el `WeakSet` y la API.
+   - La comprobación humana trae 7 puntos y se limita a lo que jsdom no ve.
+   - El carril es normal. La regla 9 se cumple con `lib/ruta-de-clase.ts`.
+7. **Los textos de §E-01g2b.5** describen lo que se construye, incluidos el iPad, «atrás» y recargar. Comprobé que sus anclas aparecen **una sola vez**:
+   - en `DESIGN.md`, la oración «Abierta, debajo de la fila va el reproductor…» y «el enlace «Ir a Recursos» (tamaño `enlace`; ENVIVO-01g2)»;
+   - en `CLAUDE.md`, la frase de la fila de `clases` y la línea 82 de `lib/ruta-de-clase.ts`.
+
+### Lo que lleva el orquestador al humano
+**No hay decisiones nuevas.** Después de la corrección de M-01 y de N-01 a N-03, internas, el humano solo autoriza las dos transcripciones de §E-01g2b.5: `docs/DESIGN.md` §7.35 y las dos líneas de `CLAUDE.md`.
+
+## Verificación de la corrección — enmienda de arranque de 01g2b (2026-12-01)
+Veredicto: **APROBADO PARA EL HUMANO.** M-01 y N-01 a N-03 quedan cerrados. No hay hallazgos nuevos que bloqueen; queda una observación sin cambio (O-01).
+
+**El plan:** 4858 líneas, SHA-256 `6523a92a328c1cec6a70f1a8784a0d9980010b746a503e841fecc5d135b8e1f0`.
+- Frente a la copia que revisé (`plan-antes-01g2b-c1.md`, `9c4260bc…7d43`, 4802 líneas), `git diff --no-index` da **75 inserciones y 19 eliminaciones en 16 hunks**: la línea de Estado y 15 dentro de §E-01g2b. El último es §E-01g2b.R, de la línea 439 a la 465; §E-01e2 empieza en la 466.
+- **§E-01e2 sigue idéntica:** sus 626 líneas (466 a 1091) dan el mismo SHA-256 de antes (`d7f085f0…`).
+- No corrí suites ni Vitest.
+
+### M-01: cerrado
+- **El gancho `usePantallaCompleta(iframeRef, botonRef)` con su `entroRef`**:
+  - al entrar, cuando `fullscreenElement` es su `iframe` (y no `null`), recuerda que entró;
+  - al salir, solo él lleva el foco perdido a **su** botón, y lo olvida;
+  - un reproductor que no entró nunca mueve el foco.
+- **Lo revisé caso por caso:**
+  - **Dos filas abiertas, en los dos órdenes de escucha:** solo la que entró tiene `entroRef` en verdadero, así que el orden de las escuchas no cambia el resultado. VIVO-1G2B-05 (b) lo fija con una escucha de `focus` en el botón de la otra fila, y con la mutación sin `entroRef`.
+  - **El `fullscreenchange` con la fila ya desmontada:** la escucha se quita al desmontar.
+    - Si el evento llegara antes de esa limpieza (el navegador sale de la pantalla completa en su siguiente cuadro), `botonRef.current` ya es `null` y no se enfoca nada desmontado. Además, si el bloque ya pasó el foco a la vecina o al `h2`, `focoPerdido` es falso.
+    - En los dos órdenes, el resultado es el de §7.35. VIVO-1G2B-05 (c) lo fija.
+  - **La regla de los ganchos:** se llama al principio del componente, antes de elegir la rama. En la rama `video` las dos refs son `null`, y la condición «`actual === iframeRef.current` y no es `null`» nunca marca nada, aunque el `<video>` use su propia pantalla completa.
+  - **Entrar en A, que otra pantalla completa quede encima y salir de las dos:**
+    - Al apilarse otra, A olvida que entró y no mueve nada.
+    - Si se sale primero de la de encima y el navegador vuelve a A, A la marca otra vez y, al salir, lleva el foco a su botón.
+    - Si se sale de las dos a la vez, nadie mueve el foco. Es la observación O-01.
+  - **Pedir en una fila con otra en pantalla completa:** la guarda no pide (VIVO-1G2B-03). **El rechazo con dos filas:** un solo aviso, del manejador de la fila pulsada (VIVO-1G2B-04 (b)). **La pantalla completa de otro elemento:** nadie mueve el foco (VIVO-1G2B-05 (d)).
+- **La matriz de §E-01g2b.4** ya lo dice.
+
+### N-01 a N-03: cerrados
+- **N-01:** VIVO-1G2B-08 recarga con un router nuevo, sin `vi.resetModules`, y afirma además que la memoria del módulo conserva la llegada anterior.
+- **N-02:** `(document.fullscreenElement ?? null)` en la guarda del clic y en el gancho. Tiene su caso (la propiedad sin definir) y su mutación (`!== null` a secas).
+- **N-03:** marcar la llegada y enfocar van en `useEffect` sobre `location`, nunca en el render. VIVO-1G2B-10 suma la llegada bajo `<StrictMode>`, con un solo enfoque.
+  - El arquitecto no propone una mutación para «va en el efecto», y estoy de acuerdo: no hay una que lo vigile de forma fiable.
+  - **Lo reviso en el código** en la verificación del resumen del programador: que `WeakSet.add` y `focus()` estén dentro del `useEffect` y que el cuerpo del componente no los llame.
+
+### Observación (sin cambio)
+- **O-01 · Salir de dos pantallas completas apiladas a la vez deja el foco sin atender.**
+  - En nuestra página no se puede llegar a ese estado: ningún otro código de `src/` pide pantalla completa (`rg requestFullscreen` no da nada). La guarda no deja pedir una segunda. Con un `iframe` en pantalla completa no se puede pulsar nada de la página. La pantalla completa que pida el contenido del `iframe` se ve, desde nuestra página, como la del propio `iframe`.
+  - Si un día existiera otra fuente, bastaría con no olvidar al apilarse. No hace falta cambiar nada ahora.
+
+### Lo que no cambia, y lo que lleva el orquestador al humano
+- "Se toca" sigue en 11, y la selección en 36, 63 y 96: lo comprobé en la revisión anterior y el comando no cambió.
+- La lista cerrada sigue vacía y sin C-n.
+- Los textos de §E-01g2b.5 no cambian. Ya decían «si el foco se perdió, vuelve al botón», que ahora es el de ese reproductor, y sus anclas en `docs/DESIGN.md` y `CLAUDE.md` aparecen una sola vez.
+- **Al humano:** no hay decisiones nuevas. Solo autoriza las dos transcripciones de §E-01g2b.5: `docs/DESIGN.md` §7.35 y las dos líneas de `CLAUDE.md`.
+
+## Verificación de la corrección del plan por la PARADA de 01e2 (2026-12-01)
+Veredicto: **CAMBIOS REQUERIDOS (M-01).**
+- El diagnóstico es correcto. El `Merge Join` no es un problema de producción.
+- Pero el remedio (b) **no deja la prueba determinista**: R-41 no se limita a una tabla diminuta, y hay una tercera forma legítima del plan que la aserción rechaza.
+- El remedio de M-01 es pequeño y cabe en el mismo caso y en la misma lista cerrada.
+
+**El plan:** 4950 líneas, SHA-256 `23da9c896b54b1136c5818c426001b5ee2f013c469502635c3298240f414c177` (igual al de `aprobacion.md`). Frente a la copia previa (`6523a92a…e1f0`, 4858 líneas), `git diff --no-index` da **93 inserciones y 1 eliminación en 3 hunks**:
+- la línea de Estado;
+- el aviso de una línea en §E-01e2.6 (línea 738);
+- §E-01e2.P (líneas 1093 a 1183).
+
+Nada más cambia. **§E-01g2b sigue idéntica:** da el mismo SHA-256 antes y ahora (`2997ebfd…`).
+
+No corrí el archivo. Solo con él, la base de la corrida es diminuta y el caso pasa, así que no reproduce la base grande de la selección. No sirve para decidir el punto 2.
+
+### 1. Diagnóstico: correcto, y sin problema de producción
+- La sentencia (`sentenciaParaTomarGrabacionesDeClase`: un solo `IN` con `UNION` y `FOR NO KEY UPDATE OF g`) se vuelve semiunión. Una vez hecha la semiunión, el método de unión lo elige el costo, que depende de las estimaciones.
+- Con `enable_seqscan = off` y una base grande, el `Merge Join` sobre `grabaciones_pkey` recorrido en orden, que además ya entrega el `ORDER BY g.id`, es una elección legítima.
+- **Para la regla 4 es aceptable:** cada tabla se lee por índice y la condición sobre `g` es por su llave. El bloqueo de `LockRows` va encima de la unión, así que solo se toman las filas que la unión devuelve, nunca toda la tabla.
+- En producción, con estadísticas al día y pocas filas por clase, gana el bucle anidado.
+- **No veo un problema de producción que se esté descartando.**
+
+### Problemas que bloquean
+#### M-01 — El remedio (b) sigue dependiendo de las estimaciones: la aserción rechaza formas legítimas del bucle anidado
+**Dónde:** §E-01e2.P, 2 (b), y R-41.
+
+**Qué pasa:** con `enable_seqscan`, `enable_mergejoin` y `enable_hashjoin` apagados quedan tres formas legítimas de plan, y la aserción de hoy (el nodo con alias `g` es un `Index Scan` de `grabaciones_pkey` con `Index Cond` que nombra `id`) solo acepta la primera:
+1. **El bucle anidado con la subconsulta por fuera y `g` por dentro, con `Index Cond`.** Es la que pide la prueba.
+2. **El bucle anidado con `g` por fuera,** un `Index Scan` completo y en orden de `grabaciones_pkey` (gratis para el `ORDER BY g.id`), y la subconsulta materializada por dentro, con un `Join Filter` sobre `g.id`.
+   - Su costo crece con (filas de `g`) × (filas estimadas de la subconsulta) × el costo de CPU por fila. El de la forma 1 crece con las filas estimadas × el costo de una búsqueda por índice.
+   - Así, la forma 2 gana cuando la tabla es **mediana** y la subconsulta se estima **grande**. Es justo el régimen que llevó al `Merge Join` en la selección de 01e2, no solo «una tabla diminuta», como dice R-41.
+3. **El `Bitmap Heap Scan` de `g`** sobre un `Bitmap Index Scan` de `grabaciones_pkey`. El nodo con alias `g` lleva `Recheck Cond`, no `Index Cond`, y el `Index Name` queda en el nodo hijo, que no tiene alias. `enable_bitmapscan` sigue prendido.
+
+La prueba podría volver a reprobar en la suite completa del cierre sin que nada esté mal, y eso cuesta una vuelta.
+
+**Qué se espera:** que la aserción fije **la propiedad de la sentencia, sin depender del orden de la unión ni del método de acceso**, y que el control demuestre que la comprobación sigue distinguiendo las formas malas. Por ejemplo:
+- ningún nodo con `"Parent Relationship": "SubPlan"` (la forma del `OR`);
+- ningún `Seq Scan` sobre `grabaciones`;
+- `g` se lee por `grabaciones_pkey`: un `Index Scan` con ese índice, o un `Bitmap Heap Scan` cuyo hijo es un `Bitmap Index Scan` de ese índice;
+- la condición que une `g` con la subconsulta compara **la columna `id` sola**, sin conversión ni función. La condición puede estar en `Index Cond`, `Recheck Cond`, `Join Filter`, `Merge Cond` o `Hash Cond`; ahí aparece como `(id = …)` o `(g.id = …)`, y nunca como `((g.id)::text …)` ni dentro de una función;
+- **el control en el mismo caso**, sobre la misma función de comprobación: la forma anterior con el `OR` (falla por el `SubPlan`) y la de `g.id::text IN …` (falla por la conversión) deben reprobarla;
+- las tres `SET LOCAL` se pueden conservar para reducir la variación; con la comprobación nueva dejan de ser necesarias.
+
+Con esto, R-41 desaparece. La forma exacta y las expresiones de la condición las fija el arquitecto. La lista cerrada sigue con ese solo caso, con la aserción del `Index Cond` reemplazada por la comprobación nueva.
+
+### Lo demás está bien
+- **2 · `SET LOCAL`** vive y muere con la transacción de la prueba, que se revierte con la marca, así que no se fuga a otros casos del archivo ni a otros archivos. Sin `ANALYZE`, como dice el plan: correcto.
+- **3 · El control sustituye bien a la mutación.** La sentencia que se explica sigue saliendo del código (`sentenciaParaTomarGrabacionesDeClase(objetivo)`). Si alguien vuelve en producción al `OR` o a una forma sin índice, el plan de producción reprueba la misma función que el control demuestra que distingue esas formas.
+  - Es lo que pide `AGENTS.md`: la prueba que vigila la guarda se comprueba con la guarda quitada, aquí en la forma de la sentencia, sin mutar `adapters/db/grabaciones.ts`, que está en "No se toca".
+- **4 · Hermanos:** con `rg "EXPLAIN|Index Cond|enable_seqscan|enable_\w+join|Merge Cond|Hash Cond"` salen las mismas cinco pruebas de la tabla de §E-01e2.P. Las otras cuatro (PR-B05, `alumnos-b-r1:1000`, `migracion-foro-01:303` y ADM-1E16) son consultas de una tabla, sin unión, y solo afirman que no hay `Seq Scan` o que aparece un índice, así que no tienen este riesgo.
+- **5 · "Se toca" (11) y la lista cerrada:** solo ese caso, con lo que enumera el plan (más el cambio de M-01). El resto del archivo, el escenario y la sentencia de producción no cambian. La selección no cambia, porque el archivo entra por `test/envivo`, y no hay C-n: ninguna `*.ataque` afirma un plan.
+- **6 · Las dos diferencias del programador**, aceptadas como dice el plan:
+  - la copia vista por el alumno en la lista «Recursos». La precisión de `403 ROL_NO_PERMITIDO` en el detalle, porque el rol se comprueba antes que la pertenencia, es correcta;
+  - el espía `ejecutorQueAnotaLlamadas`, con la condición que **compruebo en el código** al verificar su resumen: en `publicaciones.ts` ningún SQL etiquetado va dentro de un ciclo, y los dos del camino con copias son fijos.
+
+### Lo que lleva el orquestador al humano
+**Nada que decidir:** es un caso de prueba normal de un encargo anterior, sin código de producción, y lo arbitra el manager. Cuando el arquitecto corrija M-01 lo verifico, y el programador sigue.
+
+## Verificación de la corrección de §E-01e2.P (2026-12-01)
+Veredicto: **CAMBIOS REQUERIDOS (M-02).** M-01 queda casi cerrado:
+- `fallasDelPlan` con sus reglas «subplan», «secuencial», «conversión» y «sin la unión por id» es determinista con el texto de PostgreSQL 17;
+- el control distingue las dos formas malas.
+
+Falta una cosa: la regla 3, «sin la llave», todavía exige `grabaciones_pkey` en formas del plan donde `g` se recorre entera y el índice lo elige el costo. Es un ajuste de una regla.
+
+**El plan:** 4988 líneas, SHA-256 `86ae1e6dd44354cbe0ea8e86f96ba42bf76e48c61c4420f5618c9d1a27f23ee9`, igual al de `aprobacion.md`.
+- Frente a la copia que revisé (`23da9c89…c177`, 4950 líneas) hay **61 inserciones y 23 eliminaciones en 5 hunks**: la línea de Estado y 4 dentro de §E-01e2.P, que ahora va de la línea 1093 a la 1221. Nada más cambia.
+- **§E-01g2b sigue idéntica** (`2997ebfd…`).
+- No corrí el archivo: corrido solo, su base es diminuta y saldría la forma 1, que no sirve para decidir.
+
+### Lo que está bien, regla por regla, contra lo que imprime PostgreSQL 17
+- **La semiunión** sale de `g.id IN (… UNION …)` con la subconsulta como `"ANY_subquery"` y su columna `grabacion_id`, que es la del primer brazo.
+- **Cómo se ven las condiciones de cada forma:**
+  - **La forma 1** imprime `Index Cond: (id = "ANY_subquery".grabacion_id)`. En las condiciones de un nodo de lectura, PostgreSQL no califica la columna.
+  - **La forma 2** imprime `Join Filter: (g.id = "ANY_subquery".grabacion_id)`.
+  - **La forma 3** imprime `Recheck Cond` en el nodo `g` y la misma `Index Cond` en su `Bitmap Index Scan`.
+  - **El `Merge Join` y el `Hash Join`** imprimen `Merge Cond` y `Hash Cond` con `g.id`, en cualquiera de los dos lados de la igualdad.
+  - Con eso, **la regla 5** (`(id = `, `= id)`, `(g.id = ` y `= g.id)`) encuentra la unión en todas las formas legítimas.
+  - No cuenta como unión una columna de `g` cuyo nombre termina en `id`: `(sesion_id …`, `= sesion_id)` y `(grabacion_id` no coinciden, porque delante de `id` hay `_`.
+- **No hay otra forma con la unión escondida:**
+  - PostgreSQL no empuja una condición de unión como parámetro dentro de una subconsulta con `UNION` (no hay `LATERAL`). Ningún plan deja la unión solo en un `Index Cond` de `gc` o de `g2`.
+  - Un nodo `Memoize`, si aparece, envuelve a `g` sin cambiar su `Index Cond`.
+- **La regla 4,** `/\((?:g\.)?id\)::|\b\w+\((?:g\.)?id\)/`:
+  - toma `((g.id)::text …)` en un `Hash Cond` o en un `Merge Cond`, y `((id)::text …)` en el `Filter` de `g` cuando `g` va por dentro del bucle;
+  - también toma una función sobre la columna sola, como `lower(id)`, o sobre una conversión, como `md5((g.id)::text)`;
+  - **no da falsos positivos** con lo legítimo: ni `(id = "ANY_subquery".grabacion_id)`, ni `(estado <> 'borrada'::estado_grabacion)`, ni `"ANY_subquery".grabacion_id`, ni `id` de otra tabla, que sale calificado (`g2.id`, `s.id`). Además, la regla solo mira las condiciones de `g` y las uniones que nombran `g.` (`(?<![\w.])g\.` deja fuera `g2.`).
+- **El control es determinista:**
+  - la forma con `OR` siempre deja nodos con `"Parent Relationship": "SubPlan"` (también el `hashed SubPlan`), así que da «subplan»;
+  - la de `g.id::text IN …` no tiene índice por el que unir y siempre deja la conversión en la condición de la unión o en el `Filter` de `g`, así que da «conversión».
+- **La regla 2** («secuencial») se cumple siempre con `enable_seqscan = off`: `g` tiene llave, así que hay un camino por índice. Es la de hoy.
+- **El resto:** sin `SET LOCAL` nuevas, sin `ANALYZE`, y `SET LOCAL` muere con la transacción revertida. La lista cerrada es la del mismo caso, con lo que puede cambiar bien delimitado. "Se toca" son 11, la selección no cambia y no hay C-n.
+
+### Problemas que bloquean
+#### M-02 — La regla 3 exige `grabaciones_pkey` también cuando `g` se recorre entera, y ahí el índice lo elige el costo
+**Dónde:** §E-01e2.P, 2 (b), regla 3 («sin la llave»).
+
+**Qué pasa:**
+- En las formas sin condición de índice sobre `g` (el `Hash Join`, y el bucle anidado con `g` por fuera), `g` se recorre entera. Con `enable_seqscan = off`, el planificador usa como recorrido completo **el índice más barato de `grabaciones`**, no necesariamente la llave.
+- La tabla tiene otros cuatro índices de árbol B que cubren todas las filas: `grabaciones_sesion_id_idx`, `grabaciones_grabada_en_id_idx`, `grabaciones_record_id_key` y `grabaciones_clave_objeto_key`. El de `sesion_id` (un `uuid`) mide casi lo mismo que la llave.
+- Solo el `Merge Join` necesita el orden de `id`, y aun ese puede leer otro índice y ordenar después.
+- Así, una forma legítima puede salir con `Index Scan using grabaciones_sesion_id_idx on grabaciones g` y una `Hash Cond: (g.id = …)`, y la regla 3 la rechazaría. Es el mismo tipo de dependencia de las estimaciones que M-01 quería quitar.
+
+**Qué se espera:** que la regla 3 fije la llave **solo donde el plan la usa para unir**:
+- si el nodo `g`, o su `Bitmap Index Scan`, lleva una condición de índice (`Index Cond` o `Recheck Cond`), esa condición es sobre `grabaciones_pkey` y nombra `id` sola;
+- si no la lleva (`g` recorrida entera), basta con que se lea por algún índice (`Index Scan` o `Bitmap Heap Scan`; nunca `Seq Scan`, que ya cuida la regla 2), y la unión por `id` sin conversión la cuidan las reglas 4 y 5.
+
+Lo demás de la función no cambia. Que el plan lo diga junto a las reglas y que el control siga igual.
+
+### Lo que lleva el orquestador al humano
+**Nada que decidir.** Es un caso de prueba normal de un encargo anterior, sin código de producción. Cuando el arquitecto ajuste la regla 3, lo verifico, y el programador sigue.
+
+## Verificación de la segunda corrección de §E-01e2.P (2026-12-01)
+Veredicto: **APROBADO PARA EL HUMANO.** M-02 queda cerrado, y con él la PARADA de 01e2.
+- `fallasDelPlan` es determinista: acepta cada forma legítima del plan y rechaza las dos del control.
+
+**El plan:** 5016 líneas, SHA-256 `2e1f5e48d9f985cf367d905b35d33f3ee90471ea8e75cb85176f0fe03947e295`, igual al de `aprobacion.md`.
+- Frente a la copia que revisé (`86ae1e6d…3ee9`, 4988 líneas) hay **34 inserciones y 6 eliminaciones en 5 hunks**:
+  - la línea de Estado;
+  - la regla 3;
+  - la tabla nueva del punto 2 (b);
+  - el título del caso en la lista cerrada;
+  - la nota de la corrección.
+- Todo cae dentro de §E-01e2.P (líneas 1093 a 1249).
+- **§E-01g2b sigue idéntica** (`2997ebfd…`).
+- No corrí nada.
+
+### M-02: cerrado
+- **La regla 3 nueva** exige `grabaciones_pkey`, con la condición comparando `id` sola, solo cuando `g` lleva una condición de índice:
+  - un `Index Scan` o `Index Only Scan` con `Index Cond`;
+  - o un `Bitmap Heap Scan`, que siempre viene de una condición, con un `Bitmap Index Scan` de la llave debajo.
+- Si `g` se recorre entera (un recorrido por índice sin `Index Cond`), basta cualquier índice. Si no hay nodo `g`, o es de otro tipo, falla.
+- **Es lo que pedí, y queda determinista:**
+  - `g` no tiene otro índice sobre `id`, así que una `Index Cond` sobre `g` solo puede ser de la llave.
+  - La consulta no une `g` por `sesion_id` (eso lo hace `g2`), así que ninguna forma legítima lleva una `Index Cond` de `g` sobre otra columna.
+  - `estado <> 'borrada'` no se puede usar como condición de índice, y el índice parcial de las `lista` no sirve.
+- **La tabla de las cinco reglas contra las seis formas y el control coincide con mi análisis:**
+  - **Las formas legítimas:** el bucle con `g` por dentro (con o sin `Memoize`), con `g` por fuera, el `Bitmap Heap Scan`, el `Merge Join` (por la llave o por otro índice más un `Sort`) y el `Hash Join` (con cualquier índice) dan `[]`.
+  - **El `Index Only Scan`** no lo elige el planificador, porque `FOR NO KEY UPDATE OF g` necesita la fila, y si saliera se trata como un `Index Scan`.
+  - **La forma con `OR`** da «subplan». Es lo único que el control le exige.
+  - **La de `id::text`** da «conversión» (y «sin la unión por id»).
+- **No cambian:** el título del caso en la lista cerrada (ya no exige la llave en todas las formas), la única `SET LOCAL`, el control, "Se toca" (11) y la selección. Siguen sin C-n.
+
+### Para el humano, en llano
+> El programador va a cambiar una prueba automática que ya existía, de la subentrega anterior. Esa prueba revisa que una búsqueda en la base de datos pueda usar su índice, pero exigía una forma exacta de hacerlo que la base de datos elige según cuántos datos tenga, así que podía fallar sin que nada estuviera mal. Ahora revisa lo que importa (que la búsqueda puede usar el índice y que no vuelve a la forma lenta de antes) y acepta las demás formas correctas. Solo cambia esa prueba, no el programa: es seguro.
+
+Con la autorización del humano, el programador cambia solo ese caso, como dice la lista cerrada de §E-01e2.P.
+
+## Verificación del resumen — ENVIVO-01e2 (2026-12-01)
+Veredicto: **APROBADO para la ronda 1 del tester.** Las cifras coinciden con mi corrida, el código cumple §E-01e2 con §E-01e2.R y §E-01e2.P, y lo que dejé pendiente para el código está bien.
+
+**Mis corridas:**
+- Una cosa a la vez, con Docker autorizado hoy (red de casa).
+- Antes comprobé que no hubiera ningún `vitest` vivo.
+- **Hay servidores de desarrollo encendidos del humano:** la API (`src/server.ts`), el worker (`src/worker.ts`) y Vite, de su comprobación de 01g2. No son una suite; no los toqué ni los terminé. Las pruebas del backend usan su propio PostgreSQL de Testcontainers, no `campus_dev`.
+- No leí ningún `.env*` ni llamé al proveedor. No hice mutaciones.
+
+| Qué | Resumen | Mi corrida |
+|---|---|---|
+| `backend/`: `npm run lint` | 0, `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` | 0, la misma; antes, «All matched files use Prettier code style!» |
+| `backend/`: `npm run build` | 0, `> tsc -p tsconfig.json` | 0, la misma |
+| La selección literal de §E-01e2.8, paso 4 (el texto del plan, ejecutado tal cual) | «48; 49; unión: 85»; `Test Files  130 passed (130)` · `Tests  1701 passed (1701)` | «pruebas que leen el código: 48; pruebas de publicar: 49; unión: 85»; `Test Files  130 passed (130)` · `Tests  1701 passed (1701)` · `Duration  124.36s` |
+| PA-07 sobre esa salida | `40P01` y `23503` en 0; 3 «Error no controlado» | `40P01` 0 · `deadlock detected` 0 · `"code":"P2028"` 0 · `"23503"` 0 · `foreign key constraint` 0 · «Error no controlado» 3. Los tres son `ZodError` de formato de URL, los del inventario conocido de las pruebas de archivos |
+| `frontend/`: `npx vitest run src/lib/errores-ch3-r2.ataque.test.ts` | 85 de 85 | `Test Files  1 passed (1)` · `Tests  85 passed (85)` |
+| `npx vitest list` de los cuatro archivos, contados con `grep -a -c "VIVO-1E2"` | 36 | 36 |
+
+**Sobre la nota de la ejecución con `.`:**
+- En Git Bash de los agentes, `rg` es una **función** del shell. Un `bash archivo.sh` hijo no la ve, y su `$(rg …)` daría vacío: la guarda pararía la cadena, sin correr nada a medias.
+- Yo ejecuté el texto literal del plan en el mismo shell de la herramienta Bash, sin archivo intermedio, y funcionó.
+- Que el tester haga lo mismo: pegar el comando tal cual, o `. archivo`, nunca `bash archivo`.
+- Propongo sumarlo como una línea a "Dónde se corren" en las próximas enmiendas: «se pega en la herramienta Bash, o con `.`; un `bash` hijo no ve la función `rg`». No hace falta cambiar este plan.
+
+**Archivos y "No se toca"** (base `523c16d`):
+- `git status` muestra en los paquetes exactamente los 11 de "Se toca": los 10 de §E-01e2.6 más `envivo-borrado-de-clase.integracion.test.ts`.
+- `git diff --quiet 523c16d` da 0 sobre lo que no debe cambiar:
+  - `prisma/`, `infra/`, `config/`, `middleware/`, `workers/`, `app.ts` y `backend/.env.example`;
+  - de `adapters/db/`: `index.ts`, `grabaciones.ts`, `vinculos.ts`, `bloqueo-clase.ts`, `referencias.ts`, `recursos.ts`, `temas.ts`, `archivos.ts`, `copias-de-archivos.ts`, `duplicado-de-clase.ts` y `borrado-de-clase.ts`;
+  - `adapters/queue/` y `adapters/storage/`;
+  - de `core/`: `envivo/grabaciones.ts`, `clases/`, `recursos.ts`, `archivos/` y `eventos/`;
+  - `shared/`, `frontend/`, `CLAUDE.md` y `.claude/`.
+- `AGENTS.md` es `0f4948a7…5422`, el registrado.
+- `*.ataque`: son **348**, todas en git y sin cambio, porque 01e2 no tiene C-n.
+- **`envivo-borrado-de-clase.integracion.test.ts`:** los 9 hunks frente a `523c16d` caen entre la línea 760 (el comentario del porqué, justo encima del caso) y el final del caso, en la 928. Lo que cambia es lo que permite la lista cerrada:
+  - el título;
+  - las tres variables del plan y de los dos controles;
+  - los dos `EXPLAIN` del control dentro de la misma transacción revertida, con su `FOR NO KEY UPDATE OF g`;
+  - `fallasDelPlan`, con las cinco reglas de §E-01e2.P tal como las aprobé, incluida la regla 3 corregida por M-02;
+  - las tres aserciones.
+
+  No cambian el escenario, `sentenciaParaTomarGrabacionesDeClase(objetivo)`, la única `SET LOCAL enable_seqscan = off` (sin `ANALYZE`), la marca `REVERTIR`, el `timeout` ni el `maxWait`. El resto del archivo tampoco cambia.
+
+**El código contra el plan:**
+- **«Quién toma qué»** coincide con `publicaciones.ts`.
+  - El camino sin copias es la misma transacción de siempre, con `escribirOriginal`.
+  - El camino con copias sigue este orden:
+    1. la primera lectura de vinculadas, sin bloqueo;
+    2. `tomarClasesParaCopiar`, con `FOR SHARE` sobre el origen y las vinculadas, en orden de `id` y en una sentencia;
+    3. el `403` si el origen ya no está;
+    4. la relectura;
+    5. `ReintentoDeLaPublicacion` si la relectura trae una vinculada sin tomar;
+    6. las receptoras, que salen de la relectura (`vinculadasQueReciben`: tomadas y no archivadas);
+    7. el original, con el tema `FOR KEY SHARE`, el `create` y la confirmación de sus archivos;
+    8. las copias, con dos `createMany`;
+    9. `alGuardar(sql, copias)`.
+  - El ciclo atrapa solo la marca, tres intentos, y después `errorPublicacionSinConverger()`.
+  - Ningún paso toma una clase después de algo que cuelga de ella.
+- **El SQL etiquetado no va dentro de un ciclo:** las dos sentencias del camino con copias son fijas, `tomarClasesParaCopiar` y `bloquearTemaParaUsar`, dentro de `escribirOriginal`. El único ciclo es el de los intentos, que repite la transacción entera, no una consulta por dato.
+- **`Omit<DatosDeLaCopia, "claseId">`:** está en la firma de `planDeCopiasDeRecurso` (`core/envivo/recursos-compartidos.ts:79`).
+- **`muro.ts`:** `encolarLoDeLaPublicacion` encola, con el `sql` de la transacción:
+  - el aviso del original, con el mismo id de siempre;
+  - un `encolarVarios` de `MATERIAL_CREADO`, con un trabajo por copia, cuyo id es el de la copia y cuyos datos son solo ids;
+  - un `encolarVarios` de `COPIAR_OBJETOS` en lotes de `MAXIMO_COPIAS_POR_TRABAJO`.
+- **Las reglas:**
+  - **Regla 1:** `core/envivo/recursos-compartidos.ts` solo importa de `core/` y de `@campus/shared`, y `adapters/db` no importa la cola.
+  - **Regla 4:** cada lectura nueva va por índice (`origen_id`, la llave de `clases`, `(clase_id, …)` de `temas` y `publicacion_id` de `archivos`), y las copias se escriben sin ciclo (VIVO-1E2-12 y su mutación).
+  - **Regla 5:** los eventos van en la misma transacción.
+  - **Regla 6:** los objetos se copian del lado del almacén, con el worker de siempre.
+- **Pruebas requeridas:** VIVO-1E2-01 a 12 tienen archivo y título exacto en el resumen, y los casos existen en la lista de Vitest. Suman 36.
+  - VIVO-1E2-11 tiene la precisión que acepté: `SIN_ACCESO_A_LA_CLASE` en la lista y `ROL_NO_PERMITIDO` en el detalle.
+  - VIVO-1E2-09 (b) lleva el adjunto y su control sin adjunto (N-05).
+- **Mutaciones:** cinco, en archivos de "Se toca", restauradas con `cmp`. Vigilan el reintento, el `403` del origen, el filtro de archivadas, la toma con la relectura y las copias sin ciclo. La sentencia de `grabaciones.ts` la vigilan los controles de VIVO-1E15 (c).
+- **La matriz de avisos y la tabla de hermanos:** no aplican. No hay interfaz y no es una corrección.
+
+### Puntos de ataque para el tester (ronda 1)
+- **La selección:** el comando literal de §E-01e2.8, en el mismo shell de la herramienta Bash, con sus tres cifras en el reporte.
+- **Carreras:**
+  - cadenas de vínculos y publicaciones a la vez;
+  - publicar mientras se vincula, se quita, se cambia de origen, se archiva o se restaura una vinculada;
+  - el borrado definitivo del origen o de una vinculada en medio;
+  - el reintento con vínculos que aparecen y desaparecen.
+
+  En todos los casos, sin `40P01`, `23503` ni 500 fuera de RC-01.
+- **El tema:** nombres que solo difieren en acentos, mayúsculas, espacios o invisibles; temas creados, renombrados o borrados en medio.
+- **Los adjuntos:** 5 adjuntos con muchas vinculadas (lotes de `COPIAR_OBJETOS`); borrar o editar el original con la copia en curso; quitar o descargar un adjunto de la copia todavía en copia.
+- **La autorización:** el maestro de la vinculada contra la copia, un alumno restringido y un alumno del origen fuera de la vinculada. Ninguna respuesta lleva datos de pago, y los datos de los trabajos no llevan textos ni correos.
+- **Llaves de más** en el cuerpo de publicar.
+- **El camino con copias sin vinculadas**, en las pruebas existentes de la ruta: `admin-muro-02b-r1`, `autoria-02b-r1` y `logs-02b-r1` siguen verdes en esta selección.
+
+## Verificación de la corrección del plan por T-48 — ENVIVO-01e2 (2026-12-01)
+Veredicto: **APROBADO.** El remedio (a) cierra T-48 en los dos órdenes y no forma ningún ciclo. (b), (c) y (d) están bien descartadas, y C-49 conserva lo que el ataque demuestra. Quedan dos precisiones que no bloquean (N-01 y N-02).
+
+**El plan:** 5127 líneas, SHA-256 `90648bc42f1a979fc7b9fe6e4cf8338ad1f2128c4b51ad0feb6e9203b14a3cef`, igual al de `aprobacion.md`.
+- Frente a la copia previa (`2e1f5e48…e295`, 5016 líneas) hay **115 inserciones y 4 eliminaciones en 5 hunks**:
+  - la línea de Estado;
+  - la nota del paso 2 de §E-01e2.2 (línea 586);
+  - las dos notas de §E-01e2.3 (líneas 652 y 689);
+  - §E-01e2.T (líneas 1250 a 1360).
+- Nada más cambia. **§E-01g2b sigue idéntica** (`2997ebfd…`).
+- ATQ-1E2-01 es `137f061e…a004`.
+- No corrí suites. Leí el código de hoy, con la implementación de 01e2 en el árbol: `publicaciones.ts:216-227`, `duplicado-de-clase.ts:53-130`, `clases.ts:550-552`, `grabaciones.ts:120-130` y `borrado-de-clase.ts:78`. También el reporte de la ronda 1 y ATQ-1E2-01.
+
+### 1. El remedio choca con duplicar, y M-02 corre después del bloqueo
+- `duplicarEn` toma la original con `SELECT … FOR SHARE` (`:66-67`), después los maestros, y **después** comprueba `copiaDe: { not: null }` (`:75-79`). La comprobación es una sentencia aparte, en READ COMMITTED.
+- `FOR NO KEY UPDATE` choca con `FOR SHARE`, así que la publicación y duplicar quedan en serie sobre la fila de V1:
+  - **La publicación primero:** duplicar espera la fila. Cuando la recibe, su comprobación ve la copia confirmada con `copia_de` y responde `409 CLASE_CON_COPIAS_EN_CURSO` sin escribir.
+  - **Duplicar primero:** la publicación espera la fila de V1, porque V1 está en su conjunto; si no estaba, la relectura la trae y el reintento la toma. Duplicar lee V1 sin la copia y confirma; después la publicación deja su copia.
+  - **El duplicado que ya leyó y no ha confirmado cuando la publicación confirma** ya no puede ocurrir: mientras duplicar tiene V1, la publicación no puede confirmar nada que dependa de V1.
+
+### 2. Los efectos del modo nuevo sobre todo lo demás
+- **Las llaves foráneas:** `FOR NO KEY UPDATE` **no** choca con `FOR KEY SHARE`. Siguen sin esperar las inscripciones, las publicaciones de maestros, los comentarios y las entregas de las clases tomadas, que solo toman `FOR KEY SHARE` de la clase.
+- **El camino sin copias** (anuncios, recursos del docente) no toma la fila de la clase: no cambia.
+- **Lo que ya chocaba con `FOR SHARE` sigue igual:** `bloquearClase`, incluidos los temas, vincular y quitar, archivar y restaurar, que son un `UPDATE`, y el borrado definitivo (`FOR UPDATE`).
+- **Lo que ahora queda en serie con la publicación**, sobre las clases que comparten: otra publicación del mismo origen, el registro de grabaciones (`FOR SHARE`, `grabaciones.ts:130`), duplicar (`FOR SHARE`, `:67`) y **unirse con código** (`FOR SHARE`, `clases.ts:552`). Este último no está en la tabla de §E-01e2.T: es N-01.
+- **Sin ascensos:** después de su toma, la publicación solo pide cosas más débiles o de otras filas. Toma `FOR KEY SHARE` por las llaves foráneas de las clases ya tomadas, del tema del origen y del autor, y bloquea filas nuevas o los archivos del original.
+- **Sin ciclos:**
+  - la publicación, el registro y vincular toman sus clases en orden de `id`, antes que cualquier otra fila. Los dos primeros lo hacen con una sola sentencia ordenada, así que nunca se esperan en cruz;
+  - duplicar, unirse, archivar, restaurar, quitar y el borrado toman una sola clase;
+  - después de su clase, duplicar toma `usuarios` `FOR SHARE`, que es compatible con el `FOR KEY SHARE` del autor que toma la publicación;
+  - nadie pide una clase después de una fila que la publicación tenga.
+- **Las pruebas estáticas no fijan el modo:** E6 de `bloqueo-usuario` mira archivos, no modos. `temas-01a-r1:985` busca `FOR\s+KEY\s+SHARE`, que `FOR NO KEY UPDATE` no cumple. No hay otra regla sobre `NO KEY UPDATE`.
+- **Ninguna retención de fila de clase en las pruebas existentes es `FOR SHARE` con una publicación de recurso de aprendizaje encima.** Las retenciones son `FOR UPDATE` sobre duplicar o borrar.
+
+### 3. La proporción de R-33
+- La publicación de un recurso de aprendizaje ahora también espera al registro (que es breve), a duplicar (hasta su `timeout` de 30 s), a unirse (breve) y a otra publicación.
+- Con un solo administrador, publicar y duplicar a la vez solo pasa con dos pestañas. El sondeo espera, como mucho, la duración de una publicación, que es corta.
+- Pasados 15 s, `503 SERVICIO_OCUPADO` sin escribir, ya registrado. **Es proporcional y no pide decisión del humano.**
+
+### 4. Hermanos y alternativas
+- **Mi búsqueda** (`rg "CLASE_CON_COPIAS_EN_CURSO|ARCHIVO_EN_COPIA|copiaDe|copia_de"` sobre `adapters/`, `handlers/`, `workers/` y `core/`) da los mismos lugares que la tabla de §E-01e2.T: duplicar (M-02), el borrado (`copiaPropia` y `originalDeOtra`, después de `FOR UPDATE`), la descarga (`ARCHIVO_EN_COPIA`), los descartes al borrar o editar (que ponen `copiaDe: null`) y el worker.
+  - **Solo duplicar** tiene el patrón «comprobar y después leer para copiar».
+- **El descarte silencioso del worker no puede volver por otro camino.**
+  - Una fila de copia nace solo en dos lugares: en duplicar, que ahora nunca lee una copia en curso, y en la publicación con copias.
+  - La publicación copia solo los archivos del original recién confirmados. Son subidas nuevas cuyo objeto comprueba `archivosParaPublicar`, nunca una copia en curso. Eso vale también si el origen nació de un duplicado que todavía copia: sus recursos viejos no se copian al publicar uno nuevo.
+  - Sin cadenas (DH-12 (a)), una copia no se vuelve a copiar.
+  - El worker solo descarta cuando el original de verdad no tiene objeto: R-05 de ADMIN-01, que queda así.
+- **(b) y (c)** tocan código cerrado de ADMIN-01, que está en "No se toca". (a) cierra lo mismo dentro de 01e2.
+- **(d)** solo estrecha la ventana, porque la cola de fallidos descartaría igual. Toca el worker cerrado.
+- **Descartarlas es correcto.**
+
+### 5. Las pruebas y el arbitraje de C-49
+- **VIVO-1E2-09** («dos publicaciones a la vez») se reescribe con `formadasDetrasDe`. Es correcto: con el modo nuevo, la forma de hoy, con la primera en pausa esperando a la segunda, quedaría esperando hasta su `timeout`.
+  - Lo demás de 01e2 no hace convivir dos publicaciones, o una publicación con el registro o con duplicar (lo revisé por grep en el archivo de carreras), así que no cambia.
+- **VIVO-1E2-13** cubre los dos órdenes con duplicar, con su mutación (con `FOR SHARE`, (a) no se forma y el duplicado copia desde una copia en curso). **VIVO-1E2-14** cubre los dos órdenes con el registro. Las dos siguen "Bloqueos en las pruebas": `formadasDetrasDe` sobre esa fila, pausas y `timeout` explícito.
+- **C-49 se acepta:**
+  - el ataque sigue afirmando lo mismo: las aserciones de las líneas 159-190 y el control ATQ-1E2-02 no cambian;
+  - solo cambia cómo lanza la carrera: la publicación sin esperarla, y el gancho vuelve cuando la publicación se forma detrás de V1 o cuando termina, lo que pase primero;
+  - con el modo anterior la publicación termina sin formarse, duplicar lee la copia y el caso vuelve a fallar como hoy. **No lo ablanda.**
+  - El ancla (`      titulo = (await publicarDirecto(…)).titulo`, línea 136) aparece una vez.
+- **N-02 (para el tester, en C-49):** `formadasDetrasDe` necesita el `pid` de **la transacción de duplicar**, y el gancho de `ejecutorConGancho` corre dentro de esa transacción. Antes de lanzar la publicación, el gancho debe obtener el `pid` por el mismo ejecutor (por ejemplo, `SELECT pg_backend_pid()`). Si el gancho no puede consultar con esa transacción, es PARADA del tester, no una espera por tiempo.
+
+### Precisiones (no bloquean)
+- **N-01:** la tabla de §E-01e2.T y R-33 deben nombrar también **unirse con código** (`FOR SHARE`, `clases.ts:552`), que ahora queda en serie con la publicación sobre la clase a la que se une el alumno. Es breve y no forma ciclo, porque toma una sola clase y después inscribe.
+- **N-02:** el `pid` de duplicar en el gancho de C-49 (arriba).
+
+### Lo que lleva el orquestador al humano
+**Ninguna decisión.** Solo para que lo sepa: después de publicar un recurso con adjuntos en una clase de origen, duplicar su vinculada puede responder «Esta clase tiene archivos que todavía se están copiando. Inténtalo en unos minutos.» hasta que terminan las copias de los adjuntos.
+
+## Verificación del resumen — ENVIVO-01e2 — corrección de T-48 (2026-12-01)
+Veredicto: **APROBADO para la ronda 2 del tester.**
+- El cambio de producción es el que pide §E-01e2.T.
+- Las cifras del resumen coinciden con las mías.
+- El rojo de CL3a-r2-05 está diagnosticado: no lo causa 01e2, no viene de una limpieza ajena y no afecta a nadie.
+- Quedan dos detalles que no bloquean.
+
+**Mis cifras frente a las del resumen**
+| Qué | Resumen | Mía |
+|---|---|---|
+| `npm run lint` (backend) | salida 0, `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` | salida 0, la misma línea |
+| `npm run build` (backend) | salida 0, `> tsc -p tsconfig.json` | salida 0, la misma línea |
+| Selección (literal de §E-01e2.8, paso 4) | «48; 50; unión: 86» | «48; 50; unión: 86» |
+| Selección, 1.ª corrida | `Tests  1 failed \| 1708 passed (1709)` (CL3a-r2-05) | `Test Files  131 passed (131)` · `Tests  1709 passed (1709)` (271,68 s) |
+| Selección, 2.ª corrida | `Test Files  131 passed (131)` · `Tests  1709 passed (1709)` | `Test Files  131 passed (131)` · `Tests  1709 passed (1709)` (169,09 s) |
+| PA-07, sobre su 2.ª corrida | `40P01` 0 · `23503` 0 · `P2028` 0 (`-w`) | en las dos: `40P01` 0 · `23503` 0 · `P2028` 0 (`-w`); 3 respuestas `500`, las tres `ZodError` «Invalid URL format» deliberadas de la URL del almacén (subida, descarga y adjuntos), las de siempre |
+| Frontend, `src/lib/errores-ch3-r2.ataque.test.ts` | `Tests  85 passed (85)` | `Test Files  1 passed (1)` · `Tests  85 passed (85)`, después de las del backend |
+| Casos del archivo de carreras | 21 (eran 18) | 21 (13 (a), 13 (b) y 14 son nuevos; la 09 «dos publicaciones» se reescribió) |
+
+**El árbol**
+- **"Se toca" son 11 archivos, los de §E-01e2.6 más el número 11.** Además está la `*.ataque` del tester.
+- **"No se toca" sigue intacto frente a `523c16d`.** `git diff --quiet` da limpio en:
+  - `shared/`, `frontend/`, `backend/prisma/`, `middleware/`, `config/`, `infra/`, `workers/`, `app.ts`, `adapters/queue` y `adapters/storage`;
+  - `CLAUDE.md` y `.claude/`.
+- **`AGENTS.md`** es `0f4948a7…5422`, el registrado.
+- **Las `*.ataque` versionadas** no cambian frente a `523c16d`.
+- **La del tester** es `45ea9583…9bcd`, la que dejó C-49.
+- **`DEPLOY-investigacion-vps.md`** sigue sin seguimiento y fuera del encargo.
+- **El cambio de producción** (`publicaciones.ts`, `876015c1…`):
+  - comparado con la copia previa de la mutación, es la palabra de la toma (`FOR SHARE` pasa a `FOR NO KEY UPDATE`) y su comentario;
+  - `duplicado-de-clase.ts`, `grabaciones.ts`, `clases.ts`, `recursos.ts` y el worker no cambian;
+  - el párrafo de `adapters/README.md` dice ahora `FOR NO KEY UPDATE`, con el porqué.
+
+### 1. CL3a-r2-05: diagnóstico
+**Lo que dice la salida.** La salida guardada de la primera corrida del programador (`sel-t48.txt`, líneas 11413 a 11430) da:
+```
+- Expected  + Received
+  [ "200", - "201", + "404 PUBLICACION_NO_ENCONTRADA", "204" ]
+```
+- **El borrado del caso respondió `204`.** Cuando el borrado tomó la fila, la publicación existía; el comentario la buscó después y ya no estaba.
+- La borró el `DELETE` del propio caso, que se adelantó al comentario. Ninguna prueba de otro archivo la borró: si otra la hubiera borrado, el borrado del caso habría respondido `404`, no `204`.
+
+**Ninguna limpieza nueva alcanza datos ajenos.** Revisé las limpiezas de las pruebas nuevas de 01e2, de la `*.ataque` del tester y de `ayudas-envivo.ts`:
+- todas van por los ids propios de cada archivo: `borrarMovimientosYClasesDePrueba(idsClases)`, `borrarUsuariosDePrueba(idsUsuarios)` y `archivo.updateMany` con `claseId: { in: idsClases }`;
+- las grabaciones se borran por `recordId: { startsWith: marca }`, y la marca es `carreras-1e2-<8 de un UUID>`, propia del archivo. Lo mismo vale en `envivo-borrado-de-clase`;
+- la búsqueda de VIVO-1E2-13 (b) por nombre usa un nombre con un UUID (`Copia de V1, VIVO-1E2-13 (b) <8>`). Además, solo registra para la limpieza; no borra;
+- no hay ningún `deleteMany` sin acotar, ni ninguna limpieza por título.
+
+**Ninguno de los tres caminos cambió en 01e2.**
+- **Editar** (`recursos.ts`) no se toca desde ADMIN-01b.
+- **Comentar y borrar** (`crearComentario` y `borrarPublicacion`, `publicaciones.ts:456-580`) quedan fuera de los hunks de 01e2, que están todos en `crearPublicacion`.
+- **Sus handlers en `muro.ts`** tampoco cambian: el diff de `muro.ts` solo agrega `encolarLoDeLaPublicacion` y cambia el callback de publicar.
+- **El recurso del caso es del docente:** no pasa por `tomarClasesParaCopiar` y no toma ninguna clase.
+
+**El mecanismo es de PostgreSQL y de la forma del caso.** Una transacción de la prueba retiene la fila de la publicación con `FOR UPDATE`. Las tres operaciones se forman detrás en este orden:
+- editar, con `FOR NO KEY UPDATE` y después un `UPDATE` de la fila;
+- comentar, con `FOR SHARE`;
+- borrar, con `FOR UPDATE`.
+
+Al soltar la retención pasa esto:
+1. Editar toma la fila.
+2. Comentar recibe el candado de la tupla y espera a que editar confirme. Borrar sigue en la cola de ese candado.
+3. **El `UPDATE` de editar deja una versión nueva de la fila.**
+4. Cuando editar confirma, comentar despierta, ve la tupla actualizada, suelta el candado de la versión vieja y va a tomar la versión nueva.
+5. En ese instante, borrar recibe el candado de la versión vieja, ve lo mismo y también va a la versión nueva.
+6. **Sobre la versión nueva ya no hay cola:** la toma quien llegue primero. Casi siempre es comentar, que ya estaba corriendo. Con el equipo cargado, puede ser borrar. Entonces el borrado confirma y el `FOR SHARE` de comentar ya no ve la fila: `404`.
+
+El caso supone que el orden de la cola (FIFO) se conserva a través de un `UPDATE`, y PostgreSQL no lo garantiza. Las otras carreras del archivo no tienen un `UPDATE` entre los que esperan, y por eso no les pasa.
+
+Nada de esto depende de 01e2: el modo nuevo solo toma filas de `clases`, y este caso no toma ninguna. **No lo reproduje en un caso dirigido:** el mecanismo sale de la salida (el `204`), del código y de cómo PostgreSQL bloquea una fila que cambió de versión.
+
+**Clasificación (criterio del humano del 2026-10-02: el efecto sobre la persona y si se reproduce en una corrida limpia):**
+- **Sobre la persona, ningún efecto.** Las dos respuestas son orden válido de la misma carrera. El alumno comenta en el mismo instante en que la administración borra el recurso. Recibe «Esa publicación ya no existe.», que es cierto. No hay `500`, ni comentario huérfano, ni dato perdido: un comentario que hubiera ganado habría caído en cascada con el borrado.
+- **En una corrida limpia, no se reproduce:** pasó sola 3 de 3 (programador), en su segunda corrida y en mis dos.
+- **No es un defecto de producción ni lo destapa 01e2:** es una prueba que fija un orden que el motor no garantiza.
+- **Destino propuesto:** `docs/ESTADO.md` §3, como pendiente de pruebas de prioridad baja, del dueño de CLASES-03a (o del siguiente chore de pruebas). El caso debería aceptar, para el comentario, `201` o `404 PUBLICACION_NO_ENCONTRADA`, con editar `200`, borrar `204` y sin huérfanos; o partirse en dos carreras sin un `UPDATE` entre los que esperan.
+- **No se toca en 01e2:** es una `*.ataque` de otro encargo, en "No se toca".
+
+### 2. Mis dos corridas de la selección
+- Las dos corridas fueron en Git Bash, una después de otra, con el comando literal. Cada una imprimió «pruebas que leen el código: 48; pruebas de publicar: 50; unión: 86».
+- **Primera corrida:** `Test Files  131 passed (131)` · `Tests  1709 passed (1709)`, en 271,68 s.
+- **Segunda corrida:** `Test Files  131 passed (131)` · `Tests  1709 passed (1709)`, en 169,09 s.
+- **Ningún rojo,** ni de CL3a-r2-05 ni de otra prueba. No hubo salida de fallo que guardar.
+- Las salidas quedaron en el directorio temporal de la sesión (`m-sel1-t48c.txt` y `m-sel2-t48c.txt`).
+- **Los 21 casos del archivo de carreras** salen de leer el archivo: 15 `it(` directos, más la plantilla de VIVO-1E2-09 (tema de la vinculada) sobre seis casos.
+
+### 3. Hermanos y estados vecinos, contra el código
+- **La tabla del resumen coincide con el código.** La búsqueda de toda toma de una fila de `clases` en `adapters/db` da cinco:
+  - `clases.ts:552`, unirse, `FOR SHARE`;
+  - `borrado-de-clase.ts:78`, `FOR UPDATE`;
+  - `duplicado-de-clase.ts:67`, `FOR SHARE`;
+  - `grabaciones.ts:130`, el registro, `FOR SHARE`;
+  - la propia `publicaciones.ts:229`.
+- **De esas cinco, las tres de `FOR SHARE`, más otra publicación, son las únicas que el modo nuevo pone en serie.** Las cuatro están en la tabla.
+- **Los demás `UPDATE` de la fila** (`bloquearClase`, archivar, restaurar, y además `clases.ts:224` y `:275`, y `maestros-de-clase.ts:98`) ya chocaban con `FOR SHARE`. El modo nuevo no les cambia nada. La tabla no nombra los tres últimos: es un detalle, porque están en la misma fila de «ya chocaba».
+- **Unirse con código, sin caso propio: lo acepto.**
+  - `unirseConCodigo` toma una sola clase como primera sentencia y después inserta la inscripción (`FOR KEY SHARE`, compatible).
+  - No hay ciclo.
+  - Nada de lo que lee (`archivada_en`, el código) lo escribe la publicación, y la inscripción no decide copias.
+  - Lo único que cambia es una espera tan breve como la publicación: un caso solo podría afirmar que esperó, no un resultado distinto.
+- **Los estados vecinos** (quién llega primero, con adjunto y sin él, el reintento y el origen que desaparece) están en 09, 13 y 14, en los dos órdenes.
+- **Los casos nuevos siguen "Bloqueos en las pruebas":**
+  - la pausa da el `pid` de la transacción retenedora (`ejecutorConPausa`, después de la llamada);
+  - `esperarFormada` cuenta solo esperas de fila, con un límite de 10 s que falla como precondición;
+  - cada caso tiene `timeout` explícito (60 s), por encima de las transacciones (15 s y 30 s).
+- **VIVO-1E2-13 (a) pausa después de `archivo.findFirst`,** es decir, después de M-02, que es el punto de T-48.
+- **La mutación del programador** a `FOR SHARE` reprueba 09, 13 (a), 13 (b), 14 y ATQ-1E2-01, con su texto. La restauración es idéntica: la copia `copia-t48-for-share-3` es igual byte a byte al archivo de hoy.
+
+### 4. Desviaciones
+Las tres se aceptan:
+- **El párrafo de `adapters/README.md`:** el archivo ya era de "Se toca", y sin el cambio el párrafo diría algo falso.
+- **La marca y la limpieza de grabaciones en el archivo de carreras:** VIVO-1E2-14 las necesita, y la marca es propia del archivo.
+- **VIVO-1E2-13 (b) registra toda clase con su nombre:** el nombre lleva un UUID y solo alimenta `idsClases`.
+
+### Detalles (no bloquean)
+- `adapters/README.md` y la tabla de R-33 nombran la serie con duplicar, otra publicación y el registro, pero no la de unirse con código (N-01 de la revisión del plan). La tabla del resumen sí la nombra. Puede ir en el commit de 01e2 o quedarse así.
+- La tabla de hermanos no lista `clases.ts:224` y `:275`, ni `maestros-de-clase.ts:98`, aunque caben en «ya chocaba».
+
+### Para el humano
+**Ninguna decisión.** CL3a-r2-05 va a `ESTADO.md` §3 como pendiente de pruebas de prioridad baja, si el orquestador lo acepta.
+
+## Revisión final — ENVIVO-01e2 (2026-12-01)
+Veredicto: **APROBADO.** Nada bloquea el commit de 01e2.
+
+**Las corridas:**
+- Una cosa a la vez, nunca dos suites juntas, entre las 17:51 y las 18:01.
+- Docker, con la autorización escrita del humano de hoy (red de casa).
+- Antes comprobé que no hubiera ningún `vitest` vivo. Los `node.exe` que había son de otra aplicación del equipo, ajenos al repositorio, y no los toqué.
+- No hice mutaciones. No leí ningún `.env*` y no hice ninguna llamada al proveedor ni a un almacén real.
+
+### 1. Cifras
+| Qué | Salida | Última línea |
+|---|---|---|
+| `backend/`: `npm run lint` | 0 | `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` |
+| `backend/`: `npm run build` | 0 | `> tsc -p tsconfig.json` |
+| `backend/`: `npm run test` (suite completa) | 0 | `Test Files  352 passed (352)` · `Tests  4429 passed (4429)` · `Duration  301.38s` |
+| `backend/`: `npx vitest list` (contado con `grep -a`) | 0 | 352 archivos y 4429 casos |
+| `frontend/`: `npx vitest run src/lib/errores-ch3-r2.ataque.test.ts` | 0 | `Test Files  1 passed (1)` · `Tests  85 passed (85)` |
+
+**El backend frente a la suite completa del cierre de 01e** (346 archivos y 4376 casos): **+6 archivos y +53 casos.** Las cifras cuadran, por `npx vitest list`:
+- `core/envivo/recursos-compartidos.test` 6;
+- `envivo-recursos-compartidos.integracion` 6;
+- `envivo-recursos-compartidos-carreras.integracion` 21;
+- `envivo-recursos-compartidos-autorizacion.integracion` 6;
+- `recursos-01e2-r1.ataque` 5;
+- `recursos-01e2-r2.ataque` 9.
+- Total: 6 + 6 + 21 + 6 + 5 + 9 = 53.
+
+VIVO-1E15 (c) cambió dentro de su caso (§E-01e2.P), sin sumar casos.
+
+**El frontend: basta `errores-ch3-r2.ataque`.** No corrí la suite completa. Las razones:
+- 01e2 no toca `frontend/` ni `shared/`: `git diff --quiet 523c16d` da limpio en los dos.
+- El frontend es el mismo con que pasó su suite completa al cerrar 01e (416 archivos y 9792 casos).
+- Lo único que cambió de lo que el frontend lee es `backend/src`, y la única prueba del frontend que lo lee es `src/lib/errores-ch3-r2.ataque.test.ts`. Lo comprobé por grep de `?raw` e `import.meta.glob` fuera de `/src/`.
+- Las pruebas que nombran `AGENTS.md` o `CLAUDE.md` solo los citan en comentarios y títulos, no los leen.
+- Es lo que manda el plan aprobado (§E-01e2.8, pasos, 6).
+
+**PA-07 sobre el log completo del backend** (`grep -a -c -F`):
+- **Conteo:**
+  - `40P01` 0 · `deadlock detected` 0 · `could not serialize` 0 · `too many clients` 0;
+  - `PUBLICACION_SIN_CONVERGER` 0 · `REGISTRO_SIN_CONVERGER` 0;
+  - `"23503"` 0 · `foreign key constraint` 0 (también `23503` con `-w`, 0);
+  - «Error no controlado» 10 · `"code":"P2028"` 6.
+- **Los 10 «Error no controlado» son el inventario conocido** (el mismo que al cierre de 01d y de 01e):
+  - 5 «fallo simulado de la base en la búsqueda» y 1 «al crear la sesión», en el inicio de sesión;
+  - 3 `ZodError` de formato de URL, en `…/archivos`, `…/descarga` y `…/publicaciones`;
+  - «boom» ×1.
+- **Los 6 `P2028`** son todos «Error controlado del servidor» (`warn`, `SERVICIO_OCUPADO`):
+  - los 5 del cierre de 01e, en las mismas rutas: `cambiar-contrasena`, `login`, `refrescar`, `restablecer` y los comentarios;
+  - **más 1 nuevo, el que provoca a propósito ATQ-1E2-09:** `POST /api/clases/:claseId/publicaciones`, en `tx.claseVinculada.findMany()`, la relectura después de la toma. Es R-33, traducido a `503`.
+- **Las 11 respuestas `500`** son las 10 de arriba más 1 `DELETE …/foros/:foroId/participaciones/:participacionId` sin registro de error: un `AppError` de estado 500 sin causa, que el envoltorio no registra (`handlers/errores.ts`). Está igual en el log del cierre de 01e, así que es anterior a 01e2 y no lo toca.
+- **PA-07 limpia.**
+- **CL3a-r2-05 pasó.** Ninguna intermitencia, así que no hubo salida de fallo que guardar. El log quedó en el directorio temporal de la sesión (`f-suite-be.txt`).
+
+### 2. Verificación final del árbol
+- **"No se toca" sigue intacto frente a `523c16d`.** `git diff --quiet` da 0 en:
+  - `shared/`, `frontend/`, `backend/prisma`, `backend/.env.example`, `infra/`, `src/config`, `src/middleware` y `src/workers`;
+  - `app.ts`, y los adaptadores `queue`, `storage`, `auth`, `live` y `notifier`;
+  - `CLAUDE.md` y `.claude/`;
+  - `docs/ARCHITECTURE-ESSENTIALS.md`, `docs/ARCHITECTURE.md`, `docs/PRD.md`, `docs/DESIGN.md` y `docs/ESTADO.md`.
+- **De `adapters/db` solo cambia `publicaciones.ts`.**
+- **`AGENTS.md`** es `0f4948a7…5422`, el de la regla de la ruta o la función cuyo camino cambia.
+- **"Se toca" (11):** el árbol tiene exactamente esos 11 archivos y las dos `*.ataque` del tester.
+  - Cada SHA-256 coincide con lo último que declaró el programador: los de la implementación y, para `publicaciones.ts`, la prueba de carreras y `adapters/README.md`, los de la corrección de T-48.
+  - `ayudas-envivo.ts` solo agrega líneas.
+  - `envivo-borrado-de-clase` cambia solo dentro de VIVO-1E15 (c), líneas 760 a 928.
+- **`*.ataque`: 348 versionadas, sin cambio frente a `523c16d`, más las 2 nuevas, 350 en el árbol.**
+  - Las nuevas: `recursos-01e2-r1` es `45ea9583…9bcd` (con C-49) y `recursos-01e2-r2` es `a197bcbd…af4a`. Coinciden con el reporte.
+  - No hay `.only`, `.skip` ni `.todo` en las pruebas de 01e2.
+  - Sus limpiezas van por los ids propios y por la marca de grabaciones propia de cada archivo.
+- **`publicaciones.ts`**, que el tester mutó en la ronda 2, quedó en `876015c1…c97c`, igual que lo que dicen el reporte y el resumen.
+- **`resumen-programador.md` y `reporte-tester.md` coinciden con el árbol:** hashes, conteos (21 casos en carreras, 5 y 9 en las `*.ataque`) y el modo de la toma.
+- **El plan** sigue en 5127 líneas, `90648bc4…3cef`.
+
+### 3. Definición de terminado de 01e2
+- **El requisito** (RF-76 y RN-12, con PB-2 (a), N-11, DH-12 (a) y DH-43 (a)):
+  - un recurso de aprendizaje que se publica en una clase de origen llega como copia a cada vinculada activa, en la misma transacción, con sus adjuntos (filas propias con `copia_de` y `COPIAR_OBJETOS` del lado del almacén) y sus propios comentarios;
+  - el recurso del docente y el anuncio no se copian;
+  - una vinculada archivada no recibe, y al restaurarse no recupera lo de mientras estuvo archivada (DH-43 (a));
+  - editar o borrar el original no alcanza a la copia;
+  - el reintento ante un vínculo que aparece en medio, con RC-01 «No pudimos publicar el recurso. Inténtalo de nuevo.» (`PUBLICACION_SIN_CONVERGER`, `core/envivo/recursos-compartidos.ts:19-20`) al agotarse;
+  - T-48 cerrado: la toma es `FOR NO KEY UPDATE`, en serie con duplicar.
+  - No hay nada fuera del plan.
+- **Capas (regla 1):** `core/envivo/recursos-compartidos.ts` solo importa de `core/` y de `@campus/shared`. `adapters/db/publicaciones.ts` no importa la cola. Prisma solo vive en `adapters/db`.
+- **Middleware (regla 2):** ninguna ruta nueva. `POST …/publicaciones` conserva su cadena; solo cambia el callback.
+- **Estado de pago (regla 3):** ningún esquema ni respuesta cambia.
+- **Consultas sanas (regla 4):**
+  - las tomas y lecturas van por llave primaria o por índice;
+  - sin consultas dentro de un ciclo: las copias son dos `createMany`;
+  - el SQL va etiquetado y parametrizado.
+- **La cola (regla 5):** el `MATERIAL_CREADO` de cada copia y `COPIAR_OBJETOS` en lotes se encolan en la misma transacción, por `encolarLoDeLaPublicacion`. Ningún handler crea avisos.
+- **Los archivos (regla 6):** los objetos se copian en el almacén (`copyObject`), nunca por Node.
+- **Avisos (regla 12):** solo por la cola hacia `notifier`; `notifier` no cambia.
+- **Sin migración, sin `infra/` ni `config/`.** `.env.example` no cambia.
+- **`lint`, `build` y `test`:** en verde; PA-07 limpia.
+- **Pruebas de autorización:** VIVO-1E2-11 (6 casos):
+  - rol incorrecto;
+  - clase ajena, en publicar y en «Recursos»;
+  - alumno restringido;
+  - el maestro de la vinculada no edita, mueve ni borra la copia;
+  - sin datos de pago, correos ni claves en los cuerpos.
+- **El proveedor y el almacén real:**
+  - las pruebas de 01e2 y las dos `*.ataque` construyen la app con `construirAppDeGrabaciones` (almacén en memoria y doble del proveedor);
+  - ningún agente declara haber corrido `envivo:comprobar`, ni en los resúmenes, ni en los reportes, ni en `aprobacion.md`;
+  - no hay rastro de lo contrario.
+- **Documentos:** ver el punto 5.
+
+### 4. Arbitraje de lo pendiente
+| Pendiente | Arbitraje y destino |
+|---|---|
+| CL3a-r2-05 (CLASES-03a), intermitente | Diagnosticado en "Verificación del resumen — ENVIVO-01e2 — corrección de T-48". No afecta a nadie, no se reproduce en una corrida limpia (pasó en las dos corridas de la selección y en esta suite completa) y es anterior a 01e2. Fila del punto 5 (a), como pendiente de pruebas de prioridad baja |
+| N-01 de la revisión de T-48: `adapters/README.md` y R-33 no nombran la serie con unirse con código | Detalle menor. ATQ-1E2-10 lo cubre en los dos órdenes. La fila de R-33 del punto 5 (a) ya lo nombra |
+| La tabla de hermanos no lista tres `UPDATE` que ya chocaban | Sin efecto: caben en la fila de «ya chocaba» |
+| El `500` de `DELETE …/participaciones` sin registro | Anterior a 01e2 (está en el log de 01e). Es un `AppError` de estado 500 sin causa, que el envoltorio no registra por diseño. No va a `ESTADO.md` |
+
+### 5. Para el cierre: textos listos para copiar
+Cada ancla la comprobé contra el `docs/ESTADO.md` de hoy (`git diff --quiet 523c16d` limpio): aparece una sola vez. Un texto por cita.
+
+#### (a) `docs/ESTADO.md`
+**Línea «Última actualización»** (dos reemplazos):
+- El ancla «plan aprobado por escrito el 2026-11-17 y enmendado hasta el 2026-12-01 (3778 líneas, SHA-256 `ed7e61bc…`, con las Enmiendas 1 a 9 y las enmiendas de arranque de 01d, de 01g2 y de 01e)» pasa a:
+> plan aprobado por escrito el 2026-11-17 y enmendado hasta el 2026-12-01 (5127 líneas, SHA-256 `90648bc4…`, con las Enmiendas 1 a 9 y las enmiendas de arranque de 01d, de 01g2, de 01e, de 01e2 y de 01g2b)
+- El ancla «01e (clases vinculadas y el borrado definitivo con grabaciones) cerrada el 2026-12-01 con la revisión final del manager, APROBADO**» pasa a:
+> 01e cerrada, commit `523c16d`; 01e2 (los recursos de aprendizaje compartidos con las clases vinculadas) cerrada el 2026-12-01 con la revisión final del manager, APROBADO; sigue 01g2b**
+
+**Sección 2, párrafo de ENVIVO** (dos reemplazos):
+- El ancla «**La comprobación humana de 01g2 en navegador (7 puntos, con la primera grabación real del proveedor) sigue pendiente del humano** (`revision.md`, "Revisión final — ENVIVO-01g2", 5 (f)).» pasa a:
+> **La comprobación humana de 01g2 en navegador se hizo el 2026-12-01**, con la grabación real del 26 de noviembre: pasan los puntos 1, 2, 3, 5 y 7 (el `iframe` carga y reproduce con sus atributos de hoy, sin ajuste); los puntos 4 y 6 y una observación menor (A, B y C) se corrigen en la subentrega 01g2b, por DH-44 a DH-47 (`aprobacion.md`, "Resultado de la comprobación humana de 01g2").
+- El ancla «**Orden vigente:** 01e → 01e2 (recursos compartidos) → 01i → 01d2 → Enmienda 10 (clases recurrentes) → adaptador del MP4 → cierre y PR final. **Sigue:** con el commit de 01e, la enmienda de arranque de 01e2.» pasa a:
+> 01e tiene commit: `523c16d` (41 archivos). **Enmienda de arranque de 01e2, aprobada por el humano el 2026-12-01** (sección `§E-01e2` del plan; el manager pidió una vuelta de corrección, M-01; RC-01 y DH-43 (a): una vinculada restaurada no recibe lo que su origen publicó mientras estuvo archivada), con dos correcciones aprobadas después: por una PARADA del programador (VIVO-1E15 (c), una prueba de 01e que dependía de las estadísticas de la base; §E-01e2.P) y por el hallazgo T-48 (§E-01e2.T). **01e2 cerrada el 2026-12-01 con la revisión final del manager, APROBADO** (solo servidor, sin migración): un recurso de aprendizaje que la administración publica en una clase de origen llega como copia a cada vinculada activa, con sus adjuntos copiados del lado del almacén y sus propios comentarios; editar o borrar el original no alcanza a la copia; una vinculada archivada no recibe. Recorrido: sin ronda 0, una PARADA del programador, r1 ROTO (T-48, media: duplicar una vinculada mientras su origen publicaba dejaba al duplicado sin un adjunto, en silencio; era un hueco del plan, corregido con la toma `FOR NO KEY UPDATE`, que pone la publicación en serie con duplicar), C-49 y r2 RESISTE. Suite completa del manager: backend 352 archivos y 4429 casos, `lint` y `build` en verde, ningún interbloqueo en el log; en el frontend, la única prueba que lee el servidor (85 de 85); 350 `*.ataque`. Ningún agente llamó al proveedor ni a un almacén real; no hay pantalla nueva. Con autorización del humano: `AGENTS.md` (la regla de sumar a cada ronda las pruebas de la ruta o la función cuyo camino cambia). **Enmienda de arranque de 01g2b, aprobada por el humano el 2026-12-01** (sección `§E-01g2b`; una vuelta de corrección, M-01; solo frontend, 11 archivos; los textos de `docs/DESIGN.md` §7.35 y de `CLAUDE.md` ya autorizados para su cierre). **Orden vigente:** 01e2 → 01g2b → 01i → 01d2 → Enmienda 10 (clases recurrentes) → adaptador del MP4 → cierre y PR final. **Sigue:** con el commit de 01e2, la implementación de 01g2b.
+
+**§3, destinos que cambian** (solo la celda de "Destino"; cada fila se identifica por su inicio):
+- Fila «| ENVIVO-01e2 (DH-40 a, decisión del humano del 2026-12-01):»:
+> **Hecho en 01e2 (2026-12-01), commit de 01e2:** las copias al publicar, con la toma de §E-01e2.3 corregida por T-48 (`FOR NO KEY UPDATE`); las colas de avisos y las pruebas del muro y de Recursos, repasadas en la enmienda (`plan.md`, §E-01e2)
+- Fila «| ENVIVO-01g2 (N-01 del manager, aprobado por el humano el 2026-11-30):»:
+> **Cerrada en la comprobación humana de 01g2 (2026-12-01):** el `iframe` carga y reproduce con `sandbox="allow-scripts allow-same-origin"` y `referrerpolicy="no-referrer"`; sin ajuste
+
+**§3, filas nuevas** (al final de la tabla, una por línea):
+> | ENVIVO-01g2, comprobación humana (2026-12-01): (A) a 360 px el reproductor del proveedor queda en 277×155 y no se ve la presentación; (B) su botón de pantalla completa no usa la del navegador; (C) «Ir a Recursos» llega arriba y «Grabaciones» está al final. Decididas con DH-44 a DH-47, todas (a): más alto en pantallas angostas con el enlace antes; un botón nuestro «Ver en pantalla completa» (GR-19 y GR-20); llevar a «Grabaciones»; subentrega 01g2b antes de 01i | 01g2b (se cierra con su commit) | `aprobacion.md`, "Resultado de la comprobación humana de 01g2"; `plan.md`, §E-01g2b |
+> | ENVIVO-01e2 (para la enmienda de 01i): la comprobación humana de 01i suma, si cabe en sus 7 puntos: publicar en la clase de origen un recurso de aprendizaje con un adjunto, verlo en «Recursos» de la vinculada con «Administración» y descargar su adjunto unos minutos después | La enmienda de arranque de 01i | `plan.md`, §E-01e2.8 |
+> | ENVIVO-01e2 (R-33, crecido por T-48): publicar un recurso de aprendizaje espera las escrituras de su clase y de sus vinculadas (bloquear la clase, vincular, quitar, archivar, restaurar y el borrado definitivo) y, desde T-48, también otra publicación del mismo origen, el registro de grabaciones, duplicar una de esas clases (hasta 30 s) y unirse con código; más allá de 15 s, `503 SERVICIO_OCUPADO` sin escribir (ATQ-1E2-09). Al revés, duplicar una vinculada justo después de publicar en su origen puede responder `409 CLASE_CON_COPIAS_EN_CURSO` hasta que terminan las copias de los adjuntos | DEPLOY (medir en el piloto) | `plan.md`, §E-01e2.8 y §E-01e2.T |
+> | ENVIVO-01e2: un alumno inscrito en una clase de origen y en su vinculada recibirá dos `MATERIAL_CREADO` del mismo recurso, uno por clase; el consumidor puede agruparlos. Los dos siguen los interruptores de `configuracion` | NOTIFICACIONES | `plan.md`, §E-01e2.4 |
+> | CLASES-03a (pruebas; diagnóstico del manager en ENVIVO-01e2): CL3a-r2-05 de `backend/test/recursos-clases03a-r2.ataque.test.ts` falló una vez con el equipo cargado (`["200", "404 PUBLICACION_NO_ENCONTRADA", "204"]`). El caso forma detrás de una fila retenida editar, comentar y borrar; el `UPDATE` de editar deja una versión nueva de la fila, y sobre ella PostgreSQL ya no conserva el orden de la cola, así que a veces borrar gana a comentar. Sin efecto sobre la persona (las dos respuestas son un orden válido) y sin reproducirse en corrida limpia. Remedio: que el caso acepte `201` o `404 PUBLICACION_NO_ENCONTRADA` para el comentario, o partirlo en dos carreras sin un `UPDATE` entre los que esperan | El siguiente chore de pruebas (prioridad baja) | `docs/trabajo/ENVIVO-01-clases-en-vivo/revision.md`, "Verificación del resumen — ENVIVO-01e2 — corrección de T-48" |
+> | ENVIVO-01e2 (nota de ejecución): el comando de la selección de cada ronda se pega tal cual en la herramienta Bash o se ejecuta con `.` (source). En Git Bash, `rg` es una función del shell que un `bash` hijo no ve, y un `bash script.sh` falla sin correr la selección | Cada enmienda que escriba un comando de selección | `aprobacion.md`, "ENVIVO-01e2 · Verificación del resumen por el manager" |
+
+Las dos filas que §E-01g2b.9 deja para el cierre de 01g2b (su comprobación humana y R-39) se agregan con ese commit, no con este.
+
+**§4, decisiones** (sub-viñeta nueva, después de la que empieza con «  - **Enmienda de arranque de 01e y 01e (2026-12-01), por escrito:**»):
+>   - **Enmienda de arranque de 01e2, 01e2 y la comprobación de 01g2 (2026-12-01), por escrito:** «Apruebo enmienda y texto (Recomendada)» (la enmienda y RC-01, «No pudimos publicar el recurso. Inténtalo de nuevo.»; el humano quedó enterado de la espera de hasta 15 s al publicar y del doble aviso); DH-43 «No los recibe (Recomendada)»; la regla nueva de "Suites por ronda" en `AGENTS.md` (la ruta o la función cuyo camino cambia), «Sí, con los dos ajustes (Recomendada)» (`0f4948a7…5422`); DH-44 «Más alto y el enlace arriba (Recomendada)»; DH-45 «Sí, botón nuestro (Recomendada)», con GR-19 «Ver en pantalla completa» y GR-20 «No pudimos mostrar la grabación en pantalla completa. Ábrela en otra pestaña.»; DH-46 «Llevar a «Grabaciones» (Recomendada)»; DH-47 «Subentrega 01g2b antes de 01i (Recomendada)»; la enmienda de 01g2b, «Apruebo la enmienda (Recomendada)», y sus textos de `docs/DESIGN.md` §7.35 y `CLAUDE.md`, «Autorizo los dos (Recomendada)»; la corrección del plan por la PARADA de 01e2, «Autorizo el cambio (Recomendada)»; la corrección por T-48, «Apruebo la corrección (Recomendada)»; y Docker y red para las rondas de 01e2, «Sí: Docker, red de casa, nada más corre», solo para el 2026-12-01.
+
+**§6, medición** (bloque nuevo, antes de la línea que empieza con «**Medición en ENVIVO-01e** (»):
+> **Medición en ENVIVO-01e2** (datos del manager en `docs/trabajo/ENVIVO-01-clases-en-vivo/revision.md`, "Revisión final — ENVIVO-01e2 (2026-12-01)"). `programador` en `opus`, esfuerzo `medium` (el agente de backend de 01d y 01e).
+>
+> | Concepto | Valor |
+> |---|---|
+> | Rondas del tester | r1 **ROTO** (T-48, media), C-49 (el tester ajusta su propia `*.ataque` de la r1 a la corrección del plan) y r2 **RESISTE**, sin hallazgos. Sin ronda 0 ni 0 bis. Son 2 rondas de ataque |
+> | Rondas extra por hermanos o estados vecinos | **0.** T-48 no era vecino de un hallazgo anterior: era un hueco del plan (§E-01e2.3 daba por inocuo «publicar y duplicar»). La corrección revisó a sus hermanos (toda operación que toma esas clases) y la r2 no encontró nada |
+> | Resúmenes devueltos | 0 de 2 (la implementación y la corrección de T-48). La verificación de la corrección diagnosticó un rojo intermitente de otro encargo (CL3a-r2-05), sin devolverla |
+> | PARADAS | **1, del programador:** VIVO-1E15 (c), una prueba de 01e que fijaba el plan de una consulta y dependía de las estadísticas de la base, quedó en rojo en la selección; la corrección del plan (§E-01e2.P) se devolvió dos veces (M-01 y M-02) antes de aprobarse |
+> | Correcciones del plan | La enmienda de arranque, **1 vuelta** (M-01: la selección dejaba fuera pruebas de la ruta que cambia; N-01 a N-05). Después, §E-01e2.P con 3 versiones y §E-01e2.T aprobada a la primera (N-01 y N-02 sin bloquear). El plan pasó de 4365 a 4405 líneas; con 01g2b en medio, a 5016 (§E-01e2.P) y a 5127 (§E-01e2.T) |
+> | Decisiones llevadas al humano | La enmienda, con RC-01 y DH-43 (a); la regla de `AGENTS.md`; la PARADA; la corrección por T-48; Docker y red del día. En la misma tanda, DH-44 a DH-47 con GR-19 y GR-20, y la enmienda de 01g2b con sus textos. Todas las recomendadas |
+> | Reglas nuevas | `AGENTS.md`, "Suites por ronda": la selección de cada ronda suma por grep las pruebas de la ruta o la función cuyo camino cambia, en los dos paquetes, y si el grep reúne casi toda la suite, se corre completa (`0f4948a7…5422`). Viene de M-01 de esta enmienda, M-02 de la de 01e y M-01 de la revisión final de 01g2 |
+> | Interrupciones | **1, por el límite de uso:** el manager, en la verificación de la corrección por T-48, antes de escribir; se reanudó sin nada a medias |
+> | Desviaciones de proceso | **Mías (2):** (1) aprobé §E-01e2.3 en la revisión de la enmienda sin ver que duplicar comprueba y después lee, y que dos `FOR SHARE` no se esperan: ese fue el hueco de T-48; (2) tampoco lo vi en la verificación del resumen. **Del programador:** en la corrección de T-48 dio por «carga» el rojo de CL3a-r2-05 sin diagnosticarlo; el orquestador lo pidió y el manager lo hizo. **Del plan:** el hueco de T-48 en §E-01e2.3, y una prueba de 01e que dependía de las estadísticas, que la lista cerrada no podía prever (la PARADA) |
+> | Incidentes | ninguno. Los servidores de desarrollo del humano estuvieron encendidos durante la implementación; nadie los tocó |
+
+#### (b) Documentos que el humano autoriza ahora
+Están en "No se toca": los aplica el orquestador con la autorización del humano, como en 01d y 01e. Comprobé que cada ancla aparece una sola vez.
+
+**`docs/ARCHITECTURE-ESSENTIALS.md`** (dos puntos). Este documento ya habla de modos de bloqueo (unirse toma la clase `FOR SHARE`, línea 142), así que el primer texto incluye el de T-48.
+1. En "Clases en vivo", viñeta de «Clases vinculadas» (línea 124), la oración «Los recursos compartidos con las vinculadas llegan con ENVIVO-01e2.» pasa a:
+> Los recursos de aprendizaje que el admin publica en una clase de origen llegan como copias a cada vinculada activa, con sus adjuntos copiados del lado del almacén y sus propios comentarios; editar o borrar el original no alcanza a la copia, y una vinculada archivada no recibe ni recupera al restaurarse lo publicado mientras estuvo archivada (ENVIVO-01e2, PB-2 (a), DH-43 a). Al publicar, la transacción toma el origen y sus vinculadas `FOR NO KEY UPDATE`, en orden de `id`, y relee los vínculos; así va en serie con duplicar, que ve la copia en curso y responde `409 CLASE_CON_COPIAS_EN_CURSO` (T-48).
+2. En "Archivos", al final de la viñeta que empieza con «- Duplicar y borrar una clase (ADMIN-01; DH-03 y DH-04):», después de «sin cola (R-01 de DOCS-04, decisión del humano, 2026-10-26).», se agrega:
+> Los recursos de aprendizaje compartidos con las clases vinculadas (ENVIVO-01e2, PB-2 (a)) usan la misma maquinaria: al publicar en una clase de origen, la misma transacción crea en cada vinculada activa la publicación copia y sus filas de `archivos` con `copia_de`, y encola `COPIAR_OBJETOS`.
+
+**`docs/PRD.md`** (dos puntos):
+1. En RN-12, la oración «Si borrar o editar un recurso compartido en la clase de origen alcanza a la vinculada sigue abierto (RF-76, pregunta 21).» pasa a:
+> Borrar o editar un recurso compartido en la clase de origen no alcanza a la copia de la vinculada, y borrar o archivar la clase de origen tampoco (ENVIVO-01, PB-2 (a)).
+2. En RF-76, la parte de recursos, con dos cambios en la misma celda:
+   - Después de «los recursos del docente no se comparten. Decisiones del dueño, 2026-11-11.» (ancla: «Decisiones del dueño, 2026-11-11. **Pendiente por confirmar (pregunta 21):**», una vez), se inserta, antes de «**Pendiente por confirmar (pregunta 21):**»:
+> Los recursos de aprendizaje llegan como copias al publicarse: cada vinculada activa recibe la suya, con sus adjuntos y sus propios comentarios; corregir o borrar el original no alcanza a la copia; al vincular no se copian los que ya existían, y una vinculada archivada no recibe copias ni las recupera al restaurarse (ENVIVO-01, PB-2 (a), N-11 y DH-43).
+   - Y el fragmento «; cómo se comparten los recursos (una sola publicación visible en las dos clases o copias que se mantienen iguales al editarse) y de quién son sus comentarios; y si borrar o editar un recurso en la clase de origen alcanza a la vinculada» (una vez) se quita, porque ya está decidido.
+   - Lo demás de «Pendiente por confirmar» (que ya decidió 01e) y la pregunta 21 de §6 siguen para la reescritura completa de RF-76 al cierre de ENVIVO, como dice el plan.
+   - Si el humano prefiere no partir RF-76, este punto 2 entero va a esa reescritura, con el texto de arriba.
+
+**`docs/ARCHITECTURE.md` §8** (dos filas; el modo de bloqueo no va: la tabla de eventos no habla de ese nivel de detalle):
+1. La fila «| `PUBLICACION_CREADA`, `MATERIAL_CREADO`, `TAREA_CREADA` | Aviso a cada alumno de la clase |» pasa a:
+> | `PUBLICACION_CREADA`, `MATERIAL_CREADO`, `TAREA_CREADA` | Aviso a cada alumno de la clase (también el de cada copia de un recurso compartido, a los alumnos de su vinculada; ENVIVO-01e2) |
+2. En la fila de `COPIAR_OBJETOS`, la oración «Lo encola duplicar una clase con recursos de aprendizaje: un trabajo por cada 100 archivos nuevos (`{ archivoIds }`).» pasa a:
+> Lo encola duplicar una clase con recursos de aprendizaje, y publicar un recurso de aprendizaje con adjuntos en una clase de origen, para los adjuntos de sus copias en las vinculadas (ENVIVO-01e2): un trabajo por cada 100 archivos nuevos (`{ archivoIds }`).
+
+**No cambian en 01e2:** `CLAUDE.md` (ni ubicaciones del frontend ni dominios nuevos: `core/envivo/` ya existe) y `docs/DESIGN.md` (sin interfaz). Los README de `adapters/` y `handlers/` ya van en el commit. R-12 (propagar ediciones de recursos compartidos) sigue en "Documentos a actualizar al cierre" del plan.
+
+#### (c) Mensaje de commit propuesto
+Van las 20 entradas del árbol (todas menos `docs/trabajo/DEPLOY-investigacion-vps.md`, que sigue fuera del encargo), más `docs/ESTADO.md` y los documentos que autorice el humano.
+```
+feat(envivo): ENVIVO-01e2, recursos de aprendizaje compartidos con las clases vinculadas
+
+Un recurso de aprendizaje que la administración publica en una clase de origen llega, en la misma
+transacción, como copia a cada vinculada activa (PB-2 a): sus adjuntos son filas propias con
+copia_de que COPIAR_OBJETOS copia del lado del almacén, cada copia tiene sus comentarios y su
+MATERIAL_CREADO, y editar o borrar el original no la alcanza. Una vinculada archivada no recibe ni
+recupera al restaurarse (DH-43 a). La publicación toma el origen y sus vinculadas FOR NO KEY UPDATE
+en orden de id, relee los vínculos y reintenta hasta 3 veces (PUBLICACION_SIN_CONVERGER, RC-01);
+así va en serie con duplicar, que ve la copia en curso y responde 409 (T-48). Sin migración ni
+cambios de pantalla. VIVO-1E15 (c) ya no depende de las estadísticas (PARADA, §E-01e2.P).
+AGENTS.md: cada ronda suma las pruebas de la ruta o la función cuyo camino cambia.
+Tester: r1 ROTO (T-48), C-49, r2 RESISTE.
+```
+
+#### (d) Resumen para el humano (máximo 15 líneas)
+> **ENVIVO-01e2, cerrada (manager: APROBADO).**
+> 1. Lo que la administración publica como recurso de aprendizaje en una clase de origen ya llega a cada clase vinculada activa, con sus adjuntos y sus propios comentarios. Solo cambia el servidor; la pantalla es la de siempre.
+> 2. Corregir o borrar el original no toca las copias, y una vinculada archivada no recibe ni recupera al restaurarse lo que se publicó mientras estuvo archivada (DH-43).
+> 3. El tester encontró un caso raro: duplicar una vinculada justo mientras su origen publicaba dejaba al duplicado sin un adjunto, sin avisar. Se corrigió: ahora la publicación y la duplicación van una después de otra. Su segunda ronda no encontró nada.
+> 4. Lo que vas a notar: duplicar una vinculada justo después de publicar en su origen puede pedir «Inténtalo en unos minutos», y publicar puede esperar unos segundos si hay una duplicación en curso.
+> 5. Pruebas completas en verde: el servidor, 352 archivos y 4429 casos, sin interbloqueos ni errores nuevos.
+> 6. Sin migración ni cambios de configuración. Lo pendiente quedó anotado: la comprobación con un recurso compartido (01i), los tiempos de espera (DEPLOY) y el doble aviso del alumno inscrito en las dos clases (NOTIFICACIONES).
+> 7. Te pido autorizar los textos de `ARCHITECTURE-ESSENTIALS.md`, `PRD.md` y `ARCHITECTURE.md` (punto 5 (b)).
+> 8. Sigue la implementación de 01g2b, ya aprobada: las tres correcciones de tu comprobación de «Grabaciones».
+
+### Lo que no pude verificar
+- **La conducta del proveedor y del almacén real:** no se les llama; todo se probó con dobles.
+- **Las ventanas de T-48 contra una base cargada de verdad:** se probaron con pausas dirigidas y una ráfaga de 60 operaciones, no con el tráfico del piloto (R-33 va a DEPLOY).
+- **`origin/main`:** no hice `git fetch`. La rama sigue desde `9271877`, con 01d en `2d0cb34`, 01g2 en `e615c70` y 01e en `523c16d`.

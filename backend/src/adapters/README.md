@@ -599,7 +599,17 @@ autor (`bloqueEfectivo`, la misma regla del reparto de la migración) y no sale 
 Recursos.
 
 - `db/publicaciones.ts`: `crearPublicacion` acepta `bloque` (opcional, `null` por defecto; el handler
-  del muro lo pasa siempre). `listarPublicaciones` acepta `tipo: "anuncio"` ("Avisos"): filtra
+  del muro lo pasa siempre). ENVIVO-01e2 (§E-01e2.2 y .3): un recurso de aprendizaje (`material` con
+  `bloque = aprendizaje`) va por el camino con copias, tenga o no vinculadas: hasta tres
+  transacciones (15 s cada una); en cada una lee las vinculadas del origen, toma `FOR NO KEY UPDATE`
+  el origen y esas vinculadas en orden de `id` y en una sentencia (`tomarClasesParaCopiar`; T-48,
+  §E-01e2.T: así va en serie con duplicar, con otra publicación del mismo origen y con el registro de
+  grabaciones, y duplicar una vinculada nunca lee una copia en curso; sin el origen,
+  `403 SIN_ACCESO_A_LA_CLASE` sin escribir), relee las vinculadas y, si aparece una sin tomar,
+  revierte y reintenta (agotado, `500 PUBLICACION_SIN_CONVERGER`). Las receptoras salen de la
+  relectura (tomadas y no archivadas); sus copias y los archivos copia (`copia_de`) son un
+  `createMany` por tabla. El callback recibe `(sql, copias)` con los ids de las copias y de sus
+  archivos. Todo lo demás va por el camino de siempre. `listarPublicaciones` acepta `tipo: "anuncio"` ("Avisos"): filtra
   `tipo = 'anuncio' AND tema_id IS NULL` también al comprobar el cursor, por el índice
   `(clase_id, tipo, tema_id, creado_en DESC, id DESC)`. `borrarPublicacion` lee además `tipo` y
   `bloque` con la fila tomada `FOR UPDATE` antes de tocar sus archivos (SQL etiquetado y

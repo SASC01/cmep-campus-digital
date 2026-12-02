@@ -4534,3 +4534,234 @@ Sin cambios: `backend/test/recursos-01e2-r1.ataque.test.ts`, `45ea9583333494b46c
 
 ### Pendiente o fuera de alcance
 - **CL3a-r2-05** (CLASES-03a) falló una vez bajo la carga de la selección y pasa sola. Lo anoto para el manager.
+
+
+## ENVIVO-01g2b · Implementación (2026-12-01)
+
+Plan: `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md` (5127 líneas, SHA-256 `90648bc42f1a979fc7b9fe6e4cf8338ad1f2128c4b51ad0feb6e9203b14a3cef`, comprobado con `sha256sum`), §E-01g2b completa, con §E-01g2b.R, que manda.
+- Base de "No se toca": `fa4ea20`.
+- Rama: `feat/envivo-02-grabaciones-y-recurrentes`.
+- Decisiones: DH-44 a DH-47 (a). GR-19 y GR-20 aprobados.
+- Hice copias previas de los siete archivos de producción en el scratchpad (`programador-01g2b/*.base`).
+
+### Lo que se hizo, en el orden de §E-01g2b.8 (pasos, 3)
+1. **`frontend/src/lib/ruta-de-clase.ts`:** `export type EstadoHaciaGrabaciones = { seccion: "grabaciones" }`, `ESTADO_HACIA_GRABACIONES` y `vaHaciaGrabaciones(estado: unknown)`. Esta última es cierta solo para un objeto cuyo `seccion` es `"grabaciones"`.
+2. **`features/clases/data.ts`:** en `TEXTOS_GRABACIONES`, `pantallaCompleta` (GR-19) y `pantallaCompletaFallida` (GR-20), literales.
+3. **`features/clases/lib.ts`:** `pantallaCompletaDisponible(documento)`, que pide `fullscreenEnabled === true` y que `documentElement.requestFullscreen` sea una función.
+4. **`features/clases/hooks.ts`:**
+   - `usePantallaCompleta(iframeRef, botonRef)` (M-01), con `entroRef`. Escucha `fullscreenchange` en `document` y lee `document.fullscreenElement ?? null`.
+     - Si el elemento es su `iframe`, marca que entró.
+     - Si había entrado y ya no lo es, olvida la entrada y, solo con `null` y el foco perdido, enfoca su botón.
+     - La escucha se quita al desmontar.
+   - `useIrAGrabacionesAlLlegar(encabezadoRef)`, con un `WeakSet<object>` de módulo (`llegadasAtendidas`) cuya llave es el objeto `location`. Marca la llegada y enfoca en un `useEffect` sobre `[location, encabezadoRef]`, nunca en el render (N-03).
+   - Sin tipos declarados: solo anotaciones de parámetros (`RefObject<…>`), como los demás ganchos del archivo.
+5. **`components/reproductor-de-grabacion.tsx`:**
+   - Llama `usePantallaCompleta` al principio, antes de elegir la rama.
+   - En la rama del proveedor, el orden del DOM dentro del `div` con `id` es: la nota GR-12; una línea `flex flex-wrap items-center gap-2` con el enlace (sin cambios, un solo `_blank`) y, si `pantallaCompletaDisponible(document)`, el `Button` `ghost` `sm` `type="button"` con `Maximize` (`aria-hidden`), GR-19 y el título en `sr-only`; y al final el contenedor del `iframe`, con `max-sm:aspect-auto max-sm:h-105 max-sm:max-h-svh`.
+   - `handlePantallaCompleta` sigue este orden:
+     1. guarda síncrona (`pidiendoRef` o `(document.fullscreenElement ?? null) !== null`);
+     2. sin `iframe`, no hace nada;
+     3. toma la ref;
+     4. dentro del `try`, la llamada `iframe.requestFullscreen()` antes de cualquier `await`;
+     5. en el `catch`, un aviso GR-20 solo si sigue montado (`useMontado`);
+     6. el `finally` suelta la ref.
+   - El botón no lleva `enEspera` ni `disabled`. La rama `video` no cambia. Los atributos del `iframe` (`ATRIBUTOS_DEL_REPRODUCTOR`) tampoco.
+6. **`components/bloque-de-grabaciones.tsx`:** llama `useIrAGrabacionesAlLlegar(encabezadoRef)`.
+7. **`features/envivo/en-vivo-view.tsx`:** el `Link` de «Ir a Recursos» suma `state={ESTADO_HACIA_GRABACIONES}`. El `href` no cambia.
+8. **Las dos pruebas nuevas**, escritas antes que el código de producción (salvo `ruta-de-clase.ts`, que es el primer paso del plan) y vistas en rojo:
+   - `reproductor-01g2b.test.tsx`: `Tests  16 failed | 3 passed (19)`. Los tres que ya pasaban fijan lo que no debe aparecer: la rama `video` sin nota, enlace ni botón; sin `fullscreenEnabled` verdadero, sin botón; y la pantalla completa de otro elemento.
+   - `caminos-01g2b.test.tsx`: falla la importación de `useIrAGrabacionesAlLlegar` y fallan todos los casos de vista (18 `×` en la salida).
+
+No toqué `docs/DESIGN.md` ni `CLAUDE.md`: los transcribe el orquestador.
+
+### Una observación del plan y cómo la probé (sin desviarme)
+- §E-01g2b.3 dice que «cualquier remontaje bajo el mismo estado del router ve el mismo objeto `location`».
+- Lo vi falso en un caso: si se monta de nuevo el `RouterProvider` mismo (con otra `key`), su `Router` arma otro objeto `location` con un `useMemo`, y la llegada se atiende otra vez. En la primera versión de VIVO-1G2B-08 (c) el foco volvió al `h2`.
+- **Dentro de la app**, un remontaje de Recursos o del bloque bajo el mismo `Router` sí ve el mismo objeto.
+- Por eso VIVO-1G2B-08 (c) prueba el remontaje así: con `resetQueries` del detalle de la clase, `ClaseLayout` pinta «Cargando» y Recursos se monta de nuevo sin navegar. VIVO-1G2B-10 (b) lo prueba con un componente que monta dos veces el gancho.
+- La app nunca monta de nuevo su `RouterProvider` sin recargar la página, y al recargar la llegada se atiende, como aprobó el humano. No cambia el código; queda como precisión del texto de §E-01g2b.3 para el arquitecto.
+
+### Estado: PARADA (una `*.ataque` existente en rojo) — resuelta (ver «Reanudación tras la PARADA» abajo)
+- **La selección de §E-01g2b.8 (pasos, 4)**, pegada tal cual en la herramienta Bash desde `frontend/`, imprimió `pruebas que leen todo src/: 36; pruebas de las pantallas: 65; unión: 98`.
+  - Las dos pruebas nuevas entraron por el patrón de las pantallas (`grep -c 01g2b` sobre esa lista da `2`).
+  - La unión es 98, no 96: las 36 y las 65 se solapan en 3, así que 36 + 65 − 3 = 98. El 96 de §E-01g2b.8 es la cuenta con 63, antes de sumar las dos nuevas.
+  - Resultado: `Test Files  1 failed | 217 passed (218)` y `Tests  1 failed | 4927 passed (4928)`.
+- **Archivo y caso:** `frontend/src/lib/guardas-ch4-r1.ataque.test.ts:97`, «ATQ-CH4-33: ninguna guarda negada sobre una ref que se toma (`if (!xRef.current) return`)».
+- **Salida:**
+  ```
+  AssertionError: expected [ Array(1) ] to deeply equal []
+  + [
+  +   "/src/features/clases/hooks.ts: if (!entroRef.current) return",
+  + ]
+   ❯ src/lib/guardas-ch4-r1.ataque.test.ts:105:21
+  ```
+- **Por qué falla:**
+  - La regla busca `if (!xRef.current) return` sobre una ref a la que el mismo archivo asigna algo distinto de `false` o `null`.
+  - Mi `usePantallaCompleta` (M-01 de §E-01g2b.2) tiene `if (!entroRef.current) return` y también `entroRef.current = true`, que es la marca de entrada que pide el plan.
+  - No es una guarda de doble clic: es la memoria de «este reproductor entró». Pero la regla, escrita para las guardas de CHORE-04, no lo distingue.
+  - §E-01g2b.6 no la inventarió entre las vigiladas que lo nuevo podía romper (nombra `lib/guardas-ch4-r1.ataque` solo por «el botón no es una mutación ni un `refetch`»).
+- **No lo resolví.** El código quedó como dice el plan. Ninguna `*.ataque` cambió.
+- **Opciones para el arquitecto (no apliqué ninguna):**
+  - (a) Escribir la misma decisión sin la forma negada, por ejemplo `if (entroRef.current === false) return` o con la condición positiva en un solo `if`. Cambia solo la forma de la línea en `hooks.ts`, pero esquiva la expresión de la regla, así que lo debe decidir el plan.
+  - (b) Un C-n del tester que sume a ATQ-CH4-33 una excepción literal para `entroRef` en `features/clases/hooks.ts`, con su motivo (no es una guarda de un envío).
+- **Lo que no corrí por la PARADA:**
+  - `npm run build`;
+  - las mutaciones de las guardas (el script `mutar.py` del scratchpad está listo, con M1 a M11);
+  - la matriz y los `sha256sum` finales.
+  Los entrego al reanudar.
+- **Hasta aquí:**
+  - `npm run lint` terminó con código 0; última línea `> tsc -b`.
+  - Las dos pruebas nuevas pasan: `Tests  39 passed (39)` contando las dos juntas. Con 08 (c) ya corregida, la corrida de ese caso dio `Tests  1 passed | 19 skipped (20)`.
+- No quedan procesos en segundo plano: la selección y sus esperas terminaron con su notificación.
+
+
+### ENVIVO-01g2b · Reanudación tras la PARADA (2026-12-01)
+
+**Cómo se resolvió la PARADA.** El plan suma §E-01g2b.P: 5196 líneas, SHA-256 `805c99b4704bc792ce598e58c40f62d2a2bbf17875e7b6aa1593bccaad3a0307`, comprobado. La verificó el manager y la aprobó el humano. Se aplicó el remedio (i):
+- En `usePantallaCompleta` (`features/clases/hooks.ts`), la marca deja de ser un booleano. Ahora guarda el propio `iframe`: `const iframeEnPantallaCompletaRef = useRef<HTMLIFrameElement | null>(null)`.
+- Al entrar, `iframeEnPantallaCompletaRef.current = iframe`.
+- Al salir, `const entro = iframeEnPantallaCompletaRef.current`, `if (entro === null) return` y `iframeEnPantallaCompletaRef.current = null`. Lo demás no cambia.
+- N-01 del manager: el comentario del gancho dice ahora que cada reproductor recuerda qué `iframe` suyo entró.
+- Copia previa en `hooks.antes-P`. Solo cambió `hooks.ts`.
+- No toqué la prueba de CHORE-04 ni hubo C-n. Las opciones (a) y (b) de la PARADA quedaron descartadas y no se usan.
+- Con el cambio, `npx vitest run src/lib/guardas-ch4-r1.ataque.test.ts src/features/clases/reproductor-01g2b.test.tsx` dio `Tests  25 passed (25)`. ATQ-CH4-33 queda en verde sin haberla tocado.
+
+### Pruebas requeridas → archivo y título exacto
+
+Todas están en `frontend/src/features/clases/`.
+
+**VIVO-1G2B-01** (`reproductor-01g2b.test.tsx`):
+- «VIVO-1G2B-01 (a): la nota GR-12, «Abrir en otra pestaña» y el botón van antes del iframe; aria-controls sigue nombrando el div exterior»
+- «VIVO-1G2B-01 (b): la rama video no tiene nota, enlace ni botón»
+- «VIVO-1G2B-01 (c, estática): el contenedor del iframe lleva aspect-video y, bajo 640 px, h-105 sin pasar del alto visible; el video sigue en 16:9»
+
+**VIVO-1G2B-02** (`reproductor-01g2b.test.tsx`):
+- «VIVO-1G2B-02 (a): pantallaCompletaDisponible pide fullscreenEnabled verdadero y requestFullscreen función»
+- «VIVO-1G2B-02 (b): sin la API no hay botón; con ella está, con el título en su nombre, sin disabled ni aria-disabled»
+- «VIVO-1G2B-02 (c): sin fullscreenEnabled verdadero, tampoco»
+- «VIVO-1G2B-02 (d, %s, clase archivada): el botón aparece igual» (maestro, admin). En el admin, dentro del contexto opaco y denso.
+
+**VIVO-1G2B-03** (`reproductor-01g2b.test.tsx`):
+- «VIVO-1G2B-03 (a): una llamada, sobre el iframe de esa fila y sin esperar; un segundo clic con la promesa pendiente no llama otra vez»
+- «VIVO-1G2B-03 (b): con document.fullscreenElement puesto (también el iframe de otra fila), no llama»
+- «VIVO-1G2B-03 (c, N-02): sin document.fullscreenElement definido (undefined), el clic sí llama»
+
+**VIVO-1G2B-04** (`reproductor-01g2b.test.tsx`):
+- «VIVO-1G2B-04 (a): un aviso GR-20, el foco en el botón, el enlace a la vista y repetir vuelve a llamar»
+- «VIVO-1G2B-04 (a, desmontada): desmontar antes del rechazo no da ningún aviso»
+- «VIVO-1G2B-04 (b, M-01): con dos filas abiertas, el rechazo en la segunda da un solo aviso, el foco sigue en su botón y la primera no cambia»
+
+**VIVO-1G2B-05** (`reproductor-01g2b.test.tsx`):
+- «VIVO-1G2B-05 (a): con el foco perdido, al salir va a su botón; con el foco en el iframe no se mueve; desmontada, nada»
+- «VIVO-1G2B-05 (b, %s): solo el reproductor que entró lleva el foco a su botón; el otro nunca lo recibe; sin entrada, nadie lo mueve» (primero la 1 y después la 2, y al revés)
+- «VIVO-1G2B-05 (c): si la fila sale de la lista estando en pantalla completa, con otra abierta, el foco va al «Ver grabación» de la vecina; el botón de la otra abierta no lo recibe»
+- «VIVO-1G2B-05 (d): la pantalla completa de otro elemento no hace que ningún reproductor mueva el foco»
+
+**VIVO-1G2B-06** (`caminos-01g2b.test.tsx`):
+- «VIVO-1G2B-06: vaHaciaGrabaciones solo es cierta para un objeto con seccion «grabaciones»; ESTADO_HACIA_GRABACIONES es { seccion: «grabaciones» }»
+
+**VIVO-1G2B-07** (`caminos-01g2b.test.tsx`):
+- «VIVO-1G2B-07 (%s, archivada: %s): el foco va al h2 «Grabaciones»; el href no cambia y el estado de la navegación es ESTADO_HACIA_GRABACIONES» (las tres perspectivas; maestro y admin archivadas)
+- «VIVO-1G2B-07 (la lista %s): el foco va al h2 «Grabaciones»» (cargando, con datos, vacía, en error)
+
+**VIVO-1G2B-08** (`caminos-01g2b.test.tsx`):
+- «VIVO-1G2B-08 (a): atrás a «Clases en vivo» y adelante: el foco vuelve al h2»
+- «VIVO-1G2B-08 (b): de Recursos a «Avisos» y atrás: el foco vuelve al h2»
+- «VIVO-1G2B-08 (c, recargar; N-01): un router nuevo cuyo historial empieza en esa entrada, con su estado, lleva el foco al h2; un remontaje sin navegar no lo vuelve a llevar»
+
+**VIVO-1G2B-09** (`caminos-01g2b.test.tsx`):
+- «VIVO-1G2B-09 (a): pulsar «Recursos» estando ahí con el estado no lleva el foco al h2 y pide lo que pide la política de recarga (nada si todo está fresco)»
+- «VIVO-1G2B-09 (b): llegar a Recursos por la barra no mueve el foco al h2»
+- «VIVO-1G2B-09 (c): saltar a Recursos de otra clase no mueve el foco al h2»
+
+**VIVO-1G2B-10** (`caminos-01g2b.test.tsx`):
+- «VIVO-1G2B-10 (a): después de llegar y pulsar «Ver grabación», una recarga de las grabaciones o de los recursos no devuelve el foco al h2»
+- «VIVO-1G2B-10 (b): un componente que monta dos veces el gancho bajo el mismo location: el segundo montaje no enfoca»
+- «VIVO-1G2B-10 (c, N-03): bajo StrictMode, la llegada enfoca el h2 una sola vez; después de mover el foco, la segunda pasada no lo devuelve»
+
+**VIVO-1G2B-11** (`caminos-01g2b.test.tsx`):
+- «VIVO-1G2B-11: después de llegar, la location conserva su key, no hubo una navegación de reemplazo y Recursos no se recargó»
+
+### Matriz de avisos y recargas (§E-01g2b.4), contrastada con el código
+
+| Disparador | Bien | Rechazo o falla | En vuelo a la vez | Vista desmontada | Casos |
+|---|---|---|---|---|---|
+| «Ver en pantalla completa» (no pide nada a la API) | `iframe.requestFullscreen()` en el mismo turno; el `iframe` entra y el gancho lo marca | `catch`: **un** aviso GR-20; el foco sigue en el botón; el enlace sigue a la vista con la URL; repetir vuelve a llamar | dos clics: **una** llamada (la ref); con la pantalla completa de cualquier elemento puesta (también la de otra fila), ninguna; con la propiedad sin definir, sí llama (`?? null`) | `useMontado`: ningún aviso | 1G2B-03 (a), (b), (c); 04 (a), (a, desmontada) |
+| Rechazo con dos filas abiertas | — | un solo aviso, del manejador de la fila pulsada; el foco sigue en su botón; la otra no cambia | — | — | 1G2B-04 (b) |
+| `fullscreenchange` al salir (M-01) | solo el gancho cuyo `iframe` entró actúa: con el foco perdido, a **su** botón; con el foco en el `iframe`, no lo mueve | — | dos filas abiertas, en los dos órdenes: solo la que entró; una salida sin entrada no mueve nada | la escucha se quitó al desmontar; el evento no falla | 1G2B-05 (a), (b) |
+| La pantalla completa de otro elemento | ningún gancho lo marca ni mueve el foco | — | — | — | 1G2B-05 (d) |
+| La fila sale estando en pantalla completa | el gancho de esa fila ya no escucha; el bloque lleva el foco al «Ver grabación» de la vecina; la otra fila abierta no lo recibe | — | — | — | 1G2B-05 (c) |
+| Sin la API (jsdom, iPhone) o con `fullscreenEnabled` falso | el botón no se pinta (nunca `disabled`) | — | — | — | 1G2B-02 (b), (c) |
+| Llegar con «Ir a Recursos» (no pide nada) | el foco va al `h2` «Grabaciones» con el bloque en carga, con datos, vacío o en error (su nota en línea, sin aviso) | Recursos reemplazado por un mensaje: no hay `h2` (lo atiende `ClaseLayout`, sin cambios) | StrictMode: un solo enfoque (la segunda pasada del efecto ya la encuentra atendida) | un remontaje sin navegar (`resetQueries` del detalle; un componente montado dos veces) no enfoca | 1G2B-07, 08 (c), 10 (b), (c) |
+| Atrás, adelante y recargar | cada vuelta es un objeto `location` nuevo: el foco vuelve al `h2` | — | — | — | 1G2B-08 (a), (b), (c) |
+| Sin estado (pulsar «Recursos», llegar por la barra, otra clase) | el foco no va al `h2`; la recarga es la de hoy (nada si todo está fresco) | — | — | — | 1G2B-09 |
+| Después de llegar | el foco no vuelve al `h2` con una recarga; el estado nunca se limpia (misma `key`, sin `replace`, sin recarga de más) | — | — | — | 1G2B-10 (a), 11 |
+
+Ningún aviso nuevo de recarga: las consultas de Recursos y de «Grabaciones» no cambian.
+
+### Mutaciones de las guardas
+
+Las corrí con `mutar.py` del scratchpad (`programador-01g2b/`). Cada una sigue estos pasos:
+- comprueba que el ancla aparece exactamente una vez (si no, no corre);
+- guarda una copia previa (`copia.bak`) y hace un solo reemplazo;
+- corre `node ../node_modules/vitest/vitest.mjs run <prueba> -t <filtro>`;
+- restaura desde la copia y compara byte a byte (`filecmp.cmp(shallow=False)`, el equivalente de `cmp`).
+
+Todas quedaron «restaurado idéntico», todas en archivos de "Se toca".
+
+| Id | Archivo | Mutación | Resultado (la corrida final de cada una) |
+|---|---|---|---|
+| M1 | `reproductor-de-grabacion.tsx` | sin la ref del clic | `Tests  1 failed | 2 passed | 16 skipped (19)`: VIVO-1G2B-03 (a) |
+| M2 | ídem | un `await Promise.resolve()` antes de `requestFullscreen()` | `Tests  2 failed | 1 passed | 16 skipped (19)`: VIVO-1G2B-03 (a), (c) |
+| M3 | ídem | `document.fullscreenElement !== null` sin `?? null` | `Tests  1 failed | 2 passed | 16 skipped (19)`: VIVO-1G2B-03 (c) |
+| M4 | `hooks.ts` | sin la marca (`iframeEnPantallaCompletaRef`): sin `if (entro === null) return` | `Tests  3 failed | 2 passed | 14 skipped (19)`: VIVO-1G2B-05 (b) en los dos órdenes, y (d) |
+| M5 | `hooks.ts` | una ref del componente en lugar del `WeakSet` | `Tests  2 failed | 4 passed | 14 skipped (20)`: VIVO-1G2B-08 (c) y 10 (b) |
+| M6 | `lib.ts` | `pantallaCompletaDisponible` sin comprobar `requestFullscreen` | `Tests  1 failed | 4 passed | 14 skipped (19)`: VIVO-1G2B-02 (a) |
+| M7 | `reproductor-de-grabacion.tsx` | el botón siempre, sin la comprobación de la API | `Tests  2 failed | 3 passed | 14 skipped (19)`: VIVO-1G2B-02 (b), (c) |
+| M8 | ídem | el aviso aunque el reproductor esté desmontado | `Tests  1 failed | 2 passed | 16 skipped (19)`: VIVO-1G2B-04 (a, desmontada) |
+| M9 | `hooks.ts` | mover el foco aunque esté en el reproductor (sin `focoPerdido`) | `Tests  1 failed | 4 passed | 14 skipped (19)`: VIVO-1G2B-05 (a) |
+| M10 | `hooks.ts` | sin guardar el `iframe` al entrar | `Tests  3 failed | 2 passed | 14 skipped (19)`: VIVO-1G2B-05 (a) y (b) en los dos órdenes |
+| M11 | `en-vivo-view.tsx` | el enlace sin `state` | `Tests  9 failed | 11 skipped (20)`: los nueve casos de VIVO-1G2B-07 |
+
+**M5 y una corrección de mi prueba.** La primera corrida de M5 solo tumbó VIVO-1G2B-10 (b): VIVO-1G2B-08 (c) no volvía a montar Recursos de verdad.
+- `await act(() => cliente.resetQueries(…))` esperaba la recarga del detalle dentro del mismo `act`, y el estado de «Cargando» nunca llegaba a pintarse.
+- Ahora el caso retiene la petición del detalle, comprueba que el `h2` desaparece (Recursos se desmontó) y la suelta.
+- Con eso, M5 tumba los dos casos. Probé antes un `void act(…)`, que dejó en rojo los casos siguientes del archivo por un `act` superpuesto; lo cambié por un `act` síncrono.
+
+**El orden del clic.** Que la marca y el enfoque vayan en el efecto, y no en el render, lo revisa el manager en el código (§E-01g2b.8).
+
+### Verificación (desde `frontend/`, una corrida a la vez; corrida final)
+- lint: `npm run lint` terminó con código 0. Última línea: `> tsc -b`.
+- **La selección literal de §E-01g2b.8 (pasos, 4)**, pegada tal cual en la herramienta Bash, imprimió `pruebas que leen todo src/: 36; pruebas de las pantallas: 65; unión: 98`.
+  - Resultado: `Test Files  218 passed (218)` y `Tests  4928 passed (4928)`.
+  - ATQ-CH4-33 queda en verde sin haberla tocado: `git diff --quiet fa4ea20 -- frontend/src/lib/guardas-ch4-r1.ataque.test.ts` sin cambios.
+- build: `npm run build` terminó con código 0. Última línea: `✓ built in 1.33s`.
+
+**Conteos.** Con `npx vitest list src/features/clases/reproductor-01g2b.test.tsx src/features/clases/caminos-01g2b.test.tsx 2>/dev/null`:
+- `grep -ac "VIVO-1G2B-"` da `39`;
+- `grep -ac "reproductor-01g2b"` da `19`;
+- `grep -ac "caminos-01g2b"` da `20`.
+
+**`sha256sum` de los 9 archivos** (rutas desde `frontend/`):
+```
+8c2987d713da91733f2d17fb467d7ddc8eeb4603ad712d07c27b8fa4df2b77bd  src/features/clases/components/reproductor-de-grabacion.tsx
+110eb0caedd37bf34ad804d06e2dbe28da4292808446dbc06e7315f891d63aed  src/features/clases/components/bloque-de-grabaciones.tsx
+a77db8e261de53db0152bc8acbf211d893980707ad901cd7ae02ea610e888751  src/features/clases/data.ts
+7817fe6bd5254cd9f7d8d73f513812f44b0b11910e6d78529b5c4be48dc38bbe  src/features/clases/lib.ts
+9658782934f06ef48c4243098992ba5e2618576a21a10f38a0b371736beb1768  src/features/clases/hooks.ts
+ceb88eb2bd2dba223d9955207eea7a8417a89d5398a57e5c922b560404acdcc6  src/features/envivo/en-vivo-view.tsx
+f27ec073ca0a22d32a29734d5d3f3991f75b2ab2f3389687ca4b7e47aaee9d1c  src/lib/ruta-de-clase.ts
+679ad68deb21f98a0cd9889ed55c3f9df3f72f1fdef139cdeed5b788b2868c14  src/features/clases/reproductor-01g2b.test.tsx
+8d9894dd92e2fa79adcfddaca954ecd12333083e9294d032a9f9f06c96abc504  src/features/clases/caminos-01g2b.test.tsx
+```
+
+**Archivos tocados contra "Se toca".**
+- Son los 9 de arriba (números 1 a 9 de §E-01g2b.6). Los números 10 y 11, `docs/DESIGN.md` y `CLAUDE.md`, los transcribe el orquestador y no los toqué.
+- `git status --short` no muestra nada más en `frontend/`.
+- No toqué ninguna `*.ataque` ni ninguna prueba que ya existía.
+
+**Desviaciones del plan:** ninguna con el plan corregido.
+- La precisión sobre §E-01g2b.3 quedó aceptada en §E-01g2b.P.
+- La corrección de VIVO-1G2B-08 (c) está explicada en "Mutaciones": la prueba retiene el detalle para que el remontaje ocurra de verdad.
+
+**Estado: TERMINADO.** No quedan procesos en segundo plano: las corridas y sus esperas terminaron con su notificación.

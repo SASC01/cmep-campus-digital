@@ -4130,3 +4130,84 @@ Todos los casos están en `backend/test/recursos-01e2-r2.ataque.test.ts`. En las
   - `a197bcbde62d4c81d313d5a615b65c9faef497c348e7ba03ef70a7bbf0b8af4a`  `backend/test/recursos-01e2-r2.ataque.test.ts` (nuevo)
   - `45ea9583333494b46c494ab91650cb83dbc2ac08dffa245b9bd547e028b19bcd`  `backend/test/recursos-01e2-r1.ataque.test.ts` (sin cambios desde C-49)
 - **Producción y pruebas ajenas:** no toqué ningún archivo de producción, salvo la mutación restaurada e idéntica. Tampoco ninguna prueba normal ni `*.ataque` ajena. Sin commit.
+
+## ENVIVO-01g2b · Ronda 1 (2026-12-01)
+Veredicto: **RESISTE**, sin hallazgos.
+
+**Base.** Plan de 5196 líneas, SHA-256 `805c99b4704bc792ce598e58c40f62d2a2bbf17875e7b6aa1593bccaad3a0307` (§E-01g2b, con .R y .P). Base de "No se toca": `fa4ea20`. Leí el resumen del programador y la verificación del manager con sus siete puntos (`revision.md`, líneas 7369 a 7462).
+
+**Condiciones.**
+- Solo el frontend, sin Docker ni backend. Corrí una cosa a la vez, entre las 19:10 y las 19:25.
+- Ningún navegador. Las salidas quedaron solo en el directorio temporal de la sesión, y no leí ningún `.env*`.
+- Las URL de las pruebas son de dominios de prueba (`*.prueba`), sin datos del proveedor.
+
+### Verificación propia (desde `frontend/`, en el mismo shell de la herramienta Bash)
+- **Selección.** El comando literal de §E-01g2b.8, pegado tal cual.
+  - Imprime «pruebas que leen todo src/: 36; pruebas de las pantallas: 66; unión: 99».
+  - Frente al «36; 65; unión: 98» del manager sube una, porque mi archivo nuevo usa la ruta `…/recursos"` y entra por el grep de las pantallas. Además ya va por `src/features/clases`.
+- **Lo que sumé al final del comando (punto 7 del manager):** las 9 pruebas que leen código y quedan fuera de las 36 y de los tres directorios:
+  - `app/fondo-r1.ataque`;
+  - `components/ui/badge-03b-r1.ataque`;
+  - `features/admin/cuentas-r1.ataque` y `maestros-03b-r1.ataque`;
+  - `features/tareas/como-se-entrega-01a`, `participar-01d` y `tareas-01d-r3.ataque`;
+  - `styles/tokens-r1.ataque` y `tokens.test`.
+
+  Las saqué de un `comm` entre el grep de `import.meta.glob|?raw|readFileSync|readdirSync` y el de las 36.
+- **Resultado:** `Test Files  228 passed (228)` y `Tests  5281 passed (5281)`, en 362.03 s. Son los 218 archivos del manager, más mi archivo y las 9 de arriba.
+- **Lint.** `npm run lint` termina con 0 y su última línea es `> tsc -b`.
+
+### Hallazgos
+Ninguno.
+
+**Un error de mi prueba, corregido (no es hallazgo).** La primera versión de ATQ-1G2B-03 enfocaba el `iframe` sin despachar el `blur` de `window`. En un navegador ese `blur` existe: el foco pasa al contexto del `iframe`. Es la misma forma que usa VIVO-1G2-12 (iframe). Sin él, el bloque no anota la fila y el foco quedaba en `<body>`. Con el `blur`, como en VIVO-1G2-12, el foco va al `h2`. Corregí también ATQ-1G2B-04, que usaba la misma forma.
+
+### Atacado sin hallazgos
+Todos los casos están en `frontend/src/features/clases/grabaciones-01g2b-r1.ataque.test.tsx`. Usan el router real (`rutas`) y un `QueryClient` con las opciones de `app/providers.tsx`. El servidor doble es una copia del de `caminos-01g2b` (que no toqué) y la pantalla completa se simula como en `reproductor-01g2b`. Localizo los elementos por rol, nombre o texto, nunca por clases.
+
+| Caso | Punto del manager | Qué ataca | Resultado |
+|---|---|---|---|
+| ATQ-1G2B-01 | 1 | La llegada con `/recursos` y `/temas` retenidos y, al soltarlos, una fila de recurso que crece por encima del `h2` ya enfocado. | El `h2` no recibe ningún `blur` y conserva el foco: ningún gancho de Recursos se lo quita. |
+| ATQ-1G2B-02 | 2 | La entrada de Recursos con el estado y la clase en error. | El bloque no se monta y nadie enfoca el `h2`. En error, `ClaseLayout` solo ofrece «volver», que navega. Al volver con atrás y adelante a esa entrada, ya con la clase bien, hay una llegada nueva: foco al `h2`, con el estado intacto. La llegada no se atiende tarde mientras la persona usa otra cosa. |
+| ATQ-1G2B-03 | 3 | La **única** fila sale de la lista estando su `iframe` en pantalla completa y con el foco en él. | El foco va al `h2`, nunca a `<body>`, y la salida posterior de la pantalla completa no lo mueve. |
+| ATQ-1G2B-04 | 3 | En pantalla completa, saltar a Recursos de otra clase. | Nada falla. La salida no enfoca el botón de la fila que se fue, y el foco nunca queda en un nodo desconectado. |
+| ATQ-1G2B-05 | 3 | La fila sale con la petición de pantalla completa pendiente, y después llega el rechazo. | Ningún aviso, y la otra fila sigue pidiendo (2 llamadas). |
+| ATQ-1G2B-06 | 4 | `requestFullscreen` lanza en el mismo turno. | Un solo aviso GR-20, el foco sigue en el botón, y otro clic vuelve a llamar con su propio aviso. |
+| ATQ-1G2B-07 | 4 | La fila 1 pide y queda pendiente; la fila 2 entra en pantalla completa; llega el rechazo de la 1. | Un solo aviso. Al salir con el foco perdido, va al botón de la 2; el de la 1 nunca lo recibe. |
+| ATQ-1G2B-08 | 4 | Doble clic con la promesa pendiente y después el rechazo. | Una llamada y un aviso, aun después de reposar. La guarda queda suelta: un tercer clic llama. |
+| ATQ-1G2B-09 | 4 | El `iframe` entra en pantalla completa sin nuestro botón (lo pide su contenido; no se llama `requestFullscreen`). | Se trata como nuestra: al salir con el foco perdido, a su botón. La otra fila abierta no se mueve. |
+| ATQ-1G2B-10 | 5 | Tres vueltas de atrás y adelante, moviendo el foco a «Ver grabación» antes de cada una. | Cada vuelta lleva al `h2`. El estado sigue siendo `ESTADO_HACIA_GRABACIONES`, la `key` es la misma (`historyAction` `POP`) y no hubo peticiones de más: las de `/recursos`, `/temas` y `/grabaciones` son las mismas que tras la primera llegada (CHORE-06). |
+| ATQ-1G2B-11 | 5 | Una entrada del historial de Recursos de **otra clase** con el estado, y después saltar a Recursos de esta clase sin estado. | La primera lleva al `h2` de esa clase. El salto no vuelve a enfocar ningún `h2`. |
+| ATQ-1G2B-12 | 5 | Estados raros. | `{ seccion: "grabaciones", otra: 1 }` lleva al `h2`. `{ seccion: "Grabaciones" }`, `{ seccion: "recursos" }` y la cadena `"grabaciones"` no. |
+| ATQ-1G2B-13 | 6 | El orden de tabulación y los nombres accesibles, con la API simulada. | Los enfocables de la fila abierta, en el orden del DOM, son «Ocultar grabación Grabación 1», «Abrir en otra pestaña Grabación 1», «Ver en pantalla completa Grabación 1» y el `iframe` con su `title`. `aria-controls` de «Ocultar» nombra el `div` que contiene los otros tres, y `iframe.closest("[id]")` es ese `div`. |
+| Las 9 extras | 7 | Las pruebas que leen código y quedan fuera de las 36. | En verde: ninguna regla de fuera alcanza la marca con elemento, el `WeakSet` de módulo ni `useLocation` en `hooks.ts`. |
+
+**Mutaciones** en archivos de "Se toca". En cada una hice copia previa y usé un ancla que aparece una vez; después restauré desde la copia y `cmp` confirma el archivo idéntico. La corrida fue `npx vitest run src/features/clases/grabaciones-01g2b-r1.ataque.test.tsx`.
+
+| Mutación | Archivo | Caen |
+|---|---|---|
+| Sin `pidiendoRef.current \|\|` en la guarda del clic | `reproductor-de-grabacion.tsx` | ATQ-1G2B-08 (`1 failed \| 12 passed`) |
+| Sin `if (entro === null) return` (la marca de §E-01g2b.P) | `hooks.ts` | ATQ-1G2B-07 y 09 (`2 failed \| 11 passed`) |
+| Sin `if (montado.current)` antes del aviso | `reproductor-de-grabacion.tsx` | ATQ-1G2B-05 (`1 failed \| 12 passed`) |
+
+SHA-256 después de restaurar:
+- `reproductor-de-grabacion.tsx`: `8c2987d713da91733f2d17fb467d7ddc8eeb4603ad712d07c27b8fa4df2b77bd`;
+- `hooks.ts`: `9658782934f06ef48c4243098992ba5e2618576a21a10f38a0b371736beb1768`.
+
+### No verificado (lo exige un navegador real; queda para la comprobación humana)
+- el alto de 420 px a 360 px y `max-h-svh` (punto 1);
+- la pantalla completa real en Chrome o Edge, y Esc con el foco de vuelta (punto 3);
+- Android, iPad e iPhone (punto 4);
+- el anclaje de desplazamiento al llegar mientras carga lo de arriba (R-37, punto 5), y la restauración del desplazamiento al recargar (R-38).
+
+En jsdom solo comprobé el foco y el DOM. No lo presento como verificación de esos puntos.
+
+### No atacado y por qué
+- **«Ir a Recursos» pulsado dos veces sobre el mismo enlace:** el primer clic desmonta «Clases en vivo», así que no hay un segundo clic posible sobre ese enlace. Cada vuelta por el historial ya es ATQ-1G2B-10.
+- **La clase archivada del alumno:** va a «Clases anteriores», que no tiene Recursos (ADMIN-01d2), así que no hay llegada que atender. La archivada del maestro y del administrador ya la cubre VIVO-1G2B-07.
+- **O-01** (salir de dos pantallas completas apiladas a la vez): es una decisión registrada y ese estado no se alcanza en la página.
+
+### Conteo y huellas
+- `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da 350 versionados. Más mi archivo nuevo sin versionar: **351** en el árbol.
+- `npx vitest list src/features/clases/grabaciones-01g2b-r1.ataque.test.tsx`, contado con `grep -ac 'ATQ-1G2B-'`: 13 casos.
+- SHA-256: `f78f00cff3314f25ffffec694e92333dce983eaeee8493160259f26be548fcf5`  `frontend/src/features/clases/grabaciones-01g2b-r1.ataque.test.tsx`.
+- **Producción y pruebas ajenas:** no toqué ningún archivo de producción, salvo las tres mutaciones restauradas e idénticas. Tampoco ninguna prueba normal ni `*.ataque` ajena. Sin commit.

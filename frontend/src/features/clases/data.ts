@@ -998,6 +998,10 @@ export const TEXTOS_GRABACIONES = {
   proveedorNoDisponible:
     "No pudimos abrir la grabación en este momento. Inténtalo de nuevo en unos minutos.",
   grabacionDe: (titulo: string) => `Grabación de ${titulo}`,
+  // ENVIVO-01g2b (§E-01g2b.5, GR-19 y GR-20, DH-45 (a)): la pantalla completa del reproductor.
+  pantallaCompleta: "Ver en pantalla completa",
+  pantallaCompletaFallida:
+    "No pudimos mostrar la grabación en pantalla completa. Ábrela en otra pestaña.",
 } as const
 
 // §E-01d.4: los atributos del iframe del reproductor del proveedor. Sin allow-scripts, el reproductor

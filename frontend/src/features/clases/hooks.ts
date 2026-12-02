@@ -59,11 +59,13 @@ import {
   type QueryKey,
 } from "@tanstack/react-query"
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react"
+import { useLocation } from "react-router"
 import { toast } from "sonner"
 
 import { useMontado } from "@/components/clase/hooks"
 import { esClaseArchivada } from "@/components/clase/lib"
 import { useFocoAlPerderseElControl } from "@/components/foco/hooks"
+import { vaHaciaGrabaciones } from "@/lib/ruta-de-clase"
 import { consultaMe } from "@/services/sesionService"
 import { api, esApiError } from "@/services/apiClient"
 import { clavePrefijoDeCalificaciones } from "@/services/calificacionesService"
@@ -2354,3 +2356,54 @@ const posicionDelPanel = (panel: HTMLElement): PosicionDelPanel => ({
   clientLeft: panel.clientLeft,
   scrollLeft: panel.scrollLeft,
 })
+
+// ENVIVO-01g2b (§E-01g2b.2, §E-01g2b.R y §E-01g2b.P, M-01): al salir de la pantalla completa, solo el
+// reproductor que entró lleva el foco perdido a su botón (con dos grabaciones abiertas, la otra no se
+// mueve). Cada reproductor recuerda qué iframe suyo entró (el mismo dato que se compara con
+// document.fullscreenElement); uno que no entró nunca mueve el foco. Si el foco quedó en el
+// reproductor, no se mueve. La escucha se quita al desmontar.
+export const usePantallaCompleta = (
+  iframeRef: RefObject<HTMLIFrameElement | null>,
+  botonRef: RefObject<HTMLButtonElement | null>,
+) => {
+  const iframeEnPantallaCompletaRef = useRef<HTMLIFrameElement | null>(null)
+  useEffect(() => {
+    const alCambiar = () => {
+      // N-02: sin la API (jsdom, o solo con prefijo), la propiedad es undefined: nada en pantalla
+      // completa.
+      const actual = document.fullscreenElement ?? null
+      const iframe = iframeRef.current
+      if (iframe !== null && actual === iframe) {
+        iframeEnPantallaCompletaRef.current = iframe
+        return
+      }
+      const entro = iframeEnPantallaCompletaRef.current
+      if (entro === null) return
+      iframeEnPantallaCompletaRef.current = null
+      if (actual !== null || !focoPerdido(document)) return
+      botonRef.current?.focus()
+    }
+    document.addEventListener("fullscreenchange", alCambiar)
+    return () => document.removeEventListener("fullscreenchange", alCambiar)
+  }, [iframeRef, botonRef])
+}
+
+// ENVIVO-01g2b (§E-01g2b.3, C1 y N-01): las llegadas a Recursos con el estado de «Ir a Recursos» ya
+// atendidas, por objeto location. React Router crea uno por navegación (también al volver con atrás),
+// así que cada llegada lleva a «Grabaciones» una vez; un montaje nuevo sin navegar ve el mismo objeto y
+// no roba el foco. Al recargar, la memoria empieza vacía. Lo que el router ya no usa no se retiene.
+const llegadasAtendidas = new WeakSet<object>()
+
+// La llegada con el estado lleva el foco al h2 «Grabaciones» (focus() lo desplaza a la vista). N-03:
+// marcar y enfocar van en el efecto, nunca en el render; en StrictMode, la segunda pasada ya la
+// encuentra atendida. El estado nunca se limpia: un replace sería otra location.key y contaría como
+// pulsar «Recursos».
+export const useIrAGrabacionesAlLlegar = (encabezadoRef: RefObject<HTMLHeadingElement | null>) => {
+  const location = useLocation()
+  useEffect(() => {
+    if (!vaHaciaGrabaciones(location.state)) return
+    if (llegadasAtendidas.has(location)) return
+    llegadasAtendidas.add(location)
+    encabezadoRef.current?.focus()
+  }, [location, encabezadoRef])
+}

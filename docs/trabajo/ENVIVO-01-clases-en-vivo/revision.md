@@ -7285,3 +7285,386 @@ Tester: r1 ROTO (T-48), C-49, r2 RESISTE.
 - **La conducta del proveedor y del almacén real:** no se les llama; todo se probó con dobles.
 - **Las ventanas de T-48 contra una base cargada de verdad:** se probaron con pausas dirigidas y una ráfaga de 60 operaciones, no con el tráfico del piloto (R-33 va a DEPLOY).
 - **`origin/main`:** no hice `git fetch`. La rama sigue desde `9271877`, con 01d en `2d0cb34`, 01g2 en `e615c70` y 01e en `523c16d`.
+
+## Verificación de la corrección del plan por la PARADA de 01g2b (2026-12-01)
+Veredicto: **APROBADO.**
+- El remedio (i) conserva exactamente la conducta de M-01.
+- ATQ-CH4-33 sigue protegiendo lo que protege, y ninguna otra regla estática alcanza a la forma nueva.
+- La precisión sobre §E-01g2b.3 es coherente con DH-46.
+- No queda nada que decida el humano.
+
+**El plan:** 5196 líneas, SHA-256 `805c99b4704bc792ce598e58c40f62d2a2bbf17875e7b6aa1593bccaad3a0307`, igual al de `aprobacion.md`.
+- Frente a la copia previa (`90648bc4…3cef`, 5127 líneas; `envivo01/plan-antes-01g2b-parada.md`) hay **72 inserciones y 3 eliminaciones en 4 hunks**:
+  - la línea de Estado;
+  - la nota de §E-01g2b.2 (línea 102);
+  - la cifra de la unión en §E-01g2b.8 (línea 393);
+  - §E-01g2b.P (líneas 466 a 534).
+- Nada más cambia. **§E-01e2 sigue idéntica**: sus líneas en la copia y en el plan dan el mismo SHA-256, `66b9fb7b…80b9`. Lo mismo vale desde §E-01e hasta el final (`23819a29…0c84`).
+- **El árbol:**
+  - la base es `fa4ea20` (el commit de 01e2);
+  - el programador tocó 9 archivos: 7 de producción y las dos pruebas nuevas. `docs/DESIGN.md` y `CLAUDE.md` los transcribe el orquestador al cierre, y suman los 11 de "Se toca";
+  - `guardas-ch4-r1.ataque.test.ts` está intacto frente a `fa4ea20`.
+- **No corrí suites.** Sí corrí el comando de la selección sin Vitest: «36; 65; unión: 98», como dice el plan.
+
+### 1. (i) conserva la conducta de M-01, y ATQ-CH4-33 sigue protegiendo lo suyo
+**La conducta.** El gancho de hoy (`features/clases/hooks.ts:2360-2387`) cambia solo en la marca: pasa de `false`/`true` a `null`/el `iframe`.
+- La marca solo se lee como «es nula o no» (`if (entro === null) return`). Nunca se compara con otro elemento. «No nula» equivale a `true` y «nula», a `false`, en todos los caminos.
+- Recorrí cada estado contra los dos códigos:
+  - **Dos filas abiertas, entra A y sale:** A guarda su `iframe` y B queda en `null`. Al salir, B devuelve sin mover nada y A enfoca su botón si el foco se perdió. Igual que hoy.
+  - **Entrar en A, otra pantalla completa encima y salir:** con `actual` igual al otro elemento, A ve su marca no nula, la vuelve nula y devuelve por `actual !== null`. Igual que hoy, que la volvía `false`. Al salir de la de encima, A ya tiene la marca nula y no hace nada. O-01 sigue como estaba.
+  - **Encima está el `iframe` de B:** al salir de B, la pantalla vuelve a A, que guarda otra vez su `iframe`, igual que hoy volvía a `true`. B, con marca no nula y `actual` igual a A, devuelve sin mover el foco. Al salir de A, A enfoca su botón. Igual que hoy.
+  - **El evento con la fila desmontada:** la escucha se quita al desmontar y la marca muere con el componente. Igual que hoy.
+  - **La rama `video`:** con `iframeRef.current` nulo, la primera condición no se cumple y la marca sigue nula, así que devuelve. Igual que hoy, con `false`.
+- **La mutación de VIVO-1G2B-05 (b)** sigue vigilando lo mismo: sin `if (entro === null) return`, el reproductor que no entró actúa al salir.
+- Guardar el elemento no lo retiene más allá del componente: la ref vive y muere con él.
+
+**No es solo otra forma de esquivar la expresión.** `=== false` (a) sería la misma marca booleana escrita para no coincidir con la expresión. (i) cambia lo que la marca dice: «qué `iframe` está en pantalla completa». Ya no hay un booleano «tomado» que se lee negado, que es justo la ambigüedad que la regla persigue.
+
+**Lo comprobé en memoria**, sin tocar el árbol. `sim-ch4-33.cjs`, en el directorio temporal de la sesión, aplica la regla literal de ATQ-CH4-33 (copiada de `guardas-ch4-r1.ataque.test.ts:97-106`):
+- sobre `hooks.ts` de hoy da `["if (!entroRef.current) return"]`, el rojo de la PARADA;
+- sobre el mismo texto con los tres cambios de (i), cada ancla una vez, da `[]` y no queda ningún `entroRef`.
+
+**La regla no pierde nada.** Sigue intacta y sigue rechazando toda guarda negada sobre una ref booleana que se toma. Descartar (iii), el C-n que la limitaba a las refs junto a `mutate`, es correcto: dejaría pasar una guarda invertida en una subida o una descarga.
+
+### 2. Ninguna otra regla estática alcanza a la forma nueva
+Busqué en las 36 pruebas que leen todo `src/` toda expresión sobre `.current`, `useRef`, `=== null`, `Ref\b`, `WeakSet` o `focus()`. Solo cuatro miran refs:
+- **ATQ-CH4-33:** sin la forma negada, en `[]` (arriba).
+- **`guardas-de-doble-clic-estatico` (CH4-01 a 04):**
+  - `REF_TOMADA` (`\b(\w+Ref)\.current = (?!false|null)`) **sí** coincide con `iframeEnPantallaCompletaRef.current = iframe`, igual que hoy con `entroRef.current = true`;
+  - pero esa lista solo sirve para **aceptar** la guarda de una llamada a `mutate` en el mismo manejador. Nunca produce una falla por sí misma;
+  - en `hooks.ts` no hay ningún `mutate` ni `mutateAsync` después del gancho, y la marca no tiene ninguna `if (… iframeEnPantallaCompletaRef.current …) return` que pueda dar por guardada una llamada ajena.
+  - Sin efecto.
+- **`errores-de-api-estatico` y `estatico-ch3-r2`:** las reglas de `Ref.current) return` solo se aplican a los diez formularios de T-05 (`DIEZ` y `CON_REF`), no a `hooks.ts`. La forma nueva tampoco las cumple: lee un `const` local.
+- **`ver-mas-01e-r3:314`:** «tipo fuera de types.ts» busca `type X =` o `interface`. `useRef<HTMLIFrameElement | null>(null)` es un argumento de tipo y no coincide (lo probé con la regla literal), como los `useRef<…>` que ya hay en `features/envivo/hooks.ts` y `components/foco/hooks.ts`.
+
+Las demás (CH6-A30, V-06 y `estatico-03c1-r1`) no miran refs ni comparaciones con `null`. La tabla de hermanos de §E-01g2b.P coincide con el código.
+
+### 3. La precisión sobre §E-01g2b.3, contra DH-46
+- **Lo que aprobó el humano en DH-46 (a)**, con el ajuste del manager: «Ir a Recursos» lleva a «Grabaciones»; con «atrás» o al recargar, también; un remontaje sin navegar no roba el foco.
+- **La precisión dice que montar de nuevo el `RouterProvider` arma otro objeto `location`, que cuenta como llegada nueva.**
+  - En producción, `RouterProvider` se monta una sola vez, en `main.tsx`, con el `router` del módulo `app/router.tsx`. Eso solo pasa al recargar, y entonces el `WeakSet` también empieza vacío.
+  - Recargar lleva a «Grabaciones», que es justo lo aprobado.
+  - Dentro de la app, un remontaje sin navegar ve el mismo objeto y no roba el foco.
+- **VIVO-1G2B-08 (c)** prueba las dos cosas:
+  - un router nuevo con la entrada y su estado lleva el foco al `h2`, que es el «recargar»;
+  - después, `resetQueries` del detalle de la clase monta de nuevo Recursos bajo la misma `location`, y el foco no vuelve al `h2`.
+- **Coherente con DH-46.** No cambia nada de lo aprobado.
+
+### 4. Para el humano
+**Nada que decidir.** El cambio es interno:
+- solo `hooks.ts`, ya en "Se toca";
+- sin C-n, con la lista cerrada vacía;
+- sin tocar la `*.ataque` de CHORE-04;
+- el botón, sus textos y su conducta no cambian.
+
+El orquestador puede reanudar al programador sin pasar por el humano. Si quiere dejar constancia, basta una línea informativa en `aprobacion.md`.
+
+### Precisiones (no bloquean)
+- **N-01 (al programador):**
+  - el comentario del gancho (`hooks.ts:2360-2363`) dice «Cada reproductor recuerda si entró»; con (i) debe decir que recuerda su `iframe` mientras está en pantalla completa;
+  - las notas de §E-01g2b.2 y §E-01g2b.R que siguen nombrando `entroRef` se leen con el nombre nuevo, como dice §E-01g2b.P;
+  - el resumen debe traer la mutación de VIVO-1G2B-05 (b) con el ancla nueva, `if (entro === null) return`, que aparece una sola vez.
+- **N-02:** el método corregido del inventario (1) (por cada `it`, y en cada corrección que agrega código) es la lección de esta PARADA. Lo llevo a la medición de 01g2b; no pide una regla nueva en `AGENTS.md`, porque el punto (1) de "Inventarios del plan" ya lo pide.
+
+## Verificación del resumen — ENVIVO-01g2b (2026-12-01)
+Veredicto: **APROBADO para la ronda 1 del tester.**
+- Cada cifra del resumen coincide con la mía.
+- El código hace lo que dicen el plan (§E-01g2b con .R y .P) y la matriz.
+- Lo que dejé para revisar en el código se cumple.
+- Queda un detalle que no bloquea (N-01) y que paso al tester.
+
+**Corridas:** solo frontend, sin Docker, entre las 19:01 y las 19:09, una cosa a la vez. Ningún navegador, ningún `.env*` y ninguna mutación.
+
+| Qué | Resumen | Mía |
+|---|---|---|
+| `npm run lint` | salida 0, `> tsc -b` | salida 0, `> tsc -b` |
+| Selección literal de §E-01g2b.8 | «36; 65; unión: 98»; `Test Files  218 passed (218)` · `Tests  4928 passed (4928)` | «36; 65; unión: 98»; `Test Files  218 passed (218)` · `Tests  4928 passed (4928)` (349.71 s) |
+| `npm run build` | salida 0, `✓ built in 1.33s` | salida 0, `✓ built in 885ms` (con el aviso de tamaño de los trozos, el mismo de antes) |
+| `npx vitest list` de las dos nuevas (`grep -ac`) | 39; 19 en `reproductor-01g2b`; 20 en `caminos-01g2b` | 39; 19; 20 |
+| SHA-256 de los 9 archivos | la lista del resumen | iguales, los 9 |
+
+**El árbol**
+- **"Se toca":** los 9 archivos del programador, y nada más en `frontend/`. `docs/DESIGN.md` (`7074b2c5…6990`) y `CLAUDE.md` (`512421c1…3ec0`) siguen sin tocar, para el cierre.
+- **"No se toca" sigue intacto frente a `fa4ea20`:** `shared/`, `backend/`, `infra/`, `.claude/`, `AGENTS.md` (`0f4948a7…5422`), `CLAUDE.md` y los documentos de `docs/`.
+- **`*.ataque`:** 350 versionadas, sin cambio frente a `fa4ea20`, y ninguna nueva sin versionar. `guardas-ch4-r1` está intacta y en verde.
+- **Pruebas requeridas:** cada viñeta de VIVO-1G2B-01 a 11 tiene en el resumen su archivo y su título, y cada caso existe en el listado de `vitest`. Para 05 (c), ver N-01.
+
+### Lo que dejé para revisar en el código
+- **N-03 de la enmienda:** `WeakSet.add` y `focus()` van dentro del `useEffect` de `useIrAGrabacionesAlLlegar` (`hooks.ts:2401-2409`), sobre `[location, encabezadoRef]`. El render no escribe en el `WeakSet` ni toca el foco.
+  - El `h2` del bloque se pinta siempre, fuera de `contenido()` (`bloque-de-grabaciones.tsx:181`), así que en carga, en error, vacío y con datos la ref existe cuando corre el efecto.
+- **`requestFullscreen()` antes de cualquier `await`:** en `handlePantallaCompleta` (`reproductor-de-grabacion.tsx:49-62`), el orden es:
+  1. la guarda síncrona;
+  2. sin `iframe`, nada;
+  3. toma la ref;
+  4. ya dentro del `try`, `const pedida = iframe.requestFullscreen()` como primera sentencia, y después `await pedida`;
+  5. en el `catch`, `toast.error(GR-20)` solo si `montado.current`;
+  6. el `finally` suelta la ref.
+  - Un error síncrono cae en el mismo `catch`. M2 del programador lo vigila.
+- **La marca nueva (§E-01g2b.P) y su comentario (N-01):** `iframeEnPantallaCompletaRef` guarda el `iframe` al entrar; al salir, `const entro = …`, `if (entro === null) return` y la vuelve `null`. Es exactamente lo verificado en la sección anterior. El comentario dice que cada reproductor recuerda qué `iframe` suyo entró.
+- **El botón:** se pinta solo si `pantallaCompletaDisponible(document)`.
+  - `Button` `ghost` `sm` `type="button"`, con `Maximize` `aria-hidden`, GR-19 y el título en `sr-only`.
+  - Sin `disabled`, `enEspera` ni `aria-label`.
+  - La guarda va en el manejador con nombre, y el `onClick` solo lo llama.
+- **Las reglas de módulos:**
+  - `features/envivo` no importa de `features/clases`: lo compartido va en `lib/ruta-de-clase.ts`, regla 9;
+  - el único tipo nuevo (`EstadoHaciaGrabaciones`) vive en `lib/ruta-de-clase.ts`, junto a `Perspectiva`, como dice el plan. `hooks.ts`, `lib.ts` y `data.ts` no declaran tipos (los `useRef<…>` son argumentos);
+  - GR-19 y GR-20 viven solo en `data.ts`, literales e iguales a lo aprobado.
+- **§7.35 y los tokens:**
+  - el contenedor del `iframe` lleva `aspect-video w-full overflow-hidden rounded-row border border-border max-sm:aspect-auto max-sm:h-105 max-sm:max-h-svh`, sin corchetes;
+  - el orden del DOM dentro del `div` con `id` es la nota, la línea `flex flex-wrap items-center gap-2` con el enlace (un solo `_blank`) y el botón, y el contenedor del `iframe`;
+  - la rama `video` no cambia (16:9, sin nota, enlace ni botón);
+  - coincide con el texto de §7.35 que el humano ya autorizó para el cierre.
+- **Lo que aprobó el humano:**
+  - DH-44: más alto en pantallas angostas, con el enlace arriba;
+  - DH-45: el botón nuestro, solo donde el navegador lo ofrece, con GR-19 y GR-20;
+  - DH-46: «Ir a Recursos» con `state={ESTADO_HACIA_GRABACIONES}`, el `href` igual y el estado nunca limpiado; «atrás» y recargar vuelven a «Grabaciones», y un remontaje sin navegar no roba el foco.
+  - Todo está en el código.
+
+### La matriz, contra el código
+- **El clic:** una llamada en el mismo turno; con la ref tomada, ninguna más; con cualquier pantalla completa puesta (`?? null`), ninguna.
+- **El rechazo:** un solo aviso GR-20, del `catch` de la fila pulsada; el foco no se mueve y el enlace sigue a la vista. Con el reproductor desmontado, ninguno (`useMontado`).
+- **Dos filas:** cada una tiene su gancho y su marca. Solo la que entró actúa al salir; el rechazo de una no toca a la otra.
+- **Salir:** solo con `actual === null` y el foco perdido, a **su** botón. Desmontada, la escucha ya se quitó.
+- **La llegada:** el foco va al `h2` en los cuatro estados de la lista. Si Recursos se reemplaza por un mensaje, el bloque no se monta y lo atiende `ClaseLayout`.
+  - «En vuelo a la vez»: bajo StrictMode, un solo enfoque.
+  - «Con la vista desmontada»: un remontaje sin navegar no enfoca.
+  - C1 no dispara ninguna petición, y el resumen dice bien que no hay aviso nuevo de recarga.
+- **La matriz del resumen coincide con el código fila por fila.**
+
+### Problemas que no bloquean
+- **N-01, VIVO-1G2B-05 (c), incompleto frente a §E-01g2b.8.** El plan pide también los dos casos de abajo; el caso solo cubre la vecina.
+  - **«o se desmonta estando en pantalla completa»:** cerrar la fila o cambiar de clase con el `iframe` en pantalla completa.
+  - **«sin ella, al `h2`»:** la lista queda sin vecina.
+  - El mecanismo del `h2` es de 01g2 (VIVO-1G2-12 «la única», en verde) y el gancho nuevo no interviene en él: la fila que sale ya quitó su escucha, y las demás no entraron. Por eso no devuelvo el resumen.
+  - Va como punto de ataque 3, para que el tester lo cubra en su `*.ataque` o diga que no aplica.
+
+### Puntos de ataque para el tester (ronda 1)
+1. **La llegada con Recursos todavía en carga:** los bloques de recursos crecen por encima del `h2` ya enfocado. Que ningún gancho de foco de Recursos (las secciones, las filas o el `h2` de Recursos) se lo quite.
+2. **La llegada con `ClaseLayout` en error y su recuperación:** si el bloque se monta cuando la clase vuelve, la llegada se atiende entonces. ¿Le roba el foco a lo que la persona pulsó para recuperar («Reintentar» o la sección)?
+3. **La salida de la pantalla completa en los estados de N-01:**
+   - la fila sale de la lista sin vecina (el foco debe ir al `h2`);
+   - cerrar la fila o saltar a Recursos de otra clase con el `iframe` en pantalla completa;
+   - la fila sale en medio de la petición pendiente.
+4. **El clic contra el rechazo:**
+   - `requestFullscreen` que lanza de forma síncrona;
+   - un rechazo que llega después de que otra fila entró en pantalla completa;
+   - doble clic con la promesa pendiente y después el rechazo: un solo aviso y la ref suelta.
+   - Y `fullscreenchange` sin `requestFullscreen` (el `iframe` pide la suya): debe tratarse como nuestra (§E-01g2b.2).
+5. **La memoria de llegadas:**
+   - «Ir a Recursos» pulsado dos veces seguidas;
+   - atrás y adelante varias veces;
+   - una llegada a Recursos de otra clase con el estado (el historial);
+   - la clase archivada del alumno («Clases anteriores» no tiene Recursos);
+   - que el estado nunca se limpie, sin recargas de más (CHORE-06).
+6. **El orden de tabulación y los nombres:** «Ocultar grabación», «Abrir en otra pestaña», «Ver en pantalla completa» y el reproductor. El nombre accesible del botón con el título; `aria-controls` sigue nombrando el `div` exterior.
+7. **Las reglas estáticas que leen todo `src/`:** ya están en la selección, pero el tester puede mirar las formas nuevas (la marca con elemento, el `WeakSet` de módulo y `useLocation` en `hooks.ts`) contra reglas que no viven en esos 36 archivos.
+
+Lo que exige un navegador real (el alto a 360 px, la pantalla completa real, iPad o iPhone, el anclaje de desplazamiento en Safari, R-37 y R-38) queda para la comprobación humana. Ningún agente abre un navegador.
+
+## Revisión final — ENVIVO-01g2b (2026-12-01)
+Veredicto: **APROBADO.** Nada bloquea el commit de 01g2b. Después sigue la comprobación humana de 5 (c).
+
+**Las corridas:**
+- Solo frontend, sin Docker, una cosa a la vez, entre las 19:26 y las 19:45.
+- Ningún navegador, ningún `.env*` y ninguna mutación.
+
+### 1. Cifras
+| Qué | Salida | Última línea |
+|---|---|---|
+| `frontend/`: `npm run lint` | 0 | `> tsc -b` |
+| `frontend/`: `npm run build` | 0 | `✓ built in 831ms` |
+| `frontend/`: `npm run test` (suite completa) | 0 | `Test Files  419 passed (419)` · `Tests  9844 passed (9844)` · `Duration  624.64s` |
+| `frontend/`: `npx vitest list` (contado con `grep -a`) | 0 | 419 archivos y 9844 casos |
+
+**Frente al cierre de 01g2** (416 archivos y 9792 casos; 01e y 01e2 no sumaron casos al frontend): **+3 archivos y +52 casos.** Por `npx vitest list` son `reproductor-01g2b.test` 19, `caminos-01g2b.test` 20 y `grabaciones-01g2b-r1.ataque` 13: 19 + 20 + 13 = 52.
+
+**El backend no cambió** (`git diff --quiet fa4ea20 -- backend shared` da 0) y no lo corrí. Tres de sus pruebas recorren `frontend/src`:
+- `envivo-sin-livekit` (VIVO-1A13) busca el nombre del servidor de video retirado;
+- `muro-c-r1.ataque` busca `Default_Ignorable_Code_Point`, U+2800, U+1D159, `contarCaracteresVisibles =` y `CARACTER_VISIBLE`;
+- `muro-c-r2.ataque` busca `normalizarTextoLargo =` y `\r\n|\r`.
+
+Comprobé sus patrones con `grep` en los 10 archivos nuevos o cambiados del frontend: **ninguno aparece**. Ninguna prueba del backend lee `CLAUDE.md` ni `docs/DESIGN.md`. Las del frontend que leen `DESIGN.md` (`styles/tokens.test` y `tokens-r1.ataque`) están en la suite completa, en verde. No hace falta correr el backend.
+
+### 2. Verificación final del árbol
+- **"Se toca" (11):**
+  - los 7 de producción y las dos pruebas nuevas, con los mismos SHA-256 que en la verificación del resumen;
+  - `docs/DESIGN.md` (`c359f395…d3b6`) y `CLAUDE.md` (`177844b4…7269`);
+  - además, la `*.ataque` del tester (`f78f00cf…fcf5`).
+  - Nada más cambia en los paquetes.
+- **"No se toca" sigue intacto frente a `fa4ea20`:** `shared/`, `backend/`, `infra/`, `.claude/`, `AGENTS.md` (`0f4948a7…5422`) y los demás documentos de `docs/`.
+- **`*.ataque`:** 350 versionadas sin cambio frente a `fa4ea20`, más la nueva: 351.
+  - `guardas-ch4-r1` está intacta. Las tres mutaciones del tester quedaron restauradas: `reproductor-de-grabacion.tsx` `8c2987d7…77bd` y `hooks.ts` `96587829…1768`, los de la verificación del resumen.
+- **Los dos documentos, cotejados de forma mecánica contra los textos literales de §E-01g2b.5** (líneas 186 a 193): un script en el directorio temporal aplica los reemplazos a la versión de `fa4ea20`, con cada ancla una sola vez, y el resultado es **igual byte a byte** a los archivos de hoy.
+  - En `DESIGN.md`: la oración del reproductor abierto y el agregado a «Ir a Recursos».
+  - En `CLAUDE.md`: la fila de `clases` y la línea de `lib/ruta-de-clase.ts`.
+- **Los dos documentos describen lo construido:**
+  - el orden (la nota, la línea con el enlace y el botón, y el reproductor);
+  - `ghost`, `sm` y `Maximize`;
+  - el botón solo donde el navegador lo ofrece;
+  - GR-20 literal;
+  - 16:9 desde 640 px y `h-105` sin pasar del alto de la ventana por debajo;
+  - la rama `video` sin nota, enlace ni botón;
+  - «Ir a Recursos» con «atrás» y recargar, y «Recursos» de la barra al principio;
+  - el estado compartido en `lib/ruta-de-clase.ts`.
+  - **Todo patrón visual nuevo quedó en `DESIGN.md`** en este encargo.
+
+### 3. Definición de terminado de 01g2b
+- **Lo que aprobó el humano:**
+  - DH-44 (a): más alto en pantallas angostas, con el enlace arriba;
+  - DH-45 (a): el botón nuestro, con GR-19 «Ver en pantalla completa» y GR-20 literales en `data.ts`;
+  - DH-46 (a): «Ir a Recursos» lleva a «Grabaciones», también con «atrás» y al recargar, y un remontaje sin navegar no roba el foco;
+  - DH-47 (a): la subentrega antes de 01i.
+  - Todo está en el código.
+- **`DESIGN.md`, tokens y componentes:**
+  - solo utilidades de la escala (`max-sm:aspect-auto max-sm:h-105 max-sm:max-h-svh`), sin corchetes ni colores sueltos;
+  - el `Button` de `components/ui/` (`ghost`, `sm`) y el enlace con `buttonVariants`;
+  - sin `disabled` ni `enEspera` (no hay petición a la API); el botón no disponible no se pinta;
+  - el estado no se comunica solo con color;
+  - una sola acción principal por vista: el botón es `ghost`.
+- **Errores del frontend:**
+  - el manejador asíncrono usa `try/catch/finally` con un solo aviso de `sonner` y ninguno con el componente desmontado;
+  - ningún texto del servidor llega a la persona (no hay petición);
+  - nada se lanza fuera de TanStack Query.
+- **Módulos (`CLAUDE.md`):**
+  - `features/envivo` no importa de `features/clases` (regla 9): lo compartido va en `lib/ruta-de-clase.ts`;
+  - el único tipo nuevo vive ahí, junto a `Perspectiva`;
+  - `hooks.ts`, `lib.ts` y `data.ts` no declaran tipos;
+  - los textos van en `data.ts`;
+  - los ganchos van en `hooks.ts` y la función pura en `lib.ts`;
+  - la memoria que dura más que el montaje (el `WeakSet`) vive fuera del componente.
+- **`lint`, `build` y `test` en verde.** Sin endpoints, sin migración, sin `infra/` ni configuración.
+- **Documentos:** `DESIGN.md` y `CLAUDE.md` ya están. `docs/ESTADO.md` va en el punto 5.
+
+### 4. Arbitraje de lo pendiente
+| Pendiente | Arbitraje y destino |
+|---|---|
+| N-01 de la verificación del resumen (VIVO-1G2B-05 (c) sin dos sub-casos) | **Cerrado** por el tester: ATQ-1G2B-03 (la única fila sale con su `iframe` en pantalla completa, y el foco va al `h2`) y ATQ-1G2B-04 (saltar a otra clase en pantalla completa), en verde |
+| Las 9 pruebas que leen código fuera de las 36 (observación del tester) | No es un defecto de 01g2b: pasaron. Es una pregunta sobre la regla de "Suites por ronda" del frontend. Fila nueva de §3, para el humano |
+| R-37 y R-38 (el desplazamiento al llegar en Safari y al recargar) | Riesgos aceptados en el plan. Van a la comprobación humana, puntos 5 y 6, y, si quedan sin verificar, a DEPLOY (fila nueva) |
+| O-01 (salir de dos pantallas completas apiladas a la vez) | Sin cambio: ese estado no se alcanza en la página |
+
+### 5. Para el cierre: textos listos para copiar
+Cada ancla la comprobé contra el `docs/ESTADO.md` de hoy y aparece una sola vez. Un texto por cita.
+
+#### (a) `docs/ESTADO.md`
+**Línea «Última actualización»** (dos reemplazos):
+- El ancla «(5127 líneas, SHA-256 `90648bc4…`, con las Enmiendas 1 a 9 y las enmiendas de arranque de 01d, de 01g2, de 01e, de 01e2 y de 01g2b)» pasa a:
+> (5196 líneas, SHA-256 `805c99b4…`, con las Enmiendas 1 a 9 y las enmiendas de arranque de 01d, de 01g2, de 01e, de 01e2 y de 01g2b)
+- El ancla «01e2 (los recursos de aprendizaje compartidos con las clases vinculadas) cerrada el 2026-12-01 con la revisión final del manager, APROBADO; sigue 01g2b**» pasa a:
+> 01e2 cerrada, commit `fa4ea20`; 01g2b (las correcciones de la comprobación humana de 01g2) cerrada el 2026-12-01 con la revisión final del manager, APROBADO; siguen su comprobación humana y la enmienda de arranque de 01i**
+
+**Sección 2, párrafo de ENVIVO** (un reemplazo):
+- El ancla «**Orden vigente:** 01e2 → 01g2b → 01i → 01d2 → Enmienda 10 (clases recurrentes) → adaptador del MP4 → cierre y PR final. **Sigue:** con el commit de 01e2, la implementación de 01g2b.» pasa a:
+> 01e2 tiene commit: `fa4ea20` (24 archivos). **01g2b cerrada el 2026-12-01 con la revisión final del manager, APROBADO** (solo frontend, 11 archivos, sin C-n): en Recursos › «Grabaciones», la nota y «Abrir en otra pestaña» van antes del reproductor del proveedor, que por debajo de 640 px mide 420 px de alto sin pasar del alto de la ventana (DH-44 a); «Ver en pantalla completa», solo donde el navegador la ofrece, pone el reproductor en la pantalla completa del navegador y, al salir, devuelve el foco perdido a su botón (DH-45 a, GR-19 y GR-20); y «Ir a Recursos» de «Clases en vivo» lleva a «Grabaciones» con el foco en su título, también con «atrás» y al recargar (DH-46 a). Recorrido: sin ronda 0; una PARADA del programador (ATQ-CH4-33, una regla de CHORE-04 que rechazaba la marca booleana del gancho de pantalla completa; corrección del plan §E-01g2b.P, sin C-n y sin decisión del humano: la marca guarda el propio `iframe`) y r1 RESISTE, sin hallazgos. Suite completa del manager: frontend 419 archivos y 9844 casos, `lint` y `build` en verde; el backend no cambió; 351 `*.ataque`. Con autorización del humano: `docs/DESIGN.md` §7.35 y `CLAUDE.md`. **La comprobación humana de 01g2b (7 puntos) queda pendiente del humano** (`revision.md`, "Revisión final — ENVIVO-01g2b", 5 (c)). **Orden vigente:** 01g2b → 01i → 01d2 → Enmienda 10 (clases recurrentes) → adaptador del MP4 → cierre y PR final. **Sigue:** con el commit de 01g2b, la comprobación humana de 01g2b y la enmienda de arranque de 01i.
+
+**§3, destinos que cambian** (solo la celda de "Destino"):
+- Fila «| ENVIVO-01g2, comprobación humana (2026-12-01):»:
+> **Hecho en 01g2b (2026-12-01), commit de 01g2b:** A1, B1 y C1 construidas como se decidieron; su comprobación en navegador es la fila «ENVIVO-01g2b: su comprobación humana»
+
+**§3, filas nuevas** (al final de la tabla, una por línea):
+> | ENVIVO-01g2b: su comprobación humana (7 puntos, `revision.md`, "Revisión final — ENVIVO-01g2b", 5 (c)), después del commit. Sin iPhone, el punto 4 en iPhone y el 5 en Safari de iPhone quedan no verificados | El humano | `plan.md`, §E-01g2b.8 |
+> | ENVIVO-01g2b (R-37 y R-38): al llegar a «Grabaciones» mientras cargan los bloques de arriba, Safari puede no mantener el título a la vista (anclaje de desplazamiento), y al recargar el navegador puede restaurar después su propio desplazamiento; el foco sigue en «Grabaciones» y el código no vuelve a desplazar la página | La comprobación humana de 01g2b; si queda sin verificar, DEPLOY (piloto) | `plan.md`, §E-01g2b.8 |
+> | ENVIVO-01g2b (R-39): en pantalla completa, el diseño interno del reproductor es del proveedor; en un ancho que le parezca angosto puede seguir con su sección lateral | DEPLOY (piloto) | `plan.md`, §E-01g2b.8 |
+> | Inventarios del plan (lección de la PARADA de ENVIVO-01g2b): el inventario (1) de las pruebas que leen el código se hace por cada `it` y por regla, contra cada construcción nueva (refs con sus asignaciones y guardas, efectos, escuchas, memoria de módulo, `enEspera`, textos y valores arbitrarios), no por archivo, y se repite en cada corrección que agrega código | Cada enmienda de arranque (el arquitecto); si vuelve a fallar, una regla en `AGENTS.md` que decide el humano | `plan.md`, §E-01g2b.P |
+> | Suites por ronda en el frontend (observación del tester de ENVIVO-01g2b): la selección suma las 36 pruebas que leen todo `src/` con `import.meta.glob("/src/**…")`, pero quedan fuera otras 9 que leen código con `?raw`, `import.meta.glob` de otras rutas o `readFileSync` (`app/fondo-r1.ataque`, `components/ui/badge-03b-r1.ataque`, `features/admin/cuentas-r1.ataque` y `maestros-03b-r1.ataque`, `features/tareas/como-se-entrega-01a`, `participar-01d` y `tareas-01d-r3.ataque`, `styles/tokens-r1.ataque` y `tokens.test`). En 01g2b las sumó el tester y pasaron. Decidir si la regla de `AGENTS.md` ("Suites por ronda") amplía su patrón a esas formas, como la del backend | El humano (regla de `AGENTS.md`) | `reporte-tester.md`, "ENVIVO-01g2b · Ronda 1" |
+
+**§4, decisiones** (sub-viñeta nueva, después de la que empieza con «  - **Enmienda de arranque de 01e2, 01e2 y la comprobación de 01g2 (2026-12-01), por escrito:**»):
+>   - **01g2b (2026-12-01):** la enmienda, DH-44 a DH-47 con GR-19 y GR-20, y los textos de `docs/DESIGN.md` §7.35 y `CLAUDE.md` ya están en la sub-viñeta de arriba. La corrección del plan por la PARADA del programador (§E-01g2b.P: la marca del gancho de pantalla completa guarda el propio `iframe`, sin C-n) no pidió decisión del humano: es interna, no sale de "Se toca" ni cambia nada de lo aprobado; la aprobó el manager y el orquestador se la informó al humano.
+
+No hace falta mover ni repetir nada de la sub-viñeta de 01e2: ya registra la enmienda de 01g2b, DH-44 a DH-47, GR-19, GR-20 y la autorización de los dos documentos.
+
+**§6, medición** (bloque nuevo, antes de la línea que empieza con «**Medición en ENVIVO-01e2** (»):
+> **Medición en ENVIVO-01g2b** (datos del manager en `docs/trabajo/ENVIVO-01-clases-en-vivo/revision.md`, "Revisión final — ENVIVO-01g2b (2026-12-01)"). `programador` en `opus`, esfuerzo `medium` (el agente de frontend de 01g2).
+>
+> | Concepto | Valor |
+> |---|---|
+> | Rondas del tester | r1 **RESISTE**, sin hallazgos (sin ronda 0: no hubo C-n). Una ronda de ataque |
+> | Rondas extra por hermanos o estados vecinos | **0** |
+> | Resúmenes devueltos | 0 de 1 |
+> | PARADAS | **1, del programador:** ATQ-CH4-33 (CHORE-04) rechazaba la marca booleana del gancho de pantalla completa (`if (!entroRef.current) return`), que entró con M-01 de la enmienda; el inventario (1) no la vio. La corrección del plan (§E-01g2b.P) se aprobó a la primera, sin C-n |
+> | Correcciones del plan | La propuesta del arquitecto (verificada con N-01 a N-05); la enmienda de arranque, **1 vuelta** (M-01: con dos grabaciones abiertas, todos los reproductores enfocaban su botón al salir de la pantalla completa); §E-01g2b.P. El plan pasó de 4405 a 4802 y 4858 líneas, y a 5196 con §E-01g2b.P (con §E-01e2 en medio) |
+> | Decisiones llevadas al humano | DH-44 a DH-47 con GR-19 y GR-20 (todas las recomendadas), la enmienda y los textos de `DESIGN.md` y `CLAUDE.md`. La PARADA no pidió decisión |
+> | Reglas nuevas | ninguna. Dos filas de §3: el método del inventario (1), por cada `it` y en cada corrección, y la propuesta de ampliar el patrón de "Suites por ronda" del frontend |
+> | Interrupciones | ninguna |
+> | Desviaciones de proceso | **Mías (1):** en la verificación de la corrección de la enmienda aprobé la marca de M-01 sin contrastarla con las reglas estáticas de refs; ese fue el origen de la PARADA. **Del arquitecto:** el inventario (1) por archivo, no por regla (corregido en §E-01g2b.P). **Del programador y del tester:** ninguna; el tester corrigió una prueba suya antes de entregarla (el `blur` de `window` al enfocar el `iframe`) |
+> | Incidentes | ninguno |
+
+#### (b) Otros documentos
+**Ninguno.** `docs/DESIGN.md` §7.35 y `CLAUDE.md` ya quedaron (punto 3). `ARCHITECTURE-ESSENTIALS.md`, `ARCHITECTURE.md` y `PRD.md` no hablan de este nivel de la pantalla (§E-01g2b.5), y `AGENTS.md` solo cambiaría si el humano decide la fila de "Suites por ronda" de arriba.
+
+#### (c) La comprobación humana de 01g2b
+Son 7 puntos y máximo 10 minutos. La hace el humano en su navegador, después del commit; ningún agente abre un navegador. La grabación del 26 de noviembre («Prueba en vivo ahora», 1:12) ya está en `campus_dev`, en Recursos de su clase de prueba, así que no hace falta grabar otra.
+
+**Antes, y fuera de los 10 minutos:** el humano levanta, en una sola copia de trabajo:
+- los servicios de `infra/` (`docker compose up -d`, desde `infra/`);
+- la API (`npm run dev` en `backend/`);
+- el frontend (`npm run dev` en `frontend/`, en `http://127.0.0.1:5173`).
+
+El worker no hace falta: la grabación ya está registrada. Entra con la cuenta de maestro de prueba.
+
+**Los 7 puntos:**
+1. **A unos 360 px** (el modo de dispositivo del navegador o el celular), en Recursos › «Grabaciones», «Ver grabación»:
+   - la nota «Si el reproductor no carga, ábrelo en otra pestaña.» y «Abrir en otra pestaña» se ven **arriba** del reproductor;
+   - el reproductor mide unos 420 px de alto, con la sección lateral del proveedor entera;
+   - al tocar su flecha, la presentación se ve.
+2. **A 1280 px:** el reproductor sigue en 16:9, con la nota, el enlace y «Ver en pantalla completa» encima.
+3. **En Chrome o Edge, «Ver en pantalla completa»:**
+   - la grabación ocupa toda la pantalla;
+   - Esc sale;
+   - con Tab, el foco sigue en el botón, no al principio de la página.
+4. **Android o iPad, si tienes uno a mano (opcional):** el botón aparece y funciona. **iPhone (opcional):** el botón no aparece y queda el enlace. Sin el aparato, se anota «no verificado».
+5. **En «Clases en vivo» de la clase, «Ir a Recursos»:**
+   - llegas con «Grabaciones» a la vista, aunque los recursos de arriba terminen de cargar después;
+   - Tab avanza de «Grabaciones» a «Ver grabación» de la fila.
+6. **En esa página, recarga (F5)** y llegas otra vez a «Grabaciones». **Después ve a «Avisos» y vuelve con «atrás»:** otra vez a «Grabaciones».
+7. **Pulsa «Recursos» en la barra de la clase:** la página va al principio de Recursos, no a «Grabaciones».
+
+**Si un punto falla:**
+- **1 o 2** (el alto o el orden): se anota con el ancho y una captura. Lo propone el arquitecto como ajuste visual del carril trivial (`AGENTS.md`, "Trabajo visual"), sin tocar pruebas `*.ataque`.
+- **3:**
+  - si el botón no hace nada o sale el aviso «No pudimos mostrar la grabación en pantalla completa. Ábrela en otra pestaña.», se anota el navegador y su versión. El enlace sigue dando la grabación, así que no bloquea;
+  - si el foco no vuelve al botón, se anota y va al arquitecto.
+- **5 y 6:**
+  - si el foco está en «Grabaciones» pero la página quedó más arriba, es R-37 o R-38: se anota con el navegador, y la fila de §3 la lleva a DEPLOY;
+  - si el foco no va a «Grabaciones», va al arquitecto.
+- **7:** si lleva a «Grabaciones», es un defecto (el estado no debería ir en ese enlace) y va al arquitecto antes del PR.
+
+**Lo demás queda «no verificado por decisión del humano, cubierto por pruebas automáticas»:**
+- el orden del DOM y del foco;
+- la guarda del botón y el aviso de rechazo;
+- el foco al salir con dos grabaciones abiertas;
+- cada camino del estado de la navegación;
+- la clase archivada;
+- la rama `video`.
+
+#### (d) Mensaje de commit propuesto
+Van las 11 de "Se toca" (los 7 de producción, las dos pruebas nuevas, `docs/DESIGN.md` y `CLAUDE.md`), la `*.ataque` del tester y los archivos del encargo en `docs/trabajo/ENVIVO-01-clases-en-vivo/`, más `docs/ESTADO.md`. `docs/trabajo/DEPLOY-investigacion-vps.md` sigue fuera.
+```
+feat(envivo): ENVIVO-01g2b, correcciones de la comprobación humana de «Grabaciones»
+
+En Recursos › «Grabaciones», la nota y «Abrir en otra pestaña» van antes del reproductor del
+proveedor, que por debajo de 640 px mide 420 px de alto sin pasar del alto de la ventana (DH-44 a).
+«Ver en pantalla completa» pone el iframe en la pantalla completa del navegador, solo donde la
+ofrece; la petición va en el mismo turno del clic, un rechazo da un aviso (GR-20) y, al salir, solo
+el reproductor que entró devuelve el foco perdido a su botón (DH-45 a, M-01, §E-01g2b.P). «Ir a
+Recursos» de «Clases en vivo» lleva a «Grabaciones» con el foco en su título, también con «atrás» y
+al recargar, sin limpiar el estado (DH-46 a). Solo frontend. DESIGN.md §7.35 y CLAUDE.md.
+Tester: r1 RESISTE.
+```
+
+#### (e) Resumen para el humano (máximo 15 líneas)
+> **ENVIVO-01g2b, cerrada (manager: APROBADO).**
+> 1. Las tres observaciones de tu comprobación de «Grabaciones» quedaron construidas como las decidiste.
+> 2. En el celular, el reproductor del proveedor ahora es más alto (unos 420 px) y el enlace «Abrir en otra pestaña» va arriba.
+> 3. Hay un botón nuestro, «Ver en pantalla completa», que usa la pantalla completa del navegador, en computadora, Android y iPad; en iPhone no aparece y queda el enlace.
+> 4. «Ir a Recursos» de «Clases en vivo» te deja en «Grabaciones», también si recargas o vuelves con «atrás».
+> 5. El programador se detuvo una vez por una regla de pruebas de otro encargo. Se resolvió sin cambiar nada de lo que aprobaste, y el tester no encontró nada.
+> 6. Pruebas de la pantalla completas y en verde: 419 archivos y 9844 casos. El servidor no cambió.
+> 7. Queda tu comprobación en navegador: 7 puntos y 10 minutos, con la grabación del 26 de noviembre, que ya está en tu base (punto 5 (c)).
+> 8. Anoté para que decidas cuando quieras si la regla de pruebas de la pantalla debe sumar 9 pruebas que hoy solo sumó el tester por su cuenta.
+> 9. Sigue la enmienda de arranque de 01i: la pantalla de vínculos y las grabaciones del administrador.
+
+### Lo que no pude verificar
+- **Todo lo que exige un navegador real:** el alto a 360 px, la pantalla completa real, iPad e iPhone, y el desplazamiento al llegar y al recargar (R-37 y R-38). Va a la comprobación humana (5 (c)).
+- **Las tres pruebas del backend que recorren `frontend/src`:** no las corrí, porque no hay Docker y el backend no cambió. Comprobé a mano sus patrones contra los 10 archivos nuevos o cambiados, y no aparecen.
+- **`origin/main`:** no hice `git fetch`.

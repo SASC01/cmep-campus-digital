@@ -2062,3 +2062,74 @@ Por escrito (`AskUserQuestion`):
   - `docs/PRD.md`: 2 hunks (RN-12; RF-76 con la oración nueva y el fragmento quitado). 427 líneas; `aad18001…` → `13293d05b383399b3e0f16ba5eb2750fda38d7075dd85ed7376de2a501c4d0bb`.
   - `docs/ARCHITECTURE.md`: 2 hunks en §8 (las filas de `MATERIAL_CREADO` y de `COPIAR_OBJETOS`). 613 líneas; `afa5ac89…` → `eaf318ae0a8f6232fe4803a7ad67e062e7b2451c5c096ab976bf4580f00ae7bd`.
 - Bloque de commit entregado al humano (24 archivos; `docs/trabajo/DEPLOY-investigacion-vps.md` queda fuera).
+
+## Commit de 01e2 y arranque de 01g2b (2026-12-01)
+
+- **Commit de 01e2**, hecho por el humano y leído por el orquestador con `git log`: `fa4ea20fd2ff9cee5b31578ad22968b4680944fc` («feat(envivo): ENVIVO-01e2, recursos de aprendizaje compartidos con las clases vinculadas», 24 archivos). Árbol limpio (solo `docs/trabajo/DEPLOY-investigacion-vps.md`, ajeno).
+- **Base de "No se toca" de 01g2b:** `fa4ea20`. Plan vigente: 5127 líneas, SHA-256 `90648bc42f1a979fc7b9fe6e4cf8338ad1f2128c4b51ad0feb6e9203b14a3cef`; §E-01g2b sin cambio desde la aprobación del humano (el manager comprobó su SHA-256 en cada corrección posterior). `AGENTS.md` `0f4948a7…5422`; `CLAUDE.md` `512421c1…3ec0`; `docs/DESIGN.md` `7074b2c5…6990`.
+- 01g2b no tiene C-n: pasa directo al programador de frontend. `docs/DESIGN.md` y `CLAUDE.md` (dos de los 11 de "Se toca") los transcribe el orquestador al cierre, con la autorización que el humano ya dio; el programador toca los otros 9. Sin Docker.
+
+## ENVIVO-01g2b · PARADA del programador (2026-12-01): ATQ-CH4-33 en rojo
+
+- El programador se detuvo como manda el plan, sin tocar la prueba. Están escritos los 9 archivos que le tocan (7 de producción y las dos pruebas nuevas, 39 casos en verde); `lint` exit 0.
+- **La prueba:** `frontend/src/lib/guardas-ch4-r1.ataque.test.ts:97`, «ATQ-CH4-33: ninguna guarda negada sobre una ref que se toma (`if (!xRef.current) return`)» (`*.ataque` de CHORE-04). Rechaza `if (!entroRef.current) return` de `usePantallaCompleta` en `features/clases/hooks.ts`, porque el mismo archivo hace `entroRef.current = true` (la marca que pide M-01 de la enmienda, §E-01g2b.2). No es una guarda de doble clic, pero la regla no distingue. §E-01g2b.6 no la inventarió.
+- Selección: «36; 65; unión: 98» (el 96 del plan se calculó con 63); `Test Files  1 failed | 217 passed (218)`, `Tests  1 failed | 4927 passed (4928)`. `build`, las mutaciones, la matriz y los hashes, detenidos por la PARADA.
+- Precisión declarada sobre §E-01g2b.3: volver a montar el `RouterProvider` mismo arma un objeto `location` nuevo; dentro de la app no ocurre sin recargar. VIVO-1G2B-08 (c) prueba el remontaje dentro de la app.
+- Copia del plan antes de la corrección: `envivo01/plan-antes-01g2b-parada.md`, 5127 líneas, SHA-256 `90648bc4…3cef`. Se lleva al arquitecto.
+
+## Corrección del plan por la PARADA de 01g2b, escrita por el arquitecto (2026-12-01)
+
+- `plan.md`: subsección nueva §E-01g2b.P (líneas 466 a 534), dos notas de una línea dentro de §E-01g2b (§E-01g2b.2 y la cifra de la unión, 98, en §E-01g2b.8) y la línea de Estado. 5127 → 5196 líneas; SHA-256 `90648bc4…3cef` → `805c99b4704bc792ce598e58c40f62d2a2bbf17875e7b6aa1593bccaad3a0307`. `git diff --no-index` contra `envivo01/plan-antes-01g2b-parada.md`: 1 file changed, 72 insertions(+), 3 deletions(-).
+- Diagnóstico: ATQ-CH4-33 protege las guardas de doble clic de CHORE-04; `entroRef` cae en su expresión, no en su intención. El inventario (1) revisó las 36 lectoras por archivo y no por regla, y la marca de M-01 entró en una corrección que nadie volvió a contrastar; el método queda corregido (por cada `it`, y en cada corrección que agrega código).
+- Remedio recomendado, (i): la marca guarda el propio `iframe` (`iframeEnPantallaCompletaRef`, `HTMLIFrameElement | null`); al salir, `if (entro === null) return`. Solo cambia `hooks.ts`. Sin C-n, sin tocar la prueba de CHORE-04; "Se toca" 11; lista cerrada vacía. Descartadas: `=== false` (solo esquiva la expresión), invertir el nombre, y un C-n que debilitaría la regla. Hermanos: ninguna otra regla estática alcanza a la marca, a `pidiendoRef` ni al `WeakSet`.
+- Acepta la precisión del programador sobre §E-01g2b.3 (VIVO-1G2B-08 (c)). Sin decisión del humano. Pasa a la verificación del manager.
+
+## Verificación de la corrección por la PARADA de 01g2b por el manager (2026-12-01): APROBADO
+
+- `revision.md`, "## Verificación de la corrección del plan por la PARADA de 01g2b (2026-12-01)" (líneas 7289 a 7367): 7367 líneas, SHA-256 `0b59fb4b553d42f86528c134beeb59fcb65f0ad972ddc81f3f577dc00a9de07d`. Sin suites; el comando de la selección, sin Vitest, da «36; 65; unión: 98».
+- Plan cotejado: 5196 líneas, `805c99b4704bc792ce598e58c40f62d2a2bbf17875e7b6aa1593bccaad3a0307`; 4 hunks; §E-01e2 idéntica. `guardas-ch4-r1.ataque.test.ts` intacto frente a `fa4ea20`.
+- (i) conserva la conducta de M-01 en todos los caminos y no es una forma de esquivar la regla; comprobado en memoria con la regla literal de ATQ-CH4-33 (hoy da la falla; con (i) da `[]`). Ninguna otra regla estática alcanza a la forma nueva. La precisión sobre §E-01g2b.3 es coherente con DH-46.
+- **Sin decisión del humano:** el cambio es interno (solo `hooks.ts`, ya en "Se toca"), sin C-n, con la lista cerrada vacía y sin tocar la `*.ataque` de CHORE-04; no cambia nada de lo que el humano aprobó. El orquestador reanuda al programador con el visto bueno del manager y se lo informa al humano. Plan vigente: `805c99b4…0307`.
+- Para el programador (N-01): el comentario del gancho dice que recuerda su `iframe`; la mutación de VIVO-1G2B-05 (b) con el ancla nueva, `if (entro === null) return`. Para la medición (N-02): el método corregido del inventario (1).
+
+## ENVIVO-01g2b · Implementación terminada por el programador (2026-12-01)
+
+- `resumen-programador.md`, "## ENVIVO-01g2b · Implementación (2026-12-01)" (desde la línea 4539; la reanudación, en la 4618; la matriz, en la 4685). Los 9 archivos que le tocan de "Se toca" (7 de producción y las dos pruebas nuevas, 39 casos `VIVO-1G2B-`); `docs/DESIGN.md` y `CLAUDE.md`, sin tocar. Remedio (i) de §E-01g2b.P aplicado solo en `hooks.ts`; `guardas-ch4-r1.ataque.test.ts` sin cambio frente a `fa4ea20` (comprobado por el orquestador).
+- Declara: `lint` exit 0 (`> tsc -b`); selección «36; 65; unión: 98», `Test Files  218 passed (218)`, `Tests  4928 passed (4928)`; `build` exit 0; once mutaciones (M1 a M11), todas detectadas y restauradas idénticas. Sin desviaciones. Un ajuste declarado en su propia prueba: VIVO-1G2B-08 (c) ahora retiene la petición del detalle de la clase para que Recursos se monte de nuevo de verdad (con eso la mutación M5 tumba también ese caso).
+- Pasa a la verificación del manager antes de la ronda 1 del tester.
+
+## ENVIVO-01g2b · Verificación del resumen por el manager (2026-12-01): APROBADO para la ronda 1
+
+- `revision.md`, "## Verificación del resumen — ENVIVO-01g2b (2026-12-01)" (líneas 7369 a 7462): 7462 líneas, SHA-256 `bd6e18a4f8d727907606b66dc2b3184b7e911f6943e92c07fa70bdf00f2b138a`.
+- Cifras propias iguales: frontend `lint` exit 0; selección «36; 65; unión: 98», `Test Files  218 passed (218)`, `Tests  4928 passed (4928)`; `build` exit 0; 39 casos `VIVO-1G2B-` (19 y 20). Los 9 SHA-256 coinciden; `docs/DESIGN.md` y `CLAUDE.md` sin tocar; "No se toca" intacto frente a `fa4ea20`; 350 `*.ataque` sin cambio.
+- Código contrastado: `WeakSet.add` y `focus()` dentro del `useEffect`; `requestFullscreen()` antes del `await`, un solo aviso GR-20 y la ref suelta en el `finally`; el botón solo donde el navegador ofrece la pantalla completa, sin `disabled`, `enEspera` ni `aria-label`; regla 9 de módulos cumplida; clases sin corchetes y el orden del DOM (nota, enlace y botón, `iframe`); DH-44 a DH-46 en el código; la matriz coincide fila por fila.
+- No bloquea, N-01: a VIVO-1G2B-05 (c) le faltan dos sub-casos que pide el plan (la fila que se desmonta estando en pantalla completa, y sin vecina con el foco al `h2`); va como punto de ataque para el tester.
+- Pasa a la ronda 1 del tester (siete puntos de ataque, desde la línea de «Puntos de ataque» de esa sección).
+
+## ENVIVO-01g2b · Ronda 1 del tester (2026-12-01): RESISTE
+
+- `reporte-tester.md`, "## ENVIVO-01g2b · Ronda 1 (2026-12-01)". Archivo nuevo `frontend/src/features/clases/grabaciones-01g2b-r1.ataque.test.tsx` (13 casos, ATQ-1G2B-01 a 13; SHA-256 `f78f00cff3314f25ffffec694e92333dce983eaeee8493160259f26be548fcf5`, cotejado); 351 `*.ataque` en el árbol.
+- Sin hallazgos en los siete puntos del manager: la llegada mientras carga Recursos; la clase en error; la fila que sale estando en pantalla completa (sin vecina, el foco al `h2`; con la petición pendiente, sin aviso); el clic contra el rechazo (un solo aviso GR-20 en los cuatro casos); la memoria de llegadas (atrás y adelante, otra clase, estados con otras llaves); la tabulación y los nombres accesibles; y 9 pruebas que leen código fuera de las 36, sumadas a la corrida y en verde.
+- Tres mutaciones sobre "Se toca" (`reproductor-de-grabacion.tsx` y `hooks.ts`), detectadas y restauradas idénticas.
+- Cifras del tester: selección «36; 66; unión: 99» (su archivo entra por el grep de las pantallas); con las 9 extras, `Test Files  228 passed (228)`, `Tests  5281 passed (5281)`; `lint` exit 0. Sin navegador: el alto a 360 px, la pantalla completa real, Android, iPad e iPhone, y el desplazamiento (R-37 y R-38) quedan para la comprobación humana.
+
+## ENVIVO-01g2b · `docs/DESIGN.md` §7.35 y `CLAUDE.md` (2026-12-01)
+
+- Autorización del humano, por escrito, registrada en "Aprobación de la enmienda de arranque de 01g2b por el humano": «Autorizo los dos (Recomendada)».
+- Script `envivo01/docs_cierre_01g2b.py` (lee los textos literales de `plan.md`, §E-01g2b.5, líneas 186 a 193, con el plan en `805c99b4…0307`; anclas únicas; ensayo y `--aplicar`; copias previas `envivo01/DESIGN.md.antes-cierre-01g2b` y `envivo01/CLAUDE.md.antes-cierre-01g2b`):
+  - `docs/DESIGN.md`: 2 hunks en §7.35 (la oración del reproductor abierto y el agregado a «Ir a Recursos»). 1058 líneas; SHA-256 `7074b2c5…6990` → `c359f39548c4eb3c176832e6f335d94908b1837a9534a45f291d59d52938d3b6`.
+  - `CLAUDE.md`: 2 hunks (la fila del módulo `clases` y la línea de `lib/ruta-de-clase.ts`). 283 líneas; `512421c1…3ec0` → `177844b4818f8de4d38f9be2b7377b3a8fd6aa53bc9e72cc864853a3ea017269`.
+- Con esto están los 11 archivos de "Se toca". Pasa a la revisión final del manager.
+
+## ENVIVO-01g2b · Revisión final del manager (2026-12-01): APROBADO
+
+- `revision.md`, "## Revisión final — ENVIVO-01g2b (2026-12-01)" (líneas 7464 a 7670): 7670 líneas, SHA-256 `2e01664bd11455ea230d1165d95a6ccbe8909fd7834a0d6365f5edcca76d0443`.
+- Suite completa del frontend: `Test Files  419 passed (419)`, `Tests  9844 passed (9844)`; `lint` y `build` exit 0; `npx vitest list`: 419 archivos y 9844 casos (3 archivos y 52 casos más que al cierre de 01g2: 19 + 20 + 13). El backend no cambió y no se corrió; las tres pruebas del backend que recorren `frontend/src` (`envivo-sin-livekit`, `muro-c-r1.ataque`, `muro-c-r2.ataque`) se contrastaron solo por grep de sus patrones contra los 10 archivos nuevos o cambiados.
+- "Se toca": los 11 más la `*.ataque` del tester (`f78f00cf…fcf5`); "No se toca" intacto frente a `fa4ea20`; 351 `*.ataque` en el árbol. `docs/DESIGN.md` (`c359f395…d3b6`) y `CLAUDE.md` (`177844b4…7269`) cotejados byte a byte contra los textos de §E-01g2b.5 aplicados a la versión de `fa4ea20`.
+- Medición: 1 ronda de ataque, 0 rondas extra, 0 de 1 resúmenes devueltos, 1 PARADA, 1 vuelta de corrección en la enmienda, ninguna regla nueva. No verificado: lo que exige un navegador real (va a la comprobación humana, punto 5 (c) de esa sección) y `origin/main`.
+
+## Cierre de 01g2b: `docs/ESTADO.md` (2026-12-01)
+
+- Script `envivo01/cierre_estado_envivo01g2b.py` (anclas únicas leídas de `revision.md`, punto 5 (a); ensayo y `--aplicar`; copia previa `envivo01/ESTADO-antes-cierre-01g2b.md`): 7 cambios en 6 hunks (la línea «Última actualización», el párrafo de la sección 2, un destino de §3, 5 filas nuevas, la sub-viñeta de §4 y la medición de §6). 1190 → 1211 líneas; SHA-256 `ff192e85…9b66` → `9cedfe5d645460c4a875d93ec041bf0d4e79f648afb0ddb4e77ca99577dc51b3`.
+- Queda anotada en §3, sin decidir, la pregunta al humano sobre sumar a "Suites por ronda" del frontend las 9 pruebas que leen código y quedan fuera de las 36.
+- Bloque de commit entregado al humano (18 archivos; `docs/trabajo/DEPLOY-investigacion-vps.md` queda fuera). Después del commit, la comprobación humana de 01g2b (7 puntos) y la enmienda de arranque de 01i.

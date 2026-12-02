@@ -1049,3 +1049,10 @@ export const estadoDeLasGrabaciones = (consulta: {
   const hayFilas = consulta.data.pages.some((pagina) => pagina.grabaciones.length > 0)
   return hayFilas ? "datos" : "vacio"
 }
+
+// ENVIVO-01g2b (§E-01g2b.2, B1): «Ver en pantalla completa» solo se pinta donde el navegador ofrece la
+// pantalla completa de un elemento (en iPhone, Safari no la ofrece para lo que no es video). Nunca un
+// botón deshabilitado: si no está disponible, no aparece.
+export const pantallaCompletaDisponible = (documento: Document): boolean =>
+  documento.fullscreenEnabled === true &&
+  typeof documento.documentElement.requestFullscreen === "function"

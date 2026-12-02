@@ -17,6 +17,7 @@ import {
   useFilaEnFoco,
   useFocoAlCargarMas,
   useGrabacionesDeLaClase,
+  useIrAGrabacionesAlLlegar,
 } from "../hooks"
 import {
   errorQueRedirigeElCliente,
@@ -67,6 +68,8 @@ export function BloqueDeGrabaciones({ claseId }: BloqueDeGrabacionesProps) {
   // Pulsar «Recursos» estando ahí la vuelve a pedir si está en error o vieja; si quedó en error, se marca
   // vieja al salir (frases GR-04, GR-05 y sinAcceso).
   useRecargarAlPulsarLaSeccion(grabaciones)
+  // ENVIVO-01g2b (C1): «Ir a Recursos» de «Clases en vivo» llega con el foco en el h2.
+  useIrAGrabacionesAlLlegar(encabezadoRef)
   useMarcarViejaSiQuedoEnError(claveGrabacionesDeClase(claseId))
 
   const enfocarFila = (id: string): boolean => {

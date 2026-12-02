@@ -11,7 +11,7 @@ import {
 } from "@/components/seccion/hooks"
 import { buttonVariants } from "@/components/ui/button-variants"
 import { Card, CardContent } from "@/components/ui/card"
-import { baseDeClase, perspectivaDeRuta } from "@/lib/ruta-de-clase"
+import { baseDeClase, ESTADO_HACIA_GRABACIONES, perspectivaDeRuta } from "@/lib/ruta-de-clase"
 import { claveSesiones } from "@/services/envivoService"
 
 import { FormularioSesion } from "./components/formulario-sesion"
@@ -62,6 +62,7 @@ function PaginaEnVivo({ claseId }: PaginaEnVivoProps) {
           <p className="text-small text-muted-foreground">{TEXTOS_EN_VIVO.notaDeGrabaciones}</p>
           <Link
             to={`${baseDeClase(perspectiva, claseId)}/recursos`}
+            state={ESTADO_HACIA_GRABACIONES}
             className={buttonVariants({ variant: "link", size: "enlace" })}
           >
             {TEXTOS_EN_VIVO.irARecursos}

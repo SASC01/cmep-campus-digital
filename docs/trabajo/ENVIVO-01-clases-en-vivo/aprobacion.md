@@ -2133,3 +2133,109 @@ Por escrito (`AskUserQuestion`):
 - Script `envivo01/cierre_estado_envivo01g2b.py` (anclas únicas leídas de `revision.md`, punto 5 (a); ensayo y `--aplicar`; copia previa `envivo01/ESTADO-antes-cierre-01g2b.md`): 7 cambios en 6 hunks (la línea «Última actualización», el párrafo de la sección 2, un destino de §3, 5 filas nuevas, la sub-viñeta de §4 y la medición de §6). 1190 → 1211 líneas; SHA-256 `ff192e85…9b66` → `9cedfe5d645460c4a875d93ec041bf0d4e79f648afb0ddb4e77ca99577dc51b3`.
 - Queda anotada en §3, sin decidir, la pregunta al humano sobre sumar a "Suites por ronda" del frontend las 9 pruebas que leen código y quedan fuera de las 36.
 - Bloque de commit entregado al humano (18 archivos; `docs/trabajo/DEPLOY-investigacion-vps.md` queda fuera). Después del commit, la comprobación humana de 01g2b (7 puntos) y la enmienda de arranque de 01i.
+
+## Commit de 01g2b y resultado de su comprobación humana (2026-12-01)
+
+- **Commit de 01g2b**, hecho por el humano y leído por el orquestador con `git log`: `01516fdfa2c8117bfcb07600aaacffef4a50a8ee` («feat(envivo): ENVIVO-01g2b, correcciones de la comprobación humana de «Grabaciones»», 18 archivos). Árbol limpio (solo `docs/trabajo/DEPLOY-investigacion-vps.md`, ajeno).
+- **Comprobación humana de 01g2b**, hecha por el asesor del humano en un navegador Chromium con la cuenta de maestro de prueba, y el punto 3 por el humano en el navegador de VS Code:
+  - **Pasan:** 1 (a 360 px: nota y enlace arriba, `iframe` de 418 px, la flecha muestra la presentación y reproduce), 2 (a 1280 px: 1050×590, 16:9, con nota, enlace y botón encima), 3 («Ver en pantalla completa» ocupa toda la pantalla; Esc sale y el foco sigue en el botón; el navegador del asesor no concede pantalla completa a las páginas, por eso ahí no respondía) y 7 (el estado queda en `null` y no salta a «Grabaciones»).
+  - **Sin verificar:** 4 (sin aparatos).
+  - **Fallan 5 y 6, en Chromium** (instrucción del humano: «pido que lo vea el arquitecto antes del PR»):
+    - 5, «Ir a Recursos» a 1024×768: en el momento del `focus()` el `h2` queda a la vista (top 526, `scrollHeight` 1454); un segundo después cargan las listas de recursos de arriba, `scrollHeight` pasa a 1790 y el `h2` queda en top 781 con ventana de 768, fuera de la pantalla; `scrollY` no cambia (686). A 1280×800, igual: top 857 de 800. El foco sí está en el `h2` y Tab avanza a «Ver grabación».
+    - 5 a 360 px: el `h2` queda visible (top 633) pero pegado a la barra inferior fija (top 660), que tapa la fila de la grabación.
+    - 6, F5: igual que 5 (`h2` en 781 de 768).
+    - 6, «atrás» desde Avisos: foco en el `h2`, pero `scrollY` 87 y el `h2` en top 1380.
+    - Causa probable, según el humano: `focus()` desplaza una sola vez y las consultas de arriba terminan después. Pide proponer el remedio (por ejemplo, volver a llevarlo a la vista cuando esas consultas terminen, y un margen de desplazamiento para la barra inferior en móvil).
+  - **Menores:** (a) mientras `requestFullscreen()` no resuelve, `pidiendoRef` se queda en `true` y el botón ignora los clics siguientes; en un navegador normal siempre resuelve; valorar un tiempo límite. (b) La consola avisa «Allow attribute will take precedence over 'allowfullscreen'»: el `iframe` lleva los dos atributos.
+- Es R-37 y R-38 del plan, pero en Chromium y no solo en Safari: no va a DEPLOY, va al arquitecto. Copia del plan antes de la enmienda: `envivo01/plan-antes-01g2c.md`, 5196 líneas, SHA-256 `805c99b4704bc792ce598e58c40f62d2a2bbf17875e7b6aa1593bccaad3a0307`. Base de "No se toca" de la subentrega que resulte: `01516fd`.
+
+## Enmienda de arranque de 01g2c, escrita por el arquitecto (2026-12-01)
+
+- `plan.md`: sección nueva `§E-01g2c` (líneas 14 a 342); §E-01g2b empieza en la 343, con notas mínimas en §E-01g2b.3, R-37 y R-38. 5196 → 5525 líneas; SHA-256 `805c99b4…0307` → `84ff743759f22d07d28a63fd0f72936db104c01151c8f5c06067f1b700b64bf1`. `git diff --no-index` contra `envivo01/plan-antes-01g2c.md`: 1 file changed, 332 insertions(+), 3 deletions(-). Estado declarado: LISTO.
+- Diagnóstico: no hay `ScrollRestoration` ni restablecimiento propio; `focus()` desplaza una sola vez, lo mínimo, con la página todavía corta; el anclaje de Chromium fija el primer nodo visible, no el elemento enfocado (R-37 se equivocaba); en «atrás», el navegador restaura sobre la página corta y recorta; a 360 px el desplazamiento mínimo deja el `h2` contra la barra fija.
+- Remedio recomendado: foco una sola vez con `preventScroll`, y `scrollIntoView({ block: "start" })` al empezar, en el cuadro siguiente y con cada cambio de altura (`ResizeObserver`); la llegada termina con lo primero de: la persona actúa, el foco sale del `h2`, las consultas de Recursos de esa clase quedan en 0 (con un último desplazamiento) o el bloque se desmonta; `scroll-mt-5` en el `h2`; sin animación. Cumple DH-46 sin cambiarla. R-43: si el navegador restaurara después del fin de la llegada.
+- Menores: (a) la guarda se suelta también con `fullscreenerror` y `fullscreenchange`, sin temporizador (DH-48 a); (b) `allowFullScreen` se queda y se registra (DH-49 a).
+- "Se toca": 8 archivos (5 de `features/clases`, dos pruebas nuevas y `docs/DESIGN.md`); lista cerrada vacía, sin C-n; `VIVO-1G2C-01` a `10`; selección con tres grupos (36, las de las pantallas y ganchos, y las 9 lectoras fuera de las 36), unión estimada 106; carril normal; comprobación humana de 7 puntos con las medidas del asesor. Texto de `docs/DESIGN.md` §7.35 por autorizar. `CLAUDE.md` no cambia.
+- Pasa a la revisión del manager (modo plan).
+
+## Revisión de la enmienda de arranque de 01g2c por el manager (2026-12-01): CAMBIOS REQUERIDOS (M-01 y M-02)
+
+- `revision.md`, "## Revisión de la enmienda de arranque de 01g2c — ENVIVO-01 (2026-12-01)" (líneas 7672 a 7801): 7801 líneas, SHA-256 `abff3d31381c469bd048a96007284a05425a3e603a35ddef67920011af56ee66`. Plan cotejado: 5525 líneas, `84ff743759f22d07d28a63fd0f72936db104c01151c8f5c06067f1b700b64bf1`; 4 hunks. Sin suites.
+- Diagnóstico del arquitecto, correcto contra `01516fd`: sin restauración propia; la ventana es lo que se desplaza; la barra superior no es fija; bajo 768 px la barra inferior queda a 80 px del borde.
+- **M-01 (bloquea):** el fin «por la carga» puede terminar la llegada antes de que la página deje de crecer: Recursos carga en cascada (temas y después cada lista) y entre las dos etapas la cuenta de consultas queda en 0; hay crecimiento sin consulta (imágenes de adjuntos, fuentes); y no está definido cómo lee el efecto la cuenta. Se espera un fin robusto o ningún fin por la carga, con justificación, la señal definida y casos con mutación.
+- **M-02 (bloquea):** con `StrictMode` (`main.tsx`), la primera pasada marca la llegada y arranca el sostén, la limpieza lo termina y la segunda pasada sale: en desarrollo, donde comprueba el humano, el sostén quedaría apagado. VIVO-1G2C-08 lo fija al revés.
+- No bloquean: N-01 (el título arriba a 20 px es fiel a DH-46; decirle al humano lo que verá), N-02 (R-43 puede quedarse como riesgo), N-03 (DH-48 (a) debe decir que no cambia lo del navegador del asesor; los eventos son del documento y sueltan la guarda de otra fila), N-04 (arrastrar la barra de desplazamiento no da `pointerdown` en todos los navegadores; `capture` y `passive`), N-05 (el `ResizeObserver` dispara una vez al empezar) y N-06 (la selección da «36; 66; 9; unión: 107»).
+- Copia del plan antes de la corrección: `envivo01/plan-antes-01g2c-c1.md`, 5525 líneas, SHA-256 `84ff7437…64bf1`. Se pide al arquitecto.
+
+## Corrección de la enmienda de 01g2c por el arquitecto (2026-12-01)
+
+- `plan.md`: 5525 → 5611 líneas; SHA-256 `84ff7437…64bf1` → `215bfc45df2318e16b01bbc9a9581ebefc2c5e814edc6dffafa78953c7bd2d9d`. `git diff --no-index` contra `envivo01/plan-antes-01g2c-c1.md`: 1 file changed, 165 insertions(+), 79 deletions(-). §E-01g2c ocupa las líneas 14 a 428 (§E-01g2c.R, 386 a 428).
+- M-01 aceptado: sin fin «por la carga» ni «por quietud»; el título se sostiene con un `ResizeObserver` sobre `document.body`, que solo actúa cuando cambia la altura, hasta que la persona actúa (`pointerdown`, `wheel`, `touchstart`, `keydown`), el foco pasa a otro elemento o el bloque se desmonta. Sin `useIsFetching`: `lib.ts` sale y **"Se toca" queda en 7**. R-44 (arrastrar la barra de desplazamiento) y R-45 (lector de pantalla en modo de lectura).
+- M-02 aceptado: el estado de la llegada vive en un `WeakMap` del módulo por objeto `location` (`{ enfocada, terminada }`); la limpieza del efecto no la termina; `StrictMode` y un remontaje antes de que la persona actúe retoman el sostén sin volver a enfocar (VIVO-1G2C-07).
+- N-01 a N-06, aceptados: N-03, la guarda solo la sueltan los eventos de su `iframe` (VIVO-1G2C-10) y DH-48 (a) dice que no cambia el caso del asesor; N-04, escuchas con `capture` y `passive`, sin escuchar `scroll`; N-06, la selección da «36; 66; 9; unión: 107» hoy.
+- Texto de `docs/DESIGN.md` §7.35 ajustado. Pasa a la verificación del manager.
+
+## Verificación de la corrección de la enmienda de 01g2c por el manager (2026-12-01): APROBADO PARA EL HUMANO
+
+- `revision.md`, "## Verificación de la corrección — enmienda de arranque de 01g2c (2026-12-01)" (líneas 7803 a 7911): 7911 líneas, SHA-256 `e712555f9dff7370b957be36d082fcd616514ac074cf7a4e78135d91d421c289`. Plan cotejado: 5611 líneas, `215bfc45df2318e16b01bbc9a9581ebefc2c5e814edc6dffafa78953c7bd2d9d`; todo dentro de §E-01g2c y la línea de Estado. Sin suites.
+- M-01 y M-02, cerrados; N-01 a N-06, atendidos. El sostén llama siempre a `scrollIntoView` (si la persona no se movió, la vista no cambia); `refetchOnWindowFocus: false` y `staleTime: 30_000` hacen que la altura casi no cambie sola fuera de la carga inicial; R-44 y R-45, riesgos aceptables sin decisión; el `ResizeObserver` no forma bucle; ninguna prueba existente cambia (lista cerrada vacía, correcta); N-03 identifica bien la fila; la selección da «36; 66; 9; unión: 107».
+- Precisiones de texto que no bloquean: **P-01** (R-44 y R-45 deben decir que la llegada sigue viva: cada cambio de altura posterior vuelve a subir el título hasta un toque, la rueda o una tecla) y **P-02** (el texto de `docs/DESIGN.md`: «cada vez que cambia la altura de la página», no «de lo que está encima»).
+- Copia del plan antes de aplicar P-01 y P-02: `envivo01/plan-antes-01g2c-p.md`, 5611 líneas, `215bfc45…2d9d`. Se piden al arquitecto mientras el humano decide.
+
+## P-01 y P-02 aplicadas por el arquitecto, y aprobación de la enmienda de 01g2c por el humano (2026-12-01)
+
+- **P-01 y P-02:** 5 ediciones de una línea, todas dentro de §E-01g2c (líneas 270, 341, 344, 383 y 418; cotejo mecánico del orquestador con `git diff --no-index -U0` contra `envivo01/plan-antes-01g2c-p.md`: 5 hunks de una línea, 5 inserciones y 5 eliminaciones). El plan sigue en 5611 líneas; SHA-256 `215bfc45…2d9d` → `4f21775b1b03529f30db062b8d3b492bad6998ba575ad1d8cc2c3d1b223358fa`. El manager confirma este cotejo en su verificación del resumen del programador.
+- **Por escrito (`AskUserQuestion`):**
+  - La enmienda: «Apruebo la enmienda (Recomendada)» (con las dos precisiones de redacción). Plan aprobado: 5611 líneas, `4f21775b…58fa`. Carril normal; 7 archivos, solo frontend. El humano quedó enterado de lo que verá (el título arriba a 20 px, el encabezado de la clase fuera de la ventana, saltos mientras cambie la altura) y de los riesgos R-44 y R-45.
+  - **DH-48:** «Soltar con los avisos del navegador (Recomendada)» (a): la guarda se suelta también con los eventos de pantalla completa de su propio `iframe`; no cambia el caso del navegador del asesor.
+  - **DH-49:** «No hacer nada (Recomendada)» (a): `allowFullScreen` se queda; se registra.
+  - **`docs/DESIGN.md` §7.35:** «Autorizo el texto (Recomendada)», con «cada vez que cambia la altura de la página» (P-02). Lo transcribe el orquestador al cierre.
+- 01g2c no tiene C-n: pasa directo al programador de frontend. Base de "No se toca": `01516fd`.
+
+## ENVIVO-01g2c · Implementación terminada por el programador (2026-12-01)
+
+- `resumen-programador.md`, "## ENVIVO-01g2c · Implementación (2026-12-01)" (desde la línea 4770). 6 archivos de `features/clases` (`hooks.ts`, `data.ts`, `components/bloque-de-grabaciones.tsx`, `components/reproductor-de-grabacion.tsx` y las pruebas nuevas `llegada-01g2c.test.tsx`, 18 casos, y `pantalla-completa-01g2c.test.tsx`, 4 casos); `docs/DESIGN.md` sin tocar; ninguna prueba existente ni `*.ataque` tocada. Sin PARADA.
+- Declara: `lint` exit 0; selección «36; 68; 9; unión: 109», `Test Files  208 passed (208)`, `Tests  4906 passed (4906)`; `build` exit 0; 22 casos `VIVO-1G2C-`; 16 mutaciones restauradas idénticas, 15 detectadas y una (F7, `destino.isConnected`) declarada redundante con su mecanismo. Sin desviaciones. El comando de la selección imprime un aviso de `tr` por su `tr '\' '/'`, sin efecto en la cifra.
+- Pasa a la verificación del manager antes de la ronda 1 del tester.
+
+## Interrupción por el límite de uso y reanudación (2026-12-02, 09:04)
+
+- El manager se detuvo el 2026-12-01 por el límite de uso de 5 horas mientras verificaba el resumen del programador de 01g2c, sin haber escrito su sección. El humano pidió analizar el estado y continuar, y escribió: «docker encedido y red de casa» (autorización de Docker y red para el 2026-12-02; 01g2c es solo frontend y no la usa).
+- Estado comprobado por el orquestador: rama `feat/envivo-02-grabaciones-y-recurrentes`, último commit `01516fd`; el árbol es el esperado (los 6 archivos de 01g2c y `docs/trabajo/…`). Hashes sin cambio: `plan.md` `4f21775b…58fa` (5611 líneas), `revision.md` `e712555f…c289` (7911 líneas), `docs/DESIGN.md` `c359f395…d3b6`, `CLAUDE.md` `177844b4…7269`, `AGENTS.md` `0f4948a7…5422`; los 6 archivos de 01g2c coinciden con los `sha256sum` del resumen del programador (`hooks.ts` `7264e2c1…`, `data.ts` `bb65b730…`, `bloque-de-grabaciones.tsx` `77bb844b…`, `reproductor-de-grabacion.tsx` `6cfec737…`, `llegada-01g2c.test.tsx` `3f1f90b1…`, `pantalla-completa-01g2c.test.tsx` `65a89261…`). Ningún proceso de Vitest vivo.
+- Se reanuda al manager con la misma verificación.
+
+## ENVIVO-01g2c · Verificación del resumen por el manager (2026-12-02): APROBADO para la ronda 1
+
+- `revision.md`, "## Verificación del resumen — ENVIVO-01g2c (2026-12-02)" (líneas 7913 a 8025): 8025 líneas, SHA-256 `b7d36cbb93bf6cf9a0cb79d6cca1579a34f6261098c274a4973f0e54aa2e7e0c`.
+- **Cotejo de P-01 y P-02, confirmado:** plan de 5611 líneas, `4f21775b…58fa`; exactamente 5 hunks de una línea dentro de §E-01g2c; las líneas 111 y 399 pueden quedarse.
+- Cifras propias iguales: frontend `lint` exit 0; selección «36; 68; 9; unión: 109», `Test Files  208 passed (208)`, `Tests  4906 passed (4906)`; `build` exit 0; 22 casos (18 y 4). Los 6 SHA-256 coinciden; `docs/DESIGN.md` sin tocar; "No se toca" intacto frente a `01516fd`; 351 `*.ataque` sin cambio.
+- Código contrastado: un solo `focus({ preventScroll: true })`; `WeakMap.set`, `focus()`, `scrollIntoView()`, escuchas y observador solo en el efecto; `limpiar` quita todo sin marcar `terminada`; sin bucle; `StrictMode` retoma sin volver a enfocar; la guarda solo se suelta con los eventos de su `iframe`; ATQ-CH4-33 y `guardas-de-doble-clic-estatico` en verde; la matriz coincide fila por fila.
+- Arbitrajes, sin bloquear: **F7**, la línea `destino.isConnected` sobra (es inalcanzable en cualquier navegador) y sale en la próxima corrección que toque `hooks.ts`; si no hay ninguna, queda y se registra en la revisión final. El `setTimeout` de 0 es legítimo y se cancela. El aviso de `tr` se corrige para las próximas rondas con `tr '\134' '/'`, sin tocar el plan ahora.
+- Pasa a la ronda 1 del tester (siete puntos de ataque).
+
+## ENVIVO-01g2c · Ronda 1 del tester (2026-12-02): RESISTE
+
+- `reporte-tester.md`, "## ENVIVO-01g2c · Ronda 1 (2026-12-02)". Archivo nuevo `frontend/src/features/clases/llegada-01g2c-r1.ataque.test.tsx` (16 casos ATQ-1G2C; SHA-256 `b8a0c83e9daef952217c4a449ee37476a9fac0a5ed8cf6969df60417f628afa5`, cotejado); 352 `*.ataque` en el árbol. `hooks.ts` restaurado tras sus mutaciones (`7264e2c1…64c0`, cotejado).
+- Sin hallazgos en los siete puntos: cada fin termina la llegada y no deja escuchas, observador ni cuadros; cambiar de pestaña o el foco en `<body>` no la terminan; tres vueltas de atrás y adelante; remontajes antes y después de que la persona actúe; la guarda con un solo GR-20 y dos filas en los cuatro órdenes; las reglas estáticas en verde.
+- Observación, no hallazgo: si un navegador lanzara `fullscreenerror` antes de rechazar la promesa, un clic en medio daría dos peticiones y dos GR-20; la especificación excluye ese orden.
+- Cinco mutaciones en `hooks.ts`, detectadas. Dos notas: (1) con `removeEventListener` sin `{ capture: true }`, las 18 pruebas del programador siguen en verde (VIVO-1G2C-04 solo mira el nombre del evento) y lo cubre ATQ-1G2C-01; (2) **quitar F7 tumba ATQ-1G2C-04**, que fuerza a mano un `activeElement` desconectado: el tester confirma que la línea sobra, pero su caso ahora la fija.
+- Cifras del tester: selección «36; 69; 9; unión: 110» (con `tr '\134' '/'`), `Test Files  209 passed (209)`, `Tests  4922 passed (4922)`; `lint` exit 0. Sin navegador: la posición real del título a 1024, 1280 y 360 px, «atrás» frente a la restauración del navegador (R-43), R-44, R-45 y la pantalla completa real quedan para la comprobación humana.
+
+## ENVIVO-01g2c · `docs/DESIGN.md` §7.35 (2026-12-02)
+
+- Autorización del humano (2026-12-01): «Autorizo el texto (Recomendada)».
+- Script `envivo01/docs_cierre_01g2c.py` (lee el texto literal de `plan.md`, §E-01g2c.5, línea 270, con el plan en `4f21775b…58fa`; ancla única «…sigue llevando al principio (ENVIVO-01g2b)»; ensayo y `--aplicar`; copia previa `envivo01/DESIGN.md.antes-cierre-01g2c`): 1 hunk; 1058 líneas; SHA-256 `c359f395…d3b6` → `c851315efbd5929b1f2729997dfa877c576d7b4f51ef74a0a9eaf0bb980c025c`.
+- Con esto están los 7 archivos de "Se toca". Pasa a la revisión final del manager.
+
+## ENVIVO-01g2c · Revisión final del manager (2026-12-02): APROBADO
+
+- `revision.md`, "## Revisión final — ENVIVO-01g2c (2026-12-02)" (líneas 8027 a 8223): 8223 líneas, SHA-256 `c12755d688b2bbd17c4bb66ba5f3f8628e038ef012e6f4793b83c58658deb305`.
+- Suite completa del frontend: `Test Files  422 passed (422)`, `Tests  9882 passed (9882)`; `lint` y `build` exit 0; `npx vitest list`: 422 archivos y 9882 casos (3 archivos y 38 casos más que al cierre de 01g2b: 18 + 4 + 16). El backend no cambió y no se corrió; sus tres pruebas que recorren `frontend/src`, contrastadas solo por grep.
+- "Se toca": los 7 más la `*.ataque` del tester (`b8a0c83e…afa5`); "No se toca" intacto frente a `01516fd`; 352 `*.ataque` en el árbol. `docs/DESIGN.md` (`c851315e…025c`) cotejado byte a byte contra el texto de §E-01g2c.5 aplicado a la versión de `01516fd`.
+- Arbitrajes: F7 y ATQ-1G2C-04 se quedan tal cual, con su fila en §3 (el día que se quite la línea, un C-n del tester); para `removeEventListener` sin `capture` basta ATQ-1G2C-01, y VIVO-1G2C-04 queda como desviación del programador y lección; el orden de `fullscreenerror`, fila sin destino; `tr '\134' '/'`, para las próximas enmiendas.
+- Medición: 1 ronda de ataque, 0 rondas extra, 0 de 1 resúmenes devueltos, 0 PARADAS, 1 vuelta de corrección en la enmienda, 1 interrupción. No verificado: la posición real del título, «atrás» frente a la restauración del navegador, el arrastre de la barra, el lector de pantalla y la pantalla completa real (comprobación humana, punto 5 (c) de esa sección), y `origin/main`.
+
+## Cierre de 01g2c: `docs/ESTADO.md` (2026-12-02)
+
+- Script `envivo01/cierre_estado_envivo01g2c.py` (anclas únicas leídas de `revision.md`, punto 5 (a); ensayo y `--aplicar`; copia previa `envivo01/ESTADO-antes-cierre-01g2c.md`): 9 cambios en 6 hunks (la línea «Última actualización», el párrafo de la sección 2, tres destinos de §3, 10 filas nuevas, la sub-viñeta de §4 y la medición de §6). 1211 → 1237 líneas; SHA-256 `9cedfe5d…51b3` → `9e3e71f9489080f2dbd09c69cd44abb294e861b57cdf17df512a18fffff9abc0`.
+- Bloque de commit entregado al humano (14 archivos; `docs/trabajo/DEPLOY-investigacion-vps.md` queda fuera). Después del commit, la comprobación humana de 01g2c (7 puntos) y la enmienda de arranque de 01i.

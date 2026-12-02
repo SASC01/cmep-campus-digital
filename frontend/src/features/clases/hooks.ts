@@ -89,6 +89,7 @@ import {
 } from "@/services/trabajoService"
 
 import {
+  EVENTOS_QUE_TERMINAN_LA_LLEGADA,
   CLAVE_CLASES_ADMIN,
   claveClasesAdmin,
   claveConteoDeBorrado,
@@ -2362,9 +2363,14 @@ const posicionDelPanel = (panel: HTMLElement): PosicionDelPanel => ({
 // mueve). Cada reproductor recuerda qué iframe suyo entró (el mismo dato que se compara con
 // document.fullscreenElement); uno que no entró nunca mueve el foco. Si el foco quedó en el
 // reproductor, no se mueve. La escucha se quita al desmontar.
+// ENVIVO-01g2c (§E-01g2c.3 (a1), DH-48 (a), N-03): la guarda del clic se suelta también con las señales
+// del navegador de su propio iframe (fullscreenerror con ese target, o fullscreenchange con ese
+// elemento en pantalla completa); la de otra fila no la suelta. El aviso sigue saliendo solo del
+// rechazo de la promesa. Sin temporizadores.
 export const usePantallaCompleta = (
   iframeRef: RefObject<HTMLIFrameElement | null>,
   botonRef: RefObject<HTMLButtonElement | null>,
+  pidiendoRef: RefObject<boolean>,
 ) => {
   const iframeEnPantallaCompletaRef = useRef<HTMLIFrameElement | null>(null)
   useEffect(() => {
@@ -2375,6 +2381,7 @@ export const usePantallaCompleta = (
       const iframe = iframeRef.current
       if (iframe !== null && actual === iframe) {
         iframeEnPantallaCompletaRef.current = iframe
+        pidiendoRef.current = false
         return
       }
       const entro = iframeEnPantallaCompletaRef.current
@@ -2383,27 +2390,105 @@ export const usePantallaCompleta = (
       if (actual !== null || !focoPerdido(document)) return
       botonRef.current?.focus()
     }
+    const alFallar = (evento: Event) => {
+      const iframe = iframeRef.current
+      if (iframe === null || evento.target !== iframe) return
+      pidiendoRef.current = false
+    }
     document.addEventListener("fullscreenchange", alCambiar)
-    return () => document.removeEventListener("fullscreenchange", alCambiar)
-  }, [iframeRef, botonRef])
+    document.addEventListener("fullscreenerror", alFallar)
+    return () => {
+      document.removeEventListener("fullscreenchange", alCambiar)
+      document.removeEventListener("fullscreenerror", alFallar)
+    }
+  }, [iframeRef, botonRef, pidiendoRef])
 }
 
-// ENVIVO-01g2b (§E-01g2b.3, C1 y N-01): las llegadas a Recursos con el estado de «Ir a Recursos» ya
-// atendidas, por objeto location. React Router crea uno por navegación (también al volver con atrás),
-// así que cada llegada lleva a «Grabaciones» una vez; un montaje nuevo sin navegar ve el mismo objeto y
-// no roba el foco. Al recargar, la memoria empieza vacía. Lo que el router ya no usa no se retiene.
-const llegadasAtendidas = new WeakSet<object>()
+// ENVIVO-01g2b (§E-01g2b.3, C1 y N-01) y ENVIVO-01g2c (§E-01g2c.2, M-02): el estado de cada llegada a
+// Recursos con el estado de «Ir a Recursos», por objeto location. React Router crea uno por navegación
+// (también al volver con atrás), así que cada llegada se atiende aparte; un montaje nuevo sin navegar
+// ve el mismo objeto. Al recargar, la memoria empieza vacía. Lo que el router ya no usa no se retiene.
+// `enfocada`: el foco ya fue al h2 (una sola vez por llegada). `terminada`: la persona ya actuó; solo
+// ella la marca, nunca la limpieza del efecto.
+const estadoDeLasLlegadas = new WeakMap<object, { enfocada: boolean; terminada: boolean }>()
 
-// La llegada con el estado lleva el foco al h2 «Grabaciones» (focus() lo desplaza a la vista). N-03:
-// marcar y enfocar van en el efecto, nunca en el render; en StrictMode, la segunda pasada ya la
-// encuentra atendida. El estado nunca se limpia: un replace sería otra location.key y contaría como
-// pulsar «Recursos».
+// La llegada pone el foco una vez en el h2 «Grabaciones», sin desplazar, y sostiene el título arriba
+// (scrollIntoView con block start, sin animación) al empezar, en el cuadro siguiente y con cada cambio
+// de altura de la página: lo de arriba carga después y lo empujaba fuera de la ventana. Termina cuando
+// la persona actúa (toca, rueda, dedo o tecla) o mueve el foco a otro elemento; no hay fin por la carga
+// ni por quietud (M-01). La limpieza del efecto (desmontaje, otra location o la de StrictMode) quita
+// todo sin terminar la llegada, así que la segunda pasada o un remontaje antes de que la persona actúe
+// retoman el sostén sin volver a enfocar. El estado de la navegación nunca se limpia: un replace sería
+// otra location.key y contaría como pulsar «Recursos».
 export const useIrAGrabacionesAlLlegar = (encabezadoRef: RefObject<HTMLHeadingElement | null>) => {
   const location = useLocation()
   useEffect(() => {
     if (!vaHaciaGrabaciones(location.state)) return
-    if (llegadasAtendidas.has(location)) return
-    llegadasAtendidas.add(location)
-    encabezadoRef.current?.focus()
+    const encabezado = encabezadoRef.current
+    if (encabezado === null) return
+    const llegada = estadoDeLasLlegadas.get(location) ?? { enfocada: false, terminada: false }
+    estadoDeLasLlegadas.set(location, llegada)
+    if (llegada.terminada) return
+    if (llegada.enfocada === false) {
+      encabezado.focus({ preventScroll: true })
+      llegada.enfocada = true
+    }
+
+    const llevarArriba = () => {
+      encabezado.scrollIntoView({ block: "start" })
+    }
+    const conCuadros = typeof requestAnimationFrame !== "undefined"
+    const cuadros: number[] = []
+    const enElCuadroSiguiente = (llamar: () => void) => {
+      if (conCuadros) {
+        cuadros.push(requestAnimationFrame(llamar))
+        return
+      }
+      cuadros.push(window.setTimeout(llamar, 0))
+    }
+    const observador =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(llevarArriba)
+
+    const limpiar = () => {
+      for (const evento of EVENTOS_QUE_TERMINAN_LA_LLEGADA) {
+        window.removeEventListener(evento, terminar, { capture: true })
+      }
+      encabezado.removeEventListener("focusout", alSalirDelEncabezado)
+      observador?.disconnect()
+      for (const cuadro of cuadros) {
+        if (conCuadros) cancelAnimationFrame(cuadro)
+        else window.clearTimeout(cuadro)
+      }
+      cuadros.length = 0
+    }
+    const terminar = () => {
+      llegada.terminada = true
+      limpiar()
+    }
+    // El foco que pasa a otro elemento conectado (no <body>) es una acción de la persona. Si el h2 sale
+    // del documento (un remontaje), no lo es.
+    const terminaSiElFocoEstaEnOtroElemento = (destino: Element | null) => {
+      if (destino === null || destino === encabezado || destino === document.body) return
+      if (!destino.isConnected) return
+      terminar()
+    }
+    const alSalirDelEncabezado = (evento: FocusEvent) => {
+      if (evento.relatedTarget instanceof Element) {
+        terminaSiElFocoEstaEnOtroElemento(evento.relatedTarget)
+        return
+      }
+      enElCuadroSiguiente(() => {
+        terminaSiElFocoEstaEnOtroElemento(document.activeElement)
+      })
+    }
+
+    for (const evento of EVENTOS_QUE_TERMINAN_LA_LLEGADA) {
+      window.addEventListener(evento, terminar, { capture: true, passive: true })
+    }
+    encabezado.addEventListener("focusout", alSalirDelEncabezado)
+    llevarArriba()
+    if (conCuadros) enElCuadroSiguiente(llevarArriba)
+    observador?.observe(document.body)
+    return limpiar
   }, [location, encabezadoRef])
 }

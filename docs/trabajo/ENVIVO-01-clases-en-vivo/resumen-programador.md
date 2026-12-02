@@ -4765,3 +4765,171 @@ f27ec073ca0a22d32a29734d5d3f3991f75b2ab2f3389687ca4b7e47aaee9d1c  src/lib/ruta-d
 - La corrección de VIVO-1G2B-08 (c) está explicada en "Mutaciones": la prueba retiene el detalle para que el remontaje ocurra de verdad.
 
 **Estado: TERMINADO.** No quedan procesos en segundo plano: las corridas y sus esperas terminaron con su notificación.
+
+
+## ENVIVO-01g2c · Implementación (2026-12-01)
+
+Plan: `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md` (5611 líneas, SHA-256 `4f21775b1b03529f30db062b8d3b492bad6998ba575ad1d8cc2c3d1b223358fa`, comprobado), §E-01g2c completa, con §E-01g2c.R, que manda.
+- Base de "No se toca": `01516fd`.
+- Decisiones del humano: DH-48 (a) y DH-49 (a). `allowFullScreen` no se toca.
+- Copias previas de los cuatro archivos de producción en el scratchpad (`programador-01g2c/*.base`).
+
+### Lo que se hizo, en el orden de §E-01g2c.6 (pasos, 3)
+1. **`features/clases/data.ts`:** `EVENTOS_QUE_TERMINAN_LA_LLEGADA = ["pointerdown", "wheel", "touchstart", "keydown"] as const`, con su comentario (no se escucha `scroll`).
+2. **`features/clases/hooks.ts`**, `useIrAGrabacionesAlLlegar(encabezadoRef)`. La firma no cambia.
+   - El `WeakSet` pasa a `estadoDeLasLlegadas = new WeakMap<object, { enfocada: boolean; terminada: boolean }>()`, del módulo, con el objeto `location` como llave.
+   - **En cada pasada del efecto:**
+     1. Sin el estado `ESTADO_HACIA_GRABACIONES`, no hace nada.
+     2. Lee o crea el estado de esa `location`. Si está `terminada`, no hace nada.
+     3. Si todavía no está `enfocada`, `focus({ preventScroll: true })` una sola vez.
+     4. Empieza o retoma el sostén:
+        - `scrollIntoView({ block: "start" })` al empezar, sin `smooth`;
+        - otra vez en el cuadro siguiente, si hay `requestAnimationFrame`;
+        - y con cada aviso de un `ResizeObserver` sobre `document.body`, si existe (el primero, al observar, también).
+   - **La llegada termina** con:
+     - `pointerdown`, `wheel`, `touchstart` o `keydown` en `window`, con `{ capture: true, passive: true }`;
+     - o con el foco que sale del `h2` hacia otro elemento conectado distinto de `<body>`: por `relatedTarget` o, si es `null`, por el `activeElement` del cuadro siguiente. Si el `h2` sale del documento, no termina.
+   - **La limpieza** (desmontaje, otra `location` o la de `StrictMode`) quita las escuchas, desconecta el observador y cancela los cuadros, **sin** marcar `terminada`.
+   - **Dónde vive cada cosa:** las escuchas, el observador y los cuadros son variables locales del efecto. No hay refs del componente ni guardas negadas sobre refs.
+   - `usePantallaCompleta(iframeRef, botonRef, pidiendoRef)` (DH-48 (a), N-03) suelta la guarda en dos casos:
+     - con `fullscreenchange` cuyo `fullscreenElement` (con `?? null`) es su `iframe`, junto con la marca de entrada;
+     - con `fullscreenerror` cuyo `target` es su `iframe`.
+     - En los dos es una asignación a `false`, sin aviso. GR-20 sigue saliendo solo del `catch`. Las escuchas se quitan al desmontar.
+3. **`components/bloque-de-grabaciones.tsx`:** el `h2` suma `scroll-mt-5`. La llamada al gancho no cambia.
+4. **`components/reproductor-de-grabacion.tsx`:** pasa `pidiendoRef` al gancho. Nada más cambia: ni los atributos del `iframe` ni el manejador.
+5. **Las dos pruebas nuevas**, escritas antes que el código de producción y vistas en rojo:
+   - `llegada-01g2c.test.tsx` y `pantalla-completa-01g2c.test.tsx`, corridas juntas, dieron `Tests  18 failed | 4 passed (22)`.
+   - Los 4 que ya pasaban fijan conductas que no debían cambiar: el desmontaje, el fin por el foco, la guarda sin evento (R-42) y las dos filas.
+   - Con el código, `Tests  22 passed (22)`.
+
+No toqué `docs/DESIGN.md`; lo transcribe el orquestador.
+
+### Qué fijan las pruebas con dobles y qué no pueden ver
+- **Fijan** qué se llama, sobre qué elemento, con qué argumentos, cuándo, cuántas veces y cuándo se deja de llamar. Usan:
+  - un espía en `Element.prototype.scrollIntoView` y otro en `HTMLElement.prototype.focus`;
+  - un `ResizeObserver` falso que avisa una vez al observar, como el real (N-05), y después solo con `avisar()`;
+  - un `requestAnimationFrame` falso que avanza cuadro por cuadro;
+  - y las consultas de Recursos retenidas con promesas que la prueba suelta.
+- **No pueden ver** la disposición real: jsdom no calcula alturas ni desplaza. Si el título queda de verdad arriba, a 20 px, quién gana frente a la restauración de «atrás» y lo que pasa a 360 px lo mira la comprobación humana (puntos 1 a 7 de §E-01g2c.6).
+
+### Pruebas requeridas → archivo y título exacto
+
+Todas están en `frontend/src/features/clases/`.
+
+**VIVO-1G2C-01** (`llegada-01g2c.test.tsx`): «VIVO-1G2C-01: un focus con preventScroll sobre el h2; scrollIntoView con block start al empezar, con el primer aviso del observador y en el cuadro siguiente»
+
+**VIVO-1G2C-02** (ídem): «VIVO-1G2C-02: con los temas primero y los recursos después, cada crecimiento vuelve a llevar el título arriba, también después de los recursos, sin otro focus»
+
+**VIVO-1G2C-03** (ídem): «VIVO-1G2C-03: con todo cargado, un cambio de altura (una imagen, una fuente) vuelve a llevar el título arriba»
+
+**VIVO-1G2C-04** (ídem):
+- «VIVO-1G2C-04 (%s): termina la llegada; ningún aviso después lleva el título; las escuchas de window van con capture y passive y se quitan» (pointerdown, wheel, touchstart, keydown)
+- «VIVO-1G2C-04 (el foco a otro control): termina la llegada»
+
+**VIVO-1G2C-05** (ídem):
+- «VIVO-1G2C-05 (a): el h2 que sale del documento (un remontaje que lo quita) no la termina: al volver, el sostén sigue»
+- «VIVO-1G2C-05 (b): un scroll sin pointerdown, wheel, touchstart ni keydown no la termina»
+- «VIVO-1G2C-05 (c): una consulta de arriba que falla del todo pinta su error en línea; el aviso del observador que sigue lleva el título; ningún aviso de la llegada»
+
+**VIVO-1G2C-06** (ídem):
+- «VIVO-1G2C-06 (F5): un router nuevo con la entrada y su estado repite el ciclo, con un focus»
+- «VIVO-1G2C-06 (atrás): desde Avisos, la vuelta repite el ciclo con un focus nuevo»
+- «VIVO-1G2C-06 (desmontaje): al ir a otra sección todo se quita; nada se llama después»
+
+**VIVO-1G2C-07** (ídem):
+- «VIVO-1G2C-07 (a): bajo StrictMode, un solo focus, y después de la segunda pasada un aviso del observador sí lleva el título»
+- «VIVO-1G2C-07 (b): un remontaje del bloque antes de que la persona actúe retoma el sostén sin otro focus; uno después no retoma nada»
+
+**VIVO-1G2C-08** (ídem):
+- «VIVO-1G2C-08 (a): sin ResizeObserver ni requestAnimationFrame no falla nada y el foco va al h2»
+- «VIVO-1G2C-08 (b, estática): el h2 del bloque lleva scroll-mt-5, y hooks.ts no anima el desplazamiento»
+
+**VIVO-1G2C-09** (`pantalla-completa-01g2c.test.tsx`):
+- «VIVO-1G2C-09 (fullscreenerror): con la petición pendiente para siempre, un fullscreenerror con target en su iframe suelta la guarda; el evento no avisa»
+- «VIVO-1G2C-09 (fullscreenchange): un fullscreenchange con su iframe como fullscreenElement suelta la guarda»
+- «VIVO-1G2C-09 (sin evento, R-42): sin respuesta ni evento, la guarda sigue tomada»
+
+**VIVO-1G2C-10** (ídem): «VIVO-1G2C-10: un fullscreenerror del iframe de B no suelta la guarda de A; al rechazar las dos, un GR-20 por fila»
+
+**Conteos.** Con `npx vitest list src/features/clases/llegada-01g2c.test.tsx src/features/clases/pantalla-completa-01g2c.test.tsx 2>/dev/null`:
+- `grep -ac "VIVO-1G2C-"` da `22`;
+- `grep -ac "llegada-01g2c"` da `18`;
+- `grep -ac "pantalla-completa-01g2c"` da `4`.
+
+### Matriz de avisos y recargas (§E-01g2c.5), contrastada con el código
+
+| Disparador | Qué pasa | Avisos | Foco | En vuelo a la vez | Desmontado | Casos |
+|---|---|---|---|---|---|---|
+| La llegada, al empezar («Ir a Recursos») | `focus({ preventScroll: true })` una vez; `scrollIntoView({ block: "start" })` al empezar, con el primer aviso del observador y en el cuadro siguiente | ninguno | el `h2`, una vez | — | — | 1G2C-01 |
+| Al crecer: la cascada (los temas, después los recursos) y sin consulta (una imagen o una fuente) | cada cambio de altura vuelve a llamar a `scrollIntoView`; sin fin por la carga (M-01) | ninguno | no se mueve | — | — | 1G2C-02, 03 |
+| Fin por `pointerdown`, `wheel`, `touchstart` o `keydown` en `window` (`capture` y `passive`) | `terminada`; se quitan las escuchas, el observador y los cuadros; nada más desplaza | ninguno | donde lo puso la persona | — | — | 1G2C-04 (cada evento) |
+| Fin por el foco en otro elemento | `terminada`, igual | ninguno | en ese elemento | — | — | 1G2C-04 (el foco a otro control) |
+| Lo que no termina: el `h2` que sale del documento (un remontaje) y un `scroll` solo | la llegada sigue; tras el remontaje se retoma el sostén sin otro `focus` | ninguno | — | — | — | 1G2C-05 (a), (b) |
+| Una consulta de arriba que falla del todo | su error en línea; el siguiente cambio de altura vuelve a llevar el título | ninguno de la llegada (los de Recursos de hoy, solo en recargas) | no se mueve | — | — | 1G2C-05 (c) |
+| `StrictMode` | un solo `focus`; la segunda pasada retoma el sostén (M-02) | ninguno | el `h2`, una vez | — | — | 1G2C-07 (a) |
+| Remontaje antes y después de que la persona actúe | antes: retoma sin otro `focus`; después: no retoma nada | ninguno | — | — | — | 1G2C-07 (b) |
+| «Atrás» y F5 | otra `location`: otra llegada, con su `focus` y su sostén | ninguno | el `h2` | cada llegada tiene su estado | — | 1G2C-06 (F5), (atrás) |
+| Ir a otra sección | la limpieza quita todo, sin terminar la llegada | ninguno | — | — | nada se llama después; ningún cuadro pendiente | 1G2C-06 (desmontaje) |
+| Sin `ResizeObserver` ni `requestAnimationFrame` | solo la llamada inicial; nada falla | ninguno | el `h2` | — | — | 1G2C-08 (a) |
+| La guarda: la promesa que resuelve o rechaza | se suelta en el `finally` (sin cambios); con el rechazo, un GR-20 del `catch` | uno por petición rechazada | sin cambio | — | ningún aviso (`useMontado`, sin cambios) | VIVO-1G2B-03/04 (siguen en verde) |
+| La guarda: la promesa que nunca resuelve, con evento (`fullscreenerror` de su `iframe`, o `fullscreenchange` con su `iframe`) | se suelta; otro clic vuelve a pedir | ninguno por el evento | sin cambio | — | sin escucha | 1G2C-09 (fullscreenerror), (fullscreenchange) |
+| La guarda: la promesa que nunca resuelve, sin evento (R-42) | sigue tomada; queda «Abrir en otra pestaña» | ninguno | sin cambio | — | — | 1G2C-09 (sin evento) |
+| Dos filas: el evento de una | no suelta la guarda de la otra; al rechazar las dos, un GR-20 por fila | uno por fila | sin cambio | sí | — | 1G2C-10 |
+
+### Mutaciones
+
+Las corrí con `mutar.py` del scratchpad (`programador-01g2c/`). Cada una sigue estos pasos:
+- comprueba que el ancla aparece exactamente una vez (si no, no corre);
+- guarda una copia previa (`copia.bak`) y hace un solo reemplazo;
+- corre `node ../node_modules/vitest/vitest.mjs run <prueba> -t <filtro>`;
+- restaura desde la copia y compara byte a byte (`filecmp.cmp(shallow=False)`, el equivalente de `cmp`).
+
+Todas quedaron «restaurado idéntico», en archivos de "Se toca".
+
+| Id | Archivo | Mutación | Resultado |
+|---|---|---|---|
+| F1 | `data.ts` | sin `pointerdown` en `EVENTOS_QUE_TERMINAN_LA_LLEGADA` | `Tests  1 failed | 4 passed | 13 skipped (18)`: VIVO-1G2C-04 (pointerdown) |
+| F2 | ídem | sin `wheel` | `Tests  1 failed | 4 passed | 13 skipped (18)`: 04 (wheel) |
+| F3 | ídem | sin `touchstart` | `Tests  1 failed | 4 passed | 13 skipped (18)`: 04 (touchstart) |
+| F4 | ídem | sin `keydown` | `Tests  2 failed | 5 passed | 11 skipped (18)`: 04 (keydown) y 07 (b) |
+| F5 | `hooks.ts` | sin el fin por el foco en otro elemento | `Tests  1 failed | 4 passed | 13 skipped (18)`: 04 (el foco a otro control) |
+| F6 | ídem | las escuchas de `window` sin `passive` | `Tests  4 failed | 1 passed | 13 skipped (18)`: los cuatro de 04 por evento |
+| F7 | ídem | sin `if (!destino.isConnected) return` | `Tests  3 passed | 15 skipped (18)`: **sobrevive** (ver abajo) |
+| C1 | ídem | sin el cuadro siguiente | `Tests  1 failed | 17 skipped (18)`: 01 |
+| R1 | ídem | sin el `ResizeObserver` | `Tests  3 failed | 15 skipped (18)`: 01, 02 y 03 |
+| W1 | ídem | solo «atendida», como un `WeakSet` (`terminada \|\| enfocada`) | `Tests  2 failed | 16 skipped (18)`: 07 (a) y (b) |
+| W2 | ídem | la limpieza marca la llegada como terminada (`return terminar`) | `Tests  3 failed | 2 passed | 13 skipped (18)`: 05 (a), 07 (a) y (b) |
+| Q1 | ídem | un fin «al quedar en 0 las consultas» (el de la versión anterior del plan) | `Tests  1 failed | 17 skipped (18)`: 02 |
+| G1 | ídem | la guarda se suelta con el `fullscreenerror` de cualquier `iframe` | `Tests  1 failed | 3 skipped (4)`: 10 |
+| G2 | ídem | sin la escucha de `fullscreenerror` | `Tests  1 failed | 2 passed | 1 skipped (4)`: 09 (fullscreenerror) |
+| G3 | ídem | la entrada (`fullscreenchange` con su `iframe`) no suelta la guarda | `Tests  1 failed | 2 passed | 1 skipped (4)`: 09 (fullscreenchange) |
+
+**F7, la redundancia declarada.** La comprobación `destino.isConnected` cubre un `relatedTarget` que ya salió del documento. Cuando el `h2` mismo sale del documento, el foco nuevo es `<body>` (o `null`), y eso ya lo excluye la condición `destino === document.body`, que corre antes. jsdom tampoco dispara `focusout` al quitar del documento el elemento enfocado. Queda como defensa para un navegador que entregue un `relatedTarget` desconectado; ninguna prueba en jsdom puede provocarlo.
+
+### Verificación (desde `frontend/`, una corrida a la vez)
+- lint: `npm run lint` terminó con código 0. Última línea: `> tsc -b`.
+- **La selección literal de §E-01g2c.5**, pegada tal cual en la herramienta Bash, imprimió `pruebas que leen todo src/: 36; pruebas de las pantallas y los ganchos: 68; otras que leen código: 9; unión: 109`.
+  - Antes de esa línea, `tr` avisó `tr: warning: an unescaped backslash at end of string is not portable`, por el `tr '\\' '/'` del comando. Es solo un aviso y la cifra salió bien.
+  - Resultado: `Test Files  208 passed (208)` y `Tests  4906 passed (4906)`.
+  - Siguen en verde las pruebas de 01g2 y 01g2b sobre la llegada, el `WeakSet` y `pidiendoRef`, incluidas VIVO-1G2B-10 (c) bajo `StrictMode`, ATQ-1G2B-01, ATQ-1G2B-08 y ATQ-CH4-33.
+- build: `npm run build` terminó con código 0. Última línea: `✓ built in 2.29s`.
+
+**`sha256sum` de los 6 archivos** (rutas desde `frontend/`):
+```
+7264e2c1d6f1648524c024864873f57ca3c614ae3f6d1a2a8b3d6b3987b164c0  src/features/clases/hooks.ts
+bb65b73051e9646bab129e0266b9bde2bd5bcf7bc05cf3ba5e3f52f63eb2b468  src/features/clases/data.ts
+77bb844b765a6db5eb50f99c101f1775b4f3d5e265ab3534375119af65a3deae  src/features/clases/components/bloque-de-grabaciones.tsx
+6cfec737d7a964e4af2da0fd6e5a2f93a573fbc45ae668c0964475cdbcd9b6da  src/features/clases/components/reproductor-de-grabacion.tsx
+3f1f90b1eed2651b391e940934377e0d6b1b27732a1a41a4d12e31004388d5e0  src/features/clases/llegada-01g2c.test.tsx
+65a89261963a486a9c5a01617782c3bd92d19fbdad6b6efa0a580a2828f83661  src/features/clases/pantalla-completa-01g2c.test.tsx
+```
+
+**Archivos tocados contra "Se toca".**
+- Son los 6 de arriba (números 1, 3, 4, 5, 6 y 7 de §E-01g2c.5). El 8, `docs/DESIGN.md`, lo transcribe el orquestador. `lib.ts` ya no entra y no lo toqué.
+- `git status --short frontend` no muestra nada más.
+- No toqué ninguna `*.ataque` ni ninguna prueba existente.
+
+**Desviaciones del plan:** ninguna.
+- Sin `requestAnimationFrame`, la comprobación diferida del foco (`relatedTarget` en `null`) usa `setTimeout` de 0 como el «cuadro siguiente». El sostén no tiene cuadro siguiente sin `requestAnimationFrame`, como dice el plan.
+
+**Estado: TERMINADO.** No quedan procesos en segundo plano: las corridas y sus esperas terminaron con su notificación.

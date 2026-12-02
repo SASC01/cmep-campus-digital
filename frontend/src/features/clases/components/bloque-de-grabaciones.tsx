@@ -178,7 +178,7 @@ export function BloqueDeGrabaciones({ claseId }: BloqueDeGrabacionesProps) {
 
   return (
     <section ref={bloqueRef} aria-labelledby={idTitulo} className="flex flex-col gap-4">
-      <h2 ref={encabezadoRef} id={idTitulo} tabIndex={-1} className="text-h2">
+      <h2 ref={encabezadoRef} id={idTitulo} tabIndex={-1} className="scroll-mt-5 text-h2">
         {TEXTOS_GRABACIONES.titulo}
       </h2>
       {contenido()}

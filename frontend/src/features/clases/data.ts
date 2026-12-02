@@ -1038,3 +1038,13 @@ export const TRADUCCION_DE_LA_REPRODUCCION = {
     grabacionId: MENSAJES_ERROR_CLASES_GENERALES.grabacionNoEncontrada,
   },
 } satisfies TraduccionDeErrores
+
+// ENVIVO-01g2c (§E-01g2c.2, M-01 y N-04): lo que termina una llegada con «Ir a Recursos»: la persona
+// toca, rueda, usa el dedo o pulsa una tecla. No se escucha scroll: no se distingue del anclaje ni de la
+// restauración del navegador.
+export const EVENTOS_QUE_TERMINAN_LA_LLEGADA = [
+  "pointerdown",
+  "wheel",
+  "touchstart",
+  "keydown",
+] as const

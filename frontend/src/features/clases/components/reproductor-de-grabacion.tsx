@@ -41,7 +41,7 @@ export function ReproductorDeGrabacion({
   const pidiendoRef = useRef(false)
   const montado = useMontado()
   // Antes de elegir la rama (las reglas de los ganchos); en la rama video no hay iframe y no marca nada.
-  usePantallaCompleta(iframeRef, botonRef)
+  usePantallaCompleta(iframeRef, botonRef, pidiendoRef)
 
   // B1 (N-02): la guarda síncrona, y la petición en el mismo turno del clic, antes de cualquier await
   // (la API exige el gesto). Con la pantalla completa de cualquier elemento puesta, no se pide otra.

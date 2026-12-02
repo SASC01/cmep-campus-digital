@@ -4211,3 +4211,84 @@ En jsdom solo comprobé el foco y el DOM. No lo presento como verificación de e
 - `npx vitest list src/features/clases/grabaciones-01g2b-r1.ataque.test.tsx`, contado con `grep -ac 'ATQ-1G2B-'`: 13 casos.
 - SHA-256: `f78f00cff3314f25ffffec694e92333dce983eaeee8493160259f26be548fcf5`  `frontend/src/features/clases/grabaciones-01g2b-r1.ataque.test.tsx`.
 - **Producción y pruebas ajenas:** no toqué ningún archivo de producción, salvo las tres mutaciones restauradas e idénticas. Tampoco ninguna prueba normal ni `*.ataque` ajena. Sin commit.
+
+## ENVIVO-01g2c · Ronda 1 (2026-12-02)
+Veredicto: **RESISTE**, sin hallazgos.
+
+**Base.** Plan de 5611 líneas, SHA-256 `4f21775b1b03529f30db062b8d3b492bad6998ba575ad1d8cc2c3d1b223358fa` (§E-01g2c, con .R). Base de "No se toca": `01516fd`. Leí el resumen del programador y la verificación del manager con sus siete puntos (`revision.md`, líneas 7913 a 8025).
+
+**Condiciones.**
+- Solo el frontend, sin Docker y sin ningún navegador. Corrí una cosa a la vez, de las 09:13 a las 09:28.
+- Las salidas quedaron solo en el directorio temporal de la sesión. No leí ningún `.env*`, y las pruebas solo usan dominios de prueba.
+
+### Verificación propia (desde `frontend/`, en el mismo shell de la herramienta Bash)
+- **Selección.** El comando de §E-01g2c.5 con un solo cambio: `tr '\134' '/'` en lugar de `tr '\\' '/'`. Es la barra invertida en octal que propuso el manager: no imprime el aviso de `tr`, y la unión es la misma.
+  - Imprime «pruebas que leen todo src/: 36; pruebas de las pantallas y los ganchos: 69; otras que leen código: 9; unión: 110».
+  - Frente al «36; 68; 9; unión: 109» del manager sube una: mi archivo nuevo nombra `useIrAGrabacionesAlLlegar` y usa la ruta `…/recursos"`, así que entra por el grep de las pantallas y los ganchos. También va por `src/features/clases`.
+- **Resultado:** `Test Files  209 passed (209)` y `Tests  4922 passed (4922)`, en 322.57 s. Son los 208 archivos y 4906 casos del manager, más mi archivo con 16 casos.
+- **Lint.** `npm run lint` termina con 0 y su última línea es `> tsc -b`.
+
+### Hallazgos
+Ninguno.
+
+**Dos errores de mi prueba, corregidos (no son hallazgos):**
+- **El espía de las escuchas.** En jsdom, `window.addEventListener` no pasa por `EventTarget.prototype`. Ahora espío `window` aparte, como la prueba del programador.
+- **Los observadores.** La página de Recursos tiene más de un `ResizeObserver` vivo: el de la llegada y otro de las secciones. La aserción pedía exactamente uno; ahora comprueba que al terminar se desconecta exactamente uno, y que después un cambio de altura ya no desplaza.
+
+### Atacado sin hallazgos
+Todos los casos están en `frontend/src/features/clases/llegada-01g2c-r1.ataque.test.tsx`. Usan el router real (`rutas`) y un `QueryClient` con las opciones de `app/providers.tsx`. El servidor doble y los dobles de disposición (el `ResizeObserver` y el `requestAnimationFrame` falsos, y los espías de `scrollIntoView` y `focus`) son una copia de `llegada-01g2c.test.tsx`, que no toqué.
+
+| Caso | Punto | Qué ataca | Qué fija |
+|---|---|---|---|
+| ATQ-1G2C-01 (5 variantes) | 2 | Cada fin por separado: `pointerdown`, `wheel`, `touchstart`, `keydown` y el foco a otro control. | Antes del fin hay 4 escuchas de `window`, todas con `{ capture: true, passive: true }`, y 1 `focusout` en el `h2`. Después, 0 escuchas de `window` y 0 `focusout` (contadas por objetivo, tipo, función y captura), un observador menos y ningún cuadro pendiente. Un cambio de altura ya no llama a `scrollIntoView`, y hubo un solo `focus` al `h2`. |
+| ATQ-1G2C-02 (a) | 4 | Cambiar de pestaña: `focusout` sin `relatedTarget`, con el `activeElement` todavía en el `h2`, y `blur` de `window`. | La llegada no termina: un cambio de altura vuelve a desplazar. |
+| ATQ-1G2C-02 (b) | 4 | El foco cae a `<body>` (`blur` del `h2`). | No termina, porque `<body>` no es otro control. Es lo que dice el plan. |
+| ATQ-1G2C-02 (c) | 4 | Un clic en una zona no enfocable: `pointerdown` en `<body>` y el foco a `<body>`. | Termina por el `pointerdown`. |
+| ATQ-1G2C-03 | 3 | La persona actúa y después hace tres vueltas de atrás y adelante; luego, remontajes con `resetQueries` del detalle de la clase, antes y después de actuar. | Cada vuelta suma exactamente un `focus` al `h2` (de 1 a 4) y deja el sostén vivo. El remontaje antes de actuar retoma el sostén sin otro `focus`; el de después (tras un `keydown`) no retoma nada. El estado de la navegación sigue intacto. |
+| ATQ-1G2C-04 | 6 | F7 (`destino.isConnected`). | jsdom hace la corrección del foco: un enfocado que sale del documento deja el foco en `<body>`. A la línea solo se llega forzando un `activeElement` desconectado con `Object.defineProperty`, y entonces la llegada no termina. |
+| ATQ-1G2C-05 | 5 | El orden de la especificación: la promesa se rechaza y después llega `fullscreenerror` del `iframe`. | Un solo aviso GR-20; el evento no avisa; otro clic vuelve a pedir. |
+| ATQ-1G2C-06 (4 variantes) | 5 | Dos filas pendientes: `fullscreenerror` o entrar y salir con `fullscreenchange`, con la 1 o con la 2 primero. | El evento de una fila suelta solo su guarda; la otra sigue tomada hasta su propio evento. Ningún aviso. |
+| ATQ-1G2C-07 | 5 | Un `fullscreenchange` de salida (nada en pantalla completa) sin haber entrado. | No suelta la guarda pendiente. |
+| La selección | 7 | Las reglas estáticas: las 36 que leen todo `src/` y las 9 otras (ATQ-CH4-33, `guardas-de-doble-clic-estatico`, `estatico-r1`, V-04, V-06, V-15, `ver-mas-01e-r3`…), frente al `WeakMap` del módulo, la constante de `data.ts`, la asignación `= false` desde el gancho y `scroll-mt-5`. | Todas en verde. |
+
+**Mutaciones** en `features/clases/hooks.ts` (de "Se toca"). En cada una hice copia previa y usé un ancla que aparece una vez; después restauré desde la copia y `cmp` confirma el archivo idéntico. SHA-256 antes y después: `7264e2c1d6f1648524c024864873f57ca3c614ae3f6d1a2a8b3d6b3987b164c0`. La corrida fue mi archivo junto con `llegada-01g2c.test.tsx`: 34 casos.
+
+| Mutación | Caen | Notas |
+|---|---|---|
+| Sin `if (!destino.isConnected) return` (F7) | ATQ-1G2C-04 (`1 failed \| 33 passed`) | Solo por el camino forzado; ver abajo. |
+| `removeEventListener(evento, terminar)` sin `{ capture: true }`: las escuchas de `window` quedan vivas | las 5 de ATQ-1G2C-01 (`5 failed \| 29 passed`) | Las 18 del programador **siguen en verde** con esta fuga. Su VIVO-1G2C-04 solo mira que se llamó a `removeEventListener` con ese nombre, no que la captura coincida. Mi caso cubre ese hueco. |
+| `alFallar` sin la comprobación `evento.target !== iframe` | ATQ-1G2C-06 (`fullscreenerror`, los dos órdenes) | |
+| Sin `pidiendoRef.current = false` al entrar | ATQ-1G2C-06 (`fullscreenchange`, los dos órdenes) | |
+| Sin la exclusión de `document.body` | ATQ-1G2C-02 (b) | |
+
+### F7 (punto 6 del manager): no encontré un camino real
+- En jsdom, como en los navegadores, un elemento enfocado que sale del documento deja `document.activeElement` en `<body>`, que ya se excluye antes.
+- Y un `relatedTarget` es el elemento que recibe el foco, así que no puede estar desconectado en ese momento: el `focusout` se despacha en el propio `h2`, antes de que React procese nada.
+- La línea solo decide algo si se fuerza `document.activeElement` a un nodo desconectado (ATQ-1G2C-04), algo que ningún navegador entrega.
+- Confirmo el arbitraje del manager: es sobrante e inalcanzable.
+
+### Observación sobre la guarda (punto 5): no es hallazgo
+- Si un navegador despachara `fullscreenerror` de su `iframe` **antes** de rechazar la promesa, un clic entre las dos cosas pediría otra vez. Habría dos peticiones vivas en el mismo reproductor y, al rechazarse las dos, dos avisos GR-20, uno por petición.
+- La especificación lo excluye: el evento va en la lista de eventos pendientes, que se despacha al actualizar la representación, y la promesa se rechaza antes, en una microtarea. El manager lo describe igual.
+- Por eso no hay prueba que falle. ATQ-1G2C-05 fija el orden de la especificación, con un solo aviso.
+- Si el humano ve dos avisos en algún navegador, es la causa.
+
+### Lo que no se puede verificar sin navegador (queda para la comprobación humana)
+- dónde queda de verdad el título (arriba, a 20 px) a 1024, 1280 y 360 px;
+- quién gana entre «atrás» y la restauración del navegador (R-43);
+- arrastrar la barra de desplazamiento (R-44);
+- el lector de pantalla en modo de lectura (R-45);
+- la pantalla completa real.
+
+Mis casos solo fijan qué se llama, cuándo, cuántas veces, cuándo se deja de llamar y qué escuchas quedan. No lo presento como verificación de la posición.
+
+### No atacado y por qué
+- **La cascada con imágenes de adjuntos** (punto 1): VIVO-1G2C-02 y 03 ya fijan la cascada de temas y después recursos, y el crecimiento sin consulta con su mutación. Para el sostén, una imagen es un aviso más del observador: lo mismo que fija VIVO-1G2C-03.
+- **El foco movido por código de otra parte** (punto 2): no encontré código que mueva el foco desde el `h2` mientras la persona no actúa. Los ganchos de Recursos y de `ClaseLayout` (`useFocoAlPerderseElControl`, `useFocoAlTituloDeLaClase`) solo actúan con el foco perdido o en la raíz, y el `h2` enfocado no es ninguno de los dos casos.
+- **`StrictMode`:** ya lo cubre VIVO-1G2C-07 (a), en verde en esta selección.
+
+### Conteo y huellas
+- `git ls-files '*.ataque.test.ts' '*.ataque.test.tsx' | wc -l` da 351 versionados. Más mi archivo nuevo sin versionar: **352** en el árbol.
+- `npx vitest list src/features/clases/llegada-01g2c-r1.ataque.test.tsx`, contado con `grep -ac 'ATQ-1G2C-'`: 16 casos.
+- SHA-256: `b8a0c83e9daef952217c4a449ee37476a9fac0a5ed8cf6969df60417f628afa5`  `frontend/src/features/clases/llegada-01g2c-r1.ataque.test.tsx`.
+- **Producción y pruebas ajenas:** no toqué ningún archivo de producción, salvo las cinco mutaciones restauradas e idénticas. Tampoco ninguna prueba normal ni `*.ataque` ajena. Sin commit.

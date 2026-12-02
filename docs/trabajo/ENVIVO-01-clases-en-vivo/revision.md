@@ -7668,3 +7668,556 @@ Tester: r1 RESISTE.
 - **Todo lo que exige un navegador real:** el alto a 360 px, la pantalla completa real, iPad e iPhone, y el desplazamiento al llegar y al recargar (R-37 y R-38). Va a la comprobación humana (5 (c)).
 - **Las tres pruebas del backend que recorren `frontend/src`:** no las corrí, porque no hay Docker y el backend no cambió. Comprobé a mano sus patrones contra los 10 archivos nuevos o cambiados, y no aparecen.
 - **`origin/main`:** no hice `git fetch`.
+
+## Revisión de la enmienda de arranque de 01g2c — ENVIVO-01 (2026-12-01)
+Veredicto: **CAMBIOS REQUERIDOS (M-01 y M-02).**
+- El diagnóstico es correcto.
+- El remedio va en la dirección buena: sostener el destino y soltarlo cuando la persona actúa.
+- Pero tiene dos huecos que harían fallar otra vez los puntos 5 y 6:
+  - **M-01:** el fin «por la carga» puede llegar antes de que la página termine de crecer;
+  - **M-02:** en desarrollo, que es donde el humano comprueba, `StrictMode` apaga el sostén.
+- Lo demás está bien, con detalles al final.
+- No corrí suites ni Vitest. Sí corrí el comando de la selección sin Vitest.
+
+**El plan:** 5525 líneas, SHA-256 `84ff743759f22d07d28a63fd0f72936db104c01151c8f5c06067f1b700b64bf1`, igual al de `aprobacion.md`.
+- Frente a la copia previa (`805c99b4…0307`, 5196 líneas) hay **332 inserciones y 3 eliminaciones en 4 hunks**:
+  - la línea de Estado;
+  - §E-01g2c (líneas 14 a 342);
+  - la nota de §E-01g2b.3 («Mientras carga lo de arriba»);
+  - la nota de R-37 y R-38.
+- Nada más cambia.
+
+**El árbol:** HEAD es `01516fd`. Solo cambian `plan.md` y `aprobacion.md`; `DEPLOY-investigacion-vps.md` sigue fuera.
+
+### 1. El diagnóstico, contra el código de `01516fd`
+- **No hay restauración propia.** `rg "ScrollRestoration|scrollRestoration|scrollTo\(|scrollBy\(|scroll-behavior" frontend/src` no da nada.
+- **La ventana es la que desplaza en todos los anchos.**
+  - `ContenedorRol` (`contenedor-rol.tsx:35`) es `min-h-svh p-4 pb-24`, sin `overflow`.
+  - Entre el `h2` y el documento no hay ningún contenedor con desplazamiento: `ClaseLayout` es `flex flex-col gap-5` y pinta el `Outlet` directo, y `RecursosDeLaClase` y la `section` del bloque tampoco lo tienen.
+  - El único `overflow-x-auto` de la clase es el panel de las secciones, que no es ancestro del `h2`. El fondo con orbes es `fixed` y está fuera del flujo.
+- **La barra superior no es fija ni pegajosa:** es un `header` en el flujo (`barra-superior.tsx:24`). Con el título arriba, nada lo tapa, así que `scroll-mt-5` basta.
+- **Por debajo de 768 px, la barra de navegación es fija abajo** (`fixed inset-x-4 bottom-4 h-16`): su borde de arriba queda a 80 px del borde inferior.
+  - Las cifras del asesor a 360 px cuadran con una ventana de 740 de alto: la barra en el 660 y el `h2` en el 633, pegado a ella.
+  - Desde 768 px, la barra es `md:sticky` en la columna izquierda y no tapa el contenido.
+- **El mecanismo explica los cuatro síntomas:** un solo `focus()` temprano con desplazamiento mínimo; listas que crecen después por encima del destino; y, en «atrás», la restauración del navegador recortada sobre una página corta.
+  - La corrección sobre R-37 es razonable: el anclaje fija un nodo cerca del borde de arriba, no el elemento enfocado.
+- **Un dato del código que el diagnóstico no usa y que importa para el remedio:** la carga de Recursos es **en cascada**.
+  - `BloqueDeRecursos` pide los temas (`useTemasDeLaSeccion`).
+  - Solo cuando llegan, pinta un `SeccionDeRecursos` por tema (`recursos-view.tsx:130-150`).
+  - Cada uno pide **después** su lista (`useRecursos`, `seccion-de-recursos.tsx:51`).
+  - Los recursos pintan además las vistas previas de sus imágenes (`AdjuntosDePublicacion`, `<img … className="max-h-80 …">`, sin alto reservado). Esas cargan cuando la consulta ya terminó.
+
+### Problemas que bloquean
+#### M-01 — El fin «por la carga» puede terminar la llegada antes de que la página deje de crecer
+**Dónde:** §E-01g2c.2, «Cuándo termina la llegada», 3, y VIVO-1G2C-04.
+
+**Por qué importa:** es justo el fallo de los puntos 5 y 6. Si la llegada termina antes de que crezca lo de arriba, el `h2` vuelve a quedar fuera, y DH-46 no se cumple.
+
+Hay tres huecos:
+1. **La cascada temas → recursos deja la cuenta en 0 entre las dos etapas.**
+   - Cuando los temas terminan, la consulta pasa a «sin pedir» al instante.
+   - Pero sus observadores se enteran en un `setTimeout(0)`, el planificador de `notifyManager` de TanStack Query 5.103.2.
+   - Después React pinta las secciones, y cada `useRecursos` se suscribe, y empieza a pedir, en un efecto pasivo, que en una actualización que no viene de un evento corre después de pintar.
+   - En ese hueco, «0 y se mantiene así un cuadro» puede cumplirse. La llegada termina con los temas, y los recursos, que son casi todo el crecimiento (las listas de 5 en 5), llegan después sin nadie que sostenga el título.
+   - El plan no lo prevé, y VIVO-1G2C-04 («al soltar las consultas») no lo vería si suelta todo junto.
+2. **Hay crecimiento sin consulta:**
+   - las imágenes de los adjuntos (`max-h-80`, sin alto reservado) cargan después de que la lista de recursos terminó;
+   - las fuentes pueden cambiar alturas (el plan mismo cita `hooks.ts:2319`, que espera `document.fonts.ready`).
+   - Después del «último `llevarArriba()`», ya nada las sigue.
+3. **Cómo lee el efecto la cuenta no está definido.**
+   - `useIsFetching` es un valor del render.
+   - El estado de la llegada vive «en variables locales del efecto», y ese efecto no puede volver a correr con cada cambio de la cuenta sin limpiarse, y la limpieza termina la llegada.
+   - El programador tendría que adivinar: una ref con la cuenta, que es justo lo que el plan quiere evitar por ATQ-CH4-33, o suscribirse a la caché dentro del efecto.
+
+**Qué se espera:**
+- Un fin que no llegue antes de que la página deje de crecer por lo que carga encima del `h2`: las dos etapas de la cascada y lo que crece sin consulta. O ningún fin por la carga, con su justificación: con la persona quieta, volver a llevar el título arriba en cada cambio de altura no le quita nada, porque ya está ahí. Lo decide el arquitecto.
+- Que el plan diga exactamente cómo se lee la señal dentro del efecto (por ejemplo, `queryClient.isFetching({ predicate })` a partir de una suscripción a la caché de consultas), sin refs con guardas negadas.
+- Casos requeridos, con su mutación:
+  - los temas se sueltan primero, pasan cuadros y tareas, y después se sueltan los recursos: el `scrollIntoView` llega después de los recursos;
+  - una imagen de un adjunto que crece después de que terminó su consulta (un disparo del `ResizeObserver` falso después del fin de las consultas): si hay fin por la carga, que no se haya dado antes; si no lo hay, que sí desplace.
+- Si se conserva el fin por la carga, el texto de `DESIGN.md` y la matriz lo dicen así.
+
+#### M-02 — En desarrollo, `StrictMode` apaga el sostén
+**Dónde:** §E-01g2c.2, «Al empezar» y «Dónde vive el estado»; VIVO-1G2C-08.
+
+**Por qué importa:**
+- `main.tsx` envuelve la app en `<StrictMode>`.
+- En desarrollo, que es como el humano hace la comprobación (`npm run dev`), React monta el efecto, lo limpia y lo vuelve a montar.
+- **Lo que pasa con el plan:**
+  - la primera pasada marca la `location` en el `WeakSet`, enfoca y arranca el sostén;
+  - la limpieza termina la llegada (quita las escuchas y desconecta el observador);
+  - la segunda pasada ve la `location` ya atendida y sale.
+- **Resultado:** en desarrollo nada sostiene el título, y los puntos 1 a 5 de la comprobación fallarían igual que hoy, aunque en producción funcionara.
+- VIVO-1G2C-08 lo fija al revés: solo pide un `focus` y que «la limpieza de la primera pasada desconecta su observador».
+
+**Qué se espera:**
+- La segunda pasada retoma el sostén sin volver a enfocar: un solo anuncio.
+- Un remontaje real sin navegar, después de que la persona actuó o de que la llegada terminó, no lo retoma (DH-46: «un remontaje sin navegar no roba el foco», y tampoco debe robar el desplazamiento).
+- Por ejemplo, la memoria por `location` distingue «enfocada» de «terminada». Lo decide el arquitecto.
+- VIVO-1G2C-08 afirma, bajo `StrictMode`, que después de la segunda pasada un disparo del `ResizeObserver` falso **sí** desplaza, con un solo `focus`, con su mutación.
+- Lo mismo para el remontaje con `resetQueries` del detalle de la clase antes de que la persona actúe (VIVO-1G2B-08 (c) es el camino), diciendo qué hace.
+
+### Problemas que no bloquean
+- **N-01, «arriba» y DH-46.**
+  - Dejar el título arriba, a 20 px, es fiel a lo aprobado («con la página desplazada hasta ella») y a lo que pidió el humano («llevarlo a la vista»): es lo que hace un ancla. En el teléfono, además, resuelve la fila tapada.
+  - No hace falta una decisión.
+  - El resumen al humano debe decir lo que va a ver: el título arriba, con el encabezado de la clase fuera de la ventana.
+- **N-02, «atrás» y R-43: R-43 puede quedarse como riesgo.**
+  - En Chromium, la restauración de una navegación dentro del mismo documento ocurre al cambiar de entrada (el `popstate`), antes de que React pinte la ruta. La llegada desplaza después, así que gana de forma determinista en el caso medido.
+  - Lo que queda a la suerte es un navegador que restaure más tarde. Lo miran los puntos 3 y 4.
+  - `history.scrollRestoration = "manual"` no hace falta ahora. Si un punto falla, se lleva al humano con su enmienda, como dice el plan.
+- **N-03, DH-48 (a) debe decir qué no cambia, y su efecto con dos filas.**
+  - Lo que vio el asesor (ni promesa ni eventos) queda igual con (a). El texto lo dice en una viñeta, pero el título de la decisión lo presenta como el problema que se resuelve. Una oración: «(a) no cambia lo que pasó en el navegador del asesor».
+  - Además, `fullscreenerror` y `fullscreenchange` son del documento: el evento que provoca una fila suelta también la guarda de otra con su petición pendiente.
+    - Esa otra puede volver a pedir con la primera viva, y, si las dos se rechazan, salen dos avisos GR-20 de la misma fila.
+    - VIVO-1G2C-10 lo da por bueno («suelta la guarda de cada fila»). Que el plan lo diga como conducta aceptada (es un estado raro) o lo acote.
+  - DH-49 (a) es honesta y autocontenida.
+- **N-04, los fines por la persona, en detalle:**
+  - `pointerdown` no llega a la página al arrastrar la barra de desplazamiento en todos los navegadores. Si no llega, la llegada solo volvería a desplazar con un cambio de altura. La comprobación puede sumar «arrastrar la barra» al punto 6, o el plan lo deja como riesgo.
+  - Las escuchas van con `{ capture: true, passive: true }` (`wheel` y `touchstart` pasivas), y se quitan con el mismo `capture`.
+  - `keydown` con Tab termina la llegada y lleva el foco a «Ver grabación», que está justo debajo: el punto 7 se cumple.
+  - El `keydown` de Enter con que se pulsó «Ir a Recursos» ocurre antes de que existan las escuchas.
+- **N-05, el `ResizeObserver` real dispara una vez al observar.** Será una llamada más de las que cuentan las pruebas con el doble. El plan puede decirlo, para que nadie lo tome por un fallo en el navegador.
+  - **No hay bucle:** `scrollIntoView` no cambia el tamaño de `body`.
+- **N-06, las cifras de la selección.** Corrí el comando literal sin Vitest: «36; 66; 9; unión: 107». El plan dice 65 hoy, porque no contó la `*.ataque` de 01g2b, y estima unas 106 con las nuevas. Con las dos nuevas serán unas 68 y 109. Vale la del comando.
+  - De las 18 lectoras fuera de las 36, las 9 sumadas y las 9 descartadas están bien elegidas. Revisé lo que leen las descartadas: otros módulos, `shared/`, el backend o `tokens.css`.
+
+### Lo demás, correcto contra el código
+- **Lista cerrada vacía y sin C-n:**
+  - las pruebas que producen una llegada (`caminos-01g2`, `caminos-01g2b`, `grabaciones-01g2b-r1.ataque` y `reproductor-01g2b`) ya simulan `Element.prototype.scrollIntoView` en un `beforeAll`;
+  - ninguna prueba fija la clase del `h2`, su `tabIndex`, la cuenta de `scrollIntoView` ni `pidiendoRef`;
+  - `allowfullscreen` solo lo fija `reproductor-01g2.test.tsx:347`, que con DH-49 (a) no cambia;
+  - la llamada de `caminos-01g2b.test.tsx:514` compila con el `claseId` opcional.
+- **Inventario (1):** las reglas que alcanza lo nuevo son las de la tabla, y ninguna se dispara:
+  - ATQ-CH4-33, porque `pidiendoRef.current = false` queda excluida;
+  - `REF_TOMADA` solo acepta guardas;
+  - V-04, V-06, V-15 y V-16;
+  - `ver-mas-01e-r3:314`, porque `scroll-mt-5` es de la escala, sin corchetes.
+- **"Se toca" (8), módulos y tokens:** `scroll-mt-5` es de la escala de espaciado. Es sin animación, así que cumple `prefers-reduced-motion`. Las constantes van en `data.ts` y el predicado puro en `lib.ts`.
+- **El texto de `DESIGN.md`** describe la conducta. Se ajusta si M-01 cambia el fin.
+- **La comprobación humana:** repite los caminos y las medidas del asesor (1024×768, 1280×800, F5, «atrás», 360 px, la rueda y Tab). Con M-02 resuelto, tiene sentido en desarrollo.
+
+### Para el humano
+**Nada todavía.** Con M-01 y M-02 corregidos, se le llevan DH-48 y DH-49, la autorización del texto de `DESIGN.md` y la nota de N-01 (el título queda arriba).
+
+## Verificación de la corrección — enmienda de arranque de 01g2c (2026-12-01)
+Veredicto: **APROBADO PARA EL HUMANO.**
+- M-01 y M-02 están cerrados. N-01 a N-06 están atendidos.
+- Quedan dos precisiones de texto que no bloquean (P-01 y P-02).
+- No corrí suites ni Vitest.
+
+**El plan:** 5611 líneas, SHA-256 `215bfc45df2318e16b01bbc9a9581ebefc2c5e814edc6dffafa78953c7bd2d9d`.
+- Frente a la copia previa (`84ff7437…64bf1`, 5525 líneas) hay **165 inserciones y 79 eliminaciones**.
+- Todos los hunks están en la línea 2 (Estado) o entre las líneas 38 y 428, dentro de §E-01g2c.
+- Desde §E-01g2b hasta el final, el texto es idéntico: las líneas 343 a 5525 de la copia y 429 a 5611 del plan dan el mismo SHA-256, `075f73cc…6218`.
+
+**El árbol:** HEAD es `01516fd`. Solo cambian `plan.md`, `aprobacion.md` y `revision.md`.
+
+### 1. El sostén sin fin por la carga (M-01)
+**Lo que cierra:** ya no hay una señal de «terminó» que pueda llegar entre los temas y los recursos, ni antes de las imágenes o las fuentes.
+- El `ResizeObserver` sobre `document.body` ve por igual la cascada, las imágenes (`max-h-80` sin alto reservado) y las fuentes.
+- Ya no hace falta leer la caché, y `lib.ts` sale.
+- VIVO-1G2C-02 (los temas primero, la cuenta en 0, y después los recursos) y VIVO-1G2C-03 (crecer sin consulta) lo fijan con su mutación, y la del 02 es justo el fin de la versión anterior.
+
+**¿Molesta a quien solo lee?** Contra el código, poco.
+- El sostén solo actúa cuando cambia la altura del cuerpo. Llama siempre a `scrollIntoView`, sin comparar la posición. Pero si la persona no se movió, el título ya está arriba, y la vista no cambia.
+- Después de la carga inicial, la altura casi no cambia sola:
+  - `app/providers.tsx` tiene `refetchOnWindowFocus: false` y `staleTime: 30_000`, así que volver a la pestaña no recarga;
+  - «Ver más», abrir una grabación, la campana o un formulario son clics, y terminan la llegada;
+  - los avisos de `sonner` son fijos y no cambian la altura;
+  - la barra lateral tiene altura fija (`md:h-[calc(100svh-3rem)]`), y la de abajo es fija.
+- Un cambio que no altere la altura total (algo crece arriba y algo encoge abajo en el mismo cuadro) no dispararía el observador. No encontré un caso real: lo que crece arriba alarga la página.
+
+**Sin bucle:** `scrollIntoView` no cambia el tamaño de `body`. En el teléfono, la barra del navegador no lo cambia tampoco: `ContenedorRol` usa `min-h-svh`, que no se mueve con ella.
+
+**Sin `ResizeObserver`:** solo el desplazamiento del efecto y el del cuadro siguiente, con resguardo (VIVO-1G2C-08).
+
+**R-44 y R-45 son riesgos aceptables y no piden decisión**, porque después de la carga inicial casi nada cambia la altura. Pero su texto se queda corto (P-01).
+
+### 2. El `WeakMap` y `StrictMode` (M-02)
+- **Las dos memorias se separan:** `enfocada` vive en el `WeakMap` del módulo, por objeto `location`, y la limpieza no marca `terminada`.
+  - La segunda pasada de `StrictMode` retoma el sostén sin volver a enfocar. VIVO-1G2C-07 lo fija con su mutación (un solo `WeakSet` de «atendida»).
+  - En desarrollo, la comprobación humana vale.
+- **Las pruebas de 01g2b siguen pasando como están:**
+  - **VIVO-1G2B-10 (b):** el segundo montaje encuentra la llegada `enfocada` y no enfoca.
+  - **VIVO-1G2B-10 (c):** un solo `focus` bajo `StrictMode`.
+  - **VIVO-1G2B-08 (c):** antes del remontaje, la prueba enfoca «Ver grabación». El `focusout` del `h2` hacia un elemento conectado marca `terminada`, y el remontaje con `resetQueries` no retoma nada: el foco no vuelve al `h2`.
+  - **ATQ-1G2B-10 y 11:** cada `POP` es otro objeto `location`, así que es otra llegada.
+  - **ATQ-1G2B-01:** nadie quita el foco del `h2`.
+- **Por grep:**
+  - ninguna prueba nombra `llegadasAtendidas`, `WeakSet` ni `WeakMap` de la llegada; el único `WeakMap` es un comentario de `recargas-ch6b-r2`;
+  - ninguna prueba de llegada dispara `keydown`, `pointerdown`, `wheel` ni `touchstart`, ni usa `userEvent`, así que nada termina la llegada sin querer;
+  - la lista cerrada vacía es correcta.
+  - La mutación M5 de 01g2b (una ref del componente en lugar de la memoria del módulo) seguiría cayendo en VIVO-1G2B-08 (c) y 10 (b).
+- **DH-46 se cumple:**
+  - «atrás» y F5 son llegadas nuevas, con un `focus`;
+  - un remontaje sin navegar no vuelve a enfocar;
+  - un remontaje antes de que la persona actúe solo sigue sosteniendo el título;
+  - un remontaje después no hace nada.
+- **El `focusout` que no cuenta** (el `h2` sale del documento) y el que se resuelve en el cuadro siguiente cuando `relatedTarget` es `null`: al cambiar de pestaña, `document.activeElement` sigue siendo el `h2`, así que no se termina.
+
+### 3. N-03: los eventos de «su» `iframe`
+- Según la especificación, `fullscreenerror` se dispara **en el elemento** que pidió la pantalla completa, si sigue conectado, y burbujea al documento. `fullscreenchange` se dispara en el elemento que entra o sale.
+- La condición del plan (`target === iframe` para el error; `(document.fullscreenElement ?? null) === iframe` para la entrada) identifica la fila en los cuatro órdenes con dos filas pendientes:
+  - **A entra:** se suelta solo A;
+  - **B falla:** se suelta solo B;
+  - **B entra con A pendiente:** A no se suelta;
+  - **A falla con B dentro:** se suelta solo A.
+- Un `iframe` ya desconectado recibe el error en el documento y no suelta nada, pero su fila ya no existe.
+- VIVO-1G2C-10 fija lo esencial con su mutación.
+- **DH-48 (a) es honesta:** dice que no cambia lo que pasó en el navegador del asesor. **DH-49 (a)** no cambia.
+
+### 4. Lo demás
+- **N-04:** las escuchas van con `capture` y `passive`, y VIVO-1G2C-04 lo afirma con un espía. Que no se escuche `scroll` está justificado: el anclaje y la restauración del navegador también mueven `scrollY`. VIVO-1G2C-05 lo fija.
+- **N-05:** el primer aviso del observador se cuenta aparte en las pruebas.
+- **N-06:** «36; 66; 9; unión: 107» hoy, la misma cifra que corrí en la revisión.
+- **"Se toca" son 7:** la lista conserva el número 2 tachado (`lib.ts`); se leen 7.
+- **Inventario (1):** suma el `WeakMap` con su argumento de tipo. No lo alcanza la regla de `ver-mas-01e-r3:314`, y tiene precedente en `features/envivo/hooks.ts:251` y `:326`.
+- **La comprobación humana:**
+  - en desarrollo, con `StrictMode`;
+  - las medidas y caminos del asesor (1024×768, 1280×800, F5, «atrás» y 360 px);
+  - el punto 6, con la rueda y con arrastrar la barra;
+  - Tab.
+  - Son 7 puntos.
+- **El texto de `docs/DESIGN.md`:** ya no dice «mientras termina de cargar». Ver P-02.
+
+### Precisiones (no bloquean)
+- **P-01, R-44 y R-45 dicen «un salto más» y «de una sola vez», y no es así.**
+  - Después de un arrastre de la barra sin otro gesto, o con el cursor virtual de un lector de pantalla, la llegada **sigue viva**.
+  - Cada cambio de altura posterior vuelve a llevar el título arriba, hasta que llega un toque, una rueda o una tecla.
+  - En la práctica es raro, porque la altura casi solo cambia durante la carga inicial (punto 1). El texto de los riesgos y lo que se le dice al humano deben decirlo así.
+- **P-02, el texto de `DESIGN.md` dice «cada vez que cambia la altura de lo que está encima».**
+  - El código reacciona a cualquier cambio de altura de la página, también debajo del título.
+  - A la vista da lo mismo (el título ya está arriba), pero el texto puede decir «cada vez que cambia la altura de la página», para que describa lo construido.
+
+### Para el humano
+**Lo que decide:**
+- la aprobación de la enmienda;
+- DH-48, con la recomendada (a);
+- DH-49, con la recomendada (a);
+- la autorización del texto de `docs/DESIGN.md` §7.35, con P-02 si se acepta.
+
+**Lo que va a ver**, en llano:
+- Al pulsar «Ir a Recursos», al recargar en esa página o al volver con «atrás», la página salta a «Grabaciones» con el título arriba de la ventana, a 20 px del borde.
+- El encabezado de la clase queda fuera de la vista, arriba.
+- Si lo de arriba todavía está cargando, la página salta una o dos veces más para dejar el título arriba.
+- En el celular, el título queda arriba y la fila de la grabación entera, sin la barra de abajo encima.
+- En cuanto toca, desplaza con la rueda o el dedo, pulsa una tecla o mueve el foco, la página ya no se mueve sola.
+
+**Los riesgos que quedan:**
+- **R-44:** quien arrastra la barra de desplazamiento sin tocar nada más puede ver que la página vuelve a «Grabaciones» si algo de arriba cambia de alto. En la práctica, solo mientras carga.
+- **R-45:** lo mismo con un lector de pantalla en modo de lectura.
+- **R-43:** otro navegador podría restaurar la posición de «atrás» más tarde. En Chromium no pasa.
+- **R-42:** en un navegador que no responde a la pantalla completa, el botón sigue sin hacer nada, como en el del asesor. Queda «Abrir en otra pestaña».
+
+## Verificación del resumen — ENVIVO-01g2c (2026-12-02)
+Veredicto: **APROBADO para la ronda 1 del tester.**
+- El cotejo de P-01 y P-02 está bien.
+- Cada cifra del resumen coincide con la mía.
+- El código hace lo que dicen §E-01g2c y su matriz.
+- Los tres puntos a arbitrar no bloquean.
+
+**Corridas:** solo frontend, sin Docker, una cosa a la vez, el 2026-12-02, de las 09:05 a las 09:15. Ningún navegador, ningún `.env*` y ninguna mutación.
+
+### 1. El cotejo de P-01 y P-02 en el plan
+- **El plan:** 5611 líneas, `4f21775b…58fa`.
+- **Frente a la copia aprobada** (`215bfc45…2d9d`) hay exactamente **5 hunks de una línea**: 270, 341, 344, 383 y 418, todos dentro de §E-01g2c.
+  - **P-02, línea 270:** el texto de `DESIGN.md` dice ahora «cada vez que cambia la altura de la página».
+  - **P-01, líneas 341 (R-44), 344 (R-45), 383 (lo que ve el humano) y 418 (la respuesta a N-04):** dicen que la llegada sigue viva y que **cada** cambio de altura vuelve a subir el título hasta un toque, la rueda o una tecla.
+- **Las líneas 111 y 399 pueden quedarse:**
+  - la 111 («Si lo de arriba crece…») describe la causa típica dentro de «Lo que vería la persona»;
+  - la 399 («una recarga en segundo plano que cambie la altura de arriba…») es un ejemplo del costo.
+  - Ninguna promete un límite que el código no tenga.
+
+### 2. Cifras
+| Qué | Resumen | Mía |
+|---|---|---|
+| `npm run lint` | salida 0, `> tsc -b` | salida 0, `> tsc -b` |
+| Selección literal de §E-01g2c.5 | «36; 68; 9; unión: 109»; `Test Files  208 passed (208)` · `Tests  4906 passed (4906)` | «36; 68; 9; unión: 109»; `Test Files  208 passed (208)` · `Tests  4906 passed (4906)` (316.47 s; con el mismo aviso de `tr`) |
+| `npm run build` | salida 0, `✓ built in 2.29s` | salida 0, `✓ built in 1.42s` |
+| `npx vitest list` de las dos nuevas (`grep -ac`) | 22; 18 en `llegada-01g2c`; 4 en `pantalla-completa-01g2c` | 22; 18; 4 |
+| SHA-256 de los 6 archivos | la lista del resumen | iguales, los 6 |
+
+**El árbol**
+- **"Se toca":** son 6 de 7 (`hooks.ts`, `data.ts`, `bloque-de-grabaciones.tsx`, `reproductor-de-grabacion.tsx` y las dos pruebas nuevas). `docs/DESIGN.md` sigue en `c359f395…d3b6`, para el cierre.
+- **"No se toca" sigue intacto frente a `01516fd`:**
+  - `shared/`, `backend/`, `infra/`, `.claude/`, `AGENTS.md` (`0f4948a7…5422`), `CLAUDE.md` y los documentos de `docs/`;
+  - y, en el frontend, `features/clases/lib.ts`, `recursos-view.tsx`, `features/envivo/`, `lib/`, `components/`, `app/` y `styles/`.
+- **`*.ataque`:** 351 versionadas, sin cambio frente a `01516fd`.
+
+### 3. El código y la matriz
+**La llegada** (`hooks.ts`, `useIrAGrabacionesAlLlegar`):
+- **El foco:** uno solo, con `focus({ preventScroll: true })`, solo si la llegada no estaba `enfocada`.
+- **Nada en el render:** `WeakMap.set`, `focus()`, `scrollIntoView()`, las escuchas y el observador viven dentro del `useEffect`.
+- **La limpieza (`limpiar`) no marca la llegada:** quita las cuatro escuchas de `window` con `{ capture: true }` (se pusieron con `capture` y `passive`) y la de `focusout` del `h2`, desconecta el observador y cancela los cuadros o temporizadores pendientes, **sin tocar `terminada`**.
+  - Solo `terminar` la marca: los cuatro eventos y el foco que pasa a otro elemento.
+  - `terminar` llama a `limpiar`, y la limpieza del efecto la repite después. Es inofensivo: quitar dos veces una escucha o desconectar dos veces no hace nada.
+- **Las escuchas no quedan vivas por ningún camino:** el fin, el desmontaje, otra `location` y la limpieza de `StrictMode` pasan todos por `limpiar`.
+- **Sin bucle:** el observador mira `document.body`, y `scrollIntoView` no cambia su tamaño. Sin `ResizeObserver`, el observador es `null`, con el resguardo de siempre.
+- **`StrictMode`:** la segunda pasada encuentra la llegada `enfocada` y no `terminada`, y retoma el sostén sin enfocar. Un remontaje después de que la persona actuó sale por `terminada`. W1 y W2 lo vigilan.
+
+**La guarda** (`usePantallaCompleta`):
+- Se suelta con `fullscreenchange` cuando `(document.fullscreenElement ?? null)` es su `iframe` (junto con la marca de entrada), y con `fullscreenerror` cuyo `target` es su `iframe`. G1, G2 y G3 lo vigilan.
+- El aviso GR-20 sigue saliendo solo del `catch` del manejador. Las dos escuchas se quitan al desmontar.
+- **¿Un segundo aviso?** En un navegador que sigue la especificación, la promesa se rechaza antes de que el evento salga (los eventos de pantalla completa se despachan en el siguiente cuadro), así que el `catch` avisa y el `finally` suelta antes del evento.
+  - Solo un navegador que mandara el evento y rechazara la promesa **después** dejaría pedir otra vez en medio, y podría dar dos avisos. Va como punto de ataque 5.
+- **`pidiendoRef` compartida:**
+  - el componente la toma con `= true` en su manejador y la comprueba en positivo (`if (pidiendoRef.current || …) return`);
+  - el gancho solo le asigna `false`.
+  - ATQ-CH4-33 no la alcanza (excluye `= false`), y `REF_TOMADA` de `guardas-de-doble-clic-estatico` solo ve la toma del componente, como en 01g2b.
+  - Los dos pasaron en la selección.
+  - El parámetro `RefObject<boolean>` es una anotación, no una declaración de tipo.
+
+**La matriz del resumen coincide con el código, fila por fila:**
+- el inicio;
+- crecer (con la cascada y sin consulta);
+- los cuatro fines y el del foco;
+- lo que no termina (el `h2` que sale del documento y un `scroll` solo);
+- la consulta que falla;
+- `StrictMode` y los remontajes;
+- «atrás» y F5;
+- el desmontaje y la falta de `ResizeObserver`;
+- las cinco filas de la guarda.
+
+**Tokens, módulos y `DESIGN.md`:**
+- `scroll-mt-5` es de la escala de espaciado, sin corchetes.
+- Sin `behavior: "smooth"` ni ninguna animación (§6).
+- La constante va en `data.ts`.
+- No hay tipos declarados en `hooks.ts`: el `WeakMap<object, { … }>` es un argumento de tipo, con precedente en `features/envivo/hooks.ts`.
+- No se importa de otro módulo.
+
+### 4. Arbitrajes
+- **F7 (`if (!destino.isConnected) return`), que sobrevive: la redundancia es real, pero el mecanismo declarado no es el exacto.**
+  - El programador dice que la cubre la exclusión de `<body>` y que la deja «como defensa para un navegador que entregue un `relatedTarget` desconectado».
+  - En realidad es inalcanzable en cualquier navegador: el `relatedTarget` de un `focusout` es el elemento que recibe el foco, y un elemento desconectado no puede recibirlo. `document.activeElement`, que se lee en el camino diferido, nunca es un elemento desconectado: si el enfocado sale del documento, pasa a `<body>`, que ya se excluye.
+  - **La línea sobra:**
+    - que salga en la próxima corrección que toque `hooks.ts`;
+    - si no hay ninguna, queda como está (es inofensiva) y se registra en la revisión final;
+    - no bloquea.
+  - El mecanismo bueno va en el resumen de esa corrección.
+- **El `setTimeout(…, 0)` es una forma legítima de diferir, no una espera por tiempo.**
+  - Solo se usa cuando no hay `requestAnimationFrame`, como el «cuadro siguiente» de la comprobación del foco.
+  - Se guarda en `cuadros` y `limpiar` lo cancela con `clearTimeout`.
+  - Con `requestAnimationFrame`, que es el caso de los navegadores, se usa el cuadro.
+- **El aviso de `tr` sí conviene corregirlo para las rondas siguientes.**
+  - La herramienta Bash de los agentes junta `'\\'` en una sola barra, y `tr` avisa. La cifra sale bien, porque GNU `tr` toma la barra final como literal.
+  - Con `tr '\134' '/'` (la barra invertida en octal) no hay aviso y el resultado es el mismo. Lo probé con rutas con barras reales.
+  - Va como nota para el tester y el programador en esta subentrega (pueden usar la forma octal sin cambiar la selección) y para el arquitecto en las próximas enmiendas. No hace falta tocar `plan.md` ahora.
+
+### Puntos de ataque para el tester (ronda 1)
+1. **El sostén con la cascada real:** temas, después recursos, después imágenes de adjuntos. Que cada crecimiento devuelva el título arriba, sin un segundo `focus` ni anuncio.
+2. **Los fines:**
+   - cada evento por separado, y el foco movido por código de otra parte (los ganchos de Recursos con foco perdido) frente al movido por la persona;
+   - que después de terminar no quede ninguna escucha ni observador (espías de `addEventListener` y `removeEventListener` con sus opciones, y `disconnect`).
+3. **`StrictMode` y remontajes:**
+   - el remontaje con `resetQueries` del detalle de la clase **antes** de que la persona actúe retoma el sostén, y el de VIVO-1G2B-08 (c), **después**, no;
+   - «atrás» y adelante varias veces, cada uno con su estado.
+4. **El `focusout` con `relatedTarget` nulo:** cambiar de pestaña (`activeElement` sigue en el `h2`) no termina; hacer clic en una zona no enfocable termina por el `pointerdown`.
+5. **La guarda:**
+   - el evento de su `iframe` antes del rechazo de la promesa: ¿dos peticiones vivas y dos GR-20?;
+   - el de otra fila;
+   - `fullscreenchange` de salida;
+   - dos filas en los cuatro órdenes;
+   - que ATQ-CH4-33 y `guardas-de-doble-clic-estatico` sigan en verde.
+6. **F7:** si el tester encuentra un camino en que `destino.isConnected` decida algo, la redundancia cae y el programador la prueba. Si no, queda como inalcanzable.
+7. **Las reglas estáticas que leen el código, con las formas nuevas:** el `WeakMap` del módulo, la constante en `data.ts`, la asignación `= false` desde el gancho y `scroll-mt-5`.
+
+Lo que exige un navegador real (la posición final del título, 360 px, «atrás» frente a la restauración, arrastrar la barra y el lector de pantalla) queda para la comprobación humana de §E-01g2c.6, en desarrollo con `StrictMode`.
+
+## Revisión final — ENVIVO-01g2c (2026-12-02)
+Veredicto: **APROBADO.** Nada bloquea el commit de 01g2c. Después sigue la comprobación humana de 5 (c).
+
+**Las corridas:**
+- Solo frontend, sin Docker, una cosa a la vez, el 2026-12-02, de las 09:29 a las 09:45.
+- Ningún navegador, ningún `.env*` y ninguna mutación.
+
+### 1. Cifras
+| Qué | Salida | Última línea |
+|---|---|---|
+| `frontend/`: `npm run lint` | 0 | `> tsc -b` |
+| `frontend/`: `npm run build` | 0 | `✓ built in 1.04s` |
+| `frontend/`: `npm run test` (suite completa) | 0 | `Test Files  422 passed (422)` · `Tests  9882 passed (9882)` · `Duration  577.05s` |
+| `frontend/`: `npx vitest list` (contado con `grep -a`) | 0 | 422 archivos y 9882 casos |
+
+**Frente al cierre de 01g2b** (419 archivos y 9844 casos): **+3 archivos y +38 casos.** Por `npx vitest list`: `llegada-01g2c.test` 18, `pantalla-completa-01g2c.test` 4 y `llegada-01g2c-r1.ataque` 16; 18 + 4 + 16 = 38.
+
+**El backend no cambió** (`git diff --quiet 01516fd -- backend shared` da 0) y no lo corrí. Repetí el contraste de las tres pruebas suyas que recorren `frontend/src` con los 7 archivos nuevos o cambiados del frontend:
+- `envivo-sin-livekit` busca el nombre del servidor retirado;
+- `muro-c-r1.ataque` busca `Default_Ignorable_Code_Point`, U+2800, U+1D159, `contarCaracteresVisibles =` y `CARACTER_VISIBLE`;
+- `muro-c-r2.ataque` busca `normalizarTextoLargo =` y `\r\n|\r` en los de producción.
+- **Ninguno aparece.** Ninguna prueba del backend lee `docs/DESIGN.md`.
+
+### 2. El árbol
+- **"Se toca" (7) más la `*.ataque` del tester:**
+  - `hooks.ts` (`7264e2c1…64c0`, el mismo después de las cinco mutaciones del tester), `data.ts`, `bloque-de-grabaciones.tsx`, `reproductor-de-grabacion.tsx` y las dos pruebas nuevas, con los SHA-256 del resumen;
+  - `docs/DESIGN.md` (`c851315e…025c`);
+  - `llegada-01g2c-r1.ataque.test.tsx` (`b8a0c83e…afa5`).
+  - Nada más cambia en `frontend/`.
+- **"No se toca" sigue intacto frente a `01516fd`:**
+  - `shared/`, `backend/`, `infra/`, `.claude/`, `AGENTS.md` (`0f4948a7…5422`) y `CLAUDE.md` (`177844b4…7269`);
+  - los demás documentos de `docs/`;
+  - y, en el frontend, `features/clases/lib.ts`, `recursos-view.tsx`, `features/envivo/`, `lib/`, `components/`, `app/` y `styles/`.
+- **`*.ataque`:** 351 versionadas sin cambio frente a `01516fd`, más la nueva: 352.
+- **El plan** sigue en 5611 líneas, `4f21775b…58fa`.
+- **`docs/DESIGN.md`, cotejado de forma mecánica:**
+  - la inserción literal de `plan.md` §E-01g2c.5 (línea 270, con P-02), aplicada después del ancla «…sigue llevando al principio (ENVIVO-01g2b)» a la versión de `01516fd`, da un archivo **igual byte a byte** al de hoy, con un solo hunk;
+  - el texto describe lo construido: el título arriba a 20 px (`scroll-mt-5`), sin animación, vuelto a dejar arriba con cada cambio de altura de la página, y el fin con un toque, la rueda o el dedo, una tecla o el foco en otro control;
+  - el patrón visual nuevo queda en `DESIGN.md` en este encargo.
+
+### 3. Definición de terminado de 01g2c
+- **Lo que aprobó el humano:**
+  - **DH-46**, ahora cumplida en Chromium por construcción: «Ir a Recursos», F5 y «atrás» dejan el foco una vez en el título y la página desplazada hasta él, sostenida mientras la persona no actúa. Lo verá la comprobación humana.
+  - **DH-48 (a):** la guarda se suelta con los eventos de su `iframe`, sin temporizador ni segundo aviso.
+  - **DH-49 (a):** `allowFullScreen` no se toca.
+  - **El texto de `DESIGN.md`**, transcrito y cotejado.
+- **Reglas de `CLAUDE.md`:**
+  - **Tokens:** `scroll-mt-5` es de la escala, sin corchetes ni colores.
+  - **§6 de `DESIGN.md`:** sin `behavior: "smooth"`, así que nada se anima.
+  - **Módulos:** la constante va en `data.ts` y el gancho en `hooks.ts`, sin tipos declarados (el argumento del `WeakMap` tiene precedente) y sin importar de otro módulo.
+  - **La memoria que dura más que el montaje** vive en el módulo, por objeto `location`.
+  - **Errores:** ningún manejador nuevo, y GR-20 sigue en el `catch` con `useMontado`.
+  - **Guardas:** `pidiendoRef` se toma en positivo y el gancho solo le asigna `false`.
+- **`lint`, `build` y `test` en verde.** Sin endpoints, sin migración, sin `infra/` ni configuración.
+
+### 4. Arbitrajes
+- **F7 (`if (!destino.isConnected) return`) y ATQ-1G2C-04: se quedan los dos tal cual, y se registra.**
+  - La línea es inalcanzable en un navegador. El tester lo confirma: solo se llega forzando un `activeElement` desconectado.
+  - ATQ-1G2C-04 fija lo que la línea hace si se llegara a ese estado: la llegada no termina. No es una prueba falsa, es un caso forzado, y su título lo dice.
+  - Quitar la línea ahora pediría un cambio de código, un C-n y otra ronda, sin ninguna ganancia para la persona. No lo pido antes del commit.
+  - **El día que se quiera quitar** (por ejemplo, en la próxima corrección que toque `hooks.ts`):
+    - el plan de esa subentrega lleva un C-n para que el tester retire o reescriba ATQ-1G2C-04;
+    - el resumen declara el mecanismo correcto: el `relatedTarget` siempre está conectado, y `activeElement` cae a `<body>`.
+  - Fila nueva en §3.
+- **`removeEventListener` sin `{ capture: true }`: basta con ATQ-1G2C-01, y queda registrado como desviación del programador.**
+  - VIVO-1G2C-04 dice en su título que las escuchas «se quitan», y no lo vigila de verdad: solo mira el nombre del evento, así que con la fuga sigue en verde.
+  - Es justo lo que la regla de CHORE-04 manda detectar (una prueba que dice vigilar algo y pasa sin ello), y lo detectó el tester con su mutación.
+  - ATQ-1G2C-01 cuenta las escuchas por objetivo, tipo, función y captura, y cae con la fuga en los cinco fines. Esa protección es de una `*.ataque`, que el programador no puede tocar, así que es más firme que la de una prueba normal.
+  - No pido reescribir VIVO-1G2C-04 antes del commit. Va a la medición como desviación del programador, y a §3 como nota para el programador: en una prueba que dice vigilar una limpieza, la mutación debe ser la de la limpieza.
+- **La observación del tester sobre el orden de `fullscreenerror`:** la especificación lo excluye (la promesa se rechaza en una microtarea, antes de que se despachen los eventos pendientes al actualizar la representación). ATQ-1G2C-05 fija el orden correcto. Fila de §3, sin destino: si el humano ve alguna vez dos avisos GR-20 de una misma grabación, esa es la causa.
+- **El aviso de `tr`:** el tester ya usó `tr '\134' '/'`, sin aviso y con la misma unión. Fila de §3 para las próximas enmiendas.
+
+### 5. Para el cierre: textos listos para copiar
+Cada ancla la comprobé contra el `docs/ESTADO.md` de hoy y aparece una sola vez. Un texto por cita.
+
+#### (a) `docs/ESTADO.md`
+**Línea «Última actualización»** (dos reemplazos):
+- El ancla «(5196 líneas, SHA-256 `805c99b4…`, con las Enmiendas 1 a 9 y las enmiendas de arranque de 01d, de 01g2, de 01e, de 01e2 y de 01g2b)» pasa a:
+> (5611 líneas, SHA-256 `4f21775b…`, con las Enmiendas 1 a 9 y las enmiendas de arranque de 01d, de 01g2, de 01e, de 01e2, de 01g2b y de 01g2c)
+- El ancla «01g2b (las correcciones de la comprobación humana de 01g2) cerrada el 2026-12-01 con la revisión final del manager, APROBADO; siguen su comprobación humana y la enmienda de arranque de 01i**» pasa a:
+> 01g2b cerrada, commit `01516fd`; 01g2c («Ir a Recursos» sostiene «Grabaciones» a la vista) cerrada el 2026-12-02 con la revisión final del manager, APROBADO; siguen su comprobación humana y la enmienda de arranque de 01i**
+
+**Sección 2, párrafo de ENVIVO** (un reemplazo):
+- El ancla «**La comprobación humana de 01g2b (7 puntos) queda pendiente del humano** (`revision.md`, "Revisión final — ENVIVO-01g2b", 5 (c)). **Orden vigente:** 01g2b → 01i → 01d2 → Enmienda 10 (clases recurrentes) → adaptador del MP4 → cierre y PR final. **Sigue:** con el commit de 01g2b, la comprobación humana de 01g2b y la enmienda de arranque de 01i.» pasa a:
+> 01g2b tiene commit: `01516fd` (18 archivos). **La comprobación humana de 01g2b se hizo el 2026-12-01**, en Chromium: pasan los puntos 1, 2, 3 y 7; el 4 queda sin verificar, por falta de aparatos; **fallan el 5 y el 6**: al llegar a «Grabaciones» con «Ir a Recursos», con F5 o con «atrás», el foco quedaba en el título, pero las listas de arriba cargaban después y lo empujaban fuera de la ventana, y a 360 px quedaba pegado a la barra inferior (`aprobacion.md`, "Commit de 01g2b y resultado de su comprobación humana"). **Enmienda de arranque de 01g2c, aprobada por el humano el 2026-12-01** (sección `§E-01g2c`; el manager pidió una vuelta de corrección: M-01, el fin «por la carga» se cortaba entre los temas y los recursos, y M-02, `StrictMode` apagaba el sostén en desarrollo; DH-48 (a) y DH-49 (a)). **01g2c cerrada el 2026-12-02 con la revisión final del manager, APROBADO** (solo frontend, 7 archivos, sin C-n ni PARADA): al llegar, el foco va una vez al título «Grabaciones», sin desplazar, y la página lo deja arriba, a 20 px, y lo vuelve a dejar ahí cada vez que cambia la altura de la página, hasta que la persona toca, desplaza, pulsa una tecla o mueve el foco; «Ver en pantalla completa» vuelve a responder cuando el navegador avisa que esa grabación entró o falló. Recorrido: sin ronda 0, r1 RESISTE, sin hallazgos. Suite completa del manager: frontend 422 archivos y 9882 casos, `lint` y `build` en verde; el backend no cambió; 352 `*.ataque`. Con autorización del humano: `docs/DESIGN.md` §7.35. **La comprobación humana de 01g2c (7 puntos) queda pendiente del humano** (`revision.md`, "Revisión final — ENVIVO-01g2c", 5 (c)). **Orden vigente:** 01g2c → 01i → 01d2 → Enmienda 10 (clases recurrentes) → adaptador del MP4 → cierre y PR final. **Sigue:** con el commit de 01g2c, su comprobación humana y la enmienda de arranque de 01i.
+
+**§3, destinos que cambian** (solo la celda de "Destino"; cada fila por su inicio):
+- Fila «| ENVIVO-01g2b: su comprobación humana (7 puntos»:
+> **Hecha el 2026-12-01:** pasan 1, 2, 3 y 7; 5 y 6 fallaron en Chromium y se corrigieron en 01g2c (su comprobación, fila «ENVIVO-01g2c: su comprobación humana»); el 4, sin aparatos (fila «ENVIVO-01g2b, punto 4»)
+- Fila «| ENVIVO-01g2b (R-37 y R-38):»:
+> **Ocurrió en Chromium en la comprobación de 01g2b y se corrigió en 01g2c** (§E-01g2c): la llegada sostiene el título; lo que queda son R-43 a R-45 (filas de 01g2c)
+- Fila «| Suites por ronda en el frontend (observación del tester de ENVIVO-01g2b):»:
+> El humano (regla de `AGENTS.md`). Mientras no decida, cada plan las suma a mano, como §E-01g2c.5 (las que leen lo que cambia; en 01g2c, 9 de las 18)
+
+**§3, filas nuevas** (al final de la tabla, una por línea):
+> | ENVIVO-01g2c: su comprobación humana (7 puntos, `revision.md`, "Revisión final — ENVIVO-01g2c", 5 (c)), en desarrollo con `StrictMode` y en Chromium, después del commit, con las medidas del asesor de 01g2b | El humano | `plan.md`, §E-01g2c.6 |
+> | ENVIVO-01g2b, punto 4 de su comprobación: «Ver en pantalla completa» en Android e iPad (aparece y funciona) y en iPhone (no aparece y queda el enlace) sigue sin verificar, por falta de aparatos | DEPLOY (piloto) | `plan.md`, §E-01g2b.8 |
+> | ENVIVO-01g2c (R-43): si en otro navegador «atrás» restaurara el desplazamiento más tarde y ya sin cambios de altura, «Grabaciones» quedaría fuera; en Chromium la restauración ocurre antes de pintar la ruta. La salida sería `history.scrollRestoration = "manual"` en toda la app, que cambiaría «atrás» en todas las páginas | Decisión del humano, si pasa | `plan.md`, §E-01g2c.6 |
+> | ENVIVO-01g2c (R-44 y R-45): arrastrar la barra de desplazamiento (en algunos navegadores) o leer con el cursor virtual de un lector de pantalla no da un evento a la página: la llegada sigue viva, y **cada** cambio de altura de la página que venga después vuelve a subir el título, hasta un toque, la rueda o una tecla. En la práctica, solo mientras carga lo de arriba | La comprobación humana de 01g2c (punto 7); después, DEPLOY (piloto) | `plan.md`, §E-01g2c.6 |
+> | ENVIVO-01g2c (R-42, DH-48 a): en un navegador que no contesta la petición de pantalla completa ni da sus eventos (el del asesor de 01g2b), «Ver en pantalla completa» sigue sin hacer nada; queda «Abrir en otra pestaña» al lado | Sin destino (riesgo aceptado) | `plan.md`, §E-01g2c.3 y §E-01g2c.7 |
+> | ENVIVO-01g2c (DH-49 a): la consola de Chromium avisa «Allow attribute will take precedence over 'allowfullscreen'», porque el `iframe` del reproductor lleva `allow="fullscreen"` y `allowFullScreen`; es informativo y el atributo viejo queda de respaldo | Sin destino (decidido: no se cambia) | `plan.md`, §E-01g2c.3 (b) |
+> | ENVIVO-01g2c (F7): en `useIrAGrabacionesAlLlegar` (`features/clases/hooks.ts`), `if (!destino.isConnected) return` es inalcanzable en un navegador (el `relatedTarget` siempre está conectado y `activeElement` cae a `<body>`); ATQ-1G2C-04 lo fija forzando un `activeElement` desconectado. Si se quita, el plan de esa subentrega lleva un C-n para que el tester retire o reescriba ATQ-1G2C-04 | La próxima corrección que toque ese gancho | `revision.md`, "Revisión final — ENVIVO-01g2c", 4 |
+> | ENVIVO-01g2c (observación del tester): si un navegador despachara `fullscreenerror` antes de rechazar la promesa de `requestFullscreen()`, un clic entre las dos cosas daría dos peticiones y dos avisos GR-20 de la misma grabación. La especificación lo excluye, y ATQ-1G2C-05 fija su orden | Sin destino (si el humano ve dos avisos, esa es la causa) | `reporte-tester.md`, "ENVIVO-01g2c · Ronda 1" |
+> | Pruebas que dicen vigilar una limpieza (lección de ENVIVO-01g2c): VIVO-1G2C-04 afirmaba que las escuchas «se quitan», pero solo miraba el nombre del evento y pasaba con `removeEventListener` sin `{ capture: true }`; lo cubre ATQ-1G2C-01. La mutación de una prueba así debe ser la de la limpieza misma | El programador, en las próximas subentregas | `reporte-tester.md`, "ENVIVO-01g2c · Ronda 1" |
+> | Comandos de selección (lección de ENVIVO-01g2c): `tr '\\' '/'` hace que `tr` avise en la herramienta Bash de los agentes, que junta las dos barras; `tr '\134' '/'` da lo mismo sin aviso | Las próximas enmiendas (el arquitecto) | `revision.md`, "Verificación del resumen — ENVIVO-01g2c" |
+
+**§4, decisiones** (sub-viñeta nueva, después de la que empieza con «  - **01g2b (2026-12-01):**»):
+>   - **Enmienda de arranque de 01g2c y 01g2c (2026-12-01 y 2026-12-02), por escrito:** el resultado de la comprobación de 01g2b, con la instrucción «pido que lo vea el arquitecto antes del PR»; la enmienda, aprobada con las precisiones P-01 y P-02 del manager; DH-48 (a), el botón vuelve a responder con los avisos del navegador de esa grabación, sin temporizador; DH-49 (a), `allowFullScreen` se queda; el texto de `docs/DESIGN.md` §7.35 («…cada vez que cambia la altura de la página…»), autorizado; y Docker y red del 2026-12-02, «docker encedido y red de casa», que 01g2c no usó (solo frontend).
+
+**§6, medición** (bloque nuevo, antes de la línea que empieza con «**Medición en ENVIVO-01g2b** (»):
+> **Medición en ENVIVO-01g2c** (datos del manager en `docs/trabajo/ENVIVO-01-clases-en-vivo/revision.md`, "Revisión final — ENVIVO-01g2c (2026-12-02)"). `programador` en `opus`, esfuerzo `medium` (el agente de frontend de 01g2 y 01g2b).
+>
+> | Concepto | Valor |
+> |---|---|
+> | Rondas del tester | r1 **RESISTE**, sin hallazgos (sin ronda 0: no hubo C-n). Una ronda de ataque |
+> | Rondas extra por hermanos o estados vecinos | **0** |
+> | Resúmenes devueltos | 0 de 1 |
+> | PARADAS | 0 |
+> | Correcciones del plan | La enmienda de arranque, **1 vuelta** (M-01: el fin «por la carga» se cortaba en la cascada temas → recursos y no veía las imágenes; M-02: `StrictMode` apagaba el sostén en desarrollo; N-01 a N-06), y después P-01 y P-02, de texto. El plan pasó de 5196 a 5525 y 5611 líneas |
+> | Decisiones llevadas al humano | La enmienda, DH-48 (a), DH-49 (a) y el texto de `DESIGN.md`, todas las recomendadas. Docker y red del día, sin usar |
+> | Reglas nuevas | ninguna. Filas de §3: la mutación de una prueba que dice vigilar una limpieza, y `tr '\134'` en los comandos de selección |
+> | Interrupciones | **1, por el límite de uso:** el manager, en la verificación del resumen, antes de escribir; se reanudó sin nada a medias |
+> | Desviaciones de proceso | **Mías (1):** en la revisión de la enmienda de 01g2b di por bueno R-37 (el anclaje del navegador sostendría el título), y la comprobación humana mostró que en Chromium no. **Del programador (1):** VIVO-1G2C-04 decía vigilar que las escuchas se quitan y no lo hacía (solo el nombre del evento); lo vio el tester con su mutación. Además, F7, una línea inalcanzable, declarada con un mecanismo inexacto. **Del tester:** ninguna; corrigió dos errores de su prueba antes de entregarla |
+> | Incidentes | ninguno |
+
+#### (b) Otros documentos
+**Ninguno.** `docs/DESIGN.md` §7.35 ya quedó (punto 2). `CLAUDE.md` no cambia: no hay ubicaciones nuevas, y la fila de `clases` ya describe «Grabaciones». `ARCHITECTURE-ESSENTIALS.md`, `ARCHITECTURE.md` y `PRD.md` no bajan a este nivel de la pantalla.
+
+**La fila de las 9 pruebas que leen código fuera de las 36** sigue sin decidir. En 01g2c el plan las sumó a mano. Por eso propongo, arriba, que su destino lo diga: «mientras no decida, cada plan las suma a mano».
+
+#### (c) La comprobación humana de 01g2c
+Son 7 puntos y máximo 10 minutos, en desarrollo (que lleva `StrictMode`) y en un navegador Chromium, después del commit. La hace el humano; ningún agente abre un navegador.
+
+La grabación del 26 de noviembre («Prueba en vivo ahora») ya está en `campus_dev`. **Para que se note lo que se corrige**, la clase de prueba debería tener en Recursos, encima de «Grabaciones», algunos recursos de aprendizaje o del docente (con un tema o dos y, si se puede, un adjunto de imagen), como cuando el asesor midió.
+
+**Antes, y fuera de los 10 minutos:** el humano levanta, en una sola copia de trabajo:
+- los servicios de `infra/` (`docker compose up -d`, desde `infra/`);
+- la API (`npm run dev` en `backend/`);
+- el frontend (`npm run dev` en `frontend/`, `http://127.0.0.1:5173`).
+
+El worker no hace falta. Entra como maestro de prueba.
+
+**Los 7 puntos:**
+1. **1024×768** (el modo de dispositivo del navegador), Recursos sin abrir antes en esa pestaña. En «Clases en vivo» de la clase, «Ir a Recursos»:
+   - «Grabaciones» queda arriba de la ventana, a unos 20 px del borde;
+   - **sigue ahí** cuando terminan de cargar los recursos de arriba: el asesor midió el título en 781 de 768, y ahora debe quedar cerca de 20.
+2. **1280×800,** lo mismo: el asesor midió 857 de 800.
+3. **En esa página, F5:** «Grabaciones» queda arriba otra vez.
+4. **Ir a «Avisos» y volver con «atrás»:** «Grabaciones» queda arriba. El asesor midió `scrollY` 87 y el título en 1380.
+5. **360 px:** el título queda arriba y la fila de la grabación se ve entera, sin la barra de abajo encima.
+6. **Durante la llegada** (con la red lenta del navegador, si se puede: «Slow 4G»), **la rueda:** después de girarla, la página ya no salta sola aunque termine de cargar lo de arriba. **Después de llegar, Tab** va a «Ver grabación» y la página no salta.
+7. **Otra llegada con la red lenta, ahora arrastrando la barra de desplazamiento sin tocar nada más** (R-44): se anota qué pasa. Lo esperado es que, mientras carga lo de arriba, la página pueda volver a «Grabaciones». En cuanto termina de cargar, o en cuanto se toca la página, deja de hacerlo.
+
+**Si un punto falla:**
+- **1 a 4:** se anota la medida (el `top` del título y `scrollY`, como el asesor) y el navegador. Va al arquitecto antes del PR. Si solo falla el 4 (y no el 1 ni el 3), es R-43: la decisión del humano sería `history.scrollRestoration = "manual"`, con su propia enmienda.
+- **5:** se anota el ancho y una captura. Si es solo el margen, es un ajuste visual del carril trivial.
+- **6:** si la página salta después de la rueda o de Tab, es un defecto: va al arquitecto.
+- **7:** no es una falla si se comporta como se espera. Si sigue saltando mucho después de que todo cargó, se anota y va a DEPLOY (R-44).
+
+**Lo demás queda «no verificado por decisión del humano, cubierto por pruebas automáticas»:**
+- el número de llamadas y el fin por cada gesto;
+- `StrictMode` y los remontajes;
+- la guarda de la pantalla completa con sus eventos, y las dos filas;
+- la consulta que falla.
+
+#### (d) Mensaje de commit propuesto
+Van las 7 de "Se toca" (4 de producción, las dos pruebas nuevas y `docs/DESIGN.md`), la `*.ataque` del tester y los archivos del encargo en `docs/trabajo/ENVIVO-01-clases-en-vivo/`, más `docs/ESTADO.md`. `docs/trabajo/DEPLOY-investigacion-vps.md` sigue fuera.
+```
+fix(envivo): ENVIVO-01g2c, «Ir a Recursos» sostiene «Grabaciones» a la vista
+
+Al llegar a Recursos con «Ir a Recursos», con F5 o con «atrás», el foco va una sola vez al título
+«Grabaciones» sin desplazar, y la página lo deja arriba (scroll-mt-5, sin animación) y lo vuelve a
+dejar ahí con cada cambio de altura de la página (ResizeObserver), hasta que la persona toca,
+desplaza, pulsa una tecla o mueve el foco (M-01: sin fin por la carga). El estado de cada llegada
+vive por objeto location, así que StrictMode y un remontaje antes de actuar retoman el sostén sin
+volver a enfocar (M-02). «Ver en pantalla completa» suelta su guarda también con los eventos de su
+propio iframe (DH-48 a); allowFullScreen se queda (DH-49 a). Solo frontend. DESIGN.md §7.35.
+Tester: r1 RESISTE.
+```
+
+#### (e) Resumen para el humano (máximo 15 líneas)
+> **ENVIVO-01g2c, cerrada (manager: APROBADO).**
+> 1. Corrige los puntos 5 y 6 de tu comprobación de 01g2b. Al llegar a «Grabaciones» con «Ir a Recursos», al recargar o al volver con «atrás», la página deja el título arriba, a unos 20 px del borde, y lo mantiene ahí mientras carga lo de arriba.
+> 2. En cuanto tocas, desplazas, pulsas una tecla o mueves el foco, la página deja de moverse sola.
+> 3. En el celular, la fila de la grabación queda entera, sin la barra de abajo encima.
+> 4. «Ver en pantalla completa» vuelve a responder cuando el navegador avisa que esa grabación entró o falló (DH-48). En un navegador que no avisa, como el de tu asesor, sigue igual y queda «Abrir en otra pestaña».
+> 5. El aviso de la consola sobre `allowfullscreen` se queda, como decidiste (DH-49).
+> 6. El tester no encontró nada. Dejó registradas dos cosas menores: una línea de defensa que nunca se usa, y una prueba del programador que vigilaba menos de lo que decía y que ahora cubre la suya.
+> 7. Pruebas de la pantalla, completas y en verde: 422 archivos y 9882 casos. El servidor no cambió.
+> 8. Queda tu comprobación: 7 puntos y 10 minutos, en desarrollo y en Chromium, con las medidas de tu asesor (punto 5 (c)). Conviene que la clase tenga recursos encima de «Grabaciones».
+> 9. Riesgos que quedan: si arrastras la barra de desplazamiento sin tocar nada más, la página puede volver a «Grabaciones» mientras carga (R-44); lo mismo con un lector de pantalla (R-45); y otro navegador podría restaurar «atrás» más tarde (R-43).
+> 10. Sigue la enmienda de arranque de 01i.
+
+### Lo que no pude verificar
+- **Dónde queda de verdad el título**, quién gana frente a la restauración de «atrás», el arrastre de la barra, el lector de pantalla y la pantalla completa real. Las pruebas solo fijan qué se llama y cuándo. Va a la comprobación humana (5 (c)).
+- **Las tres pruebas del backend que recorren `frontend/src`:** no las corrí, sin Docker y con el backend sin cambios. Solo comprobé sus patrones con `grep`.
+- **`origin/main`:** no hice `git fetch`.

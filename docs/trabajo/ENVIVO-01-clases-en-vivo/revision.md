@@ -10015,3 +10015,364 @@ Tester: r1 ROTO (T-50 a T-53), r2 RESISTE.
 >    - quien sale por su cuenta;
 >    - la reentrada.
 > 7. Sigue 01d2b (la clase terminada sale de «Próximas»), con la migración que ya aprobaste.
+
+## Verificación del resumen — ENVIVO-01d2b — implementación (2026-12-06)
+Veredicto: **APROBADO para la ronda del tester.** Todas las cifras del resumen coinciden con mi corrida. El código cumple §E-01d2.2 y §E-01d2.3 línea por línea. La migración es la aprobada, byte por byte, y no hay otra. "No se toca" sigue intacto frente a `5f9a698`. El resumen tiene dos imprecisiones que no son cifras y no lo devuelven (abajo).
+
+Verificación propia: Docker y red autorizados por el humano para hoy («docker encendido y red de casa»). Una corrida a la vez (la suite del backend, de 21:01 a 21:05), sin otra suite en curso. No toqué `infra/` ni leí ningún `.env`.
+
+### Mis cifras junto a las del resumen
+| Qué | Resumen | Mi corrida |
+|---|---|---|
+| Backend `npm run lint` | `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` | exit 0; la misma |
+| Backend `npm run build` | `> tsc -p tsconfig.json`, exit 0 | exit 0; la misma |
+| `npx prisma validate` | `The schema at prisma\schema.prisma is valid 🚀` | la misma, exit 0 |
+| Selección del plan (línea 479, solo los conteos) | 48; 236; unión: 253, de 364 (69,5 %) | **48; 236; unión: 253**. Hay 364 archivos `*.test.ts` en `backend/`. Más de dos tercios: toca la suite completa |
+| **Suite completa del backend** | `Test Files  364 passed (364)` · `Tests  4515 passed (4515)` | **`Test Files  364 passed (364)` · `Tests  4515 passed (4515)`**, `Duration  265.70s`, exit 0 |
+| Diferencia con el cierre de 01d2a | los 360 de antes y 4 nuevos | 360 → 364 archivos y 4472 → 4515 casos: **+43**, los 43 `VIVO-1D2B` |
+| Casos `VIVO-1D2B` (`npx vitest list` de los cuatro archivos, `grep -a -c`) | 43 (9, 4, 27 y 3) | **43** (`sesiones-01d2` 9, `migracion-envivo-01d2` 4, `envivo-cierre-01d2` 27, `envivo-listas-01d2` 3) |
+| PA-07 | `40P01` 0, `deadlock detected` 0, `23503` 0, `55P03` 0, `P2028` 6, 10 `level 50`, 11 respuestas 500 | `40P01` 0 · `deadlock detected` 0 · `could not serialize` 0 · `too many clients` 0 · `"23503"` 0 · `55P03` 0 · `Unable to start a transaction` 0 · `"Error no controlado"` 10 · `"code":"P2028"` 6 · 11 respuestas `500` |
+
+- **PA-07, atribuida por proceso y `requestId`, buscando hacia atrás desde cada línea:** el mismo inventario de 01d2a.
+  - **Los 6 `P2028`:**
+    - el control positivo de `servicio-ocupado`, presente (`cambiar-contrasena`, `refrescar` y `…/comentarios`);
+    - los dos de `cuentas-r3` (`login` y `restablecer`);
+    - el de ATQ-1E2-09 (`…/publicaciones`).
+  - **Los 10 «Error no controlado»:** 6 `login`, 3 `ZodError` del almacén y 1 «boom».
+  - **Las 11 respuestas `500`:** esas 10 y el `DELETE …/participaciones/…` de FORO-01.
+  - Ninguna línea es del cierre: `cierre_de_aulas` no aparece en el log, porque las pruebas pasan su propio `log`.
+  - **Limpia.**
+- **Imprecisión del resumen (no lo devuelve):** dice que los seis `P2028` «son `warn` de `tx.sesion.*` de `adapters/db/sesiones.ts`». Solo tres lo son; los otros son `tx.tokenCuenta.updateMany()`, `prisma.$queryRawUnsafe()` (comentarios) y `tx.claseVinculada.findMany()`. La cifra y la conclusión, que ninguno viene del cierre, son correctas.
+- **El rojo primero** (`39 failed | 4 passed (43)`): no lo repetí, porque el código ya está. Las 4 en verde que declara tienen una razón que cuadra: tres casos de la migración ya aplicada y el consumidor sin la dependencia. Las 34 mutaciones están en su tabla, y cada una nombra el caso que la tumba.
+
+### El árbol, la migración y el esquema
+- **"Se toca":** frente a `5f9a698`, 11 modificados y 5 nuevos fuera de `docs/`, los 16 de las líneas 369 a 386 del plan. La carpeta de la migración tiene un solo archivo, `migration.sql`.
+- **"No se toca":** `git diff --stat 5f9a698 -- backend/src/middleware backend/src/adapters/auth infra shared frontend .claude AGENTS.md CLAUDE.md docs/DESIGN.md backend/src/handlers backend/src/config` no da nada. `AGENTS.md`, `CLAUDE.md` y `DESIGN.md` conservan sus hashes. Ninguna `*.ataque` cambió.
+- **La migración:** `sed -n '289,302p' plan.md | tr -d '\r' | cmp - migration.sql` sale idéntico. SHA-256 `149d3c1f…591a`. Es la única nueva: después de `20261118190710_envivo_01_clases_en_vivo` solo está `20261207022732_envivo_01d2_cerrada_en`.
+- **`schema.prisma`:**
+  - `cerradaEn DateTime? @map("cerrada_en") @db.Timestamptz(3)` va después de `abiertaEn`;
+  - el comentario de `abierta_en` es literal el de §E-01d2.2;
+  - lo que suma el comentario del modelo es literal el de §E-01d2.3;
+  - no escribe el `CHECK` ni el índice parcial en el esquema.
+- **El cliente generado no está editado a mano:**
+  - está fuera de git (`.gitignore:9`);
+  - tomé la huella de sus 32 archivos, corrí `npx prisma generate` (después de la suite) y salió la misma, `0b0e97e2…b776`.
+
+### El código contra el plan
+- **`decisionDelCierre`** (`core/envivo/sesiones.ts`):
+  - con `abiertaEn >= inicio`, decide «cerrar» si `aulaTerminada` (`createTime === null`) y «nada» si no;
+  - con `abiertaEn < inicio`, decide «anotar» solo si el aula corre y tiene a alguien dentro (`abierta && participantes > 0`) y «nada» si no.
+  - Es DH-59 (a) tal como está en el plan. `participantes` incluye a los moderadores, así que el maestro solo cuenta (lo fija K7).
+  - El corte no se mira ahí: lo filtran la lectura y las dos sentencias, como dice el plan.
+  - `MARGEN_DEL_CIERRE_MS` 60 000 y `TOPE_DEL_CIERRE` 50.
+- **`leerAulasPorCerrar`** (`adapters/db/grabaciones.ts`):
+  - es una sola sentencia `$queryRaw` parametrizada, con las cinco condiciones de §E-01d2.2;
+  - la marcadora `(termina_en, id) > (…)`, o `Prisma.empty`;
+  - `ORDER BY termina_en, id` y `LIMIT`.
+  - Sale del índice parcial (VIVO-1D2B-01). Sin N+1: ninguna consulta va dentro del ciclo. El ciclo llama al proveedor, en serie, como permite el plan; las dos escrituras van después del ciclo, una sentencia cada una por página.
+- **`cerrarAulas` y `anotarAulasEnUso`:**
+  - son literales los dos `UPDATE … WHERE id IN (SELECT … ORDER BY id FOR NO KEY UPDATE SKIP LOCKED)` del plan;
+  - cada uno con sus condiciones, sobre la fila tomada:
+    - el cierre: `cerrada_en IS NULL`, `abierta_en < corte` y `abierta_en >= inicio`;
+    - la anotación: `cerrada_en IS NULL`, `abierta_en < inicio` e `inicio <= corte`;
+  - sin transacción alrededor;
+  - `id = ANY(${[...ids]}::uuid[])`, parametrizado.
+  - El `CHECK` no se puede romper: el cierre solo escribe `cerrada_en` en filas con `abierta_en < corte`, que no es nula.
+- **`procesarCierreDeAulas`** (`workers/envivo.ts`):
+  - solo una falla del proveedor (`ENVIVO_NO_DISPONIBLE`) cuenta como fallida; cualquier otro error se propaga;
+  - deja un `warn` por corrida con la cifra y la primera causa (`causaDe`, la misma del sondeo), sin `meetingID`;
+  - con `porCerrar` y `porAnotar` vacíos, no escribe;
+  - sin candidatas, no llama al proveedor.
+  - El consumidor corre el cierre después del sondeo, en la misma corrida y con la misma cola singleton, solo si recibió `proveedorDeAula`. `procesarSondeoDeGrabaciones` no cambia de firma.
+- **`worker.ts`:** le pasa `crearProveedorDeAula(opcionesDeEnVivo(env))`, el mismo que arma la API (`app.ts:59`). Sin la cuenta, cada aula responde 503 y no se cierra nada.
+- **`marcarSesionAbierta` y `marcarSalaAbierta`:** escriben `{ abiertaEn: ahora, cerradaEn: null }` en la misma sentencia de antes (C6 y C7).
+- **Las listas:**
+  - `filtroDelMomento` (próximas: `terminaEn >= ahora` y `cerradaEn: null`; anteriores: `terminaEn < ahora` o `cerradaEn` no nula) es el mismo corte que `esDelMomento`;
+  - lo usan `listarSesiones` y `listarSalas`, junto con la condición del cursor (`AND: [filtro, despues]`);
+  - la fila del cursor se lee con `cerradaEn`;
+  - `proximas.ts` suma `AND s.cerrada_en IS NULL` en las dos ramas.
+  - Busqué otro lector de «Próximas» por la hora de fin (`termina_en >=`, `terminaEn: { gte`) en `src/` y no hay: son esas tres.
+- **Las reglas:**
+  - 1: el SQL vive en `adapters/db` y `core/` sigue puro;
+  - 4: ver arriba;
+  - 5: el cierre vive en el worker, nunca en una petición;
+  - 8: el cierre no cambia ninguna fecha ni toca `CLASE_POR_COMENZAR`;
+  - 9: ningún log lleva `meetingID` ni secretos;
+  - 11: no hay proveedor ni dependencia nueva.
+- **Las lecciones de 01d2a:**
+  - **La misma persona que vuelve a entrar:** el moderador que reabre un aula cerrada (06 (b) en una clase y 09 en una sala, con C6 y C7) y la carrera entre el cierre y una entrada (06 (a), y 11 con el moderador entre la lectura y la escritura) tienen sus casos.
+  - **Ninguna prueba fija una elección del planificador.** VIVO-1D2B-01 nombra el índice, pero con el recorrido secuencial y el orden apagados, ese índice es la única forma de dar la página en su orden. Es el diseño de §E-01d2.P, punto 4, con su control (la lectura sin `cerrada_en IS NULL` falla). Ninguna de las 9 formas de 01d2a aplica aquí.
+
+### Los dos relojes (mi nota de la cuarta corrección)
+- **Compruebo que está:** `conRelojEn` (`envivo-cierre-01d2.integracion.test.ts:215-223`) hace `vi.useFakeTimers({ toFake: ["Date"] })` y `vi.setSystemTime(t)`, corre el trabajo y suelta con `vi.useRealTimers()` en un `finally`; `afterAll` vuelve a soltarlo. La usan:
+  - `iniciarA`, en 06 (a), 06 (b), 10 (d) y 11 (el moderador en medio);
+  - el «Iniciar» de la sala de 09;
+  - `enProximasA`, en 10 (a), (a′), (b) y (g), y (h).
+  - El token se firma dentro de la misma ventana, así que `iat` y `exp` son coherentes con el reloj de la verificación.
+- **Que no deja nada colgado:**
+  - solo se falsea `Date`; `setTimeout` y `setInterval` siguen reales, así que el `timeout` de Prisma, el `pausa(5_000)` de 06 (c) y los temporizadores de pg-boss corren igual;
+  - cada ventana dura una petición, y Vitest corre los casos de un archivo uno detrás de otro, así que nunca coincide con los dos casos del consumidor, que corren con el reloj real;
+  - `now()` de PostgreSQL no cambia;
+  - el reloj falso es del proceso de ese archivo; los demás archivos no lo ven.
+  - La suite completa pasó, y la corrida no tardó más que la de 01d2a (265,70 s contra 268,18 s).
+- **Aislamiento:**
+  - cada caso usa su propio año, de 2062 a 2087 (`reloj(1)` a `reloj(26)`, cada uno una vez), y ningún otro archivo siembra sesiones abiertas en esos años: no basta una ventana de tiempo, porque las sesiones duran a lo más 300 minutos;
+  - los dos casos con el reloj real envuelven `estadoDeLaSala` para que toda aula ajena responda 503, así que nunca escriben en filas de otro archivo.
+- **Un detalle:** el comentario de cabecera dice «entre 2062 y 2090»; son hasta 2087.
+
+### Arbitraje de las desviaciones declaradas
+- **`procesarCierreDeAulas(deps, repositorio?)`: aceptada.** Es el mismo patrón que `procesarSondeoDeGrabaciones`, y con un solo argumento se llama igual. Sin él, VIVO-1D2B-05 no podría hacer fallar la base.
+- **Los nombres que el plan no da: aceptados.**
+  - `filtroDelMomento` es una mejora: un solo filtro para las dos listas, exportado solo dentro de `adapters/db`.
+  - `AULAS_POR_PAGINA_DEL_CIERRE`, igual al tope, deja el ciclo en una sola página hoy. No le hace daño, y separa dos ideas que el plan ya distinguía («de 50 en 50 … hasta 50 por corrida»).
+- **El caso de más de VIVO-1D2B-05: aceptado, y hacía falta.** Sin él, C20 (el consumidor sin el cierre) no tumbaba nada.
+- **El reloj con `vi.setSystemTime`: aceptado.** Era la opción de mi nota.
+- **El texto de 01b en `adapters/README.md`: aceptado sin corregir ahora.** El README está en "Se toca", y la sección nueva lo completa. Pero hay dos líneas que, leídas solas, ya no son ciertas:
+  - la 831 («Próximas es `termina_en >= ahora`…»);
+  - la 879 (la consulta de «Próximas» de los inicios).
+  - Si hay una vuelta de corrección, el programador les suma «(sin las cerradas desde ENVIVO-01d2b; abajo)». Si no la hay, van a la fila de detalles menores de la limpieza final de ENVIVO, con los de 01d2a.
+
+### ¿Hace falta la suite completa del frontend al cierre de 01d2b?
+**No, basta la del backend**, como dice el paso 3 del plan: 01d2b no toca `frontend/` ni `shared/` (`AGENTS.md`, "Suites por ronda").
+
+Hay una salvedad, que se resuelve con un solo archivo: `frontend/src/lib/errores-ch3-r2.ataque.test.ts` lee con `import.meta.glob` las fuentes de `backend/src/{core,handlers,middleware,adapters}`, y 01d2b cambia `core/` y `adapters/`.
+- La corrí ahora, sola: `Test Files  1 passed (1)` · `Tests  85 passed (85)`.
+- Al cierre, la vuelvo a correr con el código final.
+- Fue la única lectora del backend que encontré en el frontend: busqué `../backend`, `backend/src` y `backend/prisma`, y las demás solo los nombran en comentarios.
+
+### Puntos de ataque que sumo a los de §E-01d2.5
+1. **«Anteriores» con las cerradas en su horario:**
+   - el cursor de «Anteriores» cuya fila se vuelve a abrir entre dos páginas (`cerrada_en` vuelve a `NULL`): ¿da el `400` del cursor?;
+   - una cerrada con inicio posterior a otras pasadas, que sale primero (orden descendente): ¿queda en su lugar al paginar?;
+   - lo mismo en las salas.
+2. **La misma aula, cerrada, reabierta y terminada otra vez:** el maestro reabre a las 18:20 una clase que se cerró a las 18:10, y el aula vuelve a terminar. ¿La corrida siguiente la cierra otra vez, con un `cerrada_en` nuevo? Y con «Iniciar» y el cierre en la misma corrida, en los dos órdenes.
+3. **El alumno con la página vieja:** «Entrar» en una clase cerrada que el proveedor ya no conoce (S-D2, `409` «no iniciada»). ¿Y si un moderador la acaba de recrear? Una sala con su invitada, igual.
+4. **El aviso:** una falla del proveedor cuya causa lleve la URL firmada o el `meetingID`. Que el `warn` no lo repita, y que un `checksumError` o un `messageKey` raro cuente como fallida y no cierre.
+5. **El consumidor:**
+   - un error de la base en el sondeo (no corre el cierre) y uno en el cierre después del sondeo (pg-boss reintenta todo): que nada quede a medias ni se duplique;
+   - el `info` de `cierre_de_aulas`, sin datos de nadie.
+6. **El reloj de sus propias pruebas:** si el tester llama a `procesarCierreDeAulas`, que use una ventana propia, fuera de 2062 a 2087 y de los años de otros archivos. Nunca con el reloj real sin el envoltorio del 503 de las aulas ajenas: la lectura es de toda la tabla.
+7. **Sin fijar una elección del planificador:** si ataca las listas con el `OR` de «Anteriores», solo por reglas. Nada de nombres de índice salvo donde, como en VIVO-1D2B-01, apagar nodos deje una sola forma.
+
+### Para la revisión final de 01d2b
+- La suite completa del backend, PA-07 y `prisma validate`; además, la `*.ataque` del frontend que lee el backend (arriba).
+- Las filas de `ESTADO.md` que esperaban este cierre: R-55 y R-59, el cierre de la fila de B8 y los puntos 4 y 5 de la comprobación humana (ya en la fila de 01d2).
+
+## Revisión final — ENVIVO-01d2b (2026-12-06)
+Veredicto: **APROBADO.** Nada bloquea el commit.
+- Se hizo lo planeado (§E-01d2.2 y §E-01d2.3, con M-07 y §E-01d2.P, punto 4), solo eso y todo eso.
+- `lint`, `build`, `prisma validate` y la suite completa del backend están en verde. PA-07 está limpia.
+- La migración es la aprobada, la única nueva y compatible hacia atrás.
+- Las tres observaciones del tester quedan registradas o arbitradas. Ninguna pide algo antes del commit.
+
+Verificación propia: Docker y red autorizados por el humano para hoy («commit realizado, docker encendido y red de casa»). Una corrida a la vez: el backend desde las 21:34 y, cuando terminó, la prueba del frontend. No toqué `infra/` ni leí ningún `.env`.
+
+### 1. Las corridas
+| Qué | Mi corrida | Referencia |
+|---|---|---|
+| Backend `npm run lint` | exit 0; `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` | — |
+| Backend `npm run build` | exit 0; `> tsc -p tsconfig.json` | — |
+| `npx prisma validate` | `The schema at prisma\schema.prisma is valid 🚀`, exit 0 | — |
+| **Suite completa del backend** (`npm run test`) | **`Test Files  365 passed (365)` · `Tests  4531 passed (4531)`**, `Duration  277.51s` (21:35:12), exit 0 | Tester: 365 y 4531. Son los 364 y 4515 de mi verificación del resumen más `cierre-01d2b-r1.ataque` (16 casos) |
+| Frontend: la única prueba que lee fuentes del backend (`npx vitest run src/lib/errores-ch3-r2.ataque.test.ts`) | `Test Files  1 passed (1)` · `Tests  85 passed (85)` (21:40, después del backend) | Mi verificación del resumen: 85 |
+
+- **PA-07 sobre la salida del backend:** `40P01` 0 · `deadlock detected` 0 · `could not serialize` 0 · `too many clients` 0 · `"23503"` 0 · `55P03` 0 · `maxWait` 0 · `Unable to start a transaction` 0 · `"Error no controlado"` 10 · `"code":"P2028"` 6 · 11 respuestas `500`. Las atribuí por proceso y `requestId`, buscando hacia atrás desde cada línea, y son el mismo inventario de 01d2a. Los 6 `P2028`: el control positivo de `servicio-ocupado`, presente (`cambiar-contrasena`, `refrescar` y `…/comentarios`), los dos de `cuentas-r3` y el de ATQ-1E2-09. Los 10 «Error no controlado»: 6 `login`, 3 `ZodError` del almacén y 1 «boom». La undécima respuesta `500` es el `DELETE …/participaciones/…` de FORO-01. **Limpia.**
+- **¿Hace falta la suite completa del frontend? No.** 01d2b no toca `frontend/` ni `shared/` (`AGENTS.md`, "Suites por ronda"). La única prueba del frontend que lee el código del backend es la de la tabla, y pasa con el código final.
+
+### 2. El árbol y la migración
+- **"Se toca":** frente a `5f9a698`, 11 modificados y 6 nuevos fuera de `docs/`. Son los 16 de las líneas 369 a 386 del plan y la `*.ataque` nueva del tester, `backend/test/cierre-01d2b-r1.ataque.test.ts` (`7b42a425…7db4`). Nada fuera de eso; `docs/trabajo/DEPLOY-investigacion-vps.md` sigue ajeno.
+- **"No se toca":** `git diff --quiet 5f9a698` sale limpio sobre:
+  - `backend/src/middleware`, `adapters/auth`, `adapters/queue`, `handlers`, `config` y `scripts`;
+  - `infra`, `shared`, `frontend` y `.claude`.
+  - `AGENTS.md`, `CLAUDE.md` y `docs/DESIGN.md` conservan sus hashes (`0f4948a7…`, `16599580…`, `a76d7a37…`).
+  - Ninguna `*.ataque` versionada cambió. En el árbol hay 360: las 359 del cierre de 01d2a y la nueva.
+- **La migración:**
+  - `20261207022732_envivo_01d2_cerrada_en/migration.sql` es idéntico a las líneas 289 a 302 del plan (`cmp`), SHA-256 `149d3c1f…591a`;
+  - es la única después de `20261118190710_envivo_01_clases_en_vivo`;
+  - se aplicó solo en la base de desarrollo local, con la confirmación escrita del humano (PARADA-1).
+- **Compatible hacia atrás:**
+  - solo agrega una columna nullable sin valor por omisión, un `CHECK` que las filas de hoy cumplen y un índice parcial;
+  - el código de 01d2a no lee la columna;
+  - con `cerrada_en` siempre en `NULL`, todo se comporta como antes.
+  - Se revierte con la migración inversa de §E-01d2.3 o, sin tocar la base, quitando el cierre del worker.
+- **`schema.prisma`:** la columna y los dos comentarios, literales del plan. El cliente generado no está editado a mano: regenerado en mi verificación del resumen, dio la misma huella. No cambió después.
+
+### 3. Definición de terminado
+- [x] **Cumple lo decidido:**
+  - **DH-29 (a):** la clase o la sala cuya aula terminó sale de «Próximas» (los inicios, la clase y las salas) y pasa a «Anteriores». La marca la pone el cierre del worker y la borra la entrada de un moderador.
+  - **DH-55 (a):** la interfaz no cambia, y el servidor reabre si un moderador pide la entrada (ATQ-1D2B-02 y 03: se cierra, se reabre y se vuelve a cerrar).
+  - **DH-56 (a):** una llamada `getMeetingInfo` por aula, en serie. Solo `notFound` o un aula conocida sin `createTime` cierran, y cualquier otra respuesta es una fallida (ATQ-1D2B-07, con el adaptador real y siete respuestas raras).
+  - **DH-59 (a):** `decisionDelCierre` y la anotación, con sus bordes al milisegundo (ATQ-1D2B-01).
+- [x] **Capas y middleware:** el SQL vive en `adapters/db`, `core/` sigue puro y el cierre en `workers/`. Ninguna ruta ni cadena cambia. La autorización de las listas que leen la marca, el restringido y los ajenos están probados (ATQ-1D2B-12).
+- [x] **`lint`, `build` y `test`** en verde.
+- [x] **Pruebas de autorización:** no hay endpoint nuevo. Las respuestas no llevan `cerradaEn` ni `estadoPago` (VIVO-1D2B-03 y ATQ-1D2B-12).
+- [x] **Migración:** incluida, aprobada y compatible hacia atrás.
+- [x] **`infra/` y `.env.example`:** no cambian. El worker usa la cuenta de BigBlueButton que ya tenía para el sondeo, sin variables nuevas.
+- [x] **Documentos:** los dos README de `backend/src`. El resto va al cierre de ENVIVO (sección 6).
+
+**Reglas que no se rompen:**
+- **Regla 1, capas:** cumplida (arriba).
+- **Regla 2, autorización:** sin cambios en la cadena de middleware.
+- **Regla 3, estado de pago:** no se expone; ATQ-1D2B-12 lo comprueba.
+- **Regla 4, consultas sanas:**
+  - la lectura de las candidatas es una sentencia parametrizada, paginada con marcadora y `LIMIT`, por el índice parcial nuevo (VIVO-1D2B-01, por reglas y con control);
+  - las listas siguen en sus índices, y leen la condición nueva en la fila;
+  - las dos escrituras van fuera del ciclo, una por página;
+  - ninguna consulta va dentro del ciclo de las aulas (ATQ-1D2B-13).
+- **Regla 5, lo lento va por cola:** el cierre vive en el worker, dentro de la corrida programada del sondeo; ninguna petición lo hace.
+- **Regla 6, archivos:** no aplica.
+- **Regla 7, UTC:** el corte y las marcas se calculan con `Date` del worker y se guardan como `timestamptz`.
+- **Regla 8, trabajos diferidos:** el cierre no cambia fechas ni toca `CLASE_POR_COMENZAR`.
+- **Regla 9, secretos:** el `warn` lleva la cifra y una causa limpia, sin `meetingID`, firma, secreto ni host (ATQ-1D2B-07, con la mutación M9).
+- **Regla 10, esquema:** cambia solo por la migración de Prisma; nada se tocó a mano en la base.
+- **Regla 11, proveedores:** no hay proveedor ni dependencia nueva. Es la misma cuenta y el mismo adaptador.
+- **Reglas 12 y 13:** no aplican.
+- **Estilo de `CLAUDE.md`:** retornos tempranos y errores tipados (solo `ENVIVO_NO_DISPONIBLE` cuenta como fallida; lo demás se propaga para que pg-boss reintente). Sin valores por defecto silenciosos.
+- **No hay cambios en `frontend/`:** la lista de diseño no aplica.
+
+### 4. Observaciones del tester y detalles menores
+**Sin hallazgos en la ronda 1.** El tester atacó los siete puntos de mi verificación y los de §E-01d2.5 con 16 casos, y sus nueve mutaciones reprueban.
+
+**Arbitraje (ninguna bloquea):**
+- **O-05, ATQ-1D2B-11 no vigila `SKIP LOCKED` por sí solo: aceptada como redundancia declarada.** Lo vigilan VIVO-1D2B-06 (c) y VIVO-1D2B-11 (la fila retenida: sin `SKIP LOCKED`, C11 y C12 reprueban) y VIVO-1D2B-12 (cada condición del `WHERE`). Lo que sí fija el caso del tester, que dos corridas a la vez no fallan ni cierran ni anotan dos veces, es lo que importa para O-07. Sin fila.
+- **O-06, los lugares del tope los ocupan también las aulas con 503 y las de «nada»:** es R-55 (M-07), que el plan acepta, y con la escala del piloto no tiene efecto. Se suma a la fila de R-55.
+- **O-07, el cierre puede sumar hasta 250 s a una corrida que vence a los 600 s:** fila con destino DEPLOY; no hace falta nada antes del commit.
+  - Para pasar de 600 s, el sondeo de grabaciones tendría que tardar más de 350 s, o el proveedor tendría que dar el tiempo límite en casi todas las aulas.
+  - Si pasara, pg-boss vencería la corrida y la reintentaría con la primera todavía en curso. ATQ-1D2B-11 muestra que dos corridas a la vez no dañan nada: las dos partes son idempotentes y `SKIP LOCKED` evita la espera.
+  - El riesgo es de operación, no de datos: se mide en DEPLOY con la duración de la corrida. Hoy el `info` de `cierre_de_aulas` no la lleva; se lee entre el `info` del sondeo y el del cierre.
+  - Si se acerca, se baja el tope o el cierre pasa a una cola propia (la alternativa que §E-01d2.2, S-D1, ya describe).
+
+**Detalles menores (van a la limpieza final de ENVIVO; ninguno se corrige antes del commit):**
+- `backend/src/adapters/README.md:831` y `:879`: la descripción de 01b de «Próximas» (`termina_en >= ahora`), que leída sola ya no es cierta. La sección nueva de 01d2b la completa más abajo.
+- `backend/test/envivo-cierre-01d2.integracion.test.ts:68`: el comentario dice «entre 2062 y 2090»; las ventanas llegan a 2087.
+- `backend/src/core/envivo/sesiones.ts:186-187`: el comentario de `esDelMomento` todavía dice «pasadas, termina_en < ahora». Las dos líneas que siguen ya agregan la cerrada.
+- Del resumen del programador: los seis `P2028` no son todos de `tx.sesion.*` (solo tres). La cifra es correcta.
+
+**Desacuerdos arbitrados:** ninguno. Las desviaciones del programador se aceptaron en mi verificación del resumen.
+
+### 5. Lo que transcribe el orquestador en `docs/ESTADO.md`
+Cada ancla aparece **una sola vez** en el archivo de hoy (1284 líneas, `aacca832…7f58`), contadas con `grep -o -F … | wc -l`. Los textos van tal cual, sin las marcas `> `.
+
+**Línea 5:**
+- (a) Ancla: «01d2a (el cupo de cada aula por su grupo y la salida del aula a `/inicio`) cerrada el 2026-12-06 con la revisión final del manager, APROBADO; siguen el commit de 01d2a y 01d2b; las comprobaciones humanas de 01g2c, de 01i y de 01d2 se hacen al preparar el PR final**». Reemplazo:
+> 01d2a (el cupo de cada aula por su grupo y la salida del aula a `/inicio`) cerrada, commit `5f9a698`; 01d2b (la clase en vivo terminada sale de «Próximas», con la migración `envivo_01d2_cerrada_en`) cerrada el 2026-12-06 con la revisión final del manager, APROBADO; siguen el commit de 01d2b y la Enmienda 10 (clases recurrentes); las comprobaciones humanas de 01g2c, de 01i y de 01d2 se hacen al preparar el PR final**
+
+**§2, el párrafo de ENVIVO:**
+- (b) Ancla: «**Orden vigente:** 01d2a → 01d2b → Enmienda 10 (clases recurrentes) → adaptador del MP4 → cierre y PR final. **Sigue:** el commit de 01d2a y después 01d2b, con la migración de PARADA-1 ya aprobada (el programador vuelve a mostrar el archivo antes de aplicarla).». Reemplazo:
+> 01d2a tiene commit: `5f9a698` (40 archivos). **01d2b cerrada el 2026-12-06 con la revisión final del manager, APROBADO** (solo backend: 16 archivos y una `*.ataque` nueva, con la migración `20261207022732_envivo_01d2_cerrada_en`, idéntica a la aprobada; PARADA-1 cumplida: el programador la creó con `--create-only` y se detuvo, el orquestador la cotejó byte a byte con el plan y el humano escribió «Sí, aplícala (Recomendada)»; aplicada solo en la base de desarrollo local): una clase en vivo o una sala cuya aula terminó sale de «Próximas» (los inicios, la clase y las salas) y pasa a «Anteriores», en unos 11 minutos (DH-29 a). El cierre corre en el worker, en la misma corrida del sondeo de grabaciones, y pregunta al proveedor aula por aula (DH-56 a). Un aula abierta antes de la hora solo se cierra si una corrida la vio en uso después de la hora (DH-59 a). La entrada de un moderador la vuelve a abrir (DH-55 a). Recorrido: sin ronda 0 (sin C-n); la PARADA-1 planeada; r1 RESISTE, sin hallazgos (O-05 a O-07). Suite completa del manager: backend 365 archivos y 4531 casos; `lint`, `build` y `prisma validate` en verde; PA-07 limpia; 360 `*.ataque`. El frontend no cambió. **Orden vigente:** 01d2b → Enmienda 10 (clases recurrentes) → adaptador del MP4 → cierre y PR final. **Sigue:** el commit de 01d2b y la Enmienda 10 (la enmienda de arranque, solo el plan).
+
+**§3, destinos que cambian** (solo la celda indicada):
+- (c) Fila de B8. Ancla: «| 01d2b (DH-29 a, con DH-55, DH-56 y DH-59, todas (a), 2026-12-02), con la migración de PARADA-1, aprobada por escrito el 2026-12-02 (el programador vuelve a mostrar el archivo antes de aplicarla); el aviso de fin (`meta_endCallbackUrl`), en DEPLOY |». Reemplazo:
+> | **Resuelto en 01d2b** (DH-29 a, con DH-55, DH-56 y DH-59 (a); cerrada el 2026-12-06): la clase cuya aula terminó sale de «Próximas» en unos 11 minutos (R-55); lo que queda igual, en R-59. El aviso de fin (`meta_endCallbackUrl`), que la sacaría al momento, en DEPLOY |
+- (d) Fila «ENVIVO-01d2 (decisiones del humano del 2026-11-30)». Ancla: «; 01d2b (DH-29, con DH-55, DH-56 y DH-59 (a) y la migración de PARADA-1, aprobada el 2026-12-02) |». Reemplazo:
+> ; 01d2b, cerrada el 2026-12-06 (DH-29, con DH-55, DH-56 y DH-59 (a), y la migración de PARADA-1, aplicada el 2026-12-06 con la confirmación del humano). **Las dos cerradas** |
+- (e) Fila de la comprobación humana de 01d2. Ancla: «De 01d2b, los puntos 4 y 5.». Reemplazo:
+> De 01d2b, los puntos 4 y 5 (el detalle, en `revision.md`, "Revisión final — ENVIVO-01d2b", sección 7; con el worker encendido).
+
+**§3, filas nuevas** (justo después de la fila que empieza con «| Verificación del resumen (lección de ENVIVO-01d2a, desviación del manager):», una por línea):
+> | ENVIVO-01d2 (R-55, con O-06 del tester de 01d2b): la clase terminada sale de «Próximas» hasta unos 11 minutos después (una corrida cada 10 minutos, más lo que el proveedor tarde en olvidar el aula), y el alumno que pulsa «Entrar» mientras tanto lee «no iniciada». El tope de 50 aulas por corrida lo comparten el cierre y la anotación, y también lo ocupan las aulas que responden 503 y las que siguen en uso; con más de 50 así, las demás esperan. El aviso de fin del proveedor (`meetingEndedURL`, investigación §4.3) lo haría al momento cuando haya URL pública | DEPLOY | `plan.md`, §E-01d2.2 y §E-01d2.5; `reporte-tester.md`, "ENVIVO-01d2b · Ronda 1" |
+> | ENVIVO-01d2 (R-59): una clase abierta antes de su hora cuya aula termina antes de que una corrida, ya pasada la hora, la vea en uso (por ejemplo, de 17:55 a 18:05) sale de «Próximas» a su hora de fin, como antes de 01d2b, sin perder nada | Sin destino (riesgo aceptado por DH-59 a) | `plan.md`, §E-01d2.5 |
+> | ENVIVO-01d2b (O-07 del tester): el cierre suma hasta 50 llamadas en serie al proveedor, de hasta 5 s cada una (250 s), a la corrida del sondeo, cuya cola vence a los 600 s. Si la corrida pasara de 600 s, pg-boss la reintentaría con la primera en curso (inocuo para los datos: ATQ-1D2B-11). Medir la duración de la corrida en producción; si se acerca, bajar el tope o pasar el cierre a una cola propia | DEPLOY | `reporte-tester.md`, "ENVIVO-01d2b · Ronda 1"; `revision.md`, "Revisión final — ENVIVO-01d2b", sección 4 |
+> | ENVIVO-01d2b (detalles menores de la revisión final): `backend/src/adapters/README.md:831` y `:879` (la descripción de 01b de «Próximas», sin las cerradas); el comentario de `esDelMomento` en `backend/src/core/envivo/sesiones.ts:186-187`; y el comentario de cabecera de `backend/test/envivo-cierre-01d2.integracion.test.ts:68` («hasta 2090»; son 2087) | La limpieza final de ENVIVO | `revision.md`, "Revisión final — ENVIVO-01d2b", sección 4 |
+
+**§4, decisiones** (sub-viñeta nueva, después de la que empieza con «  - **Enmienda de arranque de 01d2 y 01d2a (2026-12-02 y 2026-12-06), por escrito:**»):
+>   - **01d2b (2026-12-06), por escrito:** «commit realizado, docker encendido y red de casa» (el commit de 01d2a, `5f9a698`, y Docker y red solo para ese día). En la PARADA-1, con el `migration.sql` a la vista (idéntico byte a byte a las líneas 289 a 302 del plan, cotejado por el orquestador; SHA-256 `149d3c1f…591a`): «Sí, aplícala (Recomendada)»; `npx prisma migrate dev` se corrió solo en la base de desarrollo local.
+
+**§6, medición** (bloque nuevo, antes de la línea que empieza con «**Medición en ENVIVO-01d2a** («):
+> **Medición en ENVIVO-01d2b** (datos del manager en `docs/trabajo/ENVIVO-01-clases-en-vivo/revision.md`, "Revisión final — ENVIVO-01d2b (2026-12-06)"). `programador` en `opus`, esfuerzo `medium`.
+>
+> | Concepto | Valor |
+> |---|---|
+> | Rondas del tester | r1 **RESISTE**, sin hallazgos (O-05 a O-07); sin ronda 0, porque no hubo C-n. Una ronda de ataque |
+> | Rondas extra por hermanos o estados vecinos | **0** |
+> | Resúmenes devueltos | 0 de 1 |
+> | PARADAS | Solo la planeada, PARADA-1 (la migración, con su `--create-only`); ninguna fuera del plan |
+> | Correcciones del plan | ninguna en 01d2b. El plan llegó con la enmienda de 01d2 (M-07 y §E-01d2.P, punto 4, ya pensados para 01d2b); 7297 líneas, sin cambio |
+> | Decisiones llevadas al humano | La confirmación de la migración («Sí, aplícala»), y Docker y red del día |
+> | Reglas nuevas | ninguna |
+> | Interrupciones | ninguna |
+> | Desviaciones de proceso | **Mías:** ninguna. **Del programador:** ninguna de proceso; cuatro desviaciones declaradas y aceptadas (el repositorio opcional, los nombres, el caso de más de VIVO-1D2B-05, el README sin reescribir) y dos imprecisiones (la atribución de los `P2028` y el año de un comentario). **Del tester y del orquestador:** ninguna |
+> | Incidentes | ninguno |
+
+### 6. Otros documentos
+- **Nada se adelanta, y no hace falta tocar ningún documento protegido.** La definición de terminado pide documentos «si cambió una tabla», y el humano decidió dónde y cuándo con DH-52 (a): ESSENTIALS, ARCHITECTURE y PRD, al cierre de ENVIVO.
+  - ESSENTIALS, en "Tablas", nombra las tablas, no sus columnas, así que no queda inexacto.
+  - Lo que cambia de verdad (§14, el modelo con `cerrada_en`, su `CHECK` y su índice; §8, el sondeo que también cierra aulas) ya tiene su texto en `plan.md` §E-01d2.4, y el cierre de ENVIVO lo transcribe.
+  - Hasta entonces, la fuente es el esquema, la migración y `backend/src/adapters/README.md` y `workers/README.md`, que ya lo dicen.
+- **`AGENTS.md`:** no cambia ("Comandos" sigue igual; el worker ya se arranca con `npm run dev:worker`). **`CLAUDE.md` y `docs/DESIGN.md`:** no cambian.
+
+### 7. La comprobación humana de 01d2b (los puntos 4 y 5 de la lista de 01d2, para el PR final)
+La hace el humano en su navegador, en local, con la cuenta de prueba; ningún agente abre un navegador. Los 10 minutos cuentan sus acciones; las esperas del worker corren aparte.
+
+**Antes:**
+- **Los servicios:** los de `infra/`, la API, **el worker** (`npm run dev:worker` en `backend/`, que corre el sondeo y el cierre cada 10 minutos) y Vite, en una sola copia de trabajo.
+- **Las cuentas:** un maestro y un alumno de prueba inscrito, cada uno en su navegador o ventana privada.
+- **Las clases:** dos clases en vivo programadas, cada una de 60 minutos:
+  - **A**, que empieza unos 5 minutos después de preparar;
+  - **B**, a la misma hora.
+
+**Los puntos:**
+4. **A, la clase que se abre antes de la hora y se termina:**
+   - el maestro la abre con «Iniciar» unos minutos antes de su hora;
+   - el alumno entra a la hora;
+   - **los dos se quedan dentro al menos 11 minutos después de la hora**, para que una corrida la vea en uso (DH-59 a);
+   - después, el maestro la termina para todos.
+   - **En unos 11 minutos más**, la clase sale de «Próximas clases en vivo» del inicio del alumno y de «Próximas» de la clase, y aparece en «Anteriores». Su grabación llega igual a «Grabaciones» cuando el proveedor la publique.
+5. **B, la clase con el maestro solo dentro:** el maestro la abre a la hora y se queda solo 20 minutos (dos corridas). Sigue en «Próximas» todo ese tiempo. Al terminarla, sale como A.
+
+**Si un punto falla:**
+- **4: no sale a los 25 minutos de terminarla.** Se anotan las horas. El orquestador lee el log del worker (nunca un `.env`): las líneas `cierre_de_aulas` (`revisadas`, `cerradas`, `anotadas`, `fallidas`) y `cierre_de_aulas_fallido`.
+  - Si `anotadas` nunca fue 1, la clase terminó antes de que una corrida la viera en uso (R-59).
+  - Si hay fallidas, el proveedor no respondió.
+  - Si el proveedor sigue conociendo el aula, se anota cuánto tarda en olvidarla (R-55).
+  - Va al arquitecto antes del PR.
+- **5: B sale de «Próximas» con el maestro dentro.** Es un defecto del cierre. Va al arquitecto antes del PR.
+
+**Queda «no verificado por decisión del humano, cubierto por pruebas automáticas»:**
+- las carreras con la entrada de un moderador y con el borrado definitivo;
+- el tope y la marcadora;
+- las respuestas raras del proveedor;
+- el cursor de las listas;
+- la migración;
+- reabrir una clase cerrada.
+
+### 8. Lo que no pude verificar
+- **El proveedor real:**
+  - cuánto tarda en olvidar un aula terminada (R-55, que da los «unos 11 minutos»);
+  - si un aula creada sin nadie dentro trae `createTime`, como supone el plan (N-02);
+  - si `getMeetingInfo` responde dentro de 5 s con muchas aulas.
+  - Va a la comprobación humana (puntos 4 y 5) y a DEPLOY.
+- **El vencimiento real de pg-boss con una corrida de más de 600 s** (O-07): solo se puede medir en DEPLOY.
+- **El worker real en marcha**, con su programación cada 10 minutos: las pruebas llaman al consumidor en colas propias.
+- **`origin/main`:** no hice `git fetch`.
+
+### 9. Mensaje de commit propuesto
+Van:
+- los 16 de "Se toca" y `backend/test/cierre-01d2b-r1.ataque.test.ts`;
+- los archivos del encargo en `docs/trabajo/ENVIVO-01-clases-en-vivo/` (`aprobacion.md`, `reporte-tester.md`, `resumen-programador.md` y `revision.md`; `plan.md` no cambió);
+- `docs/ESTADO.md`.
+
+`docs/trabajo/DEPLOY-investigacion-vps.md` sigue fuera.
+```
+feat(envivo): ENVIVO-01d2b, la clase en vivo terminada sale de «Próximas»
+
+Migración envivo_01d2_cerrada_en (PARADA-1): sesiones_en_vivo.cerrada_en, su CHECK y un índice
+parcial por (termina_en, id); solo agrega. En la misma corrida del sondeo de grabaciones, el
+worker pregunta al proveedor por cada aula abierta en su horario (getMeetingInfo, DH-56 a) y
+cierra la que terminó si se abrió a la hora o después; la abierta antes de la hora se anota en uso
+solo si una corrida la ve con gente (DH-59 a). Las cerradas salen de «Próximas» (inicios, clase y
+salas) y pasan a «Anteriores» (DH-29 a); la entrada de un moderador las vuelve a abrir (DH-55 a).
+Sin cambios en la respuesta, shared/ ni el frontend.
+Tester: r1 RESISTE.
+```
+
+### 10. Resumen para el humano (máximo 15 líneas)
+> **ENVIVO-01d2b, cerrada (manager: APROBADO).**
+> 1. Una clase en vivo o una sala que terminó sale de «Próximas» y pasa a «Anteriores» en unos 11 minutos, sin esperar a su hora de fin.
+> 2. Si el maestro abrió el aula antes de la hora solo para probarla, la clase no se pierde: solo sale si alguien la usó después de su hora.
+> 3. Si el maestro vuelve a entrar a una clase ya cerrada, se vuelve a abrir.
+> 4. La migración que aprobaste se aplicó tal cual, solo en tu base local.
+> 5. El tester no encontró fallas. Dejó tres observaciones; la que importa para producción: medir cuánto tarda la revisión cada 10 minutos (va a DEPLOY).
+> 6. Pruebas completas del servidor, en verde: 365 archivos y 4531 casos. La pantalla no cambió.
+> 7. Tu comprobación de 01d2b son los puntos 4 y 5 de la lista de 01d2, para el PR final, con el worker encendido. Hay que quedarse unos minutos dentro del aula y esperar las revisiones.
+> 8. Sigue la Enmienda 10 (clases recurrentes).

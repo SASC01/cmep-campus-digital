@@ -305,8 +305,11 @@ export {
 } from "./salas.js"
 export { contarGrupoDeLaSala, listarProximas, type ProximaDb } from "./proximas.js"
 export {
+  anotarAulasEnUso,
   borrarGrabacion,
+  cerrarAulas,
   encolarCopiasDePendientes,
+  leerAulasPorCerrar,
   leerGrabacionDeClase,
   leerSesionesParaSondeo,
   listarGrabacionesAdmin,
@@ -317,6 +320,10 @@ export {
   type GrabacionParaReproducirDb,
   type ListaDeGrabacionesAdminDb,
   type ListaDeGrabacionesDeClaseDb,
+  type AulaPorCerrar,
+  type EscrituraDelCierre,
+  type FiltroDelCierre,
+  type MarcadoraDelCierre,
   type SesionParaSondeo,
 } from "./grabaciones.js"
 export {

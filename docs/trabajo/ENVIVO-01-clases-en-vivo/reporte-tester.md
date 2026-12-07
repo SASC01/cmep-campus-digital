@@ -4938,3 +4938,87 @@ Las primeras tres son datos que solo escribe el humano en un archivo de configur
 - Sin cambios: `salida-01d2a-r1` `1ee518d4…c509`, `cupo-01d2a-r1` `fa1ee385…6a56`, `envivo-01b-r1` `87204107…1c78` e `inicio-01d2a-r1` `c05beb06…de07`.
 
 **Conteo de `*.ataque`:** 354 versionadas más 5 mías sin versionar (`salida-01d2a-r1` y `r2`, `cupo-01d2a-r1` y `r2`, `inicio-01d2a-r1`): 359 en el árbol.
+
+## ENVIVO-01d2b · Ronda 1 (2026-12-06)
+Veredicto: **RESISTE**, sin hallazgos (la numeración sigue disponible desde T-54). Ataqué los puntos de §E-01d2.5 y los siete del manager con un archivo nuevo de 16 casos (ATQ-1D2B-01 a 13), en verde con el código de hoy. Nueve mutaciones sobre archivos de "Se toca" ponen en rojo el caso que dice vigilarlas. Dejo tres observaciones (O-05 a O-07), ninguna con prueba en rojo.
+
+**Base.** El plan (`7ed6bc13…d1ba`): §E-01d2.2 y §E-01d2.3 (158 a 335), el "Se toca" de 01d2b (369 a 386), la selección (479), §E-01d2.5 (505 a 644: las VIVO-1D2B, los puntos de ataque y los riesgos). La migración (`149d3c1f…591a`, sin tocar). La verificación del manager (`revision.md`, 10019 a 10159) con sus siete puntos. El diff de `backend/src` contra `5f9a698` y las pruebas del programador (`envivo-cierre-01d2` y `envivo-listas-01d2`), para no repetir su ventana de años (2062 a 2087).
+
+**Condiciones.** Docker y red, con la autorización del humano de hoy. Corrí una cosa a la vez, entre las 21:09 y las 21:32, sin tocar los contenedores de `infra/`. No leí ningún `.env*`, nada llamó al proveedor (el doble en memoria o un `fetch` falso, con dominios `*.ejemplo-de-prueba.mx`) y no usé ningún navegador. No toqué código de producción, pruebas normales ni otras `*.ataque`; ninguna `*.ataque` existente quedó en rojo.
+
+**Relojes.** Cada caso usa su propio año, de 2110 a 2124 (`reloj(n)`, 15 de enero, 18:00 UTC), y ningún otro archivo siembra sesiones en esos años. Ningún caso corre con el reloj real: los dos del consumidor reciben `reloj: () => ahora` fijo, y su proveedor del aula responde 503 por toda aula ajena. Las rutas fijan solo `Date` con `vi.setSystemTime` dentro de `conRelojEn`, que lo suelta en un `finally`; el `afterAll` lo vuelve a soltar.
+
+### Casos
+Archivo: `backend/test/cierre-01d2b-r1.ataque.test.ts` (nuevo, 16 casos).
+
+| Caso | Qué ataca | Resultado |
+|---|---|---|
+| ATQ-1D2B-01 | Los estados vecinos de DH-59 (a) en sus bordes, en una sola corrida a las 18:10:00 (el corte es 18:09:00), al milisegundo: abierta justo a la hora; 1 ms antes de la hora, sin gente y con gente; 1 ms antes del corte y justo en el corte; inicio justo en el corte y 1 ms después; la hora de fin justo ahora y 1 ms antes. | Se cierran las tres del lado de «cerrar», se anotan las dos del lado de «anotar» (`abierta_en` = 18:10) y la de 1 ms antes sin gente queda igual. A las del corte, del inicio tras el corte y de la que terminó hace 1 ms no se les pregunta. `{ revisadas: 6, cerradas: 3, anotadas: 2, fallidas: 0 }`. |
+| ATQ-1D2B-02 | Punto 2 y punto 3 del manager, en una clase: se cierra, el alumno con la página vieja pulsa «Entrar», el maestro la reabre, el aula vuelve a terminar. | Con la clase cerrada, el alumno recibe `409 CLASE_EN_VIVO_NO_INICIADA`; no se escribe nada ni se abre el aula. El maestro la reabre (`cerrada_en` a `NULL`) y el alumno entra. La corrida 30 s después no la mira (`abierta_en` es posterior al corte), la de las 18:30 no la cierra (el aula vive) y sigue en «Próximas». Olvidada, la corrida de las 18:40 la cierra otra vez, con `cerrada_en` 18:40, y pasa a «Anteriores». |
+| ATQ-1D2B-03 | Lo mismo en una sala, con su invitada. | Igual: 409 sin escribir y fuera de «Próximas» de la invitada; el administrador la reabre, la invitada entra; se cierra otra vez a las 18:40, sale de «Próximas salas» y está en «Salas anteriores». |
+| ATQ-1D2B-04 (a) y (b) | Punto 2: «Iniciar» de una sala y el cierre en la misma corrida, en los dos órdenes (el administrador entra después de que el cierre leyó «no la conoce», y después de que el cierre escribió). | (a) No se cierra: `abierta_en` es la hora de la entrada y `cerrada_en` queda en `NULL`. (b) El cierre escribe 18:10, la entrada lo borra, y la corrida siguiente, con el aula viva, no la cierra. |
+| ATQ-1D2B-05 (a) | Punto 1, en una clase: la cerrada en su horario sale primero en «Anteriores»; su cursor, antes y después de que el maestro la reabra. | Página 1: la cerrada. Con su cursor, la página 2 da la pasada siguiente. Reabierta, el mismo cursor da `400 VALIDACION` «cursor: no es válido», y la lista sin cursor ya no la trae. |
+| ATQ-1D2B-05 (b) | Punto 1: una sesión con inicio posterior al cursor que se cierra entre dos páginas de «Anteriores». | La página 2 no la trae y no repite filas; la página 1 nueva la trae primero (`[cerrada, p2, p1]`); no está en «Próximas». |
+| ATQ-1D2B-06 (a) y (b) | Punto 1, en «Salas anteriores» del administrador (lista de toda la tabla; mis salas son las de inicio más tardío). | Igual que en la clase: el cursor de la cerrada sirve hasta que la sala se reabre y después da 400; la que se cierra entre dos páginas no aparece en la página 2 ni se repite. |
+| ATQ-1D2B-07 | Punto 4, con el adaptador real (`crearProveedorBbb`) y un `fetch` falso por `meetingID`: `checksumError`; un `messageKey` que es la URL firmada; `SUCCESS` con `messageKey` `notFound`; `NotFound`; `running` «TRUE»; la red que falla con la URL en el mensaje; HTTP 500 con la URL en el cuerpo. Controles: `notFound`, la terminada sin `createTime` (N-02) y la creada sin nadie. | Las siete raras cuentan como fallidas y no cierran; cierran solo `notFound` y la terminada (`{ revisadas: 10, cerradas: 2, anotadas: 0, fallidas: 7 }`). Un solo `warn`, `{ evento: "cierre_de_aulas_fallido", llamada: "getMeetingInfo", fallidas: 7, causa: "BigBlueButton getMeetingInfo: FAILED" }`. Ningún registro lleva un `meetingID`, una firma, el secreto, el host ni `checksum=`. |
+| ATQ-1D2B-08 | Punto 5, llamado directo: la anotación falla después de cerrar; la lectura falla. | Lo cerrado queda cerrado y la temprana, intacta; el error se propaga. El reintento no vuelve a preguntar por las cerradas, no cambia su `cerrada_en` y anota una sola vez; una tercera corrida no anota otra vez. Con la lectura rota, nadie pregunta al proveedor y nada se cierra. |
+| ATQ-1D2B-09 | Punto 5, dentro del consumidor (cola propia, `retryLimit: 1`, `retryDelay: 1`, reloj fijo): `registrarGrabaciones` falla en el primer intento. | El primer intento no llega al cierre (una sola pregunta al proveedor del aula en total). El reintento termina `completed`: la grabación se registra una vez (`count` 1, con su sesión) y la sesión se cierra una vez; el sondeo pidió dos veces. |
+| ATQ-1D2B-10 | Punto 5, dentro del consumidor: `cerrarAulas` (el del módulo que importa el worker, envuelto con `vi.mock`) falla en el primer intento, después del sondeo. | El reintento repite el sondeo sin duplicar la grabación (`count` 1) y cierra la sesión una sola vez; dos llamadas a `cerrarAulas`, dos preguntas al proveedor. |
+| ATQ-1D2B-11 | `SKIP LOCKED` con dos corridas a la vez (18:10 y 18:10:30): una barrera hace que las dos lean las mismas 9 candidatas antes de preguntar, y otras dos hacen que sus `cerrarAulas` y sus `anotarAulasEnUso` salgan juntos. | Sin errores ni esperas (menos de 20 s). Cada una revisa 9; entre las dos cierran 6 y anotan 3, exactamente; cada `cerrada_en` y cada `abierta_en` anotado es la hora de una de las dos corridas. |
+| ATQ-1D2B-12 | Autorización y fugas con una clase cerrada: alumno, maestro y administrador en las dos listas; «Próximas» del inicio; «Salas anteriores»; el alumno restringido (lista, entrada e inicio); el maestro ajeno y el alumno no inscrito (lista y entrada); `/admin/salas` con un token de alumno. | Ninguna respuesta lleva `cerrad…` ni las palabras de `PALABRAS_QUE_NUNCA_SALEN` (`estadoPago` incluida). El restringido recibe `403 ACCESO_RESTRINGIDO` en las tres. Los ajenos reciben 403 sin la sesión ni una `url`; `/admin/salas`, 403. Nadie abre el aula y la fila no cambia. |
+| ATQ-1D2B-13 | Revisión estática: reglas 1, 4, 5 y 9, y la regla de E6. | Fuera de los comentarios, `cerrada_en` solo aparece en `adapters/db/grabaciones.ts` y `proximas.ts`; `cerradaEn` no aparece en `handlers/` ni en `shared/src`. Ninguno de los dos archivos usa `…Unsafe`. Dentro del ciclo de las aulas de `procesarCierreDeAulas` solo está `estadoDeLaSala`, sin consultas a la base. El worker no usa `console`. |
+
+**Mutaciones,** con copia previa, ancla única, restauración desde la copia y `cmp` idéntico. Todos los archivos están en "Se toca" de 01d2b y quedaron con su `sha256` de antes (`sha256sum -c`).
+- **M1:** `salas.ts`, `marcarSalaAbierta` sin `cerradaEn: null`. **Rojo** en ATQ-1D2B-03, 04 (b) y 06 (a).
+- **M2:** `core/envivo/sesiones.ts`, `decisionDelCierre` con `>` en lugar de `>=`. **Rojo** en ATQ-1D2B-01.
+- **M3:** `grabaciones.ts`, la lectura con `abierta_en <= corte`. **Rojo** en ATQ-1D2B-01.
+- **M4:** `grabaciones.ts`, la lectura con `termina_en > ahora`. **Rojo** en ATQ-1D2B-01.
+- **M5:** `sesiones-en-vivo.ts`, `filtroDelMomento` de «Anteriores» sin la rama de `cerradaEn`. **Rojo** en ATQ-1D2B-02, 03, 05 (a), 05 (b), 06 (a), 06 (b) y 12 (`listarSalas` usa el mismo filtro).
+- **M6:** `proximas.ts`, la rama de las salas sin `AND s.cerrada_en IS NULL`. **Rojo** en ATQ-1D2B-03.
+- **M7:** `sesiones-en-vivo.ts`, la fila del cursor leída sin `cerradaEn`. **Rojo** en ATQ-1D2B-05 (a), por su control (el cursor de la cerrada da 400).
+- **M8:** lo mismo en `salas.ts`. **Rojo** en ATQ-1D2B-06 (a).
+- **M9:** `workers/envivo.ts`, la causa del aviso con el `meetingID` pegado. **Rojo** en ATQ-1D2B-07.
+
+### Atacado sin hallazgos
+- **Los siete puntos del manager:** 1 (ATQ-1D2B-05 y 06), 2 (02, 03 y 04), 3 (02 y 03), 4 (07), 5 (08, 09 y 10), 6 (la ventana 2110 a 2124, sin reloj real) y 7: el `OR` de «Anteriores» se ataca solo por reglas, sin nombrar un índice ni fijar un plan.
+- **§E-01d2.5, punto 4:**
+  - las respuestas ilegibles o con `running` raro (07);
+  - «Iniciar» y el cierre a la vez en los dos órdenes (04, además de VIVO-1D2B-06);
+  - El tope de 50 y la marcadora los cubre VIVO-1D2B-05: con `AULAS_POR_PAGINA_DEL_CIERRE` igual al tope, el ciclo lee una sola página.
+- **Las reglas:**
+  - 4: el SQL nuevo, parametrizado, y sin consultas dentro del ciclo (13);
+  - 5: ninguna ruta crea ni cierra nada;
+  - 8: el cierre no toca fechas ni trabajos programados;
+  - 9: el `warn` y los registros sin datos de la cuenta ni del aula (07).
+- **La autorización** de las rutas que leen la marca y la fuga de `cerradaEn` y de `estadoPago` (12).
+
+### No atacado y por qué
+- **El `meetingID` repetido (§E-01d2.5, punto 4):** `meeting_id` es `@unique` en el esquema; la base no permite dos sesiones con el mismo.
+- **Una sesión sin `abierta_en` (§E-01d2.5, punto 4):** no le dediqué un caso. La lectura la excluye (`abierta_en IS NOT NULL`), las dos sentencias comparan `abierta_en` con el inicio (y el cierre, también con el corte), y con `NULL` esa comparación no se cumple; además, el `CHECK` impide `cerrada_en` sin `abierta_en` (lo prueba VIVO-1D2B-01).
+- **Editar o cancelar una sesión cerrada:** las dos exigen `abierta_en IS NULL` (`decidirEdicion` y `decidirCancelacion`), y toda sesión cerrada tiene `abierta_en`.
+- **El límite de 5 s por aula con el reloj real:** lo cubren las pruebas del adaptador (`limiteDeTiempo` inyectable). Aquí, la red que falla da una fallida (07).
+- **El frontend:** 01d2b no lo toca. La `*.ataque` del frontend que lee el backend la corre el manager al cierre.
+
+### Observaciones (no son hallazgos)
+- **O-05. ATQ-1D2B-11 no vigila por sí solo `SKIP LOCKED` ni la nueva comprobación de `cerrada_en IS NULL` en el `UPDATE`.** Sin `SKIP LOCKED`, la segunda sentencia esperaría a la primera y daría el mismo total. Lo declaro como redundancia, con su mecanismo, según la regla de `AGENTS.md` sobre guardas: esas condiciones las vigilan VIVO-1D2B-06 (c), VIVO-1D2B-11 (la fila retenida) y VIVO-1D2B-12 (cada condición del `WHERE`). Lo que sí fija mi caso es que dos corridas a la vez no fallan, no esperan y no cierran ni anotan dos veces.
+- **O-06. Los cupos del tope los ocupan también las aulas con 503 y las que dan «nada».** Las que dan «nada» son las que siguen en uso a su hora y las tempranas sin gente. Cada corrida empieza por las de `termina_en` más temprano, así que un aula que responde 503 en todas las corridas ocupa un lugar hasta su hora de fin. Es la conducta de R-55, que el plan ya acepta; no la convierto en hallazgo.
+- **O-07. El cierre suma hasta 50 llamadas en serie, de 5 s cada una (250 s), a la corrida del sondeo, cuya cola vence a los 600 s (`expireInSeconds`).** Si el sondeo y el cierre pasaran de 600 s, pg-boss vencería la corrida y la reintentaría mientras la primera sigue. ATQ-1D2B-11 muestra que dos corridas a la vez no dañan los datos. No lo verifiqué con el vencimiento real de pg-boss.
+
+### Verificación propia (desde `backend/`)
+- **`npm run lint`:** termina con 0; la última línea es `tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`. **`npx prisma validate`:** `The schema at prisma\schema.prisma is valid`.
+- **La selección del plan (línea 479):** lectoras 49, caminos 237, unión 254 de 365 archivos (`npx vitest list --filesOnly | grep -ac "test.ts"`). Pasa de dos tercios, así que corrí la suite completa.
+- **`npm run test`:** `Test Files  365 passed (365)` y `Tests  4531 passed (4531)`, en 268.86 s (empezó a las 21:27:03). Son los 364 archivos y 4515 casos del manager, más mi archivo (16 casos). Ninguna `*.ataque` existente quedó en rojo.
+- **PA-07 sobre esa salida,** con `grep -a -c -F`:
+  - `40P01` 0, `deadlock detected` 0, `could not serialize` 0, `too many clients` 0, `"23503"` 0 y `maxWait` 0.
+  - **«Error no controlado» 10, los del inventario:** 5 «fallo simulado de la base en la búsqueda», 1 «…al crear la sesión», 1 «boom» y 3 `ZodError`.
+  - **`P2028` 6, todos de nivel 40.** A cada uno le busqué su ruta en el `incoming request` anterior con el mismo `pid` y el mismo `requestId`:
+    - el control positivo: `tx.sesion.findFirst()` en `POST /api/auth/cambiar-contrasena`, `tx.sesion.updateMany()` en `POST /api/auth/refrescar` y `prisma.$queryRawUnsafe()` en `POST /api/clases/:claseId/publicaciones/:publicacionId/comentarios`;
+    - `tx.sesion.create()` en `POST /api/auth/login` y `tx.tokenCuenta.updateMany()` en `POST /api/auth/restablecer`, de `cuentas-r3`;
+    - `tx.claseVinculada.findMany()` en `GET /api/clases/:claseId/publicaciones`, de ATQ-1E2-09.
+  - El control positivo está completo y no hay nada fuera del inventario ni de los permitidos.
+
+**`sha256sum`**
+- `backend/test/cierre-01d2b-r1.ataque.test.ts` (nuevo, 16 casos): `7b42a425f5920fe2e63fc2a671ce36737c9fe66dcf7ab6036f43414404a27db4`
+- Sin cambios: el plan, `7ed6bc13…d1ba`, y la migración, `149d3c1f…591a`. Los seis archivos de producción mutados están con su hash de antes de las mutaciones (`sha256sum -c`: OK).
+
+**Conteo de `*.ataque`:** 359 versionadas más 1 mía sin versionar (`cierre-01d2b-r1`): 360 en el árbol.

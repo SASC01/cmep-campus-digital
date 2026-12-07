@@ -15,6 +15,7 @@ import {
 import type { RelacionConClase } from "../clases/pertenencia.js"
 import { AppError } from "../errores.js"
 import type { TipoDeAula } from "./entrada.js"
+import type { EstadoDeLaSala } from "./proveedor.js"
 
 // ENVIVO-01b (§D-4, §E2.2; S-01 y S-03). Reglas puras de las clases en vivo de una clase. El
 // adaptador las aplica dentro de la transacción, con la fila de la clase bloqueada.
@@ -184,21 +185,26 @@ export const cursorDeSesiones = (
 
 // Si una sesión pertenece a la lista del momento (§E2.2): próximas, termina_en >= ahora (también las
 // que están en curso); pasadas, termina_en < ahora. El mismo corte que el filtro de la página.
+// ENVIVO-01d2b (§E-01d2.2, DH-29 a): una sesión que el cierre marcó cerrada (cerradaEn) es de
+// pasadas aunque siga en su horario. cerradaEn es opcional: sin ella, lo de antes.
 export const esDelMomento = (
-  fila: { terminaEn: Date },
+  fila: { terminaEn: Date; cerradaEn?: Date | null },
   momento: MomentoDeSesiones,
   ahora: Date,
-): boolean =>
-  momento === "proximas"
-    ? fila.terminaEn.getTime() >= ahora.getTime()
-    : fila.terminaEn.getTime() < ahora.getTime()
+): boolean => {
+  const cerrada = fila.cerradaEn !== undefined && fila.cerradaEn !== null
+  if (momento === "proximas") return fila.terminaEn.getTime() >= ahora.getTime() && !cerrada
+  return fila.terminaEn.getTime() < ahora.getTime() || cerrada
+}
 
 // La fila del cursor, leída dentro de la clase de la ruta (null si no está en ella: otra clase, otra
 // tabla o cancelada), debe cumplir el filtro de la lista que se pide (T-08: un cursor de próximas no
 // sirve en pasadas, ni una sesión que terminó entre dos páginas) y tener el mismo inicio, comparado
 // como texto (si se editó entre dos páginas). Si no, 400 en vez de una página que empieza en otro
 // lugar. Devuelve la fila comprobada.
-export const comprobarPosicionDelCursor = <T extends { inicio: Date; terminaEn: Date }>(
+export const comprobarPosicionDelCursor = <
+  T extends { inicio: Date; terminaEn: Date; cerradaEn?: Date | null },
+>(
   fila: T | null,
   {
     cursorInicio,
@@ -243,4 +249,42 @@ export const vistaDeSesion = (
     puedeIniciar: true,
     version: fila.version,
   }
+}
+
+// --- El cierre de aulas (ENVIVO-01d2b, §E-01d2.2; DH-29 a, con DH-55, DH-56 y DH-59 a) -----------
+
+// El corte es el instante en que empieza la corrida menos un minuto, por un posible desfase de reloj
+// entre la API y el worker: solo se miran las sesiones abiertas (y empezadas) antes del corte.
+export const MARGEN_DEL_CIERRE_MS = 60_000
+// Hasta 50 sesiones por corrida, de 50 en 50 por (termina_en, id); las demás, en la siguiente. El
+// tope lo comparten el cierre y la anotación (R-55).
+export const TOPE_DEL_CIERRE = 50
+export const AULAS_POR_PAGINA_DEL_CIERRE = 50
+
+export const corteDelCierre = (ahora: Date): Date =>
+  new Date(ahora.getTime() - MARGEN_DEL_CIERRE_MS)
+
+// N-02: el aula terminó si el proveedor no da su createTime: no la conoce (notFound) o la conoce, no
+// corre y no trae createTime (la que el adaptador llama «una sala cerrada»). Un aula creada en la que
+// todavía no entra nadie trae createTime: no terminó.
+export const aulaTerminada = (estado: EstadoDeLaSala): boolean => estado.createTime === null
+
+export type DecisionDelCierre = "cerrar" | "anotar" | "nada"
+
+// M-07. Qué hace el cierre con una sesión abierta, sin cerrar y en su horario, según el estado de su
+// aula. abiertaEn es la última entrada de un moderador o la corrida que la vio en uso:
+// - abierta a la hora de la clase o después (abiertaEn >= inicio) y el aula terminó: cerrar;
+// - abierta antes de la hora y el aula en uso ahora (corre y tiene a alguien dentro): anotarla, para
+//   que cuente como abierta a la hora y una corrida posterior la cierre cuando termine;
+// - en cualquier otro caso, nada (puede ser una prueba anticipada: sigue en «Próximas»).
+// El corte no se mira aquí: lo filtran la lectura y las dos sentencias.
+export const decisionDelCierre = (
+  sesion: { inicio: Date; abiertaEn: Date },
+  estado: EstadoDeLaSala,
+): DecisionDelCierre => {
+  if (sesion.abiertaEn.getTime() >= sesion.inicio.getTime()) {
+    return aulaTerminada(estado) ? "cerrar" : "nada"
+  }
+  if (estado.abierta && estado.participantes > 0) return "anotar"
+  return "nada"
 }

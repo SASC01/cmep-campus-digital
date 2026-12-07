@@ -5,7 +5,8 @@ import { Prisma } from "./generated/client.js"
 // persona (alumno o maestro): las que no han terminado (termina_en >= ahora, también las que están
 // en curso) y empiezan antes de `hasta` (ahora + 7 días), de sus clases activas (inscrita o maestra)
 // y de las salas a las que la invitaron, directamente o por una de esas clases. Una sola consulta con
-// UNION ALL, parametrizada, ordenada por inicio e id, con LIMIT.
+// UNION ALL, parametrizada, ordenada por inicio e id, con LIMIT. ENVIVO-01d2b (DH-29 a): sin las que
+// el cierre del worker marcó cerradas (cerrada_en), que ya son de «Anteriores».
 
 export interface ProximaDb {
   id: string
@@ -42,12 +43,12 @@ export const listarProximas = (
     FROM sesiones_en_vivo s
     JOIN clases c ON c.id = s.clase_id
     WHERE s.clase_id IN (SELECT clase_id FROM mis_clases)
-      AND s.termina_en >= ${ahora} AND s.inicio <= ${hasta}
+      AND s.termina_en >= ${ahora} AND s.inicio <= ${hasta} AND s.cerrada_en IS NULL
     UNION ALL
     SELECT s.id::text, 'sala', s.titulo, s.inicio, s.duracion_minutos, NULL::text, NULL::text
     FROM sesiones_en_vivo s
     WHERE s.clase_id IS NULL
-      AND s.termina_en >= ${ahora} AND s.inicio <= ${hasta}
+      AND s.termina_en >= ${ahora} AND s.inicio <= ${hasta} AND s.cerrada_en IS NULL
       AND EXISTS (
         SELECT 1 FROM invitaciones_de_sala v
         WHERE v.sesion_id = s.id

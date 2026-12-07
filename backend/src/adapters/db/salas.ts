@@ -29,7 +29,11 @@ import {
 } from "./cliente.js"
 import { traducirErrorPrisma } from "./errores.js"
 import type { Prisma } from "./generated/client.js"
-import type { AvisoDeSesion, ReprogramacionDeSesion } from "./sesiones-en-vivo.js"
+import {
+  filtroDelMomento,
+  type AvisoDeSesion,
+  type ReprogramacionDeSesion,
+} from "./sesiones-en-vivo.js"
 
 // ENVIVO-01c (§D-4, §E4.3 y §E4.5). Las salas del administrador: sesiones en vivo sin clase
 // (clase_id nulo) con sus invitaciones. Toda consulta filtra por clase_id nulo: el id de una sesión
@@ -422,14 +426,15 @@ export const leerSalaParaEntrar = (
   })
 
 // Después de que el proveedor abrió el aula: una sola sentencia, que espera el candado de la sala si
-// otra transacción la edita o la borra. false si la sala ya no existe (404 sin firmar).
+// otra transacción la edita o la borra. false si la sala ya no existe (404 sin firmar). ENVIVO-01d2b
+// (DH-55 a): borra la marca del cierre (cerrada_en): la sala vuelve a «Próximas».
 export const marcarSalaAbierta = async (
   { salaId, ahora }: { salaId: string; ahora: Date },
   ejecutor: Ejecutor = obtenerDb(),
 ): Promise<boolean> => {
   const { count } = await ejecutor.sesionEnVivo.updateMany({
     where: { id: salaId, claseId: null },
-    data: { abiertaEn: ahora },
+    data: { abiertaEn: ahora, cerradaEn: null },
   })
   return count > 0
 }
@@ -440,8 +445,9 @@ export interface ListaDeSalasDb {
   siguienteCursorInicio: Date | null
 }
 
-// Las salas del admin (ruta 6; §E4.3): próximas (termina_en >= ahora, por inicio e id ascendentes) o
-// pasadas (termina_en < ahora, descendentes), con sus invitados. La fila del cursor se lee con
+// Las salas del admin (ruta 6; §E4.3): próximas (termina_en >= ahora y sin cerrar, por inicio e id
+// ascendentes) o pasadas (termina_en < ahora o cerradas, descendentes; ENVIVO-01d2b), con sus
+// invitados. La fila del cursor se lee con
 // clase_id nulo (el id de una sesión de una clase da el mismo 400 que uno inexistente), debe cumplir
 // el filtro del momento y tener el mismo inicio (T-08). Cursor y página en una sola instantánea.
 export const listarSalas = (
@@ -468,7 +474,7 @@ export const listarSalas = (
       if (posicion !== null) {
         const delCursor = await tx.sesionEnVivo.findFirst({
           where: { id: posicion.id, claseId: null },
-          select: { id: true, inicio: true, terminaEn: true },
+          select: { id: true, inicio: true, terminaEn: true, cerradaEn: true },
         })
         const { inicio, id } = comprobarPosicionDelCursor(delCursor, {
           cursorInicio: posicion.inicio,
@@ -483,11 +489,7 @@ export const listarSalas = (
       const proximas = momento === "proximas"
       const direccion = proximas ? "asc" : "desc"
       const filas = await tx.sesionEnVivo.findMany({
-        where: {
-          claseId: null,
-          terminaEn: proximas ? { gte: ahora } : { lt: ahora },
-          ...despues,
-        },
+        where: { claseId: null, AND: [filtroDelMomento(momento, ahora), despues] },
         select: SELECT_SALA,
         orderBy: [{ inicio: direccion }, { id: direccion }],
         take: limite + 1,

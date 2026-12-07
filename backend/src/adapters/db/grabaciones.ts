@@ -85,6 +85,104 @@ export const leerSesionesParaSondeo = async (
   )
 }
 
+// --- El cierre de aulas (ENVIVO-01d2b, §E-01d2.2 y §E-01d2.P, punto 4) -----------------------
+
+export interface AulaPorCerrar {
+  id: string
+  meetingId: string
+  inicio: Date
+  abiertaEn: Date
+  terminaEn: Date
+}
+
+export interface MarcadoraDelCierre {
+  terminaEn: Date
+  id: string
+}
+
+export interface FiltroDelCierre {
+  ahora: Date
+  corte: Date
+  despuesDe: MarcadoraDelCierre | null
+  limite: number
+}
+
+// Las candidatas del cierre: abiertas, sin cerrar, que todavía saldrían en «Próximas» (termina_en >=
+// ahora), abiertas y empezadas antes del corte, por (termina_en, id) después de la marcadora. La
+// condición implica el predicado del índice parcial sesiones_en_vivo_abiertas_sin_cerrar_idx, que da
+// la página en su orden sin ordenar ni recorrer las cerradas. Exportada aparte para su EXPLAIN
+// (VIVO-1D2B-01).
+export const sentenciaParaLeerAulasPorCerrar = ({
+  ahora,
+  corte,
+  despuesDe,
+  limite,
+}: FiltroDelCierre): Prisma.Sql => {
+  const marcadora =
+    despuesDe === null
+      ? Prisma.empty
+      : Prisma.sql`AND (termina_en, id) > (${despuesDe.terminaEn}::timestamptz, ${despuesDe.id}::uuid)`
+  return Prisma.sql`
+  SELECT id, meeting_id AS "meetingId", inicio, abierta_en AS "abiertaEn", termina_en AS "terminaEn"
+  FROM sesiones_en_vivo
+  WHERE abierta_en IS NOT NULL AND cerrada_en IS NULL
+    AND termina_en >= ${ahora}::timestamptz AND abierta_en < ${corte}::timestamptz
+    AND inicio <= ${corte}::timestamptz
+    ${marcadora}
+  ORDER BY termina_en, id
+  LIMIT ${limite}`
+}
+
+export const leerAulasPorCerrar = (
+  filtro: FiltroDelCierre,
+  ejecutor: Ejecutor = obtenerDb(),
+): Promise<AulaPorCerrar[]> =>
+  ejecutor.$queryRaw<AulaPorCerrar[]>(sentenciaParaLeerAulasPorCerrar(filtro))
+
+export interface EscrituraDelCierre {
+  ids: readonly string[]
+  corte: Date
+  ahora: Date
+}
+
+// Cierra las sesiones de la página que el proveedor ya no conoce, en una sola sentencia y sin
+// transacción alrededor. Vuelve a comprobar sobre la fila tomada que sigue sin cerrar, que se abrió a
+// la hora de la clase o después y antes del corte: si un moderador la abrió de nuevo después del corte,
+// no se cierra. SKIP LOCKED: una fila tomada (la entrada de un moderador, el borrado definitivo de su
+// clase) se salta y se revisa en la corrida siguiente; el cierre nunca espera. cerrada_en no es llave:
+// FOR NO KEY UPDATE no choca con el FOR KEY SHARE de las llaves foráneas del registro de grabaciones.
+export const cerrarAulas = (
+  { ids, corte, ahora }: EscrituraDelCierre,
+  ejecutor: Ejecutor = obtenerDb(),
+): Promise<number> =>
+  ejecutor.$executeRaw`
+    UPDATE sesiones_en_vivo SET cerrada_en = ${ahora}::timestamptz
+    WHERE id IN (
+      SELECT id FROM sesiones_en_vivo
+      WHERE id = ANY(${[...ids]}::uuid[]) AND cerrada_en IS NULL
+        AND abierta_en < ${corte}::timestamptz AND abierta_en >= inicio
+      ORDER BY id
+      FOR NO KEY UPDATE SKIP LOCKED
+    )`
+
+// M-04 (DH-59 a): anota en uso las sesiones abiertas antes de su hora que el proveedor muestra con
+// gente dentro ya empezada la clase: abierta_en = ahora, y desde ahí cuentan como abiertas a la hora.
+// Una sola sentencia; vuelve a comprobar abierta_en < inicio (si un moderador entró en medio, ya no
+// hace falta y no la toca). Mismo SKIP LOCKED y mismo modo que el cierre: abierta_en no es llave.
+export const anotarAulasEnUso = (
+  { ids, corte, ahora }: EscrituraDelCierre,
+  ejecutor: Ejecutor = obtenerDb(),
+): Promise<number> =>
+  ejecutor.$executeRaw`
+    UPDATE sesiones_en_vivo SET abierta_en = ${ahora}::timestamptz
+    WHERE id IN (
+      SELECT id FROM sesiones_en_vivo
+      WHERE id = ANY(${[...ids]}::uuid[]) AND cerrada_en IS NULL
+        AND abierta_en < inicio AND inicio <= ${corte}::timestamptz
+      ORDER BY id
+      FOR NO KEY UPDATE SKIP LOCKED
+    )`
+
 interface SesionLeida extends SesionDeLaGrabacion {
   meetingId: string
   claseId: string | null

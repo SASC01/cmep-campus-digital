@@ -2,7 +2,11 @@ import { pino } from "pino"
 
 import { inicializarAuth } from "./adapters/auth/index.js"
 import { cerrarConexion, inicializarDb } from "./adapters/db/index.js"
-import { crearFuenteDelVideo, crearProveedorDeGrabaciones } from "./adapters/live/index.js"
+import {
+  crearFuenteDelVideo,
+  crearProveedorDeAula,
+  crearProveedorDeGrabaciones,
+} from "./adapters/live/index.js"
 import { crearNotifier } from "./adapters/notifier/index.js"
 import { detenerCola, iniciarCola } from "./adapters/queue/index.js"
 import { crearAlmacenDeObjetos } from "./adapters/storage/index.js"
@@ -45,7 +49,9 @@ await registrarConsumidoresDeObjetos({
 
 // ENVIVO-01d (§E-01d.1): el sondeo de grabaciones, cada 10 minutos, con la cuenta del proveedor
 // (sin ella, cada página responde 503 y queda un aviso; sin sesiones abiertas no hay páginas). La
-// fuente del MP4 es la de omisión, «no disponible» (DH-27 a).
+// fuente del MP4 es la de omisión, «no disponible» (DH-27 a). ENVIVO-01d2b (DH-29 a): en la misma
+// corrida, el cierre de aulas con el proveedor del aula de la API (sin la cuenta, cada aula responde
+// 503 y no se cierra nada).
 await registrarConsumidoresDeEnVivo({
   proveedor: crearProveedorDeGrabaciones(opcionesDeEnVivo(env), {
     soloHttps: env.NODE_ENV === "production",
@@ -53,6 +59,7 @@ await registrarConsumidoresDeEnVivo({
   fuenteDelVideo: crearFuenteDelVideo(),
   reloj: () => new Date(),
   log,
+  proveedorDeAula: crearProveedorDeAula(opcionesDeEnVivo(env)),
 })
 await programarSondeoDeGrabaciones()
 

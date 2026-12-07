@@ -884,3 +884,34 @@ gana `tipo` (`"tarea"` o `"foro"`); ninguna consulta cambia.
   por una, los alumnos de las clases activas invitadas y sus maestros. Llega a `invitaciones_de_sala`
   por un índice que empieza por `sesion_id` y a las demás tablas por su llave, sin consulta por fila
   (VIVO-1D2A-05, §E-01d2.P).
+
+## La clase terminada fuera de «Próximas»: `cerrada_en` y el cierre de aulas (ENVIVO-01d2b, §E-01d2.2 y §E-01d2.3; DH-29 a, con DH-55, DH-56 y DH-59 a)
+
+- **La marca:** `sesiones_en_vivo.cerrada_en` (migración `envivo_01d2_cerrada_en`, con el `CHECK`
+  `sesiones_en_vivo_cerrada_tras_abrir` y el índice parcial `sesiones_en_vivo_abiertas_sin_cerrar_idx`
+  sobre `(termina_en, id)`). La pone el cierre del worker y la borra la entrada de un moderador:
+  `marcarSesionAbierta` y `marcarSalaAbierta` escriben `{ abiertaEn: ahora, cerradaEn: null }` en la
+  misma sentencia de antes. `abierta_en` es la última entrada de un moderador, o la hora de la corrida
+  del cierre que vio el aula en uso después de la hora de la clase.
+- **Las listas:** «Próximas» de los inicios (`proximas.ts`) suma `AND s.cerrada_en IS NULL` en sus
+  dos ramas. La lista de una clase y la de las salas usan `filtroDelMomento`
+  (`db/sesiones-en-vivo.ts`, el mismo que `esDelMomento` de `core/`): próximas, `termina_en >= ahora`
+  y sin cerrar; anteriores, `termina_en < ahora` o cerrada. La fila del cursor se lee con `cerradaEn`:
+  una sesión que se cierra entre dos páginas da el `400` del cursor. Los índices de las listas no
+  cambian: la condición nueva se lee en la fila. Ninguna respuesta lleva `cerradaEn`.
+- **Las candidatas** (`db/grabaciones.ts`, `leerAulasPorCerrar`): una sola sentencia parametrizada
+  (`sentenciaParaLeerAulasPorCerrar`, exportada para su `EXPLAIN`, VIVO-1D2B-01): abiertas, sin
+  cerrar, con `termina_en >= ahora`, abiertas y empezadas antes del corte, por `(termina_en, id)`
+  después de la marcadora, con `LIMIT`. Sale del índice parcial en su orden, sin ordenar.
+- **Las dos escrituras** (`cerrarAulas` y `anotarAulasEnUso`, en el mismo archivo): una sentencia
+  `UPDATE … WHERE id IN (SELECT … ORDER BY id FOR NO KEY UPDATE SKIP LOCKED)` por página, sin
+  transacción alrededor, que vuelve a comprobar sobre la fila tomada lo que decidió la regla: el
+  cierre, `cerrada_en IS NULL AND abierta_en < corte AND abierta_en >= inicio`; la anotación,
+  `cerrada_en IS NULL AND abierta_en < inicio AND inicio <= corte`. Una fila tomada por otra
+  transacción (la entrada de un moderador, el borrado definitivo de su clase) se salta y se revisa en
+  la corrida siguiente: nunca esperan. Las dos columnas que escriben no son llave, así que no chocan
+  con el `FOR KEY SHARE` de las llaves foráneas del registro de grabaciones.
+- **El orden de bloqueo:** cerrar y anotar toman solo las filas de `sesiones_en_vivo` de la página,
+  en orden de `id`, sin esperar; no forman ciclo con nadie.
+- **Las grabaciones no cambian:** `leerSesionesParaSondeo` sigue leyendo por `abierta_en` en los
+  últimos 30 días, cerradas o no.

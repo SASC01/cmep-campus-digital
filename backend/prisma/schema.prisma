@@ -601,13 +601,17 @@ enum EstadoGrabacion {
 // administrador (clase_id nulo, 01c). meeting_id es el meetingID de BigBlueButton: aleatorio, de 128
 // bits (S-05), lo genera adapters/db al insertar y nunca sale en una respuesta. termina_en es inicio +
 // duracion_minutos: la escribe el adaptador con core/envivo/sesiones.ts y la ata el CHECK
-// sesiones_en_vivo_termina_en. abierta_en lo pone el primer moderador que abre el aula; una sesión
+// sesiones_en_vivo_termina_en. abierta_en es la hora de la última entrada de un moderador, o la de la
+// corrida del cierre que vio el aula en uso después de la hora de la clase (ENVIVO-01d2b); una sesión
 // abierta no se edita ni se cancela. trabajo_id es el id del trabajo CLASE_POR_COMENZAR vigente (sin FK,
 // como tareas.trabajo_id). A mano en la migración, porque Prisma no expresa CHECK ni índices parciales:
 // los CHECK sesiones_en_vivo_duracion (de 15 a 300) y sesiones_en_vivo_termina_en, y los índices
 // parciales sesiones_en_vivo_salas_idx y sesiones_en_vivo_salas_termina_en_idx (WHERE clase_id IS NULL)
 // y sesiones_en_vivo_abiertas_idx (WHERE abierta_en IS NOT NULL). creado_por es RESTRICT, como el
-// autor de una publicación (R-11).
+// autor de una publicación (R-11). cerrada_en la pone el cierre de aulas del worker cuando el proveedor
+// ya no conoce el aula de una sesión abierta, y la borra la entrada de un moderador (ENVIVO-01d2b). A
+// mano en la migración: el CHECK sesiones_en_vivo_cerrada_tras_abrir y el índice parcial
+// sesiones_en_vivo_abiertas_sin_cerrar_idx.
 model SesionEnVivo {
   id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   claseId         String?            @map("clase_id") @db.Uuid
@@ -618,6 +622,7 @@ model SesionEnVivo {
   terminaEn       DateTime           @map("termina_en") @db.Timestamptz(3)
   meetingId       String             @unique @map("meeting_id")
   abiertaEn       DateTime?          @map("abierta_en") @db.Timestamptz(3)
+  cerradaEn       DateTime?          @map("cerrada_en") @db.Timestamptz(3)
   trabajoId       String?            @map("trabajo_id")
   version         Int                @default(0)
   creadoEn        DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)

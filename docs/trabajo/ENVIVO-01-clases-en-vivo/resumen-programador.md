@@ -5752,3 +5752,176 @@ a10243fe98ab7ffb0c4eca72ad9b34291bdfe28bc3eb3a68eb45a51fd23f33a2  backend/src/co
 ### Desviaciones
 - **Las mutaciones sueltas del `@` y de `username` no reprueban**, por la redundancia de la nota de arriba. Corrí además la combinada que pide el plan, y esa sí reprueba.
 - Nada más. Ningún archivo fuera de "Se toca" (29), y no toqué el frontend.
+
+## ENVIVO-01d2b · Implementación (2026-12-06)
+
+**Plan:** `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md`, 7297 líneas, SHA-256 `7ed6bc13ae8616bf3f6dbe95704dd1285e99ab47ac33c45e1093a3dd42b0d1ba` (verificado al empezar). Manda §E-01d2.2 a §E-01d2.5, con §E-01d2.R (M-01 a M-07; DH-59 a) y §E-01d2.P (punto 4, VIVO-1D2B-01).
+**Base de "No se toca":** `5f9a698` (el commit de 01d2a).
+**Estado:** TERMINADO. Pasos 3 de §E-01d2.5 completos: `schema.prisma` → migración con `--create-only` → PARADA-1 (confirmada por el humano por escrito, 2026-12-06: «Sí, aplícala (Recomendada)») → `prisma migrate dev`, `validate`, `generate` → pruebas en rojo → `core/` → adaptadores → worker y `worker.ts` → README.
+
+### La migración (PARADA-1)
+- Carpeta: `backend/prisma/migrations/20261207022732_envivo_01d2_cerrada_en/` (la marca de tiempo la puso Prisma, en UTC).
+- `migration.sql`: el texto literal de las líneas 289 a 302 del plan, copiado del plan con `sed -n '289,302p' | tr -d '\r'`; `cmp` contra esas líneas: idéntico. 14 líneas, LF, salto final. SHA-256 `149d3c1f6bba339de864080e666572552895a4d49c5e808d278eac2ea856591a`, igual antes y después de `migrate dev`.
+- `--create-only` generó solo el `ADD COLUMN "cerrada_en"` (sin aviso de desviación, sin preguntas); `npx prisma migrate dev` aplicó solo `20261207022732_envivo_01d2_cerrada_en` en la base local de desarrollo y no creó otra migración («Your database is now in sync with your schema.»). La base desechable de las pruebas la aplica `prisma migrate deploy` del `global-setup` en cada corrida.
+- `npx prisma validate` → `The schema at prisma\schema.prisma is valid 🚀`; `npx prisma generate` → `✔ Generated Prisma Client (7.10.0) to .\src\adapters\db\generated`.
+- `schema.prisma`: la línea `cerradaEn` después de `abiertaEn` (la de §E-01d2.3), el comentario de `abierta_en` con el texto de §E-01d2.2 y lo que suma el comentario del modelo, literal de §E-01d2.3.
+
+### El rojo primero
+Escribí las cuatro pruebas nuevas antes del código y las corrí con la base ya migrada:
+- Comando: `npx vitest run src/core/envivo/sesiones-01d2.test.ts test/migracion-envivo-01d2.integracion.test.ts test/envivo-cierre-01d2.integracion.test.ts test/envivo-listas-01d2.integracion.test.ts`
+- Última línea: `Tests  39 failed | 4 passed (43)` (`Test Files  4 failed (4)`).
+- Las 39 en rojo: todas las de VIVO-1D2B-02 a 12 menos una, y el último caso de VIVO-1D2B-01 (`sentenciaParaLeerAulasPorCerrar` no existía); las causas, `procesarCierreDeAulas is not a function`, `decisionDelCierre is not a function`, `aulaTerminada is not a function` y las aserciones de las listas.
+- Las 4 en verde antes del código, y por qué: los tres primeros casos de VIVO-1D2B-01 (la columna, el `CHECK` y el índice ya los ponía la migración aplicada) y «VIVO-1D2B-05: sin proveedorDeAula (el consumidor sin la dependencia) no hay cierre, y el sondeo de grabaciones corre igual» (es la conducta de antes: el consumidor sin cierre). Ese caso lo vigila la mutación C20 (abajo) junto con su hermano «con proveedorDeAula».
+
+### Lo que cambió (16 archivos, los de "Se toca", líneas 369 a 386 del plan)
+1. `backend/prisma/schema.prisma` · 2. `backend/prisma/migrations/20261207022732_envivo_01d2_cerrada_en/migration.sql` (nuevo).
+3. `backend/src/core/envivo/sesiones.ts`: `esDelMomento` con `cerradaEn?` (cerrada ⇒ de pasadas) y `comprobarPosicionDelCursor` con `cerradaEn?` en su genérico; `MARGEN_DEL_CIERRE_MS` (60 000), `TOPE_DEL_CIERRE` (50), `AULAS_POR_PAGINA_DEL_CIERRE` (50), `corteDelCierre`, `aulaTerminada` (`createTime === null`) y `decisionDelCierre(sesion, estado)` → `"cerrar" | "anotar" | "nada"`.
+4. `backend/src/adapters/db/sesiones-en-vivo.ts`: `marcarSesionAbierta` escribe `{ abiertaEn: ahora, cerradaEn: null }`; `filtroDelMomento` (exportado; próximas `terminaEn >= ahora` y `cerradaEn: null`, anteriores `terminaEn < ahora` o `cerradaEn` no nula); `listarSesiones` lo usa con `AND: [filtro, despues]` y lee `cerradaEn` en la fila del cursor.
+5. `backend/src/adapters/db/salas.ts`: lo mismo para `marcarSalaAbierta` y `listarSalas` (importa `filtroDelMomento` de `sesiones-en-vivo.ts`).
+6. `backend/src/adapters/db/proximas.ts`: `AND s.cerrada_en IS NULL` en las dos ramas.
+7. `backend/src/adapters/db/grabaciones.ts`: `sentenciaParaLeerAulasPorCerrar` (la forma de §E-01d2.P, punto 4, con la marcadora `(termina_en, id) > (…)` o `Prisma.empty`), `leerAulasPorCerrar`, `cerrarAulas` y `anotarAulasEnUso` (las dos sentencias de §E-01d2.2, literales, con `id = ANY(${[...ids]}::uuid[])`).
+8. `backend/src/adapters/db/index.ts`: exporta las tres funciones y sus tipos.
+9. `backend/src/workers/envivo.ts`: `procesarCierreDeAulas(deps, repositorio?)`, `RepositorioDelCierre`, `ResultadoDelCierre` (`revisadas`, `cerradas`, `anotadas`, `fallidas`); el consumidor recibe `proveedorDeAula` opcional (`DependenciasDelConsumidorDeEnVivo`) y, si llega, corre el cierre después del sondeo, en la misma corrida. `procesarSondeoDeGrabaciones` no cambia de firma.
+10. `backend/src/worker.ts`: le pasa `crearProveedorDeAula(opcionesDeEnVivo(env))`.
+11. `backend/src/adapters/README.md` y 12. `backend/src/workers/README.md`: una sección nueva en cada uno.
+13. `backend/src/core/envivo/sesiones-01d2.test.ts` · 14. `backend/test/migracion-envivo-01d2.integracion.test.ts` · 15. `backend/test/envivo-cierre-01d2.integracion.test.ts` · 16. `backend/test/envivo-listas-01d2.integracion.test.ts` (nuevos).
+
+- **Lista cerrada de 01d2b:** vacía, y no cambié ninguna prueba existente. **C-n:** ninguno; no toqué ninguna `*.ataque`.
+- **La respuesta no cambia:** `shared/` y el frontend no se tocan; ninguna respuesta lleva `cerradaEn` (lo afirma VIVO-1D2B-03, y los esquemas estrictos de `shared/` lo rechazarían).
+- **La interfaz:** no hay vistas nuevas ni cambiadas; la matriz de avisos y recargas no aplica.
+
+### Cómo aíslan las pruebas del cierre a las demás
+- La lectura de las candidatas es de toda la tabla. Para que el cierre de una prueba nunca toque las sesiones de otro archivo (que corren a la vez en la suite), cada caso de `envivo-cierre-01d2` corre el cierre con un reloj fijo en una ventana propia: el 15 de enero de un año entre 2062 y 2087, a las 18:00 UTC. Ningún otro archivo siembra sesiones abiertas ahí (busqué los años que usan las pruebas: 1987 a 2031, 2099 y 2100).
+- **La nota del manager sobre el reloj** (VIVO-1D2B-06 (a), 10 (d), 11, y también 06 (b) y 09): la entrada de un moderador por la ruta escribe `new Date()`. Esos casos fijan el reloj del proceso con `vi.useFakeTimers({ toFake: ["Date"] })` y `vi.setSystemTime` en la hora de la ventana que el caso necesita (solo `Date`; los temporizadores siguen reales), firman el token dentro de ese reloj y lo sueltan en un `finally` (`conRelojEn`). Así la hora que escribe la ruta es la del estado, y cada mutación pone el caso en rojo (abajo).
+- Los dos casos del consumidor (VIVO-1D2B-05) corren con el reloj real, porque pg-boss procesa el trabajo; el de «con proveedorDeAula» envuelve `estadoDeLaSala` para que toda aula que no es la suya responda 503 (nunca se escribe en otras filas), y su sesión termina en 3 minutos para quedar al principio de la página.
+- La consulta de las candidatas se prueba por reglas y con control (`fallasDeLaLectura`), nunca por una elección de costo: el índice parcial es la única forma sin nodo apagado (§E-01d2.P, punto 4).
+
+### Pruebas requeridas (§E-01d2.5, 01d2b) → archivo y título exacto
+- **VIVO-1D2B-01** (`backend/test/migracion-envivo-01d2.integracion.test.ts`):
+  - la columna, nullable, `timestamptz`, y las filas sin marcar en `NULL` → «VIVO-1D2B-01: la columna cerrada_en existe, es nullable y es timestamptz; las filas creadas antes de marcar quedan en NULL»
+  - el `CHECK` → «VIVO-1D2B-01: cerrada_en sin abierta_en falla por sesiones_en_vivo_cerrada_tras_abrir; con abierta_en pasa»
+  - el índice en `pg_indexes` → «VIVO-1D2B-01: el índice sesiones_en_vivo_abiertas_sin_cerrar_idx existe en pg_indexes con (termina_en, id) y su WHERE»
+  - la lectura por reglas, con y sin marcadora, y el control (§E-01d2.P, punto 4) → «VIVO-1D2B-01: con el recorrido secuencial y el orden apagados, la lectura de las candidatas sale de sesiones_en_vivo_abiertas_sin_cerrar_idx sin ordenar, con y sin marcadora; sin cerrada_en IS NULL no pasa la misma comprobación»
+- **VIVO-1D2B-02** (`backend/src/core/envivo/sesiones-01d2.test.ts`):
+  - `esDelMomento` con `cerradaEn` → «VIVO-1D2B-02: una sesión en su horario y cerrada es de «Anteriores», no de «Próximas»; sin cerradaEn (ausente o null), lo de hoy» y «VIVO-1D2B-02: la fila del cursor de «Próximas» que se cerró entre dos páginas da el 400 del cursor; en «Anteriores» sirve»
+  - `aulaTerminada` (N-02) → «VIVO-1D2B-02: es verdadera con la forma de notFound y con un aula conocida que no corre sin createTime; falsa con un aula creada sin nadie dentro y con una que corre»
+  - el corte y el tope → «VIVO-1D2B-02: el corte es el instante del cierre menos un minuto, y el tope es de 50 por corrida»
+  - `decisionDelCierre`, un caso por rama (M-07) → «VIVO-1D2B-02 cerrar: abierta después de la hora y con abiertaEn igual a inicio (el borde de «Iniciar ahora»), con las dos formas de la terminada»; «VIVO-1D2B-02 nada, abierta a la hora y el aula conocida: creada sin nadie dentro y corriendo con gente dentro»; «VIVO-1D2B-02 anotar: abierta antes de la hora con gente dentro, y con un solo moderador (el maestro la da solo)»; «VIVO-1D2B-02 nada, abierta antes de la hora y el aula conocida sin nadie: creada sin nadie dentro y corriendo vacía»; «VIVO-1D2B-02 nada, abierta antes de la hora y el aula terminada: con las dos formas de la terminada»
+- **VIVO-1D2B-03** (`backend/test/envivo-listas-01d2.integracion.test.ts`):
+  - la clase fuera de «Próximas» (inicios, clase) y en «Anteriores», sin `cerradaEn` → «VIVO-1D2B-03: una sesión de una clase cerrada en su horario sale de «Próximas» de los inicios (alumno y maestro) y de «Próximas» de la clase, y aparece en «Anteriores»; ninguna respuesta lleva cerradaEn»
+  - la sala fuera de «Próximas salas» y en «Salas anteriores», sin `cerradaEn` → «VIVO-1D2B-03: una sala cerrada en su horario sale de «Próximas salas» y de «Próximas» de su invitada, y aparece en «Salas anteriores»; ninguna respuesta lleva cerradaEn»
+  - el cursor → «VIVO-1D2B-03: un cursor de «Próximas» cuya fila se cerró entre dos páginas da 400 con «cursor: no es válido», en la clase y en las salas»
+- **VIVO-1D2B-04** (`backend/test/envivo-cierre-01d2.integracion.test.ts`):
+  - dos aulas, cierra solo la desconocida → «VIVO-1D2B-04: con dos aulas abiertas en su horario, una que el proveedor no conoce y otra que sí, la corrida cierra solo la primera»
+  - creada sin nadie no se cierra; conocida sin correr y sin `createTime` se cierra (N-02) → «VIVO-1D2B-04: un aula creada sin nadie dentro (se conoce) no se cierra; una que el doble da como conocida, sin correr y sin createTime (N-02), se cierra»
+  - después del corte, pasada su hora de fin, todavía sin empezar, y sin candidatas sin llamadas → «VIVO-1D2B-04: no se preguntan una abierta después del corte, una que ya pasó su hora de fin ni una que todavía no empieza; sin candidatas, ninguna llamada al proveedor» (lo de «todavía no empieza» con su mutación lo fija además VIVO-1D2B-10 (a), como pide el plan)
+- **VIVO-1D2B-05** (ídem):
+  - 503 de una de dos → «VIVO-1D2B-05: un 503 de una de dos aulas cierra solo la otra y deja un aviso warn con la cifra y la causa limpia, sin meetingID»
+  - error de la base → «VIVO-1D2B-05: un error de la base se propaga»
+  - sin `proveedorDeAula` → «VIVO-1D2B-05: sin proveedorDeAula (el consumidor sin la dependencia) no hay cierre, y el sondeo de grabaciones corre igual»
+  - el tope (M-07) → «VIVO-1D2B-05 (M-07, el tope): con 60 sesiones a su hora que el doble ya no conoce, la corrida pregunta por las 50 de termina_en más temprano y las cierra, y la siguiente por las otras 10; con 60 que siguen en uso, cada corrida pregunta por las mismas 50»
+  - (caso propio, ver «Desviaciones») → «VIVO-1D2B-05: con proveedorDeAula, la corrida del consumidor cierra después del sondeo de grabaciones»
+- **VIVO-1D2B-06** (ídem): (a) → «VIVO-1D2B-06 (a): el cierre lee «no la conoce», un moderador entra por la ruta antes de que el cierre escriba, y la sesión no se cierra: abierta_en ya es posterior al corte»; (b) → «VIVO-1D2B-06 (b): el cierre escribe primero y el moderador entra después por la ruta: queda abierta (cerrada_en en NULL)»; (c) → «VIVO-1D2B-06 (c): con la fila retenida por una transacción de la prueba (FOR UPDATE), el cierre termina sin esperarla y la deja sin cerrar; la corrida siguiente, ya suelta, la cierra»
+- **VIVO-1D2B-07** (ídem) → «VIVO-1D2B-07: con la clase en borrado (su transacción retenida después de tomar la clase y borrar sus sesiones), el cierre no espera ni falla, y no hay 40P01» (la pausa es `ejecutorConPausa("clase.deleteMany", …)` dentro de `borrarClaseDefinitivamente`: la cascada ya tomó las sesiones)
+- **VIVO-1D2B-08** (ídem) → «VIVO-1D2B-08: leerSesionesParaSondeo devuelve la sesión cerrada y su grabación se registra»
+- **VIVO-1D2B-09** (ídem) → «VIVO-1D2B-09: una sala abierta a su hora y cerrada por el cierre sale de «Próximas» de su invitada y de «Próximas salas»; el administrador la vuelve a abrir con «Iniciar» y vuelve a «Próximas»»
+- **VIVO-1D2B-10** (ídem): (a) → «VIVO-1D2B-10 (a): abierta a las 17:30 y olvidada por el proveedor desde las 17:35: las corridas de las 17:40, 17:50 y 18:00 no preguntan por ella, la de las 18:10 la pregunta una vez, ninguna la anota ni la cierra, y a las 18:30 sigue en «Próximas» de la clase y del inicio del alumno»; (a′) → «VIVO-1D2B-10 (a′): abierta a las 17:55 sin que entre nadie más, con el aula que corre vacía o creada sin nadie dentro, olvidada desde las 18:15: ninguna corrida la anota ni la cierra, y a las 18:30 sigue en «Próximas»»; (b) y (g) → «VIVO-1D2B-10 (b) y (g): abierta a las 17:55 y con gente dentro a las 18:10 (también con un solo moderador): esa corrida deja abierta_en en 18:10 y no la cierra; a las 18:20 sigue con gente y no se cierra; a las 18:30 el doble no la conoce y se cierra»; (h) → «VIVO-1D2B-10 (h): abierta a las 17:55, con gente a las 18:00 (cuando la corrida todavía no la mira) y olvidada desde las 18:06: ninguna corrida la anota ni la cierra; con un 503 a las 18:10 y olvidada a las 18:20, igual»; (c) → «VIVO-1D2B-10 (c): abierta a las 18:00 y olvidada a las 18:30 (la caída a media clase): se cierra»; (d) → «VIVO-1D2B-10 (d): abierta a las 17:30 y olvidada; el maestro entra por la ruta a las 18:05: desde ahí cuenta como abierta a la hora, y olvidada a las 18:20, se cierra»; (e) → «VIVO-1D2B-10 (e): «Iniciar ahora», con inicio igual a la hora de creación y la entrada un instante después, olvidada en la corrida siguiente: se cierra»; (f) → «VIVO-1D2B-10 (f): una sala abierta antes de su hora y olvidada no se cierra; otra, con gente después de su hora, se anota»
+- **VIVO-1D2B-11** (ídem): la anotación y la segunda corrida → «VIVO-1D2B-11: la anotación escribe solo abierta_en, y solo en las sesiones abiertas antes de la hora, ya empezadas y con gente dentro; una segunda corrida con gente dentro no vuelve a escribir»; la fila retenida → «VIVO-1D2B-11: con la fila retenida por una transacción de la prueba (FOR UPDATE), la anotación termina sin esperarla y no la toca; la corrida siguiente, ya suelta, la anota»; el moderador en medio → «VIVO-1D2B-11: un moderador que entra entre la lectura del estado y la escritura, con una hora distinta de la de la corrida, conserva su hora: la anotación vuelve a comprobar abierta_en < inicio»
+- **VIVO-1D2B-12** (ídem): → «VIVO-1D2B-12: cerrarAulas cierra la fila que cumple todo, y no cambian una con abierta_en < inicio, una con abierta_en >= corte, una ya cerrada (conserva su cerrada_en) ni una que cumple todo pero no está en ids» y «VIVO-1D2B-12: anotarAulasEnUso deja abierta_en = ahora en la fila que cumple todo, y no cambian una con abierta_en >= inicio, una con inicio > corte, una ya cerrada ni una que no está en ids»
+- **Autorización:** sin rutas nuevas ni cambiadas; las pruebas de autorización de siempre pasaron en la suite completa. «Ninguna respuesta lleva `cerradaEn`» lo afirma VIVO-1D2B-03 (y los `strictObject` de `shared/`).
+- **«La entrada de un alumno no escribe nada»:** sin prueba nueva, como dice el plan; las de hoy pasaron en la suite.
+
+### Conteos
+- `npx vitest list src/core/envivo/sesiones-01d2.test.ts test/migracion-envivo-01d2.integracion.test.ts test/envivo-cierre-01d2.integracion.test.ts test/envivo-listas-01d2.integracion.test.ts`, contado con `grep -ac "VIVO-1D2B"`: **43 casos** (`sesiones-01d2` 9, `migracion-envivo-01d2` 4, `envivo-cierre-01d2` 27, `envivo-listas-01d2` 3).
+- La selección del plan (línea 479), pegada en Git Bash con `.` (en Git Bash, `rg` es una función de la sesión): `pruebas que leen el código: 48; pruebas de las rutas y las funciones que cambian: 236; unión: 253`. Archivos de la suite: `npx vitest list --filesOnly | grep -ac "\.test\.ts"` → **364**. 253 de 364 es el 69,5 %, más de dos tercios: **corrí la suite completa del backend** (`npm run test`), como manda el plan.
+- La suite completa reúne los 364 archivos: los 360 de antes y los 4 nuevos.
+
+### Verificación, desde `backend/` (una corrida a la vez; Docker con los dos contenedores de `infra/` y el de Ryuk de la corrida)
+- `npm run lint` → última línea: `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (sin errores; antes, `All matched files use Prettier code style!`).
+- `npm run build` → `> tsc -p tsconfig.json` (exit 0).
+- `npx prisma validate` → `The schema at prisma\schema.prisma is valid 🚀`.
+- `npm run test` (una vez) → `Test Files  364 passed (364)` · `Tests  4515 passed (4515)` · `Duration  267.47s`.
+- **PA-07** sobre la salida de la suite (`grep -a -c -w`): `40P01` 0, `deadlock detected` 0, `23503` 0, `55P03` 0, `P2028` 6; 10 líneas de nivel 50 («Error no controlado») y 11 respuestas con `statusCode` 500. Las seis `P2028` son `warn` de `tx.sesion.*` de `adapters/db/sesiones.ts` (las sesiones de autenticación), las mismas cifras que en la suite de 01d2a: las provocan pruebas de otros encargos; ninguna viene del cierre.
+- **Ningún otro rojo:** la suite completa quedó en verde, sin tocar ninguna prueba existente ni ninguna `*.ataque`.
+- El frontend y `shared/` no se tocan: no corrí sus suites.
+
+### Mutaciones (34; copia previa, un solo cambio por ancla única, corrida, restauración desde la copia y comparación byte a byte; todas sobre archivos de "Se toca")
+El script: `node mutar-01d2b.js` (en el scratchpad de la sesión). Archivos de prueba de cada corrida: `CORE` = `sesiones-01d2.test.ts`, `CIERRE` = `envivo-cierre-01d2`, `LISTAS` = `envivo-listas-01d2`.
+
+| # | Mutación (plan) | Corrida | Resultado | Caso que la detecta |
+|---|---|---|---|---|
+| K1 | «cerrar» sin `abiertaEn >= inicio` en la regla | CORE | 1 failed | 02 nada, abierta antes de la hora y el aula terminada |
+| K2 | `>` en lugar de `>=` | CORE | 1 failed | 02 cerrar (el borde `abiertaEn = inicio`) |
+| K3 | «cerrar» con `!estado.abierta` (también la de VIVO-1D2B-04) | CORE + CIERRE | 2 failed | 02 nada, abierta a la hora (creada sin nadie); 04 creada sin nadie |
+| K4 | «anotar» solo con `abierta` | CORE + CIERRE | 3 failed | 02 nada antes de la hora (corre vacía); 10 (a′); 11 |
+| K5 | «anotar» solo con el aula conocida | CORE + CIERRE | 3 failed | 02 nada antes de la hora (creada sin nadie); 10 (a′); 11 |
+| K6 | «anotar» sin `abiertaEn < inicio` | CORE | 1 failed | 02 nada, abierta a la hora (corre con gente) |
+| K7 | `participantes > moderadores` | CORE | 1 failed | 02 anotar (un solo moderador) |
+| K8 | `esDelMomento` de próximas sin `!cerrada` | CORE | 2 failed | 02 esDelMomento y el cursor |
+| C1 | cerrar sin mirar `abierta_en` (regla **y** `UPDATE`) | CIERRE | 5 failed | 10 (a), (a′), (h), (f); 12 cerrarAulas |
+| C2 | `cerrarAulas` sin `abierta_en < $corte` | CIERRE | 2 failed | 06 (a); 12 cerrarAulas |
+| C3 | sin la anotación | CIERRE | 4 failed | 10 (b) y (g); 10 (f); 11 (dos casos) |
+| C4 | la lectura sin `inicio <= corte` | CIERRE | 2 failed | 10 (a) (las llamadas de 17:40 a 18:00); 04 (todavía no empieza) |
+| C5 | sin `inicio <= corte` en la lectura **y** en la anotación | CIERRE | 5 failed | 10 (h); 10 (a); 10 (b) y (g); 04; 12 anotarAulasEnUso |
+| C6 | `marcarSesionAbierta` sin `cerradaEn: null` | CIERRE | 1 failed | 06 (b) |
+| C7 | `marcarSalaAbierta` sin `cerradaEn: null` | CIERRE | 1 failed | 09 |
+| C8 | la entrada escribe `abierta_en` solo si es nula | CIERRE | 4 failed | 10 (d); 06 (a) y (b); 11 (el moderador en medio) |
+| C9 | «anotar» sin `abiertaEn < inicio` en la regla **y** en el `UPDATE` | CIERRE | 5 failed | 11 (la segunda corrida); 11 (el moderador); 04; 05 el tope; 12 |
+| C10 | el `UPDATE` de la anotación sin `abierta_en < inicio` | CIERRE | 2 failed | 11 (el moderador en medio); 12 anotarAulasEnUso |
+| C11 | la anotación sin `SKIP LOCKED` | CIERRE | 1 failed | 11 (la fila retenida: «La anotación esperó la fila retenida») |
+| C12 | el cierre sin `SKIP LOCKED` | CIERRE | 2 failed | 06 (c); 07 |
+| C13 | sin el tope | CIERRE | 1 failed | 05 el tope (la primera corrida pregunta por 60) |
+| C14 | `cerrarAulas` sin `id = ANY($ids)` | CIERRE | 7 failed | 12 cerrarAulas, y 04, 05, 06 (c), 07 |
+| C15 | `cerrarAulas` sin `cerrada_en IS NULL` | CIERRE | 1 failed | 12 cerrarAulas (la ya cerrada) |
+| C16 | `anotarAulasEnUso` sin `id = ANY($ids)` | CIERRE | 4 failed | 12 anotarAulasEnUso, y 10 (b) y (g), 10 (f), 11 |
+| C17 | `anotarAulasEnUso` sin `cerrada_en IS NULL` | CIERRE | 1 failed | 12 anotarAulasEnUso (la ya cerrada) |
+| C18 | `anotarAulasEnUso` sin `inicio <= $corte` | CIERRE | 1 failed | 12 anotarAulasEnUso (`inicio > corte`) |
+| C19 | `cerrarAulas` sin `abierta_en >= inicio` | CIERRE | 1 failed | 12 cerrarAulas (`abierta_en < inicio`) |
+| C20 | el consumidor sin el cierre | CIERRE | 1 failed | 05 con proveedorDeAula |
+| L1 | «Próximas» de los inicios sin `cerrada_en IS NULL` (rama de clases) | LISTAS | 1 failed | 03 la clase |
+| L2 | ídem, rama de salas | LISTAS | 1 failed | 03 la sala |
+| L3 | `filtroDelMomento` de próximas sin `cerradaEn: null` | LISTAS | 2 failed | 03 la clase y la sala |
+| L4 | `filtroDelMomento` de anteriores sin la cerrada | LISTAS | 2 failed | 03 la clase y la sala |
+| L5 | la fila del cursor de la clase sin `cerradaEn` | LISTAS | 1 failed | 03 el cursor |
+| L6 | la fila del cursor de las salas sin `cerradaEn` | LISTAS | 1 failed | 03 el cursor |
+
+- Las 34 quedaron «restaurado idéntico (byte a byte)», y `sha256sum -c` de los seis archivos mutados contra sus hashes de antes da `OK` en todos.
+- **El control de VIVO-1D2B-01** (la lectura sin `AND cerrada_en IS NULL`) sustituye a la mutación de la sentencia, como en §E-01d2.P: da «sin el índice parcial» (el caso pasa porque lo contiene).
+- **Sin guarda propia** (como declara el plan): VIVO-1D2B-10 (c), (e) y (f) fijan que la caída a media clase, «Iniciar ahora» y las salas siguen la misma regla; aun así, (f) cae con C1, C3 y C16.
+
+### Hermanos y estados vecinos del mecanismo (no hay hallazgos; los listo por la regla de la matriz)
+- **Las dos entradas de un moderador** (`marcarSesionAbierta` y `marcarSalaAbierta`): las dos borran `cerrada_en` (C6 y C7).
+- **Las tres listas** («Próximas» de los inicios, la de una clase y la de las salas) y sus dos momentos, más la fila del cursor de cada una: todas leen `cerrada_en` (L1 a L6).
+- **Los estados del cierre:** sin candidatas, abierta a la hora y terminada (las dos formas), conocida sin nadie, corriendo con gente, abierta antes de la hora (terminada, vacía, sin nadie, con gente, con un solo moderador), un 503, la fila tomada por la entrada, por la prueba y por el borrado definitivo, el moderador antes y después del cierre, el tope y la página siguiente: cada uno tiene su caso arriba.
+- **La anotación:** primera corrida, segunda corrida con gente, fila retenida, moderador en medio, y las cuatro condiciones de su `UPDATE`.
+
+### Desviaciones
+- **`procesarCierreDeAulas(deps, repositorio?)`:** el plan la nombra `procesarCierreDeAulas(deps)`. Le sumé un segundo parámetro opcional, el repositorio (como `procesarSondeoDeGrabaciones`), solo para que VIVO-1D2B-05 haga fallar la base. Se llama igual con un solo argumento.
+- **Nombres que el plan no da:** `AULAS_POR_PAGINA_DEL_CIERRE` y `corteDelCierre` en `core/envivo/sesiones.ts`; `filtroDelMomento`, exportado de `adapters/db/sesiones-en-vivo.ts` y usado también por `salas.ts`, para que las dos listas tengan un solo filtro; `DependenciasDelConsumidorDeEnVivo` en el worker.
+- **Un caso de más:** «VIVO-1D2B-05: con proveedorDeAula, la corrida del consumidor cierra después del sondeo de grabaciones». Sin él, quitar el cierre del consumidor no ponía nada en rojo (C20).
+- **La entrada de un moderador en las pruebas:** fijé el reloj del proceso con `vi.setSystemTime` (la opción que dio el manager), solo `Date`, en un `finally`.
+- Nada más. Toqué solo los 16 archivos de "Se toca" (`git status`), y `git diff --quiet 5f9a698 -- shared frontend infra .claude AGENTS.md CLAUDE.md docs/DESIGN.md` no da diferencias. No toqué ninguna `*.ataque` (`git diff --name-only 5f9a698 -- 'backend/**/*.ataque.test.ts'` da 0 líneas), ni el cliente generado a mano, ni `infra/`.
+
+### SHA-256 de los archivos de la entrega
+```
+ca864dc94c87e37732ebc74ab8bb7c135446535939a3ef1b7817e77125ee74eb  backend/prisma/schema.prisma
+149d3c1f6bba339de864080e666572552895a4d49c5e808d278eac2ea856591a  backend/prisma/migrations/20261207022732_envivo_01d2_cerrada_en/migration.sql
+b9080227f8c50bf05730ac6201123dc2ccd9e72560a94aa93533aec865774b53  backend/src/core/envivo/sesiones.ts
+7089e0518e4b60d08868a6203b60ecf94da9f9757d50d4fd974425682e2b2ade  backend/src/adapters/db/grabaciones.ts
+852926ac5cc4688807cb8a8abae00f89fc23f36259192763c7b0ef7abe49c79a  backend/src/adapters/db/sesiones-en-vivo.ts
+bf95ceb85825c24ab91fe077d87ee48486188fd4d452605366a7b598f1d284f1  backend/src/adapters/db/salas.ts
+f8e151c947a746a1175eafd90a85ae8e31a19ba9a25ab6d70344913578bf65f4  backend/src/adapters/db/proximas.ts
+6970cc28531abe3cf37eb74de471720eafef5acda1b9219598b03b3c2f9690fb  backend/src/adapters/db/index.ts
+0631bd367ea6b8bf70d2f0cca8c611a368f7b418be77f2e7217c432bb18d83d8  backend/src/workers/envivo.ts
+6bc3278c5c61bccac002a6a4dccf6fab75e2f3d28feefbe5a6157dcf23a477d9  backend/src/worker.ts
+ba5723026d0dc3e60c0ad0132c88f38d22ceb9b940075ab5efe6fee0f86954dc  backend/src/adapters/README.md
+84a80858b4d425aa7db6cd4cc8166eee1aa602c8378d0b1bcc9a6c42adcc3ec2  backend/src/workers/README.md
+62fbf1d28b60a2f12958e23d5f9dbcb29e174de2451b9537a9d8e3ff88695bc3  backend/src/core/envivo/sesiones-01d2.test.ts
+fd7ba0172e41a24e8d74fa461560336e1047f18137ce10928a5dc470ecf97828  backend/test/migracion-envivo-01d2.integracion.test.ts
+e52da393344cb94430f331c4b459c9b822eafd135bc006a03edf4397f0bc7c2c  backend/test/envivo-cierre-01d2.integracion.test.ts
+9a62ddc268c16a0240f232b3de1869fd410ce4a731284ebbd0f9b81a298fc857  backend/test/envivo-listas-01d2.integracion.test.ts
+```
+
+### Pendiente o fuera de alcance
+- El comentario de la sección de ENVIVO-01b de `adapters/README.md` («Próximas es `termina_en >= ahora`… y pasadas, `termina_en < ahora`») describe la regla de antes; la sección nueva de 01d2b la completa. No lo reescribí para no salirme de lo que pide el plan.
+- Los documentos del cierre de ENVIVO (ESSENTIALS, ARCHITECTURE §8 y §14) van con DH-52 (a), al cierre; no se adelantan.

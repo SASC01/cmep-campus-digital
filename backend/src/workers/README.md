@@ -63,3 +63,29 @@ suyas.
   que siguen en curso; registra `warn` con el `trabajoId` original. Datos fuera del esquema: `warn`.
 - Sin `STORAGE_*` (fuera de production), cada trabajo falla con `ALMACEN_NO_CONFIGURADO` hasta su
   cola de fallidos.
+
+## El sondeo de grabaciones y el cierre de aulas en `envivo.ts` (ENVIVO-01d y ENVIVO-01d2b)
+
+`registrarConsumidoresDeEnVivo(deps, colas?, repositorio?)` consume `SONDEO_GRABACIONES` (cada 10
+minutos, cola singleton): primero `procesarSondeoDeGrabaciones` y, en la misma corrida, si recibió
+`proveedorDeAula` (el `ProveedorDeAula` de la API, `crearProveedorDeAula(opcionesDeEnVivo(env))` en
+`src/worker.ts`), `procesarCierreDeAulas`. Sin esa dependencia no hay cierre.
+
+`procesarCierreDeAulas(deps, repositorio?)` (ENVIVO-01d2b, §E-01d2.2; DH-29 a, con DH-55, DH-56 y
+DH-59 a):
+
+- **Qué mira:** las sesiones y salas abiertas, sin cerrar y que todavía saldrían en «Próximas», que se
+  abrieron y empezaron antes del corte (el instante de la corrida menos `MARGEN_DEL_CIERRE_MS`, un
+  minuto), de 50 en 50 por `(termina_en, id)` y hasta `TOPE_DEL_CIERRE` (50) por corrida; las demás,
+  en la siguiente. Sin candidatas no llama al proveedor.
+- **Qué hace con cada una:** pregunta `estadoDeLaSala` (`getMeetingInfo`), en serie, y decide con
+  `decisionDelCierre` de `core/envivo/sesiones.ts`: abierta a la hora de la clase o después y el aula
+  terminó (`aulaTerminada`: sin `createTime`), la cierra (`cerrarAulas`); abierta antes de la hora y
+  el aula en uso ahora (corre y tiene a alguien dentro), la anota en uso (`anotarAulasEnUso`,
+  `abierta_en = ahora`), y una corrida posterior la cierra cuando termine; si no, nada.
+- **Las fallas:** un 503 de un aula no la toca y deja un solo aviso `warn` por corrida
+  (`cierre_de_aulas_fallido`), con cuántas fallaron y la causa que ya limpió el adaptador, sin
+  `meetingID`. Un error de la base se propaga: pg-boss reintenta la corrida entera, y el sondeo y el
+  cierre son idempotentes.
+- **El resultado** (`revisadas`, `cerradas`, `anotadas`, `fallidas`) queda en un `info`
+  (`cierre_de_aulas`).

@@ -5,10 +5,16 @@ import type { TraduccionDeErrores } from "@/lib/errores-de-api"
 
 import type {
   AccionDeSala,
+  AccionDeSerie,
   AccionDeVinculo,
   AccionEnVivo,
+  DiaDeLaSemana,
+  ModoDelFormularioDeSerie,
+  OpcionDeAlcance,
   OpcionDeAntiguedad,
   OpcionDeDuracion,
+  OpcionDeRepeticion,
+  ValoresDeLaSerie,
   ValoresDelFormularioDeVinculo,
   ValoresDelFormularioDeSala,
   ValoresDelFormularioDeSesion,
@@ -513,4 +519,151 @@ export const CODIGOS_QUE_RENUEVAN_LAS_OPCIONES: readonly string[] = [
 export const CODIGOS_QUE_SACAN_EL_VINCULO: readonly string[] = [
   CODIGOS_ENVIVO.VINCULO_NO_ENCONTRADO,
   "SIN_ACCESO_A_LA_CLASE",
+]
+
+// ---------- ENVIVO-01jb: las series de clases en vivo (§E10.9, RE-01 a RE-32) ----------
+
+// «Repetir» (RE-01 a RE-04; DH-61 (a)).
+export const OPCIONES_DE_REPETICION: readonly OpcionDeRepeticion[] = [
+  { valor: "no", texto: "No se repite" },
+  { valor: "semana", texto: "Cada semana" },
+  { valor: "dia", texto: "Cada día, de lunes a viernes" },
+]
+
+// RE-06 y RE-29: los días ISO (1 lunes … 7 domingo), con su nombre y su plural.
+export const DIAS_DE_LA_SEMANA: readonly DiaDeLaSemana[] = [
+  { dia: 1, nombre: "Lunes", plural: "lunes" },
+  { dia: 2, nombre: "Martes", plural: "martes" },
+  { dia: 3, nombre: "Miércoles", plural: "miércoles" },
+  { dia: 4, nombre: "Jueves", plural: "jueves" },
+  { dia: 5, nombre: "Viernes", plural: "viernes" },
+  { dia: 6, nombre: "Sábado", plural: "sábados" },
+  { dia: 7, nombre: "Domingo", plural: "domingos" },
+]
+
+// DH-61 (a): «Cada día» es de lunes a viernes.
+export const DIAS_DE_CADA_DIA: readonly number[] = [1, 2, 3, 4, 5]
+
+export const VALORES_INICIALES_DE_LA_SERIE: ValoresDeLaSerie = {
+  repeticion: "no",
+  dias: [],
+  hora: "",
+  desde: "",
+  hasta: "",
+}
+
+export const TEXTOS_SERIES = {
+  repetir: "Repetir",
+  dias: "Días",
+  hora: "Hora",
+  fechaDeInicio: "Fecha de inicio",
+  fechaDeFin: "Fecha de fin",
+  desdeEl: (fecha: string) => `Desde el ${fecha}`,
+  conteoAlProgramar: (total: number, primera: string, ultima: string) =>
+    total === 1
+      ? `Se programará 1 clase en vivo: el ${primera}.`
+      : `Se programarán ${String(total)} clases en vivo: la primera el ${primera} y la última el ${ultima}.`,
+  conteoDeLaCola: (total: number, primera: string, ultima: string) =>
+    total === 1
+      ? `Quedará 1 clase en vivo: el ${primera}.`
+      : `Quedarán ${String(total)} clases en vivo desde esta: la primera el ${primera} y la última el ${ultima}.`,
+  queCambian: "¿Qué clases cambian?",
+  queSeCancelan: "¿Qué clases se cancelan?",
+  soloEsta: "Solo esta",
+  estaYLasSiguientes: "Esta y las siguientes",
+  confirmacionDeLaCola:
+    "Nadie podrá entrar a esta clase en vivo ni a las siguientes de la serie, y saldrán de la lista. Las que ya se abrieron o ya terminaron se conservan.",
+  siCancelarClases: "Sí, cancelar clases",
+  repiteLos: (dias: string, fecha: string) => `Se repite los ${dias} hasta el ${fecha}`,
+  repiteEntreSemana: (fecha: string) => `Se repite de lunes a viernes hasta el ${fecha}`,
+  repiteDiario: (fecha: string) => `Se repite todos los días hasta el ${fecha}`,
+  serieModificada:
+    "Otra persona cambió esta serie de clases en vivo. Revisa los datos y vuelve a guardar.",
+  sinSerie: "Esta clase en vivo no se repite.",
+  terminada:
+    "Esta clase en vivo ya terminó. Elige una de «Próximas» para cambiar o cancelar las siguientes.",
+  programadas: (total: number) =>
+    total === 1
+      ? "Se programó 1 clase en vivo."
+      : `Se programaron ${String(total)} clases en vivo.`,
+  guardadas: (total: number) =>
+    total === 1
+      ? "Cambios guardados en 1 clase en vivo."
+      : `Cambios guardados en ${String(total)} clases en vivo.`,
+  conservadasSinCambio: (conservadas: number) =>
+    conservadas === 1
+      ? "1 ya se había abierto o ya había terminado y no cambió."
+      : `${String(conservadas)} ya se habían abierto o ya habían terminado y no cambiaron.`,
+  canceladas: (total: number) =>
+    total === 1 ? "Se canceló 1 clase en vivo." : `Se cancelaron ${String(total)} clases en vivo.`,
+  conservadasSinCancelar: (conservadas: number) =>
+    conservadas === 1
+      ? "1 ya se había abierto o ya había terminado y se conserva."
+      : `${String(conservadas)} ya se habían abierto o ya habían terminado y se conservan.`,
+  // Un aviso y su agregado de las conservadas (RE-23 y RE-24), separados por un espacio.
+  conAgregado: (aviso: string, agregado: string) => `${aviso} ${agregado}`,
+  zonaDeLaSerie: (zona: string) =>
+    `Los días y la hora son de la zona horaria de la serie (${zona}).`,
+  botonProgramar: (total: number) =>
+    total === 1 ? "Programar 1 clase en vivo" : `Programar ${String(total)} clases en vivo`,
+} as const
+
+// RE-15 y RE-16: el alcance, con «Solo esta» primero (la marcada al abrir).
+export const OPCIONES_DE_ALCANCE: readonly OpcionDeAlcance[] = [
+  { valor: "esta", texto: TEXTOS_SERIES.soloEsta },
+  { valor: "siguientes", texto: TEXTOS_SERIES.estaYLasSiguientes },
+]
+
+// RE-25 y RE-26: el genérico de cada acción de una serie, y su versión sin pedir repetir.
+export const GENERICOS_DE_SERIES: Readonly<Record<AccionDeSerie, string>> = {
+  guardar: "No pudimos guardar las clases en vivo. Inténtalo de nuevo.",
+  cancelar: "No pudimos cancelar las clases en vivo. Inténtalo de nuevo.",
+}
+
+export const GENERICOS_DE_SERIES_SIN_PROMESA: Readonly<Record<AccionDeSerie, string>> = {
+  guardar: "No pudimos guardar las clases en vivo.",
+  cancelar: "No pudimos cancelar las clases en vivo.",
+}
+
+// §E10.7: un mapa aparte del de una sola (VIVO-1I21 (c) fija las llaves de
+// TRADUCCION_DE_ERRORES_EN_VIVO), con lo de esa traducción y los tres códigos de la serie (RE-20, RE-21
+// y RE-31, copias del servidor). El genérico lo pone cada acción.
+export const TRADUCCION_DE_ERRORES_SERIES: Omit<TraduccionDeErrores, "generico"> = {
+  mensajesPorCodigo: {
+    ...TRADUCCION_DE_ERRORES_EN_VIVO.mensajesPorCodigo,
+    [CODIGOS_ENVIVO.SERIE_MODIFICADA]: TEXTOS_SERIES.serieModificada,
+    [CODIGOS_ENVIVO.SESION_SIN_SERIE]: TEXTOS_SERIES.sinSerie,
+    [CODIGOS_ENVIVO.SESION_TERMINADA]: TEXTOS_SERIES.terminada,
+  },
+  codigosConMensajeDelServidor: [],
+  textosPorCampo: TRADUCCION_DE_ERRORES_EN_VIVO.textosPorCampo,
+}
+
+// Los códigos con que la clase en vivo o su serie ya no están como la fila las muestra: la lista de la
+// clase se pide otra vez.
+export const CODIGOS_QUE_RENUEVAN_LA_LISTA_DE_LA_SERIE: readonly string[] = [
+  CODIGOS_ENVIVO.SESION_NO_ENCONTRADA,
+  CODIGOS_ENVIVO.SESION_YA_INICIADA,
+  CODIGOS_ENVIVO.SERIE_MODIFICADA,
+  CODIGOS_ENVIVO.SESION_SIN_SERIE,
+  CODIGOS_ENVIVO.SESION_TERMINADA,
+]
+
+// Los campos que pinta cada modo de una serie: un VALIDACION de otro campo va al formulario.
+export const CAMPOS_PINTADOS_DE_LA_SERIE: Readonly<
+  Record<ModoDelFormularioDeSerie, readonly string[]>
+> = {
+  semana: ["titulo", "dias", "hora", "desde", "hasta", "duracionMinutos"],
+  dia: ["titulo", "hora", "desde", "hasta", "duracionMinutos"],
+  siguientes: ["titulo", "dias", "hora", "hasta", "duracionMinutos"],
+}
+
+// El orden en que se pintan los campos de una serie: el foco va al primero con error.
+export const ORDEN_DE_LOS_CAMPOS_DE_LA_SERIE: readonly string[] = [
+  "titulo",
+  "dias",
+  "hora",
+  "desde",
+  "hasta",
+  "duracionMinutos",
 ]

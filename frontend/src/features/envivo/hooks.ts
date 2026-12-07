@@ -6,7 +6,10 @@ import {
   listaDeVinculosRespuestaSchema,
   listaUsuariosRespuestaSchema,
   salaRespuestaSchema,
+  serieProgramadaRespuestaSchema,
   sesionEnVivoRespuestaSchema,
+  siguientesCanceladasRespuestaSchema,
+  siguientesEditadasRespuestaSchema,
   vinculoRespuestaSchema,
 } from "@campus/shared"
 import {
@@ -17,7 +20,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query"
-import { useEffect, useRef, type RefObject } from "react"
+import { useCallback, useEffect, useRef, type RefObject } from "react"
 import { toast } from "sonner"
 
 import { esClaseArchivada } from "@/components/clase/lib"
@@ -36,11 +39,14 @@ import {
   claveBorrarGrabacion,
   claveBorrarSala,
   claveCancelarSesion,
+  claveCancelarSiguientes,
   claveEditarSala,
   claveEditarSesion,
+  claveEditarSiguientes,
   claveGrabacionesAdmin,
   clavePrefijoDeSesiones,
   clavePersonasInvitables,
+  claveProgramarSerie,
   claveProgramarSesion,
   claveQuitarVinculo,
   claveSala,
@@ -69,6 +75,7 @@ import {
   paginaSiguiente,
   paginaSiguienteDeGrabacionesAdmin,
   renuevaLaLista,
+  renuevaLaListaPorLaSerie,
   renuevaLasOpciones,
   renuevaLasSalas,
   renuevaLosVinculos,
@@ -82,7 +89,9 @@ import {
   rutaDeLaSala,
   rutaDeLasSalas,
   rutaDeLaSesion,
+  rutaDeLasSeries,
   rutaDeLasSesiones,
+  rutaDeLasSiguientes,
   rutaDePersonasInvitables,
   tieneCodigo,
   vecinaDeLaFila,
@@ -102,7 +111,9 @@ import type {
   CursorDeSesiones,
   EditarSala,
   EditarSesion,
+  EditarSiguientes,
   MomentoDeSesiones,
+  ProgramarSerie,
   ProgramarSesion,
   ValoresDelFormularioDeVinculo,
 } from "./types"
@@ -195,23 +206,102 @@ export const useCancelarSesion = (claseId: string, sesionEnVivoId: string) => {
 // Ronda 2 de 01f (T-15 y T-16): si la clase está **ahora** en solo lectura, leído de la caché del detalle
 // de la clase (la misma consulta de la que ClaseLayout saca el contexto de solo lectura). Se llama al
 // llegar la respuesta de una acción, no al empezar, y funciona aunque la página ya se haya desmontado.
+// M-20 (§E10.V): una función estable, para que el efecto del desmontaje del formulario dependa de ella sin
+// correr en cada render; sigue leyendo la caché en el momento en que se llama.
 export const useClaseEnSoloLecturaAhora = (claseId: string) => {
   const queryClient = useQueryClient()
-  return () => {
+  return useCallback(() => {
     const archivadaEn = queryClient.getQueryData<ClaseRespuesta>(claveClaseDetalle(claseId))?.clase
       .archivadaEn
     return archivadaEn !== undefined && archivadaEn !== null
-  }
+  }, [queryClient, claseId])
 }
 
 // O-24: si programar sigue en vuelo en esa clase, aunque lo haya lanzado un formulario que ya se
 // desmontó. `enVuelo` pinta la espera; `sigueEnVuelo` se lee en el manejador, sin esperar otro render.
+// ENVIVO-01jb (§E10.7): mira las dos claves de programar (una sola o una serie), así que «Programar» no
+// envía dos veces aunque cambie «Repetir» con una petición en vuelo.
 export const useProgramacionEnVuelo = (claseId: string) => {
   const queryClient = useQueryClient()
-  const mutationKey = claveProgramarSesion(claseId)
-  const enVuelo = useIsMutating({ mutationKey, exact: true }) > 0
-  const sigueEnVuelo = () => queryClient.isMutating({ mutationKey, exact: true }) > 0
+  const deUna = claveProgramarSesion(claseId)
+  const deLaSerie = claveProgramarSerie(claseId)
+  const unaEnVuelo = useIsMutating({ mutationKey: deUna, exact: true })
+  const serieEnVuelo = useIsMutating({ mutationKey: deLaSerie, exact: true })
+  const enVuelo = unaEnVuelo + serieEnVuelo > 0
+  const sigueEnVuelo = () =>
+    queryClient.isMutating({ mutationKey: deUna, exact: true }) +
+      queryClient.isMutating({ mutationKey: deLaSerie, exact: true }) >
+    0
   return { enVuelo, sigueEnVuelo }
+}
+
+// ---------- ENVIVO-01jb: las series (§E10.7) ----------
+
+// Ante 409 CLASE_ARCHIVADA, el detalle de la clase; ante un código que dice que la clase en vivo o su
+// serie ya no están como la fila las muestra, la lista de la clase; ante un fallo de la red o del
+// servidor, las listas y «Próximas» (la serie pudo guardarse y la respuesta perderse: la recarga lo
+// muestra antes de que la persona repita).
+const renovarTrasErrorDeLaSerie = (queryClient: QueryClient, claseId: string, error: unknown) => {
+  if (esClaseArchivada(error)) {
+    void queryClient.invalidateQueries(
+      { queryKey: claveClaseDetalle(claseId), exact: true },
+      { cancelRefetch: false },
+    )
+    return
+  }
+  if (esFalloDeRedOServidor(error)) {
+    marcarViejasLasListas(queryClient, claseId)
+    return
+  }
+  if (!renuevaLaListaPorLaSerie(error)) return
+  void queryClient.invalidateQueries(
+    { queryKey: clavePrefijoDeSesiones(claseId) },
+    { cancelRefetch: false },
+  )
+}
+
+export const useProgramarSerie = (claseId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: claveProgramarSerie(claseId),
+    mutationFn: (cuerpo: ProgramarSerie) =>
+      api(rutaDeLasSeries(claseId), {
+        method: "POST",
+        body: cuerpo,
+        schema: serieProgramadaRespuestaSchema,
+      }),
+    onSuccess: () => marcarViejasLasListas(queryClient, claseId),
+    onError: (error) => renovarTrasErrorDeLaSerie(queryClient, claseId, error),
+  })
+}
+
+export const useEditarSiguientes = (claseId: string, sesionEnVivoId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: claveEditarSiguientes(sesionEnVivoId),
+    mutationFn: (cuerpo: EditarSiguientes) =>
+      api(rutaDeLasSiguientes(claseId, sesionEnVivoId), {
+        method: "PUT",
+        body: cuerpo,
+        schema: siguientesEditadasRespuestaSchema,
+      }),
+    onSuccess: () => marcarViejasLasListas(queryClient, claseId),
+    onError: (error) => renovarTrasErrorDeLaSerie(queryClient, claseId, error),
+  })
+}
+
+export const useCancelarSiguientes = (claseId: string, sesionEnVivoId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: claveCancelarSiguientes(sesionEnVivoId),
+    mutationFn: () =>
+      api(rutaDeLasSiguientes(claseId, sesionEnVivoId), {
+        method: "DELETE",
+        schema: siguientesCanceladasRespuestaSchema,
+      }),
+    onSuccess: () => marcarViejasLasListas(queryClient, claseId),
+    onError: (error) => renovarTrasErrorDeLaSerie(queryClient, claseId, error),
+  })
 }
 
 // §E6.B.2, "Flujo", punto 6: tras la entrada (de «Entrar», «Iniciar» o «Iniciar ahora»). Como
@@ -343,7 +433,8 @@ const selectorDelControl = (id: string, control: ControlDeLaFila) =>
 // §E6.B.4 (6) y §E6.B.5 (DESIGN.md §7.14 y §7.35): el foco de una lista cuando desaparece el control que
 // lo tenía, decidido después de cada render, nunca en el onSuccess de una petición. Si la fila sigue (se
 // abrió y perdió «Editar» y «Cancelar clase», o se cerró su formulario o su confirmación), a su «Iniciar»
-// o «Entrar» y, si no lo tiene, al h3. Si la fila salió, al mismo control de la vecina, a la vecina o al
+// o «Entrar»; si no lo tiene, a lo primero de su formulario o su confirmación abiertos (T-57, por
+// ejemplo, cuando desaparece el alcance), y si no, al h3. Si la fila salió, al mismo control de la vecina, a la vecina o al
 // h3. Si la lista se reemplazó por su error, al h3. Con la clase en solo lectura no lo mueve: ClaseLayout
 // lo lleva al h1 (§7.32), también con lo que llega después. `pedirFoco` deja pedido un control de una
 // fila para después del render (por ejemplo, «Editar» al cerrar su formulario).
@@ -379,6 +470,8 @@ export const useFocoDeLaLista = (
     }
     if (ids.includes(marca.id)) {
       if (enfocarEn(lista, selectorDelControl(marca.id, "entrar"))) return
+      // T-57: con su formulario o su confirmación abiertos, a lo primero de lo abierto.
+      if (enfocarEn(lista, `${selectorDeLaFila(marca.id)} [data-foco-de-lo-abierto]`)) return
       encabezadoRef.current?.focus()
       return
     }

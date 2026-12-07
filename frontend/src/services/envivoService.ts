@@ -28,6 +28,17 @@ export const claveEditarSesion = (sesionEnVivoId: string) =>
 export const claveCancelarSesion = (sesionEnVivoId: string) =>
   [...CLAVE_PREFIJO_EN_VIVO, "cancelar", sesionEnVivoId] as const
 
+// ENVIVO-01jb (§E10.9): las mutaciones de una serie, cada una con su segmento fijo y el id canónico
+// (el claseId de la ruta o el id de la sesión ancla) en la tercera posición.
+export const claveProgramarSerie = (claseId: string) =>
+  [...CLAVE_PREFIJO_EN_VIVO, "programar-serie", claseId] as const
+
+export const claveEditarSiguientes = (sesionEnVivoId: string) =>
+  [...CLAVE_PREFIJO_EN_VIVO, "editar-siguientes", sesionEnVivoId] as const
+
+export const claveCancelarSiguientes = (sesionEnVivoId: string) =>
+  [...CLAVE_PREFIJO_EN_VIVO, "cancelar-siguientes", sesionEnVivoId] as const
+
 // La entrada al aula: la ruta viaja como variable de la mutación, para que una sala (01h) y una clase
 // en vivo compartan la clave y cada botón filtre la suya.
 export const CLAVE_ENTRADA_AL_AULA = [...CLAVE_PREFIJO_EN_VIVO, "entrada"] as const

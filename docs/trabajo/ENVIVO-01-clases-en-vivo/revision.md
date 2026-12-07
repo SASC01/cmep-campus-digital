@@ -11923,3 +11923,1880 @@ Ninguno.
 
 ### Para el humano
 Las mismas P-1 a P-3 de la sección 11 de la revisión final, sin cambio.
+
+
+## Verificación del resumen del programador — ENVIVO-01jb (2026-12-07)
+Veredicto: **ACEPTADO para la ronda 1 del tester.** Diff del plan (arranque de 01jb): **APROBADO**; son notas y no traen decisiones nuevas.
+Verificación propia (desde `frontend/`, una corrida a la vez): lint exit 0 (`> tsc -b`) · build exit 0 (`✓ built in 825ms`) · selección de §E10.10: 38/48/78, `Test Files  82 passed (82)` · `Tests  1842 passed (1842)`.
+
+Resumen verificado: `resumen-programador.md`, «## ENVIVO-01jb · Implementación (2026-12-07)», líneas 6467 a 6736 (SHA-256 `8b435340ff595dd4cca55663ef806aacf90b33a6e2032d9b1bdd151930275ee3`). Plan: 8900 líneas, `89dbfa6ba639d2962c0d89269639b1decb292ca86b9d6f15fcb0a5cdfa03fcc5`.
+
+### 1. Precondiciones
+- **"Trabajo en paralelo":** el orquestador me pasó la respuesta del humano para hoy (la otra copia no corre pruebas). Docker no hace falta para el frontend y no corrí el backend.
+- **Corridas:** lint, build y la selección, una después de otra. No abrí ningún `.env`, no usé `checkout`, `restore` ni `stash`, no hice mutaciones y no abrí ningún navegador.
+
+### 2. Cifras: las del resumen junto a las mías
+
+| Qué | Resumen | Mi corrida | ¿Coincide? |
+|---|---|---|---|
+| `npm run lint` | exit 0, `> tsc -b` | exit 0, `> tsc -b` | sí |
+| `npm run build` | exit 0, `✓ built in 915ms` | exit 0, `✓ built in 825ms` | sí (solo cambia el tiempo) |
+| Grep de la selección | 38 / 48 / 78 | 38 / 48 / 78 | sí |
+| Archivos corridos | 82 | 82 | sí |
+| Pruebas | 1842 passed (1842) | 1842 passed (1842) | sí |
+| Suma por directorio | 30 + 1 + 50 + 1 = 82 | 31 archivos de los dos directorios; 3 de ellos no están en la unión (`estatico-01g2-r1.ataque`, `estatico-01g2-r2.ataque` y `lib-01h.test.ts`); más `tokens-r1.ataque`: 78 + 4 = 82 | sí |
+| Casos VIVO-1JB (`vitest list`, `grep -ac`) | 31 / 41 / 64 / 41 = 177 | 31 / 41 / 64 / 41; los cuatro juntos, 177 | sí |
+| Archivos tocados | 15 (9 modificados y 6 nuevos) | 15 en `git status` bajo `frontend/`; nada en `shared/` ni en `backend/` | sí |
+| `enEspera=` (V-06) | sin cambio | 119 en total; `formulario-sesion` 2 y `fila-de-sesion` 1 (en `a738631` también era 1) | sí |
+
+Están los 20 ids, VIVO-1JB-01 a VIVO-1JB-20. Ninguna cifra devuelve el resumen.
+
+### 3. Diff del plan (arranque de 01jb)
+- Contra la copia `plan-antes-arranque-01jb.md` (8873 líneas, `4f38c965…8481`), `git diff --no-index -U0` da 9 hunks:
+  - la línea de Estado;
+  - la aclaración de DH-66 por O-13 y P-1, en dos lugares («nunca se edita ni se cancela» vale para «Esta y las siguientes»; una por una, una terminada que nunca se abrió se puede reprogramar o cancelar);
+  - el punto de ataque O-12;
+  - las notas de la selección del tester y de N-55;
+  - los pasos 0, 8 y 10 de 01jb.
+- Todos son notas. La expectativa de O-12 (sin línea del conteo, un solo `ErrorDeCampo` RE-28 en «Fecha de fin», sin petición) sale de la validación local que ya estaba en el plan: `revisarElFormularioDeLaSerie` en modo «cola» con `desde` = la fecha del ancla. No es una decisión nueva.
+- El bloque SQL de las líneas 297 a 341 da `2290b164…fec4`, y desde «## §E-01d2.» el archivo es idéntico a la copia.
+
+### 4. "No se toca" contra `a738631`
+- `git status` y `git diff --stat a738631` muestran solo los 15 archivos de `frontend/src/` de "Se toca". Ninguno de `components/en-vivo/`, `features/clases/`, `lib/` ni `app/`.
+- **Hashes:** `AGENTS.md` da `87704967…05cf`, el que anotó el orquestador. `docs/DESIGN.md` da `a76d7a37…03f1`, sin cambio: §7.35 lo transcribe el orquestador al cierre.
+- **Ataques:** ningún `*.ataque.test.*` aparece en `git diff --name-only a738631` ni entre los archivos nuevos.
+- **Lista cerrada:** el diff de `estatico-01f.test.ts` es el literal del plan (las dos rutas en `ESPERADOS` y el título «treinta y un archivos … 01i y 01jb»).
+- `docs/trabajo/DEPLOY-investigacion-vps.md` sigue sin seguimiento y no es de este encargo. Queda fuera del commit.
+
+### 5. Pruebas requeridas (§E10.11 de 01jb)
+- Todas las viñetas, de VIVO-1JB-01 a VIVO-1JB-20, tienen su archivo y su título exacto en el resumen, y cada caso existe en `vitest list`.
+- **Viñetas internas que comprobé una por una:**
+  - **VIVO-1JB-07:** «sin Fecha de fin ⇒ Programar» está en el caso (a): `cambiar(… "Fecha de fin", "")`.
+  - **VIVO-1JB-13:** cubre N-46, sin zona y sin versión, en (c) y en `ofreceElAlcance` (VIVO-1JB-04 (b)); cubre O-09 con la forma en minúsculas, comprobada antes sin `return` temprano.
+  - **VIVO-1JB-10:** (i) a (v) en los tres formularios y (iv) en «No se repite».
+  - **VIVO-1JB-20:** los caminos de las seis frases:
+    - en 1, 4 y 5: «avisos», «otra-clase», «h1» y «h2»;
+    - en 2 y 3: los mismos cuatro caminos, también con la cola hecha;
+    - «pulsar» en 1 (que afirma que no aplica), en 4 (d) y en 5 (b);
+    - la recarga en vuelo en 4;
+    - T-18 en 6.
+- **Mutaciones:** M1 a M7 fallan donde dicen y M0 declara su redundancia con su mecanismo, como la de 01f. Las tres que pide el plan están (la guarda de «Programar», la de «Sí, cancelar clases» y la regla del desfase de `nombreDeLaZona`). No las repetí: el resumen trae, por cada una, la salida y la restauración con `cmp`.
+
+### 6. Matriz de avisos y recargas contra el código, fila por fila
+
+**«Programar» (serie), `handleProgramarSerie`** (`formulario-sesion.tsx:349-376`):
+- **R:** `destinoDelErrorDeLaSerie(error, modo)` manda a `campos` solo lo que está en `CAMPOS_PINTADOS_DE_LA_SERIE[modo]`; lo demás va a `general`, sin la ruta (por `erroresDeFormularioDeApi` y `mensajeDeErrorDeApi`). Coincide.
+- **D:** `errorQueRedirigeElCliente` da `ninguno`. Coincide.
+- **409:**
+  - `CLASE_ARCHIVADA` cae en `CODIGOS_CON_AVISO` y da un aviso con `despues: "nada"`;
+  - `renovarTrasErrorDeLaSerie` invalida el detalle con `exact: true` y `cancelRefetch: false`.
+  - Coincide.
+- **5xx o red:** sale el genérico RE-25 (`codigosConMensajeDelServidor: []`) y `marcarViejasLasListas`. Coincide.
+- **En vuelo:**
+  - la guarda es `enviandoRef.current || iniciandoRef.current || programacion.sigueEnVuelo()`, y `sigueEnVuelo` suma las dos claves;
+  - `enEspera` sale de `useIsMutating` con las dos claves.
+  - Coincide. Ver el punto 1 de §9: la fila no dice qué pasa si llega el error después de cambiar «Repetir».
+- **Vista desmontada o solo lectura:** `avisoDeSerieFueraDeLaVista(error, "guardar", soloLectura)`. Con éxito, RE-22 y los dos juegos de valores iniciales. Coincide.
+
+**«Guardar cambios» (siguientes), `handleGuardarSiguientes`** (`:409-447`):
+- `desde`, `zona` y `version` no están en `CAMPOS_PINTADOS_DE_LA_SERIE.siguientes`, así que van a `general`.
+- **409 y 404:**
+  - `SERIE_MODIFICADA` da `conflicto`, con `{ alcance: "siguientes", version: versionDeLaSerie }`;
+  - `SESION_YA_INICIADA` y `SESION_SIN_SERIE` dan `cerrar`;
+  - `SESION_NO_ENCONTRADA` y `SESION_TERMINADA` dan `salir`;
+  - `CLASE_ARCHIVADA` da `nada`;
+  - los cinco códigos de la serie están en `CODIGOS_QUE_RENUEVAN_LA_LISTA_DE_LA_SERIE`.
+- **T-39:** `recargaFallida` pide la lista sin `PUT`.
+- **Con éxito:** `alSalirLaCola`.
+- **En vuelo:** `enviandoRef` es la ref compartida con «Guardar cambios» y «Cancelar» de la misma edición, así que cambiar a «Solo esta» con el `PUT` en vuelo no manda otro.
+- Coincide.
+
+**«Sí, cancelar clases», `handleCancelarSiguientes`** (`fila-de-sesion.tsx`):
+- `destinoDelErrorAlCancelarLaSerie` siempre da aviso, salvo lo que redirige; con la red, `despues: "nada"`, así que la confirmación sigue.
+- La guarda `cancelandoRef` es la misma de «Solo esta».
+- `enEspera` cubre las dos mutaciones.
+- Coincide.
+
+**La recarga tras la cola:**
+- `handleSalirLaCola` (`lista-de-sesiones.tsx`) lee las filas a la vista con `filasRef` al llegar la respuesta y suma el ancla y `idsDeLaCola` (misma serie, desde el inicio del ancla y sin abrir) a `salieron`.
+- El foco lo lleva `useFocoDeLaLista`, sin cambios. T-17 y T-18 no cambian.
+- Coincide.
+
+**Lo que se ve en lugar de un aviso excluido:** `avisoDeSerieFueraDeLaVista`. Lo que redirige da `null`. Sin la clase en solo lectura, da el aviso completo. En solo lectura:
+- un código sin promesa da su texto;
+- la red o el servidor, `GENERICOS_DE_SERIES_SIN_PROMESA`;
+- un código con texto propio da `null`.
+
+Coincide con la tabla del resumen.
+
+### 7. Reglas de `CLAUDE.md`
+- **Guardas de doble clic:**
+  - cada envío tiene la suya en un manejador con nombre (`handleProgramarSerie`, `handleGuardarSiguientes`, `handleCancelarSiguientes`, más `handleConfirmarCancelacion`, que solo despacha);
+  - se comprueba al inicio, después de `preventDefault`, y se suelta en el `finally` de `mutateAsync`;
+  - «Programar» lee además la caché por las dos claves (VIVO-1JB-08 (d) y M2);
+  - `guardas-de-doble-clic-estatico` pasa.
+- **`enEspera` y `disabled`:** hay `enEspera`, nunca `disabled`, y V-06 no cambia.
+- **Error del servidor:** vive en el estado del formulario. Cada envío hace `setErrorGeneral(null)` y reemplaza `errores` con los locales antes de validar (VIVO-1JB-10 (v)).
+- **Tokens:** solo los propios (`text-small`, `text-muted-foreground`, `text-foreground`, `size-4`, `accent-primary` como en `selector-de-invitados` y `tabla-estado-pago`, `gap-*`). Sin vidrio, sin `text-danger` y sin clases de la escala por defecto.
+- **Textos:** todos en `TEXTOS_SERIES`, `GENERICOS_DE_SERIES*`, `OPCIONES_*` y `DIAS_DE_LA_SEMANA` de `data.ts`, con la misma redacción de la tabla RE-01 a RE-32 (RE-17, RE-19, RE-23, RE-24, RE-30 y RE-31 cotejados letra por letra). `estatico-01f` no encontró textos sueltos.
+- **Tipos:** en `types.ts`; los de la API se reexportan de `@campus/shared`; en los componentes solo hay interfaces de Props.
+- **Errores:** todos pasan por `mensajeDeErrorDeApi` y `erroresDeFormularioDeApi` de `lib/errores-de-api.ts`, con un mapa aparte (`TRADUCCION_DE_ERRORES_SERIES`). `TRADUCCION_DE_ERRORES_EN_VIVO` no cambia, que es lo que fija VIVO-1I21 (c).
+- **Claves:** las tres claves nuevas cuelgan de `["envivo"]` con su segmento fijo y el id en la tercera posición. Ninguna repite `sesiones`, `proximas`, `salas`, `sala` ni `grabaciones`.
+
+### 8. La interfaz frente al texto de §7.35 (§E10.9)
+- **«Repetir»:** es un `NativeSelect` con las tres opciones. Al repetir, «Fecha y hora» e «Iniciar ahora» no están.
+- **«Días»:** siete casillas nativas `size-4 accent-primary` en un `fieldset` con `legend` visible y `flex-wrap`.
+- **Campos a 360 px:** «Hora», «Fecha de inicio» y «Fecha de fin» van en `flex-col` y pasan a `sm:flex-row`.
+- **Línea del conteo:** un `<p aria-live="polite">` de texto normal; está vacía con errores (desviación 3).
+- **El botón:** dice el número y su nombre accesible es el texto, sin `aria-label`.
+- **RE-30:** va en `text-small text-muted-foreground` bajo «Hora», enlazado por `aria-describedby`.
+- **La etiqueta RE-19:** un `<p>` `text-small text-muted-foreground` con `Repeat` `size-4` y `aria-hidden`. Es texto, no una insignia.
+- **El alcance:**
+  - dos radios nativos con leyenda que encabezan la edición (antes de «Título») y la confirmación;
+  - un solo botón destructivo;
+  - el foco inicial no cambia («Título» y «No cancelar»).
+- **El orden en «Esta y las siguientes»:** «Título», RE-10, «Días», «Hora», «Fecha de fin», «Duración», línea RE-12, «Guardar cambios» y «Cancelar». Coincide con §E10.9.
+- **Sin verificar:** lo visual a 360 px queda para el punto 7 de la comprobación humana de §E10.12. Ningún agente abrió un navegador.
+
+### 9. Lo que la ronda 1 del tester debe atacar primero (además de §E10.12, O-12 y O-09)
+No devuelvo el resumen por esto. Sus cifras, sus casos y su matriz coinciden con el código. Pero los puntos 1 y 2 son estados vecinos de «en vuelo a la vez» que ni la matriz del plan ni la del resumen cubren, y leyendo el código espero que fallen.
+
+1. **El error de un envío que llega después de cambiar el modo o el alcance.**
+   - `handleCambiarRepeticion` y `handleCambiarAlcance` no esperan a la petición en vuelo.
+   - `mostrarErrorDeLaSerie(error, modo)` aplica el destino con el modo del envío, no con el que se ve.
+   - **Hipótesis:** el `POST` de «Cada semana» sale. La persona cambia a «No se repite» (o a «Cada día»). El servidor responde un `VALIDACION` de un campo pintado en el modo del envío, por ejemplo `dias`, o `desde`/`hasta` si pasa la medianoche o la hora de la única clase con la petición en vuelo. Queda `errores = { dias: … }` en un modo que no pinta ese campo: **ningún mensaje** y ningún foco. La regla de §E10.11 es «un solo mensaje legible, nunca dos ni ninguno».
+   - **El hermano en la edición:** el `PUT …/siguientes` en vuelo y la persona pasa a «Solo esta». Un `VALIDACION` de `dias` o `hasta` queda invisible. Un `SERIE_MODIFICADA` deja RE-20 («Otra persona cambió esta serie…») en el formulario de «Solo esta».
+   - **Lo esperado:** un solo mensaje legible y lo escrito se conserva. Puede ser bloquear el cambio de modo o de alcance durante el envío, o aplicar el destino con lo que se ve; la forma la decide el programador.
+2. **La fila pierde la serie gestionable con «Esta y las siguientes» elegido.**
+   - **El caso:** la recarga trae la fila sin `serie`, sin `zona` o sin `version`, o con una zona que el navegador no conoce (desviación 1).
+   - **En la confirmación** (`fila-de-sesion.tsx`), `cancelaLaCola` pasa a `false` sin aviso: el texto y el botón vuelven a los de «Solo esta», y un clic cancela solo esa. El radio que tenía el foco desaparece: inventario (6), el foco no debe ir a `<body>`. Si la serie vuelve, «Esta y las siguientes» reaparece marcado.
+   - **En la edición**, sin conflicto, `alcance` se queda en `"siguientes"` aunque los radios ya no estén. El envío va por `handleGuardar` con la `versionEditada` de antes.
+   - **Lo esperado:** la persona nunca envía con un alcance que no ve, y el foco cae en un control de la fila o en su raíz.
+3. **Alternar el alcance después de una recarga que trajo otra versión de la sesión.**
+   - `handleCambiarAlcance("esta")` toma `sesion.version`, la de la fila viva, y conserva los valores que ya estaban escritos.
+   - **Hipótesis:** «Solo esta» manda la versión nueva con una «Fecha y hora» vieja y pisa el cambio de otra persona sin `409`. Es la lección de T-12. §E10.9 dice «toma la versión del alcance nuevo», así que, si se confirma, es una pregunta para el plan y no un error del programador.
+4. **La recarga tras el fallo todavía en vuelo al salir, en las frases 1 a 3 (RE-25 y RE-26).** Solo la 4 tiene el caso «la recarga en vuelo». Que al volver se pida una sola y se vean los datos nuevos (ver la desviación 5).
+5. **La desviación 1, con una zona que `Intl` no conoce:**
+   - la fila con `serie.zona` = «Marte/Olimpo» no ofrece el alcance ni rompe el render, en la edición y en la confirmación;
+   - la etiqueta RE-19 se sigue viendo.
+6. **La línea del conteo y el número del botón a medio escribir:** sin «Título», no hay línea; el plan lo admite, porque la validación local incluye el título. Que el número del botón y el de la línea nunca difieran.
+
+### 10. Desviaciones del programador: arbitraje
+1. **`tieneSerieGestionable` exige además `esZonaValida(zona)`.** **Aceptada.**
+   - Sin ella, `valoresDeLaSerie` y `desdeDeLaCola` lanzarían en el render (`horaLocal`) o en un manejador, fuera de TanStack Query.
+   - Extiende N-46 sin inventar una zona por omisión: sin una zona usable, no hay alcance.
+   - **Lo que cuesta:** desde ese navegador, la serie solo se gestiona de una en una, sin decir por qué. Es raro: el servidor validó la zona con su propio `Intl`.
+   - Queda como observación para el plan al cierre. El caso lo ataca el punto 5 de §9.
+2. **El reloj en `beforeEach` y `afterEach`, y no en un `finally`.** **Aceptada.**
+   - La regla del humano (2026-10-07) y §E10.11 piden fijar el reloj, solo `Date`, y devolverlo siempre:
+     - Vitest corre `afterEach` también cuando el caso falla;
+     - `AHORA = new Date(2026, 11, 7, 10, 0)` es la hora local del proceso, lejos de la medianoche en cualquier zona;
+     - ningún caso lee la hora real (el único `new Date()` suelto, en `formulario-serie-01j.test.tsx:191`, corre dentro del caso, con el reloj ya fijo);
+     - es el mismo patrón de los 19 archivos de prueba de 01f a 01i que lo usan.
+   - `lib-01j.test.ts` sí usa `conRelojEn` con `finally`.
+   - **Detalle:** en el `afterEach`, `vi.useRealTimers()` va después de `cleanup()`. Si `cleanup` lanzara, el reloj no volvería, aunque solo dentro del mismo archivo. Mejor ponerlo primero. No bloquea.
+   - A diferencia de M-13, aquí el reloj sí está fijo; lo único que cambia es dónde se devuelve.
+3. **La línea del conteo siempre en el DOM, vacía si hay errores.** **Aceptada.**
+   - Una región viva que ya existe antes del primer texto es la forma fiable de que se anuncie.
+   - «Solo se ve cuando la validación pasa» se cumple: vacía, no se ve nada.
+   - **Detalle visual:** el `<p>` vacío es un elemento más del `flex-col gap-4` y suma un hueco bajo «Duración». Se ve en el punto 7 de la comprobación humana; no bloquea.
+4. **RE-10 dentro de `CamposDeLaSerie`.** **Aceptada.** El orden que se ve es el de §E10.9. El plan no decía en qué componente iba.
+5. **Las dos lecturas de VIVO-1JB-20.** **Aceptadas.** No eran PARADA.
+   - **Lo que exige la regla de las frases de recuperación de `AGENTS.md`:** que en cada camino la acción vuelva a pedir lo prometido, sin servir de la caché lo que ya se sabe viejo, y que el texto desaparezca. La PARADA del plan es para un camino que no cumple su frase.
+   - **«Se pide otra vez»:** la recarga ocurre en el acto tras el fallo, con la página montada. Al volver antes de 30 s, la caché ya es la recargada, que no se sabe vieja, y los casos comprueban el `GET` tras el fallo y la serie a la vista.
+   - **«No la duplica»:** si la recarga sigue en vuelo, se aborta al salir y se pide una al volver. La consulta, revertida, conserva `isInvalidated`. Lo que se cumple es lo que la frase promete: nunca dos vivas y se ven los datos nuevos.
+   - **Lo inexacto es el plan:** «Si seguía en vuelo, el regreso no la duplica (`cancelRefetch: false`)» describe un mecanismo que no es el que opera.
+   - **Documento:** el arquitecto o el orquestador corrige esa nota del plan al cierre de 01jb. No es del programador.
+   - El caso «en vuelo» solo existe para la frase 4. El punto 4 de §9 lo pide para 1 a 3.
+6. **Dos casos de más** (VIVO-1JB-08 (d) y VIVO-1JB-14 (e)). **Aceptados.** Prueban la clave de la serie leída de la caché (M2) y la fila «en vuelo a la vez» de «Guardar cambios» (M5). No sustituyen ningún caso pedido.
+
+**La desviación del orquestador** (no pasó al programador la respuesta de "Trabajo en paralelo"): no tiene efecto, porque la respuesta del humano para hoy existe (la otra copia no corre pruebas) y mi corrida, que es la que cuenta, coincide cifra por cifra. Queda registrada como desviación de proceso. En la próxima invocación, la respuesta va en el mensaje.
+
+### 11. Detalles menores (no bloquean)
+- `formulario-sesion.tsx:658`: `evento.target.value as Repeticion` es una aserción de tipo. Un `NativeSelect` con opciones fijas no da otro valor, pero una guarda contra `OPCIONES_DE_REPETICION` evitaría la aserción.
+- `valoresAlCambiarLaRepeticion` conserva «Hora» y «Fecha de fin» al pasar de «Cada semana» a «Cada día». §E10.9 dice que quedan vacías, pero eso se lee como el estado inicial: conservarlas es lo razonable.
+- En `CamposDeLaSerie` y `AlcanceDeLaSerie`, la leyenda usa `text-small font-bold text-foreground` y no el `Label`. Es coherente entre los dos y con el selector de invitados. Que §7.35 lo diga cuando el orquestador lo transcriba.
+- El comentario de `campos-de-la-serie.tsx:33` dice «sin vidrio». La estática no lo cuenta como vidrio (pasó), pero conviene evitar la palabra si una prueba futura la busca en los comentarios.
+- **Documentos a actualizar al cierre:**
+  - `docs/DESIGN.md` §7.35, con el texto literal de §E10.9 (el orquestador);
+  - la nota de `cancelRefetch: false` del plan (desviación 5);
+  - la observación de la desviación 1 en el plan.
+
+
+## Verificación de la corrección del plan por la ronda 1 — ENVIVO-01jb (2026-12-07)
+Veredicto: **CAMBIOS REQUERIDOS** (al arquitecto). Son tres precisiones pequeñas: M-14, M-15 y M-16. **Ninguna es una decisión del humano.** Lo demás de §E10.U es correcto contra el código de hoy y puede seguir tal cual: el remedio de T-55, T-56, T-57 y O-14, C-59, la lista cerrada vacía y la selección de 11i.
+Verificación propia: sin suites (no hacía falta para revisar el plan). Plan de 9147 líneas, `a8d98bbf2144a7767d425fd06a3093a687289cb45496ac3c389f13254829c045`; copia `plan-antes-e10-u.md` de 8900 líneas, `89dbfa6b…cfc5`; ataque del tester `14ef1f52…0e84`.
+
+### 1. El diff contra la copia
+- `git diff --no-index` da 249 inserciones y 2 borrados en 10 hunks, las mismas cifras del orquestador.
+- Los dos borrados son la línea de Estado y la nota de RE-20 en (h1) y (h2): decía `cancelRefetch: false` y ahora dice el aborto con `isInvalidated`, que es la corrección que pedí en la desviación 5.
+- Los 10 hunks caen donde §E10.U anuncia: §E10.7, §E10.9 (tres), el C-n de §E10.10, VIVO-1JB-21 a 23, dos filas de la matriz, el paso 11 y §E10.U.
+- El bloque SQL (297 a 341) sigue en `2290b164…fec4`, y desde «## §E-01d2.» (ahora en la línea 1881) el archivo es idéntico a la copia.
+- **Nada aprobado cambia de sentido.** La única frase aprobada que se reinterpreta es «toma la versión del alcance nuevo» (O-14), y la reinterpretación es la de T-12 (punto 2).
+
+### 2. ¿Hay una decisión del humano escondida? No
+1. **O-14** (de pisar en silencio a `409`). Se sigue de lo ya decidido:
+   - ESSENTIALS, «Edición concurrente»: «La petición envía la versión que vio; si no coincide con la de la fila ya bloqueada, `409` sin escribir nada»;
+   - T-12 de 01f: la versión es la de los valores del formulario, nunca la de la fila viva.
+   - En «Solo esta», los valores son los que se escribieron al abrir «Editar», así que mandar `sesion.version` contradecía esa regla. La línea que se quita la agregó 01jb; la conducta de 01f vuelve a ser la de antes. No hay nada que preguntar.
+2. **T-56** (la edición y la confirmación siguen abiertas). La regla de 01f («Una recarga que quita la fila o un control…», hoy en la línea 7348) es para cuando se va la fila o su «Editar» o «Cancelar clase».
+   - Aquí no se va ninguno: solo desaparece la opción «Esta y las siguientes», y lo que queda («Solo esta») es una acción completa y la misma que la persona abrió.
+   - Es N-46 de §E10.9 («queda solo lo de hoy») aplicada a una recarga. No es una decisión nueva.
+3. **T-55** (no bloquear «Repetir» ni el alcance con la petición en vuelo). Es la regla técnica de `CLAUDE.md`: `enEspera` es solo para botones y `disabled` es para un control que no está disponible, no para uno ocupado. Aplicar el destino con lo que se ve es la regla (iv) de los `VALIDACION` fuera de contrato de `AGENTS.md`. No hay nada que preguntar.
+4. **`data-foco-de-lo-abierto`.** Es un detalle de implementación, como `data-control` y `data-sesion-id`, no un patrón visual.
+   - Lo que sí es conducta es la regla del foco: el foco perdido en la fila va a lo que sigue abierto.
+   - Recomiendo que el texto de §7.35 que el orquestador transcribe sume una frase; está en «No bloquea». El atributo no va a `DESIGN.md`.
+
+### 3. Problemas que bloquean
+
+#### M-14 — La regla de T-55 y la función que la implementa dicen cosas distintas cuando la vista de llegada pinta un campo que la del envío no pintaba
+**Dónde:** las tres versiones no coinciden:
+- §E10.9 dice: «un `VALIDACION` de un campo que esa vista pinta […]: un `ErrorDeCampo` bajo él».
+- La tabla de hermanos de §E10.U, en las filas «Cada día» → «Cada semana» y «No se repite» → «Cada semana» o «Cada día», dice «ídem»: `ErrorDeCampo` y foco.
+- §E10.7, `destinoEnLaVista`, deja igual un `"general"`, porque solo transforma `"campos"` y `"conflicto"`. Y `destinoDelErrorDeLaSerie(error, "dia")` ya convierte `dias` en `"general"`, porque `CAMPOS_PINTADOS_DE_LA_SERIE.dia` no lo tiene.
+
+**El caso concreto:** se envía «Cada día», la persona pasa a «Cada semana» y llega `"dias: Elige al menos un día"`. Con la función sale `MensajeError`; con la regla y la tabla, `ErrorDeCampo` bajo «Días». Lo mismo pasa con `hora`, `desde` y `hasta` de un envío en «No se repite» cuando la persona pasó a una serie.
+
+**Por qué importa:**
+- El programador tendría que adivinar cuál de las dos seguir.
+- El tester puede atacar con la tabla y abrir una ronda más.
+- Es el patrón de AGENTS.md («los pasos son lo bastante pequeños para que el programador no tenga que adivinar»; inventario de los `VALIDACION` fuera de contrato).
+
+**Qué se espera:**
+- Una sola regla en §E10.9, en la tabla y en §E10.7.
+- **Recomiendo la de la función:** un campo va bajo su `ErrorDeCampo` solo si lo pintan **las dos vistas**, la del envío y la que se ve. Si no, va al `MensajeError` sin ruta.
+- **Motivo:** el error habla de lo que se envió (por ejemplo, los días `[1..5]` de «Cada día»), no de lo que muestran las casillas de «Cada semana». Pintarlo bajo «Días» señalaría un valor que la persona no envió. Es la misma lógica de la regla (iv).
+- VIVO-1JB-21 suma ese caso: envío en «Cada día», paso a «Cada semana» y `dias` ⇒ `MensajeError`, sin marcar «Días».
+
+#### M-15 — «Iniciar ahora» está en la tabla de hermanos, pero no en los pasos ni en las pruebas
+**Dónde:** la tabla de §E10.U, en la fila «"No se repite" (una o "Iniciar ahora")», dice para el éxito «valores iniciales, también los de la serie». Pero:
+- §E10.7, el paso 11d y VIVO-1JB-21 solo nombran el éxito de `handleProgramar`;
+- VIVO-1JB-21 (b) solo prueba «Programar» en «No se repite».
+
+**Cómo se llega:** «Iniciar ahora» es el otro envío de «No se repite», y la persona puede cambiar «Repetir» con su `POST` en vuelo. El botón desaparece, pero su manejador sigue (`handleIniciarAhora`).
+- **El error del `POST`** (`!creada`) pasa por `mostrarErrorDelEnvio`, que con el remedio necesita su `enviadaEn = "programar"`.
+- **El éxito** hace `setValores(VALORES_INICIALES)`, pero no toca la serie.
+
+**Por qué importa:** es un hermano del mismo mecanismo, y la regla de los hermanos pide listarlo y decir si el remedio le aplica (decisiones del humano del 2026-10-02 y del 2026-10-05). Además, la tabla y los pasos se contradicen.
+
+**Qué se espera:**
+- §E10.7 y el paso 11d dicen si el éxito de `handleIniciarAhora` vuelve también la serie a sus valores iniciales. Lo coherente con la tabla es que sí.
+- Dicen también que su error lleva `enviadaEn`.
+- VIVO-1JB-21 suma un caso: «Iniciar ahora» con el `POST` retenido, paso a «Cada semana» y `inicio` ⇒ `MensajeError`, con la pestaña cerrada y un solo mensaje.
+
+#### M-16 — La fila pierde la serie justo con la recarga que pidió un `SERIE_MODIFICADA`: la regla de T-56 y la del conflicto se pisan
+**Dónde:** en el código de hoy (`formulario-sesion.tsx:180-200`), un conflicto de la cola pendiente guarda `conflicto.alcance = "siguientes"`.
+- Si la recarga trae la fila sin serie gestionable, `versionViva` pasa a `undefined`, `llegoOtraVersion` es `true` y se aplica el reemplazo de hoy: los valores de la fila viva, `versionEditada` viva, el foco a «Título», RE-20 sigue y `setAlcance("esta")`.
+- En el mismo render, el reinicio nuevo de T-56 (§E10.7 y §E10.9) dice otra cosa: limpia el error general y el conflicto, y deja «Título» y «Duración» como estaban escritos, con la `versionEditada` de antes.
+- El resultado depende de cuál de los dos bloques se escriba primero.
+
+**Por qué importa:** no es un caso raro. La recarga que pide el conflicto es justamente la que puede traer la fila cambiada (otra persona cambió la serie). La tabla de hermanos cubre «edición abierta, confirmación abierta y petición en vuelo», pero no «con un conflicto de la cola pendiente o en T-39». Es un estado vecino del mismo mecanismo.
+
+**Qué se espera:** que el plan diga qué ve la persona.
+- **Recomiendo** que gane la llegada del conflicto, que es la conducta de hoy:
+  - los valores se reemplazan por los de la fila viva, con su versión;
+  - el foco va a «Título»;
+  - RE-20 se queda, porque explica por qué cambió el formulario;
+  - y además el alcance vuelve a «Solo esta».
+- El reinicio de T-56 aplica sin conflicto pendiente.
+- Que VIVO-1JB-22 sume el caso: `SERIE_MODIFICADA` y una recarga sin `zona`.
+
+### 4. El remedio contra el código de hoy (lo que sí está bien)
+- **T-55.**
+  - La ref de la vista, escrita en un efecto en cada render (como `fallosDeLaListaRef`), refleja lo que se ve cuando llega la respuesta, que siempre es asíncrona.
+  - `destinoEnLaVista`, sobre el destino ya calculado, deja igual los avisos que cierran o sacan la fila, y su efecto sobre la misma fila no depende de la vista.
+  - Registrar el conflicto solo si el destino sigue siendo `"conflicto"` evita RE-20 con el mecanismo de reemplazo en «Solo esta».
+  - Lo comprobé contra los cuatro casos de ATQ-1JB-01 y los tres de ATQ-1JB-02, que con el remedio dan un solo mensaje.
+- **El éxito de la cola con el ancla ya sin serie** (VIVO-1JB-22 (c)): `handleGuardarSiguientes` llama al `alSalirLaCola` del render en que se envió, así que la cola sale igual. Que el tester lo vigile, aunque es correcto.
+- **T-57.** `controles()` de `fila-de-sesion.tsx` devuelve `null` con la edición o la confirmación abiertas.
+  - Por eso el paso 1 de `useFocoDeLaLista` («Entrar» o «Iniciar») no encuentra nada mientras están abiertas, y el paso 2 (lo abierto) es el que actúa. El orden de §E10.7 da exactamente lo que promete §E10.9.
+  - Los demás caminos del gancho no cambian.
+  - **Los hermanos del gancho:** `lista-de-salas`, `lista-de-grabaciones-admin` y `lista-de-vinculos` usan el mismo `useFocoDeLaLista` de `features/envivo`, pero no ponen el atributo, así que su conducta no cambia. Que el resumen del programador lo diga uno por uno.
+  - `components/layout/hooks.ts` tiene otro `useFocoDeLaLista` con el mismo nombre. No se toca, y el grep de la selección solo suma de más.
+- **T-56.** Los dos reinicios en el render (de `alcance` y de `alcanceAlCancelar`) son el patrón de estado derivado que ya usan los dos archivos. «Cuando la serie vuelve, "Solo esta"» se cumple porque el reinicio deja el estado en `"esta"`.
+- **O-14.** Quitar `setVersionEditada(sesion.version)` deja `versionEditada` como la de la apertura o la del último reemplazo. ATQ-1JB-04 (control), en la línea 733, ya fija esa conducta sin alternar.
+
+### 5. C-59 y la lista cerrada
+- **Las anclas.** Las dos aparecen exactamente una vez en `series-01jb-r1.ataque.test.tsx`: el título en la línea 746 y el bloque de las líneas 758 a 765, contado con `node` y `split` sobre el texto literal.
+  - **Ojo:** el literal se lee quitando los 3 espacios de sangría de la viñeta del plan. Con ellos, el bloque aparece 0 veces.
+  - Que el orquestador se lo diga al tester. Si no, la PARADA por «ancla que no aparece una vez» sería falsa.
+- **El reemplazo.**
+  - `T34` (línea 551) y `mensajesDe` (línea 485) están declarados en el archivo, y `formulario` está en el ámbito del caso.
+  - El servidor falso responde `409 SESION_MODIFICADA` cuando la versión no coincide (línea 311).
+  - `cambiarLaSesionEnElServidor` deja el título «Álgebra de otra persona» y la versión 1.
+  - Con el remedio, la fila viva ya está en la versión 1 cuando llega el `409`, así que el conflicto se resuelve en el siguiente render: los valores se reemplazan, T-34 se queda y `waitFor` lo encuentra. Es el mismo patrón del caso de control.
+- **Sigue protegiendo lo mismo:** que alternar el alcance no cambie la versión de «Solo esta». Ahora protege la conducta correcta.
+- **Ninguna otra `*.ataque` fija lo contrario.**
+  - `elegirAlcance`, «Solo esta» y «Esta y las siguientes» solo aparecen en la `*.ataque` del tester de 01jb.
+  - `version: 1` aparece en `envivo-01f-r1.ataque:823`, que es la respuesta de otro escenario.
+  - Ninguna `*.ataque` afirma el foco en el `h3` «Próximas» con la fila presente.
+- **La lista cerrada vacía es cierta.**
+  - En las pruebas normales, `alcance-01j.test.tsx` alterna en 501, 1010, 1065 a 1085 (la confirmación, sin versión), 1118, 1146, 1170 a 1199 (VIVO-1JB-18, sin cambio de versión, `PUT` con 0 y `200`), 1315 y 1470. Ninguna vuelve a «Solo esta» después de una recarga con otra versión.
+  - El foco en el `h3` está en `alcance-01j.test.tsx:800`, que es de una fila que sale.
+  - Ninguna prueba normal cambia «Repetir» o el alcance con una petición en vuelo.
+
+### 6. La selección de 11i
+- **Lo que se toca:** `types.ts`, `lib.ts`, `formulario-sesion.tsx`, `fila-de-sesion.tsx` y `useFocoDeLaLista` de `hooks.ts`. Todos sus usuarios de producción viven en `features/envivo`, y ese directorio se corre entero.
+- **El patrón de pantallas** suma las funciones nuevas (`destinoEnLaVista` y `camposPintadosDeLaVista`) y las que cambian de camino (`useFocoDeLaLista`, `tieneSerieGestionable` y `ofreceElAlcance`). Con los lectores de todo `src/`, cumple «Suites por ronda», incluida la regla de ENVIVO-01e2.
+- **Las guardas:** tiene la guarda de lista no vacía y ningún patrón empieza con `/` (N-55).
+
+### 7. VIVO-1JB-21 a 23 y sus mutaciones
+- **Cobertura:** cubren T-55 (a a e, con control), T-56 y T-57 (VIVO-1JB-22, a a d, con control) y O-14 (VIVO-1JB-23), cada una con su mutación real. Con M-14 a M-16 se suman tres casos.
+- **Falta una mutación:** la del reinicio del alcance **en `formulario-sesion.tsx`**. Solo está la de `fila-de-sesion.tsx`.
+  - Que la mutación exista, y que VIVO-1JB-22 (a), «Solo esta» marcada al volver la serie, falle sin el reinicio.
+  - ATQ-1JB-03 (b) también lo vigila, pero la regla pide que la prueba del programador lo demuestre.
+
+### 8. Problemas que no bloquean
+- **Una referencia vieja.** §E10.U cita «la regla de 01f […] (línea 7101 del plan)». Con las inserciones, esa regla está ahora en la línea 7348, y en 7101 hay una pregunta para el proveedor de BigBlueButton. Mejor citarla por su texto o su sección.
+- **§7.35.** Recomiendo que el texto que transcribe el orquestador sume, al final del punto del alcance, una frase:
+  > «Si una recarga quita el alcance con el foco en un radio o en un campo de la serie, el foco va a «Título» o a «No cancelar» de la misma fila.»
+  - Es conducta de foco, como la de §7.14 que §7.35 ya cita. El atributo no va.
+
+### 9. Para el humano
+Nada. Las cuatro preguntas del orquestador se responden con reglas ya aprobadas (punto 2), y M-14 a M-16 las resuelve el arquitecto con las recomendaciones de arriba.
+
+### 10. Lo que deben vigilar el tester y el programador después de la corrección
+- **El programador, en su resumen:**
+  - la tabla de hermanos, con «Iniciar ahora» (M-15), el conflicto pendiente (M-16) y los otros tres usuarios de `useFocoDeLaLista`, uno por uno;
+  - la mutación del reinicio en `formulario-sesion.tsx`.
+- **El tester, en la ronda 0 bis:** las anclas de C-59 sin la sangría de la viñeta. En la ronda 2:
+  - el orden de los dos bloques de estado derivado del formulario (conflicto y T-56) con la recarga del conflicto;
+  - el éxito de la cola con el ancla ya sin serie;
+  - una serie que vuelve y se va dos veces con la confirmación abierta y el foco en «No cancelar» (no debe moverse);
+  - el foco con «Hora» en la vista de «Cada semana» cuando la persona cambia a «No se repite» con la petición en vuelo y llega un `VALIDACION` de `hora`: debe dar un `MensajeError`, sin buscar el campo.
+- **El orquestador:**
+  - guarda la copia del plan antes de la enmienda que corrija M-14 a M-16, como manda la regla;
+  - y, en el cierre, transcribe §7.35 con la frase del foco si el arquitecto la acepta.
+
+
+## Verificación de M-14 a M-16 en el plan — ENVIVO-01jb (2026-12-07)
+Veredicto: **CAMBIOS REQUERIDOS** (dos frases).
+- M-14, M-15 y M-16 quedan resueltas en §E10.7, §E10.9, §E10.11 (VIVO-1JB-21 y 22), la tabla de hermanos y el paso 11d.
+- Pero quedan dos frases que dicen lo contrario: M-17 y M-18. Abajo va el texto de reemplazo de cada una.
+- Si se aplican literalmente, me basta revisar un diff de dos hunks para dar el APROBADO para la ronda 0 bis (C-59) y el programador.
+- Ninguna pide una decisión del humano.
+
+Verificación propia, sin suites:
+- **El plan:** 9200 líneas, `3b3933cab2b480fa1db6febec7af7510da43181609b58f2ab57c85cd2235cd4a`. La copia `plan-antes-e10-u-m14.md` tiene 9147 líneas, `a8d98bbf…c045`.
+- **El diff:** 68 inserciones y 15 borrados en 19 hunks, todos en lo que anuncia la nota de §E10.U.
+- **Lo que no cambia:** el SQL de las líneas 297 a 341 sigue en `2290b164…fec4`, y de «## §E-01d2.» (línea 1934) al final el archivo es idéntico a la copia.
+
+### Problemas que bloquean
+#### M-17 — La fila T-55 de la matriz de §E10.11 conserva la regla anterior a M-14
+**Dónde:** `plan.md:1350`, columna «En vuelo a la vez». Dice: «un `VALIDACION` de un campo que esa vista no pinta va al `MensajeError` sin ruta, y uno que sí pinta, bajo su campo».
+
+**Por qué importa:** contradice la regla única de M-14. Con «Cada día» enviado y «Cada semana» a la vista, `dias` lo pinta «esa vista», y la matriz lo mandaría bajo «Días». El programador trae la matriz en su resumen y la contrasto contra el código, así que no puede decir dos cosas.
+
+**Qué se espera:** reemplazar ese fragmento (aparece una sola vez) por este:
+> la vista elegida se respeta; un `VALIDACION` de un campo que pintan las dos vistas, la del envío y la que se ve, va bajo su campo; uno que alguna de las dos no pinta, al `MensajeError` sin ruta (*corregido por M-14*)
+
+#### M-18 — VIVO-1JB-22 (e) con T-39 pide RE-20, pero §E10.9 y el código de hoy no dejan ningún mensaje
+**Dónde:** `plan.md:1279`: «La misma secuencia con T-39 a la vista (…): T-39 se quita y lo demás es igual».
+
+**Por qué importa:** «lo demás» incluye la viñeta anterior, «RE-20 sigue en el `MensajeError` (un solo mensaje)».
+- Con T-39 a la vista, RE-20 ya se había reemplazado por T-39 (`setErrorGeneral(recargaTrasConflictoFallida)`).
+- El reemplazo de hoy hace `if (recargaFallida) setErrorGeneral(null)`, así que no queda ningún mensaje.
+- Eso es lo que dice §E10.9 («Si estaba T-39, se quita, como hoy») y lo que hace 01f con una sola sesión.
+- El caso, leído así, empujaría al programador a cambiar la conducta de hoy o a una PARADA.
+
+**Qué se espera:** reemplazar la frase (aparece una sola vez) por esta:
+> La misma secuencia con T-39 a la vista (la primera recarga falló y la segunda trae la fila sin `zona`): T-39 se quita y no queda ningún `MensajeError` (RE-20 ya lo había reemplazado T-39, como hoy en 01f); los valores, el foco en «Título» y «Solo esta» son los de arriba.
+
+### Lo demás, comprobado
+- **M-14.**
+  - La regla única («bajo su campo solo si lo pintan las dos vistas») está en `destinoEnLaVista` (§E10.7, que ahora explica por qué la función ya da eso), en §E10.9 con el ejemplo «Cada día» y «Cada semana», y en la tabla de hermanos, con las columnas renombradas y los campos por fila.
+  - VIVO-1JB-21 (a2) cubre el caso que faltaba, con su par de control (`titulo` ⇒ `ErrorDeCampo`).
+- **M-15.**
+  - «Iniciar ahora» tiene `enviadaEn = "programar"` en §E10.7, §E10.9 y el paso 11d, y su propia fila en la tabla de hermanos.
+  - El reinicio de la serie va al crearse la sesión, aunque después falle la entrada, en el mismo punto de `setValores(VALORES_INICIALES)` de hoy.
+  - (b2) trae el error con la pestaña cerrada, `titulo`, el éxito y las dos mutaciones. La primera mutación (`enviadaEn` = la vista que se ve) sí mata el caso: el destino `campos {inicio}` quedaría intacto en «Cada semana», sin ningún mensaje.
+- **M-16.**
+  - Hay un solo bloque de estado derivado y su orden es explícito (primero el conflicto, más `setAlcance("esta")`; después, solo sin conflicto, T-56).
+  - `versionViva` `undefined` cuenta como «llegó otra versión», como hoy (`formulario-sesion.tsx:181-182`).
+  - (e) tiene sus dos mutaciones, y la del `setAlcance("esta")` explica bien por qué falla: en el render siguiente, el reinicio de T-56 limpiaría RE-20.
+  - El conflicto de una sola pendiente queda bien descartado como hermano, porque ya está en «Solo esta».
+- **Hermanos uno por uno.** «Iniciar ahora», el conflicto de la cola, el de una sola, `lista-de-salas`, `lista-de-grabaciones-admin`, `lista-de-vinculos` y el `useFocoDeLaLista` de `components/layout` coinciden con lo que vi en el código.
+- **Detalle menor:** en la fila «Cada día» de la tabla falta decir que, con «No se repite», también `hora`, `desde` y `hasta` van al `MensajeError`. La regla del encabezado lo cubre, así que no bloquea.
+- **La cita de la regla de 01f por su texto y la nota de la sangría de C-59.** Las dos son correctas. Las anclas, sin los 3 espacios de la viñeta, son las que conté (una vez cada una).
+- **"Se toca", C-59, la lista cerrada y la selección:** no cambian.
+  - Ninguna prueba normal recibe un conflicto con la fila sin serie. VIVO-1JB-15 recarga con la serie completa, así que el bloque de estado derivado le da lo de hoy.
+  - ATQ-1JB-02 (`SERIE_MODIFICADA` con «Solo esta») no registra conflicto (T-55), y ATQ-1JB-03 (b) no tiene conflicto pendiente. M-16 no los toca.
+
+### La viñeta del foco en §7.35
+- **Cabe en lo aprobado.** No agrega una conducta: documenta la de T-57, que se corrigió sin decisión del humano. `AGENTS.md` pide documentar en `DESIGN.md`, en el mismo encargo, lo que el encargo crea, y `DESIGN.md` ya estaba en "Se toca".
+- **Aun así, que el humano lo sepa.** Al pedirle la autorización de `DESIGN.md` al cierre, el orquestador le dice que la última viñeta de §7.35 se sumó después de aprobado el plan (§E10.U, por T-57), con su texto literal. Es transparencia, no una pregunta.
+
+### Lo que deben vigilar
+- **El programador:**
+  - el bloque de estado derivado en el orden escrito, uno solo, con las dos mutaciones de (e) y la de T-56;
+  - en «Iniciar ahora», que la pestaña se cierre también por el camino nuevo del error;
+  - la matriz de su resumen, con la fila T-55 corregida por M-17.
+- **El tester:**
+  - en la ronda 0 bis, solo C-59, con las anclas sin la sangría de la viñeta;
+  - en la ronda 2:
+    - T-39 seguido de una recarga sin `zona`: ningún mensaje, foco en «Título» y «Solo esta»;
+    - (b2) con éxito y la entrada fallida: la serie ya reiniciada y un solo aviso de la entrada;
+    - «Cada día» a «Cada semana» con `dias`: ninguna casilla con `aria-invalid`.
+
+## Verificación de M-17 y M-18 — ENVIVO-01jb (2026-12-07)
+Veredicto: **APROBADO para la ronda 0 bis del tester (C-59) y el programador.**
+- **El plan:** 9200 líneas, `b2cc60b25f4f2301ceabe7ccac0ffd8079082d54bd30ddfabb6bfe5b3294d1ed`, sin CR. La copia `plan-antes-m17.md` tiene 9200 líneas, `3b3933ca…cd4a`.
+- **El diff:** `git diff --no-index -U0` da dos hunks, `@@ -1279 +1279 @@` (M-18) y `@@ -1350 +1350 @@` (M-17), con una línea cada uno. El SQL (297 a 341) sigue en `2290b164…fec4`.
+- **El cotejo:**
+  - las líneas nuevas contienen, literal, el texto de mi sección (`revision.md` 12291 y 12303, sin `> `), una vez cada uno en el plan y en su línea;
+  - lo demás de las dos líneas (las otras columnas de la fila de la matriz y el principio de la viñeta) no cambió.
+- **Lo viejo no queda:** «esa vista no pinta», «y uno que sí pinta» y «T-39 se quita y lo demás es igual» ya no aparecen en el plan.
+- **Contradicciones:** con esto, M-14 a M-18 quedan sin contradicción en §E10.7, §E10.9, §E10.11 (VIVO-1JB-21 y 22 y la matriz), la tabla de hermanos y el paso 11d.
+- **Lo que deben vigilar:** sigue siendo lo de «Verificación de M-14 a M-16 en el plan», en su apartado «Lo que deben vigilar».
+
+
+## Verificación de la corrección de la ronda 1 — ENVIVO-01jb (2026-12-07)
+Veredicto: **ACEPTADO para la ronda 2 del tester.**
+Verificación propia, desde `frontend/` y una corrida a la vez (la otra copia no corre pruebas hoy; sin backend):
+- `npm run lint`: salida 0, `> tsc -b`.
+- `npm run build`: salida 0, `✓ built in 816ms`.
+- Selección de 11i, literal del plan (línea 1895), con `node ../node_modules/vitest/vitest.mjs run` por N-53: `lectores: 38; pantallas y funciones: 51; unión: 81`, `Test Files  85 passed (85)`, `Tests  1953 passed (1953)`.
+
+Resumen verificado: `resumen-programador.md`, «## ENVIVO-01jb · Corrección de la ronda 1 (2026-12-07)», líneas 6738 a 6836 (`289606e6…2fe6`). Plan: `b2cc60b2…d1ed`. Ataque del tester: `2e853617…1b79`, sin cambio.
+
+### 1. Cifras: las del resumen junto a las mías
+| Qué | Resumen | Mi corrida | ¿Coincide? |
+|---|---|---|---|
+| lint | 0, `> tsc -b` | 0, `> tsc -b` | sí |
+| build | 0, `✓ built in 913ms` | 0, `✓ built in 816ms` | sí (solo cambia el tiempo) |
+| Grep de 11i | 38 / 51 / 81 | 38 / 51 / 81 | sí |
+| Archivos y pruebas | 85 / 1953 | 85 / 1953 | sí |
+| Suma por directorio | 81 + 3 + 1 = 85; dos de `src/app/foco-*-02d` entran por el `useFocoDeLaLista` de `components/layout` | La lista de la unión trae `src/app/foco-barra-02d-r2.ataque` y `src/app/foco-pestana-02d-r3.ataque` | sí (entran de más por el nombre igual, sin daño) |
+| Casos (`vitest list`) | `lib-01j` 37 (+6), `formulario-serie-01j` 57 (+16), `alcance-01j` 91 (+27): 49 nuevos | 37/6, 57/16, 91/27 | sí |
+| `series-01jb-r1.ataque` | 45 en verde, sin tocarlo | dentro de las 85, en verde; SHA-256 `2e853617…` | sí |
+
+### 2. "No se toca" contra `a738631`
+- `git status` muestra los 15 archivos de 01jb más la `*.ataque` del tester; los 8 que cambia la corrección están entre ellos.
+- `git diff --name-only a738631 -- '*.ataque.test.*'` sale vacío.
+- `shared/`, `backend/` y `docs/DESIGN.md` (`a76d7a37…`) no cambian, y `AGENTS.md` sigue en `87704967…`.
+
+### 3. El código contra el plan
+- **El bloque único de estado derivado** (`formulario-sesion.tsx:190-218`) sigue el orden de M-16:
+  1. `llegoOtraVersion`: un conflicto pendiente al que llegó otra versión; una `versionViva` `undefined` cuenta como otra. Hace el reemplazo de hoy, y `setAlcance("esta")` sin ancla.
+  2. `perdioLaSerie`, que exige `conflicto === null`: hace el reinicio de T-56.
+  3. El bloque de T-39 de hoy.
+  - Las dos primeras condiciones se excluyen por `conflicto`, y la tercera excluye a la primera.
+  - **T-39 seguido de la recarga sin serie** pasa por (1), que hace `if (recargaFallida) setErrorGeneral(null)`: no queda ningún mensaje, como dice M-18.
+- **¿Puede ciclar? No.** Cada bloque falsea su propia condición en la misma pasada:
+  - (1) deja `conflicto` en `null`;
+  - (2) deja `alcance` en `"esta"`, y en el render nada vuelve a ponerlo en `"siguientes"`: solo `handleCambiarAlcance` lo hace, desde un radio que sin ancla no existe;
+  - (3) iguala `conflicto.fallos` a los fallos de la lista.
+  - En `fila-de-sesion.tsx:114`, el reinicio de `alcanceAlCancelar` también falsea su condición.
+  - **El bucle de la mutación 5 viene de la mutación, no del código.** Al quitar solo `setAlcance`, la condición de (2) queda verdadera para siempre y el bloque escribe en cada render estados nuevos (`setErrores({})` crea un objeto nuevo cada vez). No hay ninguna entrada de producción que deje esa condición en pie.
+- **T-55.**
+  - `vistaRef` se escribe en un efecto en cada render (`:525-528`), y la vista visible sale de `modoDeSerie` o de «editar»/«programar».
+  - `mostrarErrorDelEnvio(error, enviadaEn)` y `mostrarErrorDeLaSerie(error, modo)` aplican `destinoEnLaVista` después de la rama de la vista desmontada y de la solo lectura, que no cambia.
+  - Cada envío pasa su vista: «Programar», `"programar"` (`:361`); «Guardar cambios», `"editar"` (`:420`); la serie, su `modo`; «Iniciar ahora», `"programar"` (`:501`).
+  - `destinoEnLaVista` (`lib.ts:1215`) devuelve el destino igual en la misma vista. Un conflicto pasa a `"general"` con su texto. Un `"campos"` con algún campo que la vista no pinta pasa a `"general"`; como el destino ya salió de la vista del envío, eso es la regla de las dos vistas de M-14.
+  - Un conflicto en otra vista no se registra, porque `aplicarDestino` solo registra los `"conflicto"`.
+- **M-15.**
+  - La pestaña de «Iniciar ahora» se cierra con `cerrarPestana(pestana)` (`:498`) antes de `mostrarErrorDelEnvio(error, "programar")` (`:501`): el camino nuevo del error la cierra igual.
+  - El éxito reinicia la serie al crearse la sesión (`:493`), antes de pedir la entrada.
+- **O-14.** `handleCambiarAlcance` ya no toca `versionEditada`: retorna temprano si el alcance nuevo no es «Esta y las siguientes» con ancla (`:271-272`).
+- **T-57.**
+  - `data-foco-de-lo-abierto` está en «Título» (`formulario-sesion.tsx:667`) y en «No cancelar» (`fila-de-sesion.tsx:301`).
+  - El paso 2 de `useFocoDeLaLista` (`hooks.ts:471`) va entre «Entrar»/«Iniciar» y el `h3`, con el selector acotado a la fila.
+  - `rg -l` lo encuentra solo en esos tres archivos, así que las otras tres listas que usan el gancho no tienen la marca y no cambian.
+- **La tabla de hermanos de §E10.U, fila por fila.** Las nueve filas del resumen coinciden con el código en las líneas que cita. Con la vista desmontada o la clase en solo lectura, el aviso de hoy se decide antes de `destinoEnLaVista`. La confirmación no cambia sus destinos.
+- **La matriz.** Las dos filas nuevas son las del plan (1350, ya con M-17, y 1351), y lo que dicen está en el código de arriba.
+- **Las reglas de `CLAUDE.md`.**
+  - El tipo `VistaDelFormulario` vive en `types.ts`.
+  - No hay textos nuevos.
+  - No se agregó ninguna guarda nueva ni ningún `disabled`.
+
+### 4. VIVO-1JB-21 a 23 contra el plan
+- **VIVO-1JB-21:**
+  - (a): ocho casos de `VALIDACION` y el de `500`;
+  - (a2): `dias` sin `aria-invalid` en el grupo ni en las casillas, sin `ErrorDeCampo` y con el foco en «Repetir»; y `titulo`;
+  - (b);
+  - (b2): `inicio` con la pestaña cerrada y ningún aviso, `titulo` con el foco, y el éxito con la serie reiniciada;
+  - (c): `dias`, `hasta`, `titulo`, `SERIE_MODIFICADA` sin conflicto (con la recarga que no reemplaza y el `PUT` de la ruta 3), los cuatro códigos que cierran o sacan la fila, y `500`;
+  - (d): `inicio` y `SESION_MODIFICADA` con T-34;
+  - (e): los dos controles;
+  - en `lib-01j` (a a f): los 110 pares de campo y vistas contra una tabla escrita a mano, y los 25 de conflicto.
+  - Todo está, con los títulos del resumen.
+- **VIVO-1JB-22:**
+  - (a): en la edición, las cuatro formas de perder la serie, el foco en «Hora», y el foco en «Título» o en «Guardar cambios», que no se mueve;
+  - (b): en la confirmación, las cuatro formas;
+  - (c): la petición en vuelo;
+  - (d): el control;
+  - (e): con `SERIE_MODIFICADA`, y con T-39 sin `MensajeError`, que es el texto de M-18.
+- **VIVO-1JB-23:** la versión 0, T-34, el reemplazo, y «Esta y las siguientes» con la versión viva de la serie.
+- **Las ocho mutaciones** son las que pide el plan, más la de T-56 en el formulario.
+  - En la mutación 1, (a2) `dias` no cae, como predice M-14: el destino ya sale `"general"` desde «Cada día». La regla queda vigilada en `lib-01j` (lib b).
+  - No las repetí. El resumen trae, por cada una, la salida y la restauración con `cmp`.
+
+### 5. Detalles menores (no bloquean)
+- **`lib.ts:1225`, `fuera[1] ?? ""`.** `ErroresFormulario` es `Partial<Record<string, string>>`. Una entrada con valor `undefined` daría un `MensajeError` vacío, que es el caso que la regla de los `VALIDACION` fuera de contrato prohíbe. Hoy no se alcanza (`erroresDeFormularioDeApi` no lo produce). Sería mejor saltar las entradas sin texto en el `find`. Que lo revise el programador si hay otra ronda.
+- **«Duración» se monta de nuevo al pasar entre los campos de una sola y los de la serie**, así que el foco que estaba ahí va a «Título» al perderse la serie. La regla de §E10.9 lo admite, porque el control desapareció del árbol. No tiene caso propio. Queda abajo, para el tester.
+
+### 6. Lo que debe atacar el tester en la ronda 2
+Además de lo ya escrito:
+- T-39 seguido de una recarga sin `zona`;
+- (b2) con éxito y la entrada fallida;
+- «Cada día» → «Cada semana» con `dias`, sin ninguna casilla con `aria-invalid`;
+- el orden del reinicio frente al conflicto pendiente;
+- el éxito de la cola con el ancla ya sin serie;
+- la serie que se va y vuelve dos veces con la confirmación abierta.
+
+Y estos puntos nuevos:
+1. **El cambio de vista y la respuesta en el mismo tic.** Cambiar «Repetir» o el alcance y soltar la respuesta retenida sin esperar un render entre los dos. `vistaRef` se escribe en un efecto, y la respuesta debe leer la vista nueva.
+2. **El conflicto pendiente con las otras tres formas de perder la serie.** VIVO-1JB-22 (e) usa solo «sin `zona`». Probar sin `version`, sin `serie` y con una zona desconocida, y también una recarga que trae la misma versión de la serie con la fila sin ancla.
+3. **El conflicto registrado y después «Solo esta» antes de la recarga.** `handleCambiarAlcance` lo limpia. Al llegar la versión nueva, nada debe reemplazarse, y «Guardar cambios» de «Solo esta» debe dar T-34 con la versión de la apertura (O-14).
+4. **El foco en «Duración» al perderse la serie**, en la edición: ¿va a «Título», y nunca a `<body>`?
+5. **Una corrida larga de recargas** con la fila que pierde y recupera la serie mientras la edición sigue abierta y hay un error de campo a la vista. Ningún bucle de renders: Testing Library avisaría con «Too many re-renders».
+
+**El reporte de la ronda 2** trae la suma por directorios de la selección, que ahora tiene 85 archivos. Incluye los dos `src/app/foco-*-02d` que entran por el nombre igual del gancho de `components/layout`.
+
+## Revisión del plan de §E10.V — ENVIVO-01jb, corrección por la ronda 2 del tester (T-58, O-16 y O-17) (2026-12-07)
+Veredicto: CAMBIOS REQUERIDOS (dos arreglos de texto en §E10.V; el mecanismo está bien)
+Verificación propia: modo plan, sin suites. Plan `6aa7a1dc…4801` (9393 líneas, sin CR) contra la copia `plan-antes-e10-v.md` (`b2cc60b2…d1ed`): 198 inserciones y 5 borrados en 11 hunks, los mismos del orquestador; el SQL (297 a 341) sigue en `2290b164…fec4` y desde «## §E-01d2.» el archivo es idéntico. Las pruebas del tester: r1 `2e853617…` y r2 `76af37c3…`. `npx eslint` sobre `formulario-sesion.tsx` y `hooks.ts`: salida 0, **ningún aviso** (de ahí M-20). Selección del paso 12, solo el grep: «lectores: 38; pantallas y funciones: 52; unión: 82», como dice el plan; `primerCampoConError` no suma archivos (solo lo nombra `lib-01j.test.ts`, que ya entraba).
+
+**Lo que el plan resuelve bien.** El mecanismo cierra las dos mitades de T-58, y lo contrasté con el código de hoy:
+- **La vista de esa pasada.** El destino se decide con la vista del render que pinta la respuesta.
+- **El paso 4 corre después de los reinicios.** Va detrás de M-16, T-56 y T-39 en la misma secuencia de pasadas.
+- **No cicla.** Cada paso deja falsa su condición.
+- **No pierde la respuesta.** `respuestaPorAplicar` sigue en el estado mientras actúa otro paso.
+- **El conflicto en el mismo tic.** Con el `409` y otra versión, el paso 4 lo registra y el paso 1 lo reemplaza en la pasada siguiente.
+- **El desmontaje antes de pintar.** Lo cubre `porPintarRef`, con `vez <= aplicada` para que un efecto viejo no la limpie.
+- **La clase que pasa a solo lectura en el mismo tic.** También le aplica: si el formulario se desmonta antes de pintar, la limpieza avisa con la caché de ese momento.
+- **Las tres mutaciones del render son reales.** Las recorrí en la cabeza contra la cola de `setState` de React:
+  - «la vista» deja cero mensajes con `dias`, `hora` y `hasta`, porque «Solo esta» pinta solo `titulo`, `inicio` y `duracionMinutos`;
+  - «el orden» deja que T-56 borre lo aplicado;
+  - «la pasada» hace que el `setErrores({dias})` del paso 4 gane al `setErrores({})` del paso 2, y no queda ningún mensaje visible.
+- **`react-hooks` (`refs`).** Nadie lee ni escribe una ref en el render: `vecesRef` y `porPintarRef` se escriben en el manejador y se leen en efectos.
+- **`guardas-de-doble-clic-estatico`.** El descarte de V.2.5 no la rompe:
+  - `porPintarRef.current = null` no casa con `REF_TOMADA` (excluye `null`);
+  - `vecesRef.current += 1` tampoco;
+  - las declaraciones nuevas van arriba, fuera de los rangos de los manejadores.
+- **C-60.** Las dos anclas (V.8), sin la sangría de la viñeta, aparecen exactamente una vez cada una en `series-01jb-r2.ataque.test.tsx` (líneas 1077 y 1093 a 1097).
+  - El caso escribe «Mi cola» en la línea 1084, y `valores.titulo` lo comparten las dos vistas, así que con el remedio el caso pasa a verde.
+  - Con el código de hoy queda en rojo: el reemplazo de M-16 deja «Álgebra 21».
+  - `botonEnviar` (431), `reposar` (367), `sinRadios` (500), `unSoloMensaje` (452) y `RE20` (532) existen.
+  - `ESPERA` queda en 14 usos.
+- **La lista cerrada.** Mi grep (`vistaRef|campoConFocoRef|aplicarDestino|mostrarErrorDelEnvio|mostrarErrorDeLaSerie|respuestaPorAplicar|porPintarRef|vecesRef|fallosDeLaListaRef|aplicacionDeLaRespuesta|RespuestaPorAplicar|AplicacionDeLaRespuesta|avisarDelDestino` sobre `*.test.{ts,tsx}` de `src`) solo da dos comentarios de `envivo-01f-r3.ataque.test.tsx` (líneas 2 y 445, sobre `fallosDeLaListaRef`). Ninguna prueba normal nombra el mecanismo, así que la lista cerrada está vacía.
+
+**Lo que me pidió arbitrar el orquestador.**
+1. **¿Hay alguna decisión del humano?** No.
+   - El aviso al desmontar con una respuesta sin pintar no trae un texto nuevo. Usa `avisoFueraDeLaVista` y `avisoDeSerieFueraDeLaVista` y aplica la regla aprobada de 01f: «con el formulario desmontado, el error se avisa una vez». Lo que cambia es el momento en que se ve el desmontaje, no la regla.
+   - O-16 aplica la fila de §E10.U al mismo tic: la misma respuesta da lo mismo haya o no un render en medio. Es coherencia, no una decisión de producto.
+   - O-17 se difiere con razón: el camino de la pantalla no llega a `fuera[1] ?? ""` porque `erroresDeFormularioDeApi` pasa por `textoVisibleOGenerico`.
+2. **V.2.5 (un envío nuevo descarta lo pendiente) sin caso propio.** Basta con leerlo en el código, con estas condiciones para el resumen y para mi lectura:
+   - las cinco líneas con su archivo y su número;
+   - el descarte va después de la guarda con ref y, en `handleGuardar` y `handleGuardarSiguientes`, después del retorno de `recargaFallida`;
+   - el descarte va antes de la validación local, junto al `setErrorGeneral(null)` que ya existe;
+   - no aparece en `handleCambiarRepeticion` ni en `handleCambiarAlcance`.
+   
+   El porqué del plan («React vacía antes») es impreciso: entre la llegada (microtarea) y el render (tarea del Scheduler) podría colarse un evento discreto. El descarte es defensivo y no cambia nada en los caminos que sí se pueden probar.
+3. **La condición `vez <= aplicada` del efecto que limpia `porPintarRef`** tampoco tiene mutación propia: haría falta un efecto pasivo pendiente justo en la llegada. Se verifica igual, leyendo el código.
+4. **StrictMode** (`main.tsx` lo usa; las pruebas de `envivo` no).
+   - En el doble montaje, la limpieza del efecto con `[]` corre con `porPintarRef` en `null`, así que no hay aviso falso.
+   - Los `setState` del paso 4 se calculan con el estado del render (`focoAlError + 1`), igual que `setFocoAlTitulo` en M-16, que ya corre en desarrollo con StrictMode. Ni lo uno ni lo otro necesita un caso; el tester puede atacarlo.
+5. **El foco.**
+   - `campoConFoco` como estado, con `[focoAlError, campoConFoco]`, no mueve el foco de más: `campoConFoco` nunca cambia solo a un valor no nulo, porque el paso 4 y `llevarElFocoAlPrimerError` lo cambian junto con `focoAlError`.
+   - Que cambie a `null` sin subir `focoAlError` hace correr el efecto sin efecto.
+
+### Problemas que bloquean
+
+#### M-19 — Falta un estado vecino en V.4: un fallo de la lista que llega en el mismo tic que el `409`
+**Dónde:**
+- plan, §E10.V, V.2.1, la viñeta `fallos` (línea 1988);
+- V.4 (líneas 2015 a 2034), donde falta;
+- en el código: `formulario-sesion.tsx:131-134`. `fallosDeLaListaRef` se escribe en un efecto sin dependencias.
+
+**Por qué importa.** Es el mismo hueco que T-58 encontró en `vistaRef`: una ref escrita en un efecto y leída al llegar la respuesta. Si la lista recibe un fallo y el `409` llega antes de que ese fallo se pinte, la ref todavía tiene la cifra vieja. Entonces:
+1. el paso 4 registra el conflicto con esa cifra vieja;
+2. en la pasada siguiente, el paso 3 ve otra cifra y pone T-39 en lugar de T-34, aunque la recarga que pidió el `409` todavía no falló;
+3. si esa recarga después llega bien, el paso 1 quita T-39 (`if (recargaFallida) setErrorGeneral(null)`), reemplaza los valores y lleva el foco a «Título» sin ningún mensaje.
+
+En ATQ-VIVO-H03 la conducta queda fijada cuando el fallo ajeno llega en otro tic.
+
+No propongo cambiar el mecanismo:
+- Leer en el paso 4 la `fallosDeLaLista` de la pasada cierra este caso.
+- Pero contaría como anterior la falla de la propia recarga del `409` si se notificara en el mismo lote. Eso depende del orden entre las notificaciones de TanStack (`setTimeout`) y el Scheduler de React.
+- Además arriesga ATQ-VIVO-H03 («la recarga del segundo 409 falla»).
+
+Las dos lecturas son defendibles. Lo que no puede pasar en la última ronda es que el plan no lo diga: el tester lo atacaría como T-59 y llegaríamos a la tercera ronda sin una regla escrita.
+
+**Qué se espera:**
+- V.4 suma este estado vecino y dice lo que ve la persona.
+- Recomiendo mantener T-14 como está: un fallo que la lista todavía no pintó al llegar el `409` cuenta como posterior, y se ve T-39. Como no se puede distinguir de la falla de la recarga que pidió el `409`, se prefiere el lado que nunca manda una versión vieja.
+- El plan explica por qué no lleva un caso propio: el orden de esas notificaciones no se controla en jsdom.
+- El programador lo contesta en el resumen, con la lista de V.4.
+- No cambia el código ni las pruebas.
+
+#### M-20 — La limpieza de V.2.4 depende de una función que cambia en cada render y no dice cómo quedan sus dependencias
+**Dónde:**
+- plan, §E10.V, V.2.4, la tercera viñeta (línea 2009): «un efecto con `[]` cuya limpieza … avisa … con `claseEnSoloLecturaAhora()`»;
+- V.2.6 (línea 2011): `hooks.ts` no cambia;
+- V.11 (líneas 2087 a 2108);
+- en el código: `hooks.ts:209-216`. `useClaseEnSoloLecturaAhora` devuelve una flecha nueva en cada render, sin `useCallback`.
+
+**Por qué importa.** `claseEnSoloLecturaAhora` es un valor reactivo distinto en cada render, y `react-hooks/exhaustive-deps` (incluida en `reactHooks.configs.flat.recommended`, 7.1.1) avisa si un efecto con `[]` la usa. Hoy el archivo pasa `eslint` sin ningún aviso. Al programador le quedan dos salidas:
+- **Deja el aviso.** `lint` termina en 0, pero el archivo deja de estar limpio.
+- **Agrega la dependencia.** Es lo que pide el aviso. Así la limpieza corre en cada confirmación del formulario y no solo al desmontarse. React corre todas las limpiezas pasivas antes de los efectos nuevos, así que en la confirmación que pinta la respuesta la limpieza todavía ve `porPintarRef` lleno y avisa. La persona lee el aviso **y** el `MensajeError`: dos mensajes en cada error del formulario, no solo en el mismo tic.
+
+La segunda salida rompe la regla de `CLAUDE.md`, "Formularios": un solo mensaje. Pasaría las mutaciones de V.11, que no afirman la ausencia de avisos en (a) y (b).
+
+**Qué se espera:**
+- V.2.4 dice cómo queda la dependencia del efecto del desmontaje, con este resultado:
+  - corre una sola vez, al desmontarse el formulario, nunca en un render;
+  - lee el estado de la clase en ese momento;
+  - `lint` sigue sin avisos en `formulario-sesion.tsx`.
+- Una forma es que `useClaseEnSoloLecturaAhora` devuelva una función estable (`useCallback` sobre `queryClient` y `claseId`) y que el efecto dependa solo de ella. Si se elige esa forma:
+  - V.2.6 deja de decir que `hooks.ts` no cambia; ya está en "Se toca" de 01jb, así que el conteo sigue en 16;
+  - el patrón de la selección del paso 12 suma `useClaseEnSoloLecturaAhora` (hoy ninguna prueba lo nombra, así que las cifras no cambian).
+- En V.11:
+  - los casos de VIVO-1JB-24 (a), (b) y (d) que dejan el mensaje en el formulario afirman **cero avisos**;
+  - se suma una sexta mutación real, «la dependencia de la limpieza»: el efecto con una dependencia que cambia en cada render. Con ella cae (a), por un aviso de más.
+
+### Problemas que no bloquean
+- **V.11, «En cada caso: un solo mensaje legible (o un solo aviso)».** Es ambiguo. M-20 lo concreta para (a), (b) y (d). En (f), el «un solo aviso» ya viene con «ningún `MensajeError`».
+
+### Detalles menores
+- **V.2.2, el paso 4.** `setErrorGeneral(null)` con `"campos"` es un cambio respecto de `aplicarDestino` de hoy, que no lo limpiaba. Es inocuo, porque cada envío ya hace `setErrorGeneral(null)` después de su guarda, y el plan lo justifica («un solo mensaje»). El resumen debe decirlo.
+- **V.2.4.** El aviso del desmontaje usa la acción `"guardar"` también para «Programar», como hoy `mostrarErrorDelEnvio(…, "programar")`. No hay cambio de conducta; lo anoto para que nadie lo lea como un error nuevo.
+
+### Desacuerdos arbitrados
+- **O-16.** Gana la tabla de §E10.U: RE-20 sin conflicto y con lo escrito conservado, ahora también en el mismo tic. C-60 es legítimo:
+  - cambia lo que ATQ-1JB-21 (c, SERIE_MODIFICADA) fijaba del mecanismo viejo;
+  - sigue protegiendo un solo mensaje, RE-20 y «Solo esta»;
+  - suma «lo escrito se conserva».
+- **O-17.** Queda diferido a la limpieza final de ENVIVO, con su C-n, como propone V.6.
+
+### Documentos a actualizar
+Ninguno fuera del plan (V.7: `DESIGN.md` no cambia). Con M-19 y M-20 cambian V.4, V.2.4, V.2.6 (si se toca `hooks.ts`), V.11 y, si hace falta, el patrón del paso 12.
+
+### Para el humano
+Nada. Ni T-58 ni O-16 ni O-17 piden una decisión de producto. M-19 deja escrita la regla de T-14 ya aprobada para un caso que no tenía, y M-20 es técnico.
+
+### Para el programador y el tester, después de la enmienda
+- **El programador.** En el resumen trae:
+  - las cinco líneas de V.2.5 y la condición `vez <= aplicada`, que verificaré leyendo el código;
+  - las seis mutaciones, con lo que cayó;
+  - V.4 uno por uno, incluido el estado vecino de M-19.
+- **El tester, en la ronda 3,** tiene a la vista:
+  - StrictMode con el formulario de la cola abierto y un error en vuelo;
+  - la recarga que archiva la clase en el mismo tic que una respuesta: el formulario se desmonta antes de pintar y avisa con la caché de ese momento;
+  - dos respuestas seguidas sobre la misma serie con una recarga en medio.
+
+## Verificación de M-19 y M-20 — §E10.V, ENVIVO-01jb (2026-12-07)
+Veredicto: APROBADO
+Verificación propia: modo plan, sin suites. Plan `6cfda088…bfb` (9427 líneas, sin CR) contra la copia `plan-antes-m19.md` (`6aa7a1dc…4801`, 9393 líneas). `git diff --no-index`: 18 hunks, 50 inserciones y 16 borrados, todos en el paso 12 de §E10.14 (1530 a 1555) y en §E10.V (1992 a 2160). El SQL (297 a 341) sigue en `2290b164…fec4`, y desde «## §E-01d2.» (antes 2127, ahora 2161) el archivo es idéntico. Selección del paso 12 con el patrón nuevo, solo el grep: «lectores: 38; pantallas y funciones: 52; unión: 82». `useClaseEnSoloLecturaAhora` no lo nombra ninguna prueba (`rg -l` sin resultados), así que las cifras esperadas siguen en 38, 52, 82 y 86.
+
+**M-19, cerrado** (V.2.1 en la línea 1992; V.4 en 2043 a 2048; V.11, «No llevan caso propio», en 2135; 12g en 1546). El estado vecino quedó escrito con:
+- lo que ve la persona;
+- la regla de T-14 ya aprobada (un fallo que no se pintó al llegar el `409` cuenta como posterior; se prefiere el lado que nunca manda una versión vieja);
+- por qué no cambia el código (ATQ-VIVO-H03 y el orden entre el `setTimeout` de TanStack y el Scheduler);
+- por qué no lleva caso propio.
+
+El programador lo contesta en su resumen. No pide una decisión del humano: es la regla de T-14, escrita para un caso que no tenía.
+
+**M-20, cerrado** (V.2.4 en 2015 a 2020; V.2.6 en 2021; V.11 en 2103, 2105, 2106, 2115 y 2125; 12c bis en 1530; 12d en 1538; 12e en 1539; 12g en 1548; patrón en 1550). Lo contrasté con el código:
+- **La limpieza corre solo al desmontar.**
+  - `PaginaEnVivo` se monta con `key={claseId}` (`en-vivo-view.tsx:94`), y `FormularioSesion` cuelga de ella: directamente (`en-vivo-view.tsx:72`) y por `ListaDeSesiones` y `FilaDeSesion` (`fila-de-sesion.tsx:264`). El `claseId` que recibe no cambia mientras el formulario está montado.
+  - `queryClient` es la instancia única de `app/providers.tsx`. Si cambiara (no ocurre), la limpieza correría una vez y avisaría de una respuesta pendiente, que es lo mismo que desmontar: un aviso, no dos mensajes.
+  - Con `useCallback` sobre `[queryClient, claseId]`, el efecto con `[claseEnSoloLecturaAhora]` no repite la limpieza en ningún render. La función sigue leyendo la caché en el momento en que se llama.
+- **Quién usa el gancho** (mi grep). Solo `formulario-sesion.tsx` (128, y las llamadas en 316, 331 y 505) y `fila-de-sesion.tsx` (90, y las llamadas en 134, 153 y 177); ningún otro módulo.
+  - Las líneas 153 y 177 están dentro de manejadores.
+  - La 134 está dentro de `mensajeDeLaEntrada`, una flecha que se pasa a `BotonEntrar` como `mensajeDeError` y que ya es nueva en cada render. Que el gancho sea estable no la cambia.
+  - Ninguna de las dos llamadas está en un efecto ni en un `useMemo` (el único efecto de la fila, en la línea 117, solo mueve el foco).
+- **La sexta mutación hace caer un caso.** Con una dependencia que cambia en cada render, la confirmación que pinta la respuesta de (a) corre primero las limpiezas pasivas de los efectos cuyas dependencias cambiaron y después los efectos nuevos. La limpieza ve `porPintarRef` todavía lleno (el efecto que lo vacía corre después) y avisa. Con el «cero avisos» que ahora afirma (a), el caso cae.
+- **Cero avisos y ningún mensaje en el formulario.** Quedó escrito de forma general (2103) y en (a), (b) y (d).
+
+### Problemas que bloquean
+Ninguno.
+
+### Detalles menores
+- **V.10 (1) no se actualizó para `hooks.ts`,** que ahora cambia. Las pruebas que lo leen no se rompen con un `useCallback`, y entran todas en la selección por `import.meta.glob`:
+  - `estatico-01f` VIVO-1F27 (a) y (b): sin tipos ni frases en `hooks.ts`;
+  - `estatico-ch3-r1.ataque`: sin `?? []`, sin `disabled` y sin textos;
+  - `guardas-ch4-r1.ataque` ATQ-CH4-32: ninguna llamada a una mutación dentro de un `useCallback`. El cuerpo del gancho solo lee la caché.
+  
+  No hace falta enmienda; el programador lo confirma en su resumen.
+- **V.2.4 dice que `fila-de-sesion.tsx` llama al gancho «solo dentro de los manejadores».** La línea 134 está en una flecha que se pasa como prop, no en un manejador. La conclusión no cambia: no hay ninguna conducta nueva.
+
+### Para el humano
+Nada.
+
+### Sigue
+1. **Ronda 0 ter del tester:** solo C-60 (V.8). Cada ancla aparece una sola vez, sin la sangría; se esperan 4 rojos en `series-01jb-r2.ataque`.
+2. **El programador:** el paso 12, de 12b a 12g. En su resumen verificaré:
+   - las cifras 38, 52, 82 y 86, y los casos;
+   - las seis mutaciones;
+   - las líneas de V.2.5 y de `vez <= aplicada`;
+   - el `eslint` sin avisos en `formulario-sesion.tsx` y `hooks.ts`;
+   - V.4 uno por uno, incluido M-19.
+
+## Revisión del plan de §E10.W — ENVIVO-01jb, PARADA-4 del programador (2026-12-07)
+Veredicto: CAMBIOS REQUERIDOS (la regla de W.3 se sostiene; el mecanismo de W.4 tiene cuatro huecos, y uno de ellos detiene al tester antes de empezar)
+
+**Verificación propia.** Modo plan; solo corrí un archivo, con autorización del orquestador.
+- **El plan.** `ecc7c75d…ad78` (9694 líneas, sin CR) contra `plan-antes-parada-12.md` (`6cfda088…5bfb`): 16 hunks, 278 inserciones y 11 borrados, los mismos de tu cotejo. El SQL (297 a 341) sigue en `2290b164…fec4`, y desde «## §E-01d2.» (ahora en 2428) el archivo es idéntico.
+- **Las pruebas del tester.** r2 `c0dc2574…bc99` (con C-60) y r1 `2e853617…1b79`.
+- **La única corrida.** `npx vitest run src/features/envivo/series-01jb-r2.ataque.test.tsx -t "ATQ-1JB-21 \(c"` sobre el árbol de hoy, el intento de V.2. Resultado: «Tests 4 failed | 1 passed | 43 skipped (48)».
+  - (c, 500), (c, dias) y (c, titulo) fallan con «se ven {"generales":[],"deCampo":[]}».
+  - (c, SERIE_MODIFICADA) falla con «expected 'Álgebra 21' to be 'Mi cola'».
+  - (c, control) pasa.
+  - Esto confirma la traza del programador: en jsdom la respuesta llega a React antes que la recarga (orden A), así que el conflicto de la cola ya va a M-16, y T-56 borra lo demás.
+
+**Mi error en §E10.V, que reconozco.** Aprobé V.2 suponiendo que, en el mismo tic, la recarga llega a React antes que la respuesta. Nunca lo comprobé con una corrida, y no vi que «el orden inverso» que V.4 aceptaba era el mismo T-58. W.1 lo dice bien. Desde ahora, cuando un remedio dependa del orden de entrega, lo compruebo con un caso antes de aprobarlo.
+
+**Lo que me pediste arbitrar.**
+1. **¿Hay alguna decisión del humano? No.**
+   - **Conservar el mensaje del servidor al perder la serie** se sigue de una decisión del humano: la regla de los `VALIDACION` fuera de contrato (2026-10-13) pide un mensaje legible y «nunca ninguno», con lo escrito conservado. En el orden A, la limpieza de §E10.U deja «ninguno» a una persona que pudo no ver nada.
+   - La limpieza de §E10.U la derivó el arquitecto y la aprobé yo; el humano no la decidió. Reemplazarla por una regla que cumple la del humano en los dos órdenes no le pide nada.
+   - **La salida del aviso al desmontar** devuelve la conducta aprobada en 01f.
+   - **La vuelta atrás de O-16** devuelve la conducta aprobada de M-16 (ATQ-1JB-18 y VIVO-1JB-22 (e)).
+   - Ninguna de las tres es de producto. M-22 deja escrito lo único que sí depende del orden, y también sale de reglas aprobadas de 01f.
+2. **Las trazas de W.5 contra el código.** Seguí cada pasada sobre `formulario-sesion.tsx` como quedará: el intento de V.2 más lo que W.4 cambia y quita.
+   - Con `500`, `dias`, `titulo` y `SERIE_MODIFICADA`, en A, B y C, el texto que queda coincide con W.5 y W.6.
+   - **No cicla:** T-56 deja `alcance` en `"esta"` y ya no vuelve a correr. El paso 4 deja `respuestaPorAplicar` en `null`. M-16 quita el conflicto.
+   - **No duplica:** `errores` y `errorGeneral` se reescriben enteros en el paso 4.
+   - **La serie que se va y vuelve varias veces:** la vista queda en `"editar"` y T-56 solo corre en la primera pérdida. Ni el mensaje ni el foco se mueven en las siguientes.
+   - **StrictMode:** los `setState` del render se calculan con el estado, así que son idempotentes.
+   - **`refs` y `exhaustive-deps`:** no queda ninguna ref leída en el render ni ningún efecto nuevo.
+   - **La bandera `alcanceQuitadoPorLaRecarga`** la apagan `descartarLoPorPintar` y `handleCambiarAlcance`. No se apaga con el éxito, porque el formulario se desmonta. Tampoco al volver la serie, pero eso no importa: solo actúa sobre un conflicto de `"siguientes"` que estaba en vuelo cuando corrió T-56, y cualquier envío nuevo la apaga. Su apagado en `descartarLoPorPintar` es redundante, porque para volver a enviar la cola hay que pasar por `handleCambiarAlcance`. Es defensivo y no lleva mutación.
+   - Los cuatro huecos están abajo: M-21 (una respuesta vieja que vuelve, y RE-20 que se borra), M-22 (la fila que sale), M-23 (el ancla de C-61) y M-24 (el foco).
+3. **Las pruebas del tester que no cambian.** Las leí todas: con W.3 siguen en verde.
+   - **En r2:**
+     - ATQ-1JB-21 (c, control): es el orden B, con RE-25.
+     - ATQ-1JB-24 (a): el error es de la validación local de «Título», en «Solo esta», así que T-56 no corre.
+     - ATQ-1JB-24 (b): el error local de «Fecha de fin»; la prueba afirma cero `PUT …/siguientes`.
+     - ATQ-1JB-15 y 18: el conflicto está pendiente, así que manda M-16.
+     - ATQ-1JB-19: el éxito.
+     - ATQ-1JB-20: no hay ningún mensaje.
+     - ATQ-1JB-22 y 25 (cola): la persona elige «Solo esta».
+     - ATQ-1JB-23: el foco, sin respuesta.
+     - ATQ-1JB-25 (programar): es «Repetir».
+     
+     Ninguna afirma que un mensaje del servidor se limpia al perder la serie.
+   - **En r1,** ATQ-1JB-03 (a) a (d) no tienen respuesta del servidor, y ATQ-1JB-02 es la persona. No hace falta ningún C-n más.
+4. **C-61.**
+   - Si se quitan los 5 espacios del sangrado del bloque, cada ancla aparece exactamente una vez. La línea de «Mi cola» sola aparece 3 veces, así que hace falta el bloque de tres líneas.
+   - Lo que afirma coincide con W.3 (c) y con ATQ-1JB-18. Con el código de hoy da «Álgebra 21», que es lo que ya falla con C-60.
+   - **Prefiero dejar C-61 como está, con su comentario,** y no restaurar el texto original: suma la aserción del foco en «Título» que pide M-16, y el comentario deja el rastro de C-60.
+   - Pero la instrucción de cómo leer las anclas está mal (M-23).
+5. **La lista cerrada.** Mi grep da lo mismo que W.9: `quitarLaSerie` solo aparece en VIVO-1JB-22 de `alcance-01j.test.tsx`.
+   - (c) suelta la respuesta después de la recarga (orden B) y espera «Elige al menos un día», así que sigue igual.
+   - (a), (b), (d) y (e) no tienen un mensaje del servidor que se limpie al perder la serie.
+   - Ninguna prueba nombra `RespuestaPorAplicar`, `respuestaAplicada`, `alcanceQuitadoPorLaRecarga`, `porPintar` ni `vecesRef`.
+   - **Inventarios (1), (2) y (7):**
+     - `estatico-01f`: los tipos siguen en `types.ts`.
+     - `guardas-de-doble-clic-estatico`: `descartarLoPorPintar` va antes de los manejadores, así que no corta ningún rango.
+     - `clases-r1.ataque`: el JSX no cambia.
+     - VIVO-1JB-19, VIVO-1F14 y VIVO-1F16 desmontan antes de soltar la respuesta y siguen con su aviso.
+     - Ningún conjunto exacto cambia.
+6. **VIVO-1JB-24 (W.10) y sus mutaciones.**
+   - Las cinco mutaciones hacen caer lo que dicen. Las recorrí contra la cola de `setState`.
+   - Los órdenes A y B son casos propios, y el «mismo tic» solo afirma el resultado que no depende del orden.
+   - Falta lo de M-21 (dos mutaciones), M-22 (j) y M-24 (el foco).
+7. **Lo que queda de V.2 y el paso 12.**
+   - La tabla «se queda, cambia, se quita» de W.4 coincide con el árbol (líneas 191 a 264, 283 a 306, 316, 334, 342 y 365).
+   - Nada queda muerto, salvo el `useCallback` de `useClaseEnSoloLecturaAhora`, que ya no protege ningún efecto (detalle menor).
+   - 12h a 12m y la selección siguen igual. Verifiqué el grep antes: 38, 52 y 82.
+
+### Problemas que bloquean
+
+#### M-21 — Lo que reemplazó el mecanismo del conflicto: una respuesta vieja vuelve, y RE-20 se borra con una recarga
+**Dónde:** plan, §E10.W:
+- W.3 (a) (línea 2207: «lo reemplaza M-16 o T-39»);
+- W.4 (2246: `setRespuestaAplicada(aplicacion.registraConflicto ? null : respuestaPorAplicar)`, y 2256: «El bloque de M-16 y el de T-39 no cambian»);
+- W.7 (2325);
+- W.10 (2394 a 2399).
+
+**Por qué importa.** `respuestaAplicada` debe ser «la respuesta del servidor que está a la vista», pero hay dos caminos en que deja de serlo.
+
+1. **Una respuesta vieja vuelve.** El camino, con la red que se cae y vuelve:
+   1. con «Esta y las siguientes», «Guardar cambios» recibe `409 SERIE_MODIFICADA`: RE-20, con el conflicto registrado;
+   2. antes de la recarga, la persona vuelve a guardar (no hay `recargaFallida`, así que el manejador envía), y el `PUT` falla por la red. El paso 4 pinta RE-25 y deja `respuestaAplicada = R`, con el conflicto todavía pendiente;
+   3. la recarga del `409` falla, y T-39 pone su texto en `errorGeneral`. `respuestaAplicada` sigue siendo R;
+   4. «Guardar cambios» pide la lista, que llega con otra `serie.version`. M-16 reemplaza y, con `recargaFallida`, quita el mensaje. El alcance sigue en «Esta y las siguientes», porque la serie vive;
+   5. más tarde, otra recarga quita la serie. T-56 devuelve R a la espera, y el paso 4 pinta **RE-25 de un envío que ya se reemplazó dos veces**.
+   
+   Es justo lo que pediste vigilar («que una respuesta vieja no reaparezca»), y ninguna mutación lo cubre.
+2. **RE-20 se borra con una recarga.** Si M-16 deja RE-20 a la vista con la serie viva (un `SERIE_MODIFICADA` y una recarga con otra `serie.version`), `respuestaAplicada` es `null`, porque un conflicto registrado no se guarda. Una recarga posterior que quita la serie corre T-56 y **borra RE-20 sin volver a decidirlo**.
+   - Contradice W.3 (a), «una recarga nunca lo borra».
+   - Da otra conducta que ATQ-1JB-18, donde la misma pérdida en la recarga de M-16 deja RE-20.
+   - Si, para arreglarlo, se guardara el conflicto en `respuestaAplicada`, la regla de W.3 (c) lo volvería a registrar con la bandera puesta, y M-16 reemplazaría **por segunda vez** lo que la persona escribió después del primer reemplazo. Ningún caso ni ninguna mutación vigila `registraConflicto ? null : …`.
+
+**Qué se espera:**
+- W.3 y W.4 dicen, para cada texto que deja a la vista el mecanismo del conflicto (RE-20 o T-34 después de M-16, T-39 y una respuesta posterior pintada con el conflicto pendiente), qué hace una T-56 posterior. Con este resultado:
+  - lo que ya se reemplazó **nunca vuelve**;
+  - lo que está a la vista se conserva o se vuelve a decidir, según W.3 (a), o el plan escribe por qué no y qué ve la persona;
+  - un conflicto que M-16 ya resolvió **nunca se vuelve a registrar** ni reemplaza otra vez lo escrito.
+- W.10 suma, en los dos órdenes donde aplique:
+  - el caso del camino 1, con «ningún RE-25 después de M-16»;
+  - el del camino 2, con lo que el plan decida para RE-20.
+- Suma también dos mutaciones reales:
+  - quitar lo que deja `respuestaAplicada` en `null` cuando T-39 (o M-16) reemplaza el mensaje: cae el camino 1;
+  - guardar el conflicto registrado como `respuestaAplicada`: cae el camino 2, con un segundo reemplazo.
+- W.7 suma los dos estados vecinos.
+
+#### M-22 — VIVO-1JB-24 (j) espera «ningún aviso en los dos órdenes», pero en el orden B el código avisa
+**Dónde:**
+- plan, §E10.W, W.7 (líneas 2315 a 2317);
+- W.10 (j) (línea 2392);
+- W.1 (2197: «el resultado no puede depender de cuál llega primero»).
+
+**Por qué importa.** W.10 define el orden B como «la recarga, se espera, y después la respuesta». Para (j), eso deja el formulario desmontado al llegar la respuesta, así que `mostrarErrorDeLaSerie` toma `!montado.current` y **avisa** RE-25. Es VIVO-1JB-19, que W.7 conserva («hay un aviso, como hoy»).
+
+(j) en el orden B fallará, o empujará al programador a quitar un aviso aprobado (VIVO-1JB-19 y VIVO-1F14), que es una PARADA.
+
+Además, W.7 justifica la diferencia con «las microtareas van antes que el `setTimeout` de la recarga». En jsdom es así cuando el caso suelta las dos promesas en el mismo bloque. En un navegador, en cambio, las dos respuestas llegan como tareas de red independientes y cualquiera puede ir primero. Para la fila que sale, el resultado **sí** depende del orden: sin aviso en A, con un aviso en B. Eso contradice la regla que W.1 se pone a sí misma.
+
+**Qué se espera:**
+- W.1 limita su regla al formulario montado.
+- W.7 escribe la diferencia de la fila que sale como conducta aceptada, con su razón (las dos reglas de 01f: el formulario cerrado con lo pintado no avisa; el desmontado al llegar avisa una vez). No es decisión del humano: sale de reglas aprobadas.
+- (j) afirma por orden:
+  - **A:** ningún aviso;
+  - **B:** un solo aviso, RE-25, y ningún `MensajeError`;
+  - **el mismo tic:** cero o un aviso, y si hay uno es RE-25; nunca dos.
+  - En los tres, el foco va a la vecina o al `h3`.
+
+#### M-23 — C-61 manda quitar 3 espacios, pero sus bloques llevan 5: el tester llega a la PARADA antes de empezar
+**Dónde:** plan, §E10.W, W.8 (línea 2336: «se leen **sin** los 3 espacios»), con las anclas en 2339 a 2340 y 2349 a 2351.
+
+**Por qué importa.** Los bloques de C-61 están dentro del «1.» y el «2.» de una viñeta, con el cerco de código a 5 espacios. Lo comprobé con `node`:
+- quitando 3 espacios, las dos anclas aparecen **0** veces, y W.8 manda una PARADA del tester;
+- quitando 5, aparecen 1 vez cada una, y el resultado tiene el sangrado del archivo (2 antes del comentario y de `it(`, 4 dentro del caso).
+
+**Qué se espera:** W.8 dice «sin los 5 espacios» (o equivalente) para las anclas y los reemplazos de C-61. El texto de las anclas no cambia.
+
+#### M-24 — Volver a aplicar la respuesta le quita el foco a la persona
+**Dónde:**
+- plan, §E10.W, W.4 (2247: «Lo demás del paso 4 no cambia»);
+- W.5 (2286: «A2′: el paso 4 lo vuelve a poner y vuelve a pedir el foco a «Título»»);
+- W.6 (2301);
+- W.10 (2388, (f)).
+
+**Por qué importa.** El paso 4 mueve el foco (`setCampoConFoco` y `focoAlError + 1`) cada vez que aplica un destino de campos, también cuando T-56 devuelve a la espera una respuesta que ya estaba a la vista. Ejemplo:
+1. la persona ve «Escribe un título más corto» y pasa a «Guardar cambios», o a «Duración»;
+2. una recarga en segundo plano quita la serie;
+3. el foco **salta a «Título»** sin que ella haga nada.
+
+Contradice dos cosas:
+- lo aprobado en VIVO-1JB-22 (a): con el foco en «Título» o en «Guardar cambios», perder la serie no lo mueve;
+- T-57: la recarga solo mueve el foco cuando desaparece el control que lo tenía.
+
+En el mismo tic no se nota. En (f), «el mensaje llevaba tiempo a la vista», sí, y es lo que el tester probaría.
+
+**Qué se espera:**
+- Una respuesta que vuelve por T-56 se vuelve a decidir **sin mover el foco**. El foco solo lo mueve su primera aplicación, y T-57 se encarga del control que desaparece.
+- W.5 y W.6 escriben dónde queda el foco en cada orden. Con `duracionMinutos`, en A queda en «Título» por T-57, como ya pasa con `dias`.
+- (f) suma: con el foco en «Guardar cambios» y una respuesta de `titulo` a la vista, la pérdida de la serie deja el `ErrorDeCampo` y el foco en «Guardar cambios».
+- Se suma la mutación real «el foco al volver a aplicar»: hace caer ese caso.
+
+### Detalles menores
+- **El `useCallback` de `useClaseEnSoloLecturaAhora`** ya no protege ningún efecto. W.4 lo conserva por estabilidad y porque `lint` queda limpio. Es inocuo y evita otro cambio en `hooks.ts`; lo acepto.
+- **W.10 (a) a (e).** El «mismo tic» no debe afirmar dónde queda el foco con `dias`, `hora`, `hasta` ni, tras M-24, `duracionMinutos`: depende del orden. W.6 ya lo dice para `dias`; que el caso lo respete.
+
+### Desacuerdos arbitrados
+- **O-16.** Se vuelve a M-16 con C-61, y lo acepto (punto 1). Dejo C-61 con su comentario en lugar de restaurar el texto original del tester (punto 4).
+
+### Documentos a actualizar
+Ninguno fuera del plan. `DESIGN.md` no cambia, como dice W.12. Con M-21 a M-24 cambian W.1, W.3, W.4, W.5, W.6, W.7, W.8 y W.10; si se suman casos, también las cifras de casos de 12l.
+
+### Para el humano
+Nada.
+- Conservar el mensaje del servidor al perder la serie aplica su regla de los `VALIDACION` fuera de contrato («nunca ninguno»).
+- La salida del aviso al desmontar y la vuelta de O-16 regresan a conductas aprobadas.
+- La diferencia del orden B en la fila que sale (M-22) sale de reglas aprobadas de 01f.
+
+### Para la enmienda
+Los cuatro hallazgos se arreglan en el plan. Solo M-21 y M-24 cambian el código de W.4: una o dos líneas en los bloques de T-39 y M-16, y la condición del foco en el paso 4.
+- **Que el arquitecto siga sus trazas de W.5 en los dos órdenes también para:**
+  - los caminos de M-21;
+  - la persona que mueve el foco antes de la recarga.
+- **Tras C-61,** sigue habiendo 3 rojos esperados.
+
+## Verificación de M-21 a M-24 — §E10.W, ENVIVO-01jb (2026-12-07)
+Veredicto: APROBADO
+Verificación propia: modo plan, sin corridas.
+- **El plan.** `938f60f1…0075` (9978 líneas, sin CR) contra `plan-antes-m21.md` (`ecc7c75d…ad78`): 33 hunks, 302 inserciones y 18 borrados, los mismos de tu cotejo. El SQL (297 a 341) sigue en `2290b164…fec4`, y desde «## §E-01d2.» (antes 2428, ahora 2712) el archivo es idéntico.
+- **Las pruebas.** `series-01jb-r2.ataque.test.tsx` sigue en `c0dc2574…bc99`.
+- **El código.** Todo lo contrasté contra el árbol de hoy (el intento de V.2), con los cambios de W.4 y W.14 aplicados en la cabeza.
+
+**1. «T-56 ya no limpia el error general»: la premisa se cumple en el código.** Los únicos que escriben `errorGeneral` en `formulario-sesion.tsx` son estos:
+- **M-16** (224): solo `null`, con `recargaFallida`.
+- **T-56** (231): `null`. Es lo que sale.
+- **T-39** (238): su texto, solo con un conflicto pendiente.
+- **El paso 4** (249): solo texto del servidor.
+- **«Repetir» y el alcance** (337 y 345): `null`.
+- **Los cinco manejadores** (423, 452, 485, 518 y 555; `handleIniciarAhora` es el de 555): `null` al empezar. Su validación local solo escribe `errores`.
+- Ningún componente hijo (`campos-de-la-serie.tsx`, `alcance-de-la-serie.tsx`) lo toca.
+
+T-56 exige `conflicto === null`. El texto de T-39 solo convive con un conflicto pendiente, y lo quitan M-16 (con `recargaFallida`) o el cambio de alcance. Así, cuando T-56 puede correr, `errorGeneral` solo tiene texto del servidor, o `null`.
+
+Ninguna prueba afirma lo contrario:
+- **ATQ-1JB-24 (b):** el error es de la validación local; espera un error de campo y cero `PUT`.
+- **ATQ-1JB-15:** T-39 y la pérdida de la serie van por M-16.
+- **ATQ-1JB-03 y 20:** no tienen texto general.
+- **VIVO-1JB-22 (a) y (b):** no tienen respuesta.
+- **VIVO-1JB-22 (c):** es el orden B, con `errorGeneral` en `null` al correr T-56.
+- **VIVO-1JB-22 (e):** va por M-16.
+
+Fuera de `alcance-01j.test.tsx` (y de `lib-01j.test.ts`, que es puro), ninguna prueba normal pierde la serie. `yaSeAplico` y `respuestaAplicada` no los nombra ninguna prueba.
+
+**2. «T-39 no la toca» se sostiene.** Seguí el camino 1 en los dos órdenes:
+- Con T-39 a la vista, el conflicto sigue pendiente, así que T-56 no corre.
+- Si la recarga que quita la serie llega bien, la toma M-16 (la versión viva es `undefined`): deja `respuestaAplicada` en `null`, `errorGeneral` en `null` y el alcance en «Solo esta». No queda ningún RE-25.
+- Si la persona cambia el alcance en medio, `handleCambiarAlcance` limpia el error general, el conflicto, la recarga fallida y la respuesta a la vista. Una pérdida posterior no tiene nada que devolver.
+- La mutación de M-16 cae en (l) en los dos órdenes, y no hay una segunda guarda en T-39 que la tape.
+
+**3. `yaSeAplico`.**
+- Solo el bloque de T-56 lo pone en `true`, y solo para la respuesta que **ya estaba a la vista**. La que espera su render (órdenes B y C) conserva `false`, así que su primera aplicación sí mueve el foco al campo con error (B2 con `titulo` a «Título», y con `duracionMinutos` a «Duración»).
+- **Que el foco con `duracionMinutos` quede en «Título» en A y en «Duración» en B es aceptable por reglas aprobadas:**
+  - en A, la persona ya tuvo el foco en «Duración» con la primera aplicación;
+  - esa «Duración» se monta de nuevo (ATQ-1JB-23 lo fija: el foco en «Duración» va a «Título» al perderse la serie), y T-57 lo lleva a «Título»;
+  - es la misma diferencia por orden que ya acepté con `dias`, `hora` y `hasta`;
+  - el mensaje es el mismo y el foco nunca queda en `<body>`;
+  - W.10 deja fuera del «mismo tic» la aserción del foco en esos casos.
+- `campoConFoco` y `focoAlError` siguen cambiando juntos, así que la reaplicación no dispara el efecto del foco.
+
+**4. Las trazas de W.14.3 y los diez estados vecinos de W.14.4.**
+- Recorrí cada pasada contra el bloque del árbol (líneas 191 a 264): `500`, `dias`, `titulo`, `duracionMinutos` y `SERIE_MODIFICADA` en A, B y C, los caminos 1 y 2, y la persona que mueve el foco. Coinciden.
+- **No cicla:** el `null` de M-16 no activa ninguna condición. T-56 no puede devolver un conflicto, porque ni el paso 4 ni M-16 lo guardan. El paso 4 deja `respuestaPorAplicar` en `null`.
+- **No duplica:** el paso 4 reescribe `errores` y `errorGeneral` enteros. T-56 conserva el texto general, que el paso 4 vuelve a escribir igual.
+- La excepción de W.14.2, el error de campo que M-16 dejó a la vista y que T-56 limpia, está justificada y escrita con lo que ve la persona. Es conducta declarada.
+
+**5. Las mutaciones.** Las nueve que deben caer, caen en el caso que dicen:
+- «el regreso a la espera»: (b) y (c) en A, y (f, foco). El plan ya corrige que (a) y (f) con RE-25 no caen, porque T-56 conserva el texto;
+- «la vista»;
+- «el conflicto con el alcance quitado»;
+- «la bandera»;
+- «el descarte de la persona»;
+- «el descarte de M-16»: cae (l);
+- «el error general en T-56»: cae (m);
+- la combinada: cae (m), con el segundo reemplazo;
+- «el foco al volver a aplicar»: cae (f, foco).
+
+La redundancia declarada (el conflicto guardado en el paso 4, sin quitar el `null` de M-16) cumple la regla de `AGENTS.md`, "Pruebas": se corre la mutación y se declara la redundancia **con su mecanismo**. Un conflicto registrado solo termina por M-16, por la persona o por un envío nuevo, y los tres ponen `respuestaAplicada` en `null` antes de que T-56 pueda correr. El resumen trae esa corrida con (m) en verde.
+
+**6. C-61 con M-23.** Quitando 5 espacios, cada ancla aparece exactamente una vez: el comentario y el título (plan 2398 y 2399) y las tres aserciones (2408 a 2410). Los reemplazos quedan con 2 y 4 espacios, el sangrado del archivo.
+
+**7. El paso 12 (12h a 12m, líneas 1564 a 1594).** No deja nada por adivinar sobre el árbol real:
+- 12j dice qué se agrega, qué se cambia y qué se quita en `formulario-sesion.tsx`, línea por bloque;
+- 12i, el tipo;
+- 12k, los casos nuevos y las diez corridas;
+- 12l, la selección y las cifras sin cambio (38, 52, 82 y 86);
+- 12m, todo lo que verificaré.
+
+### Problemas que bloquean
+Ninguno.
+
+### Detalles menores
+- **El texto viejo sigue al lado de su corrección.** El plan conserva, marcado como «sin efecto», el texto que la corrección reemplaza: el bloque de T-56 en W.4 (2278 a 2281), las dos viñetas de W.7 (2364 y 2365), la primera frase de (j), «sin los 3 espacios» en W.8 (2395) y «cinco mutaciones» en 12k. Cada uno remite a su corrección, así que no hay ambigüedad. El programador y el tester deben leer siempre la versión marcada *corregido por*.
+- **(l) afirma el aviso T-17 de la recarga fallida**, como ATQ-1JB-15. Si el caso no lo produce exactamente una vez, el resumen lo dice; no es una PARADA del plan.
+
+### Para el humano
+Nada. Lo nuevo de esta corrección es técnico:
+- T-56 conserva el texto general;
+- M-16 descarta la respuesta a la vista;
+- el foco no se mueve al reaplicar una respuesta;
+- la fila que sale se escribe por orden (A sin aviso, B con un aviso), y eso sale de reglas aprobadas de 01f.
+
+### Sigue
+1. **Ronda 0 cuater del tester:** C-61 (W.8), quitando 5 espacios. Se esperan **3 rojos** en `series-01jb-r2.ataque`: ATQ-1JB-21 (c, 500), (c, dias) y (c, titulo).
+2. **El programador:** 12i a 12m. En su resumen verificaré:
+   - la selección (38, 52, 82 y 86) y los casos;
+   - las nueve corridas que caen y la de la redundancia, con la comparación byte a byte;
+   - las líneas de T-56, M-16 y la condición del foco;
+   - los descartes de V.2.5 y de W.4;
+   - las trazas de W.14.3;
+   - los diez estados vecinos;
+   - `eslint` sin avisos.
+
+## Verificación del resumen — ENVIVO-01jb, corrección de la ronda 2 (T-58 con §E10.W) — 2026-12-07
+Veredicto: **ACEPTADO.** Pasa a la ronda 3 del tester, la última.
+Verificación propia: lint 0 · selección de 12l `86 passed (86)` · `2071 passed (2071)` · build `✓ built in 832ms`
+
+Lo revisado: `resumen-programador.md` 6838–7113 (`b8aa00e0…4f53`), contra §E10.W y W.14 del plan (`938f60f1…0075`). Desde `frontend/`, una suite a la vez. El humano respondió para hoy que la otra copia no corre pruebas. El backend no corrió y no abrí ningún navegador.
+
+### Cifras: las mías frente a las del resumen
+| Qué | Resumen | Mi corrida |
+|---|---|---|
+| `npm run lint` | salida 0; Prettier y `tsc -b` sin errores | salida 0; las mismas dos líneas |
+| eslint dirigido (`--max-warnings 0`, los cuatro archivos) | sin salida, código 0 | sin salida, código 0 |
+| `npm run build` | `✓ built in 904ms` | `✓ built in 832ms` (solo cambia la duración) |
+| Selección de 12l | `lectores: 38; pantallas y funciones: 52; unión: 82` | lo mismo |
+| Corrida de la selección | `86 passed (86)` · `2071 passed (2071)` · 130.83 s | `86 passed (86)` · `2071 passed (2071)` · 130.52 s |
+| VIVO-1JB-24 / `alcance-01j` | 55 / 146 | 55 / 146 |
+| VIVO-1JB-25 / `lib-01j` | 15 / 52 | 15 / 52 |
+| 2001 + 55 + 15 | 2071 | 2071 |
+| Los SHA de los cuatro archivos tocados y de los cuatro que no cambian (`lib.ts`, `hooks.ts`, r1, r2) | los que lista el resumen (7091–7101) | coinciden los ocho |
+
+**"No se toca" contra `a738631`:** ninguna `*.ataque` rastreada cambió. Las únicas sin rastrear son `series-01jb-r1` (`2e853617…1b79`) y `series-01jb-r2` (`a6dff3ee…5ac2`). r2 lleva C-61 exacto: si se revierte con sus anclas (los 5 espacios de M-23), vuelve a `c0dc2574…bc99`. No cambió `shared/`, el backend ni `docs/DESIGN.md`.
+
+### El código contra W.4 y W.14 (`formulario-sesion.tsx`, `3b15d565…037f`)
+- **`yaSeAplico` y `respuestaAplicada`.** Hay tres sitios que los escriben:
+  - `guardarOAvisar` (373) crea la respuesta con `yaSeAplico: false` (384) y `fallos: fallosDeLaListaRef.current` (388).
+  - T-56 la devuelve con `yaSeAplico: true` (238–241) y pone `respuestaAplicada = null` (242).
+  - El paso 4 pone `respuestaAplicada` (267), en `null` si registra un conflicto.
+  - La ponen en `null`, además: M-16 (228), `descartarLoPorPintar` (320), «Repetir» (342) y el alcance (354; la bandera, en 355).
+  - El paso 4 mueve el foco solo con `!respuestaPorAplicar.yaSeAplico` (285).
+- **Sin ciclo posible.** Los cuatro pasos se excluyen (208–214). T-56 exige `conflicto === null && alcance === "siguientes" && ancla === undefined` (210) y deja el alcance en `"esta"`, así que en la pasada siguiente no puede volver a correr. El paso 4 vacía lo que T-56 llenó. Lo prueba el caso (k).
+- **La bandera:**
+  - se enciende solo en T-56 (237);
+  - se apaga en `descartarLoPorPintar` y en el cambio de alcance (355);
+  - solo la lee `vistaDeLaRespuesta` (251–256), con destino de conflicto y `enviadaEn === "siguientes"`.
+- **Nada muerto de V.2:** no queda efecto de desmontaje ni guarda de V.2.
+- **Las cinco líneas del descarte** (427, 456, 489, 522 y 559): cada una va después de su guarda (y, en los dos «Guardar», después del retorno de `recargaFallida`) y antes de la validación local. Coincide con 6975–6980 del resumen.
+
+### Lo que preocupaba: ¿VIVO-1JB-24 ejercita órdenes distintos o uno con dos nombres?
+Los tres órdenes son distintos. Lo comprobé con mutaciones que separan cada uno de los otros dos, no solo leyendo el arnés:
+- **A, la respuesta en React antes que la recarga.** `llegan(…, "A")` suelta el PUT, espera el mensaje, pierde la serie y después recarga. La mutación 9 (sin `!yaSeAplico`) tumba **solo** casos A: (b, A, duracionMinutos) y los dos (f, foco). B y C siguen en verde.
+- **B, la recarga primero.** Pierde la serie, recarga, espera a que no haya radios y solo entonces suelta el PUT. La mutación 3 (la vista sin la regla de W.3 (c)) tumba (d, B) y (d, mismo tic), y no tumba (d, A).
+- **C, las dos en el mismo render.** Hice una mutación de diagnóstico, **D**: en T-56, `respuestaPorAplicar ??` cambiado por `null ??`. Así T-56 descarta una respuesta que todavía espera su render.
+  - En A no cambia nada: la respuesta ya se aplicó y vuelve por `respuestaAplicada`. En B tampoco, porque no ha llegado.
+  - Solo puede caer si la respuesta y la pérdida de la serie entran en el **mismo** render.
+  - Resultado: «Tests 7 failed | 48 passed». Caen **solo** casos del mismo tic: (a, 500), (b, titulo), (b, duracionMinutos), (c, dias), (c, hora), (c, hasta) y (d). Ningún A ni B.
+  - Restaurado idéntico (`cmp` y SHA `3b15d565…037f`).
+- **Conclusión:**
+  - El «mismo tic» del arnés (`recarga.soltar()` y `put.soltar()` en el mismo bloque, tras esperar la retención) es el orden C de W.14.3.
+  - «C: igual que B» (resumen 6906) y «(d) en los tres órdenes» (6907) son ciertos.
+  - El orden del tester en jsdom (la respuesta por microtareas antes que el `setTimeout(0)` de `notifyManager`) es el A. En VIVO-1JB-24 lo cubren los casos A, y en la ronda 2 del tester lo cubrió ATQ-1JB-21 (c), que sigue en verde.
+  - **Retiro la duda que anoté al correr la mutación 3:** allí solo se veía «B o C», y la mutación D separa los dos.
+
+### Las mutaciones
+Con copia, ancla única, restauración y `cmp` idéntico en todas. Archivo: `components/formulario-sesion.tsx`, en "Se toca". Corrida: `-t "VIVO-1JB-24"`.
+| # | Mutación | El resumen dice que caen | Mi corrida |
+|---|---|---|---|
+| 3 | La vista sin la regla de W.3 (c) | (d, B), (d, mismo tic) | 2 failed: las mismas |
+| 6 | Sin `setRespuestaAplicada(null)` en M-16 (228) | (l, A), (l, B) | 2 failed: las mismas |
+| 7 | Vuelve `setErrorGeneral(null)` a T-56 | (m) | 1 failed: (m) |
+| 9 | Sin `!respuestaPorAplicar.yaSeAplico` (285) | (f, foco, titulo), (f, foco, duracionMinutos), (b, A, duracionMinutos) | 3 failed: las mismas |
+| 10 | Redundancia: el paso 4 guarda la respuesta también con conflicto (267) | nada | `55 passed` |
+| D | Diagnóstico mío (arriba): T-56 sin `respuestaPorAplicar ??` | (no está en el resumen) | 7 failed: solo los del mismo tic |
+
+Las 1, 2, 4, 5 y 8 no las repetí: cada una vigila una línea que ya leí y cuyo caso existe con el título que da el resumen. Las cuatro que repetí coinciden caso por caso, así que no hay motivo para dudar del resto.
+
+**La redundancia (mutación 10) cumple `AGENTS.md`, "Pruebas":**
+- se comprobó quitando la mitad y no cayó nada;
+- el resumen declara el mecanismo (7088–7089), y es cierto en el código. Un conflicto registrado sale por:
+  - M-16 (216, con `respuestaAplicada = null` en 228);
+  - la persona (342 y 354);
+  - un envío nuevo (320);
+  - o el formulario que se cierra.
+- T-56 exige `conflicto === null` (210). Mientras el conflicto está, T-39 lo conserva y T-56 no corre, así que la respuesta guardada nunca puede volver por T-56 antes de que alguno de esos caminos la ponga en `null`.
+
+### Los diez estados vecinos de W.14.4 y la matriz
+Contrasté cada uno (6930–6971) con las líneas que cita. Coinciden los diez, con dos lagunas que el resumen declara y no afirma:
+- **8, la serie que vuelve:** no tiene caso propio en VIVO-1JB-24; se apoya en VIVO-1JB-22 (a) y (e).
+- **9, la fila que sale sin vecina:** el `h3` solo lo prueba VIVO-1JB-14 (c), con éxito, no con un `500` en vuelo.
+
+Las dos son razonables por mecanismo (la bandera solo la lee `vistaDeLaRespuesta`; el foco es el mismo `useFocoDeLaLista`). Quedan como puntos para la ronda 3.
+
+La matriz (6986–6995) coincide con W.12 y con los casos. «El mismo tic: cero o uno» en (j) es la conducta acordada en M-22.
+
+### Detalles menores (no devuelven)
+- **T-17 en (l):** el caso afirma `avisosDeError()` igual a `[TEXTOS_EN_VIVO.recargaFallida]`, es decir, exactamente una vez, en A y en B. Se cumple.
+- **M-19:** `fallos: fallosDeLaListaRef.current` en 388, leído al llegar la respuesta.
+- **`errorGeneral` con `"campos"`:** `lib.ts:1247` devuelve `null`, y el paso 4 lo escribe (270).
+- **Las tres pruebas que leen `hooks.ts`** (`estatico-01f`, `estatico-ch3-r1.ataque` y `guardas-ch4-r1.ataque`) están en la selección y en verde. `hooks.ts` no cambió.
+- **Duraciones del build y de la suite** distintas de las mías (904 ms frente a 832 ms; 130.83 s frente a 130.52 s): solo es el tiempo.
+
+### Para la ronda 3 del tester (además de sus 93 casos)
+Todo con el arnés del tester (`conRecargaRetenible`, la respuesta por microtareas), que es el orden A real de jsdom. Nada exige navegador.
+1. **El orden A real con un campo que solo pinta «Esta y las siguientes».**
+   - `duracionMinutos`, `dias`, `hora` y `hasta`, con la respuesta y la recarga soltadas en el mismo bloque.
+   - Debe salir el mensaje correcto, un solo mensaje, y el foco nunca en `<body>`.
+   - VIVO-1JB-24 no afirma el foco en el mismo tic.
+2. **La serie que se va y vuelve** con una respuesta en espera o a la vista, y con la bandera encendida (estado vecino 8).
+   - Primero con RE-25 y después con `409 SERIE_MODIFICADA`.
+   - Debe salir un solo mensaje, ningún conflicto fantasma, y «Guardar cambios» debe mandar la ruta y la versión correctas.
+3. **El camino 2 de M-21 repetido:**
+   - M-16 con la serie viva y luego T-56, dos veces seguidas;
+   - el camino 1 con un cambio de alcance o de «Repetir» en medio.
+4. **El error de campo que deja M-16** (excepción de W.14.2), limpiado por una T-56 posterior: debe quedar el texto general y ningún `ErrorDeCampo` huérfano.
+5. **`VALIDACION` fuera de contrato en la reaplicación tras T-56**, en A y en B:
+   - un mensaje vacío o de solo espacios;
+   - un prefijo con ruta (`campo.<i>.subcampo:`);
+   - un campo que no pinta ninguna de las dos vistas.
+   - En los tres, un solo mensaje legible (nunca ninguno ni dos), lo escrito se conserva y el botón sale de la espera.
+6. **Las cuatro formas de perder la serie** (W.14.3) en el orden B y en el mismo tic, no solo en A.
+7. **«Solo esta» con éxito y una recarga en vuelo:**
+   - el formulario se cierra una vez y sin aviso de error;
+   - el foco va a la vecina o al `h3`.
+8. **(j) sin vecina** con un `500` en vuelo: el foco al `h3` de «Próximas», nunca a `<body>`, y el aviso cero o una vez (estado vecino 9).
+9. **El fallo de la lista en el mismo tic que el `409`** (M-19): `fallos` debe leerse al llegar, sin un T-39 repetido ni perdido.
+10. **StrictMode** con la cola abierta y la respuesta en espera: sin doble aplicación ni foco doble.
+11. **«Programar» con «Repetir» cambiado mientras la respuesta vuela:** la respuesta se muestra una vez, con la vista nueva (T-55), y una recarga posterior no la vuelve a pintar.
+
+## Arbitraje — ENVIVO-01jb, ronda 3 del tester (T-59 y O-18) — 2026-12-07
+Veredicto: **ESCALAR AL HUMANO.** Las tres rondas se agotaron y T-59 deja un rojo. Ni la subentrega se puede cerrar ni la prueba se puede desactivar.
+Verificación propia: `series-01jb-r3.ataque` con `-t "ATQ-1JB-40"` da `1 failed | 1 passed | 59 skipped (61)`. Falla (A) con «expected 'Álgebra de otra persona' to be 'Mi título'» y con el foco en un `INPUT` en lugar de «Cancelar». No toqué código ni corrí nada más.
+
+Lo leído:
+- el reporte del tester, 5932–6084 (`a1bec9f6…8f8c`);
+- `series-01jb-r3.ataque` (`d33ba43d…1838`), 1452–1526;
+- `formulario-sesion.tsx` (`3b15d565…037f`), 249–290;
+- `lib.ts`: `aplicacionDeLaRespuesta` y los destinos de guardar;
+- el plan (`938f60f1…0075`): §E10.9 (661–722), la tabla de §E10.U (1896), W.1 a W.4 (2204–2311) y W.14 (2558–2701).
+
+### 1. T-59 se confirma, y es sobre todo un hueco del plan
+**La conducta es la que reporta el tester.** La traza por el código, con el orden A del caso:
+1. El `409 SESION_MODIFICADA` enviado en «Solo esta» llega con «Esta y las siguientes» a la vista.
+   - `destinoEnLaVista` lo da como `"general"`: T-34 sin registrar (§E10.U, fila de 1896).
+   - Pero la línea 267 guarda la respuesta en `respuestaAplicada`, con su `destino` original `"conflicto"`, porque `registraConflicto` es `false`.
+2. Una recarga quita la serie. T-56 (238–241) la devuelve con `yaSeAplico: true`.
+3. El paso 4 decide con `vistaVisible = "editar"`, que es la vista del envío, y registra el conflicto con la versión enviada (0), en 274–280.
+4. En la pasada siguiente la versión viva es 1, así que corre M-16 (215–229):
+   - reemplaza «Mi título» por los valores vivos;
+   - lleva el foco de «Cancelar» a «Título» con `setFocoAlTitulo`, que no mira `yaSeAplico`.
+
+**Lo que contradice del texto vigente** (ninguna de estas frases está marcada «sin efecto»):
+- **§E10.9, 712:** un conflicto en otra vista va «sin registrar el conflicto: nada se reemplaza solo».
+- **El caso espejo, 1257** (ATQ-1JB-02 y VIVO-1JB-21 (c)): «Una recarga posterior … no reemplaza nada ni mueve el foco».
+- **T-57, 691:** «Si el foco estaba en otro control, no se mueve».
+- **W.14.4 (2):** la reaplicación es «el mismo texto, vuelto a decidir» y «el foco no se mueve». Aquí la reaplicación tiene un efecto que la primera aplicación no tuvo.
+- **W.4, 2311:** «T-56 no puede devolver un conflicto, porque ni el paso 4 ni M-16 lo dejan en `respuestaAplicada`». Es falso para un conflicto mostrado sin registrar.
+
+**De quién es:**
+- **Del plan, en lo principal.**
+  - W.4 (2272) especifica literalmente `setRespuestaAplicada(aplicacion.registraConflicto ? null : respuestaPorAplicar)`, y la línea 267 es eso, letra por letra. El programador siguió el plan.
+  - El invariante que el plan cree tener («ningún conflicto se guarda») descansa en una premisa falsa, escrita en W.14.2 (2581): «T-34 solo existe en «Solo esta», así que con él T-56 no corre». La tabla de §E10.U (1896) y el caso (d) de 1260–1262 dicen lo contrario: T-34 también se muestra, sin registrar, en «Esta y las siguientes».
+  - W.3 (a) añade ambigüedad: cuenta «un conflicto mostrado sin registrar» entre las respuestas que se conservan y se vuelven a decidir, y una línea después dice «Un conflicto nunca se guarda como respuesta a la vista».
+- **Del programador, poco:** el texto del plan se contradice en este punto y su resumen no lo señaló. No es un desvío del plan.
+- **Mío:**
+  - En la revisión de §E10.W (M-21 a M-24) acepté la frase de W.4 «T-56 no puede devolver un conflicto» sin cotejarla con la fila de 1896.
+  - En la verificación del resumen (12914–13029) comprobé que la 267 coincidía con W.4, pero no con W.3 (a).
+  - Ninguno de mis once puntos para la ronda 3 incluía este camino.
+  - Es la segunda vez en 01jb que apruebo un invariante del plan sin buscar el estado que lo rompe. De aquí en adelante, en cada invariante de la forma «X nunca pasa porque …», busco en la tabla de destinos un caso que lo contradiga antes de aceptarlo.
+
+### 2. Arbitraje: en el orden A no se reemplaza; en B y C sigue el mecanismo de su vista
+**Qué conducta es la correcta en A: T-34 se queda con lo escrito, en «Solo esta», y el foco no se mueve.** Es lo que afirma ATQ-1JB-40 (A). Las razones:
+1. **Las reglas aprobadas que tratan este camino en concreto apuntan ahí:**
+   - 712 («nada se reemplaza solo»);
+   - el caso espejo de 1257;
+   - T-57 en 691;
+   - W.14.4 (2): lo que vuelve por T-56 solo vuelve a decidir el texto.
+2. **T-56 se escribió como «lo mismo que cambiar de alcance»** (684, §E10.U).
+   - Si la persona vuelve a «Solo esta» con el radio, `handleCambiarAlcance` descarta la respuesta y no reemplaza nada.
+   - Con el remedio, la recarga hace lo mismo que la persona. La única diferencia es que T-34 se queda (W.3 (a): la recarga no borra lo que respondió el servidor).
+   - Con la conducta de hoy, la recarga reemplaza donde la persona no reemplazaría.
+3. **Nunca se manda una versión vieja.**
+   - En «Solo esta» la versión sigue siendo `versionEditada` (0, por O-14).
+   - Si la persona pulsa «Guardar cambios», el servidor responde `409 SESION_MODIFICADA`, ya en su propia vista. Se registra, M-16 reemplaza y T-34 explica por qué.
+   - La persona pierde «Mi título» un clic después y sabiendo por qué, en lugar de perderlo sin hacer nada, con el foco arrancado de «Cancelar».
+
+**B y C: registran y reemplazan.** Es el mecanismo de 01f, porque la respuesta se pinta por primera vez en su propia vista. Lo manda T-55 (700: «el destino se decide con lo que se ve» en el render que pinta la respuesta). Es lo mismo que pasa si la persona vuelve a «Solo esta» con el radio antes de que llegue la respuesta. ATQ-1JB-40 (B, documenta) ya afirma lo que no depende de esto.
+
+**W.1 necesita una segunda excepción, del mismo tipo que la de M-22.**
+- Lo que cambia entre órdenes es lo mismo que T-55 ya hace depender de cuándo actúa la persona frente a la respuesta.
+- No cambia nada de lo que W.1 protege:
+  - siempre hay **un** mensaje legible (T-34), nunca ninguno ni dos;
+  - nunca se manda una versión vieja;
+  - nada queda guardado de más.
+- Cambia solo cuándo se reemplaza lo escrito: en la próxima pulsación de «Guardar cambios» (A) o al llegar la respuesta (B y C).
+
+**Por qué no las otras dos:**
+- **«Todos reemplazan», que es lo de hoy:**
+  - Cumple W.1 al pie de la letra.
+  - Pero contradice cinco frases aprobadas (712, 1257, 691, W.14.4 (2) y W.4, 2311), y la recarga hace algo que la persona, con el mismo gesto, no haría.
+  - Además, el foco se mueve sin que la persona actúe.
+- **«Ninguno reemplaza»:**
+  - Necesita una bandera nueva («la persona cambió el alcance con el envío en vuelo») que contradice T-55 en B: un `409` que llega en su propia vista dejaría de registrarse.
+  - Es un mecanismo nuevo en la última ronda, con más estados vecinos que los que resuelve.
+
+**Qué tan alcanzable es el camino:** muy poco. Hacen falta tres cosas en el mismo formulario abierto:
+1. que la persona cambie el alcance mientras vuela un `PUT` corto;
+2. que otra persona haya editado esa misma clase;
+3. que después llegue una recarga que deja la fila sin serie gestionable (la serie borrada o cambiada, o una zona que el navegador no conoce).
+
+En ninguna opción se escribe una versión vieja. La severidad «media» del tester es razonable por la pérdida de lo escrito sin que la persona actúe; por alcance, es baja.
+
+### 3. ¿Decisión del humano o consecuencia de lo aprobado?
+- **La conducta del arbitraje se sigue de lo aprobado:** T-55, T-57, 712, 1257 y W.14.4 (2). La excepción a W.1 es del mismo tipo que M-22, que el arquitecto escribió sin pregunta, porque W.1 es una regla que él mismo derivó (W.2). No es una decisión de producto.
+- **Lo que sí es del humano** es autorizar una ronda 4, porque las tres se agotaron (`AGENTS.md`, "Flujo", paso 6).
+- Como de todos modos va a él, le presento también la alternativa que no toca código, con mi recomendación.
+
+**La pregunta para el humano, en lenguaje llano:**
+> En un caso muy poco probable (alguien cambia «Solo esta» por «Esta y las siguientes» mientras se guarda, otra persona había editado la misma clase, y después la serie desaparece de la lista), hoy el formulario borra lo que la persona escribió y le mueve el cursor sin que haga nada. Nunca se guarda nada viejo: el servidor lo rechaza. ¿Qué hacemos?
+> - **(a) Recomendada.** Una ronda 4 corta: un cambio de una línea para que, en ese caso, el formulario conserve lo escrito y el mensaje «otra persona cambió esta clase», y solo reemplace los datos si la persona vuelve a pulsar «Guardar cambios». Es lo que pasa hoy si la persona hace ese mismo cambio a mano.
+> - **(b)** Aceptar la conducta de hoy (borra lo escrito y explica por qué) y corregir solo el texto del plan y la prueba del tester, sin tocar código.
+> - **(c)** No se puede cerrar con la prueba en rojo ni desactivarla. Si no quiere ni (a) ni (b), la subentrega queda abierta.
+
+### 4. El remedio mínimo de cada opción
+**Opción (a), recomendada: en A no se reemplaza (el diagnóstico JB3-D1 del tester).**
+- **Pasa primero por el arquitecto,** porque contradice la letra de W.4 (2272). Una enmienda corta, §E10.X:
+  - W.4 y W.14.1: el paso 4 hace `setRespuestaAplicada(respuestaPorAplicar.destino.tipo === "conflicto" ? null : respuestaPorAplicar)`.
+    - Ningún conflicto, registrado o no, es «respuesta a la vista».
+    - Su texto ya vive en `errorGeneral`, y T-56 lo conserva (M-21), así que la recarga no lo borra (W.3 (a)).
+  - W.14.2 (2581): la premisa falsa se corrige y se añade el caso de T-34 en «Esta y las siguientes».
+  - W.1: la segunda excepción, con el argumento de T-55.
+  - W.14.4 (2): la nota correspondiente.
+  - La fila de la matriz (W.12).
+  - Las pruebas requeridas, dentro de VIVO-1JB-24 (`alcance-01j.test.tsx`):
+    - T-59 en A, B y C (con el arnés de VIVO-1JB-24, que es el único que produce C);
+    - después, «Guardar cambios» manda la ruta 3 con `version: 0`, recibe `409` y M-16 reemplaza;
+    - la serie vuelve: los radios reaparecen con «Solo esta» y lo escrito se queda;
+    - el hermano del aviso que no cierra (punto 5).
+  - Las mutaciones:
+    - la 10 del resumen deja de ser una redundancia, porque la rama `registraConflicto` queda absorbida por la condición nueva;
+    - se añade «volver a `registraConflicto ? null`», que debe tumbar T-59 (A).
+  - La lista cerrada de pruebas normales: el tester corrió JB3-D1 contra r1, r2, r3 y `alcance-01j` (`300 passed`). El arquitecto la confirma por grep sobre `respuestaAplicada` y `"conflicto"` en `formulario-serie-01j` y `caminos-01j`, que JB3-D1 no corrió.
+- **Archivos:** `components/formulario-sesion.tsx` (una línea y su comentario) y `alcance-01j.test.tsx` (los casos nuevos). "Se toca" sigue en 16. No cambian `shared/`, el backend ni `DESIGN.md`.
+- **Sin C-n:** ATQ-1JB-40 (A) pasa tal como está escrita, y (B, documenta) también.
+- **La ronda 4, acotada:**
+  1. El programador corrige y entrega el resumen verificable, con los hermanos del punto 5 y O-18.
+  2. Verifico ese resumen.
+  3. El tester corre solo T-59 y sus vecinos: C; B con aserciones completas (puede ampliar su (B, documenta) o escribirlo en un r4); la serie que vuelve; el reenvío; el aviso que no cierra. Además corre sus 154 casos (45 + 48 + 61) y la selección de 12l.
+  4. Después, mi revisión final con las suites completas.
+
+**Opción (b): todos reemplazan; el código no cambia.**
+- **Solo el arquitecto,** con una enmienda de texto. Las excepciones:
+  - en 712 y 1257: «salvo que una recarga devuelva la vista del envío»;
+  - en T-57 (691) y en W.14.4 (2): «salvo M-16 tras un conflicto que vuelve a su vista».
+  - Se corrigen además W.3 (a), W.4 (2311), W.14.1 y W.14.2 (2581).
+- **C-62 sobre ATQ-1JB-40 (A):** «Álgebra de otra persona», T-34 y el foco en «Título». Lo aplica el tester en una ronda 0 quater; puede completar (B) en la misma.
+- **Del programador:** no hay código. Solo casos de VIVO-1JB-24 para A, B y C y un resumen.
+- **La ronda 4:** la ronda 0 quater, el resumen del programador, mi verificación, los 154 casos y la selección.
+- Es más barata, pero deja la conducta que contradicen las cinco frases.
+
+**Opción «ninguno reemplaza» (no recomendada):**
+- Lleva una bandera nueva en `formulario-sesion.tsx`, con su encendido en `handleCambiarAlcance` y su descarte en todos los caminos, y una regla que cambia T-55 en B.
+- Pide una enmienda más larga, casos para cada camino del alcance y quizá un C-n sobre ATQ-1JB-21 (b2).
+
+### 5. Los hermanos de T-59: los destinos que guarda la línea 267 y lo que haría T-56 al devolverlos
+| Destino guardado | ¿T-56 puede devolverlo? | Efecto al volver | ¿Cubierto? |
+|---|---|---|---|
+| `conflicto` sin registrar, `SESION_MODIFICADA` de «Solo esta» a la vista en «Esta y las siguientes» | Sí | Registra y M-16 reemplaza: **es T-59** | ATQ-1JB-40 (A), en rojo; (B) documenta |
+| `conflicto` sin registrar, `SERIE_MODIFICADA` de la cola a la vista en «Solo esta» porque la persona cambió el alcance | No: el alcance ya es «esta», y T-56 exige «siguientes». Si la persona vuelve a «Esta y las siguientes», `handleCambiarAlcance` descarta la respuesta | — | ATQ-1JB-02, VIVO-1JB-21 (c), ATQ-1JB-28 (b) |
+| `conflicto` al programar | No existe: `SESION_MODIFICADA` solo es conflicto en `editar` (`lib.ts`, 372), y no hay T-56 | — | — |
+| `aviso` con «cerrar» o «salir» (`SESION_YA_INICIADA`, `SESION_NO_ENCONTRADA`, `SESION_SIN_SERIE`, `SESION_TERMINADA`) | No: el formulario se cierra o la fila sale | — | VIVO-1JB-24 (e) y (j); ATQ-1JB-33 |
+| `aviso` con «nada» (`SIN_ACCESO_A_LA_CLASE`, `ROL_NO_PERMITIDO`; `CLASE_ARCHIVADA` deja la clase en solo lectura y desmonta) | Sí | `aplicacionDeLaRespuesta` da `null`, así que el paso 4 no escribe nada ni mueve el foco. El aviso se dio al llegar y no se repite | **No hay caso** que pase por T-56. Va a la ronda 4 |
+| `ninguno` (lo que redirige) | Sí, si la página sigue | Igual que el anterior: no hace nada | VIVO-1JB-24 (e, 403 ACCESO_RESTRINGIDO) en los tres órdenes |
+| `campos` y `general` | Sí | Es el mecanismo de §E10.W: el mismo texto, sin foco | ATQ-1JB-26, 29, 30, 31, 35 y 38; VIVO-1JB-24 (a) a (c) y (f) |
+
+- **Con el remedio (a),** solo cambia la primera fila. Las demás quedan igual, porque ningún otro conflicto puede volver por T-56.
+- **Con (b),** la primera fila pasa a ser la conducta aprobada.
+
+### 6. O-18: los dos descartes sin efecto observable (JB3-M5 y JB3-M9)
+**Se dejan en el código y se declaran como redundancias con su mecanismo** (`AGENTS.md`, "Pruebas"). No se quitan, por dos razones:
+- W.4 los exige por nombre (2290–2292).
+- Mantienen local un invariante («tras un gesto de la persona, no queda respuesta a la vista ni bandera»). Si una enmienda futura lleva «Repetir» a la edición, o permite reenviar la cola sin cambiar el alcance, ese invariante dejaría de depender de una coincidencia.
+
+Los mecanismos que comprobé en el código:
+- **JB3-M5 (342):** `respuestaAplicada` solo la lee T-56, que exige `esEditar`, y al editar no hay «Repetir».
+- **JB3-M9 (321):** la bandera solo la lee el paso 4, con un conflicto enviado en «Esta y las siguientes». Para volver a enviar la cola hay que elegir ese alcance, y `handleCambiarAlcance` la apaga. Mientras la cola vuela, `enviandoRef` impide otro envío.
+
+**Entra en la misma corrección,** solo como texto: dos viñetas en el resumen del programador. Si gana (b), el programador las escribe en su resumen de esa ronda. No pide código ni casos, y no bloquea.
+
+### 7. Recomendación para el humano
+**(a): autorizar una ronda 4 acotada a T-59,** con la enmienda corta del arquitecto (§E10.X) y el cambio de una línea.
+- Es la conducta que dicen cinco frases aprobadas, y la que da la persona con el mismo gesto a mano.
+- La excepción a W.1 tiene precedente (M-22) y no toca nada de lo que W.1 protege.
+- El tester ya comprobó el diagnóstico contra sus 154 casos y `alcance-01j` (`300 passed`).
+
+**Si el humano prefiere no tocar código en esta subentrega, (b) también es segura:** nunca se manda una versión vieja. Pero deja una conducta que el plan tendría que reescribir en cinco lugares.
+
+En cualquiera de las dos, la ronda 4 la autoriza él. Con el rojo, la subentrega no se puede cerrar.
+
+## Revisión del plan — §E10.X, ronda 4 acotada a T-59 — 2026-12-07
+Veredicto: **CAMBIOS REQUERIDOS.** Son tres arreglos de texto, cada uno con su remedio literal. Ninguno pide al humano, todos caben en la autorización de la ronda 4 (T-59 y sus vecinos) y ninguno cambia la línea de producción.
+Verificación propia:
+- **El cotejo de la enmienda:** `git diff --no-index -U0` contra la copia (`938f60f1…0075`) da los mismos 14 hunks del orquestador. El plan queda en 10226 líneas, `b160f6f4…cc4b`.
+- **El código, sin cambio:** `formulario-sesion.tsx` en `3b15d565…037f`.
+- **El grep de X.9:** lo repetí y lo amplié a todo `src/`.
+- **Pruebas:** no corrí ninguna. El remedio es el diagnóstico JB3-D1 que el tester ya corrió (`300 passed`). No toqué código.
+
+### Lo que está bien
+- **La línea nueva** (X.2) usa el nombre real (`types.ts`, 62–67; la 252 ya lee `respuestaPorAplicar.destino.tipo`). Es exactamente la opción (a) que eligió el humano.
+- **Las trazas de X.3 coinciden con el código en los tres órdenes:**
+  - **P0:** `handleCambiarAlcance` (347–359) pone `respuestaAplicada` en `null`, apaga la bandera y deja `versionEditada` en 0.
+  - **A1:** `mostrarErrorDelEnvio` (394–407) guarda R con `{ alcance: "esta", version: versionEditada }`. La vista es `"siguientes"`, porque la regla de W.3 (c) exige `enviadaEn === "siguientes"` (252–256). `destinoEnLaVista` da `general`, y con la línea nueva `respuestaAplicada` queda en `null`.
+  - **A2:** sin un conflicto pendiente, `llegoOtraVersion` es falso (208).
+  - **A3:** T-56 no tiene nada que devolver (239–240), `errorGeneral` sigue con T-34 y el foco no se mueve, porque «Cancelar» no desaparece.
+  - **A5:** `handleGuardar` manda `version: 0`. El `409` llega en `"editar"`, su propia vista, y registra `{ esta, 0 }` (274–280). M-16 corre **una sola vez** (215–229: `conflicto = null` y `respuestaAplicada = null`), con `versionEditada = 1` y el foco a «Título».
+  - **B:** registra en B2, y M-16 corre cuando la versión viva es 1 (ya en caché, o con la recarga que pidió el `409`, como en ATQ-1JB-40 (B)).
+  - **C:** `perdioLaSerie` excluye el paso 4 (214) y T-56 conserva R (`respuestaPorAplicar ?? …`). Sigue como B. En el arnés de VIVO-1JB-24, el «mismo tic» es C: lo probé con la mutación D en la verificación anterior.
+- **La corrección del arquitecto a mi tabla es cierta, y el error es mío.** `guardarOAvisar` (`formulario-sesion.tsx`, 378–381) aplica un `aviso` o un `ninguno` en el acto y vuelve sin guardarlos, así que T-56 nunca puede devolverlos. Yo miré los destinos en `lib.ts` y no la función que los guarda.
+- **El invariante de X.2, cotejado con la tabla de §E10.U (1919–1927) fila por fila:**
+  - Las cuatro filas de programar no tienen conflicto: `lib.ts` 372 solo lo da en `"editar"`, y la 1183 solo en `"siguientes"`.
+  - «Esta y las siguientes → Solo esta» deja el alcance en «esta», así que T-56 no corre.
+  - «Solo esta → Esta y las siguientes» es T-59.
+  - «La misma vista» registra.
+  - La vista desmontada y la solo lectura salen por la 398 con un aviso.
+  - La confirmación es otro camino.
+  - `respuestaPorAplicar` solo se escribe en 238, 265, 319 y 383. Con la línea nueva, `respuestaAplicada` solo puede tener `campos` o `general`. **El invariante es cierto.**
+- **X.4:** el argumento de T-55 es correcto. Si la persona vuelve a «Solo esta» con el radio después del `409`, `handleCambiarAlcance` borra también T-34 (350), así que nada se reemplaza.
+- **Las pruebas existentes no cambian de resultado:**
+  - JB3-D1 dio `300 passed` en r1, r2, r3 y `alcance-01j`.
+  - En `formulario-serie-01j` y `caminos-01j`, los conflictos son de su propia vista y ya quedaban en `null`.
+  - Las de 01f que nombran `SESION_MODIFICADA` (`formulario-sesion-01f`, `caminos-01f`, `en-vivo-01f`, `filas-01f` y las tres `envivo-01f-r*.ataque`) no tienen serie: sin serie no hay T-56 ni otra vista, y `respuestaAplicada` no se lee.
+  - De todos modos, todas entran en la selección de 12l.
+
+### Problemas que bloquean
+#### M-25 — Dos frases corregidas por T-59 contradicen texto vigente
+Dónde: `plan.md` 691 (T-57) y 712 (§E10.9, el conflicto en otra vista).
+Por qué importa: el orquestador pidió que no quedara texto vigente contradictorio, y la ronda 4 del tester es la última. Con estas frases, el tester tendría base para atacar como defecto una conducta aprobada, o el programador para «arreglarla».
+
+**En 691:**
+- La corrección dice «esto vale también con un conflicto a la vista. Si después lo mueve M-16, es porque la respuesta llegó en su propia vista (B y C de X.3), no por la pérdida de la serie».
+- Con un conflicto **registrado** pendiente, M-16 mueve el foco precisamente **por** la pérdida de la serie: la versión viva `undefined` cuenta como «llegó otra versión», según 693–699 (M-16, aprobado). Lo mismo pasa en W.3 (c), orden A: el `SERIE_MODIFICADA` registrado en «Esta y las siguientes», y después la recarga sin serie lleva a M-16, con el foco a «Título».
+- «Un conflicto a la vista» incluye ese caso.
+
+**En 712:**
+- La frase previa del mismo punto, «Al volver al alcance del envío, sus valores y su versión salen de la fila ya renovada», sigue sin marca.
+- La contradicen O-14 (664: en «Solo esta», lo escrito y `versionEditada`, «nunca `sesion.version`») y la traza A3–A5 de X.3: «Mi título» y `version: 0` al volver a «Solo esta».
+
+Qué se espera (texto literal propuesto; el arquitecto puede ajustar la redacción, no el sentido):
+- **En 691,** en lugar de la corrección de T-59: «*Corregido por T-59 (§E10.X):* esto vale también con un conflicto **mostrado sin registrar** (T-34 o RE-20 en otra vista): la pérdida de la serie no lo registra ni mueve el foco. Con un conflicto **registrado** pendiente manda M-16 (abajo), que lleva el foco a «Título»; y si la respuesta se pinta por primera vez en su propia vista (B y C de X.3), se registra y M-16 hace lo mismo.»
+- **En 712,** marcar la frase vieja: «Al volver al alcance del envío, sus valores y su versión salen de la fila ya renovada *(corregido por T-59: vale para «Esta y las siguientes»; en «Solo esta», por la persona o por T-56, se conservan lo escrito y `versionEditada`, O-14 y X.3)*».
+
+#### M-26 — La mutación 10 y la 11 vigilan lo mismo; la mitad de la 10 que no vigila la 11 sigue siendo una redundancia
+Dónde: X.7 (2911–2916), 13c (1601) y 13e (1612).
+Por qué importa: `AGENTS.md`, "Pruebas", dice que una guarda se comprueba quitándola y que, si nada cae, se declara la redundancia con su mecanismo.
+
+La línea nueva tiene dos mitades:
+- **Los conflictos sin registrar:** no se guardan. Es T-59.
+- **Los registrados:** no se guardan, igual que antes.
+
+Lo que hace cada mutación:
+- La 11 restituye solo la primera mitad. La vigila (n, A).
+- La 10 restituye las dos. Cae por la primera mitad, la misma que la 11. La segunda sigue sin caso, por el mecanismo que el resumen ya declaró (7088–7089): T-56 exige `conflicto === null`, y todo camino que cierra un conflicto registrado pone `respuestaAplicada` en `null` (228, 320, 342 y 354).
+
+Así, «La 10 deja de ser una redundancia» y «ya no queda ninguna de redundancia por esta línea» son inexactas. El resumen del programador las repetiría.
+
+Qué se espera:
+- **La 10 se reemplaza por la que aísla la mitad registrada:** guardar solo los conflictos registrados, con `setRespuestaAplicada(respuestaPorAplicar.destino.tipo === "conflicto" && aplicacion?.registraConflicto !== true ? null : respuestaPorAplicar)`.
+  - Se espera que **no caiga nada**.
+  - Se declara como redundancia con el mecanismo de 7088–7089.
+- **La 11 queda** y debe tumbar (n, A).
+- **La 8, la combinada,** sigue igual.
+- **El conteo** pasa a «diez que deben caer y una de redundancia».
+- **13c y 13e** dicen cuáles se corren en esta ronda (la 8, la 10 nueva y la 11) y que de la 1 a la 7 y la 9 no se repiten porque sus líneas no cambian. X.7 dice «once corridas que deben caer» sin decir si se repiten todas.
+
+#### M-27 — El caso (n, mismo tic) acepta una salida que no es ninguna de sus dos ramas
+Dónde: X.6, (n, mismo tic), 2892–2897.
+Por qué importa: la coherencia se escribe como «si dice X, entonces…; si dice Y, entonces…». Escrita así, un «Título» con cualquier otro valor (vacío, o el de la serie) pasa la coherencia sin afirmar nada. Además, las ramas no son completas: no fijan la versión que se manda después, que es lo que distingue a A (0) de B y C (1) y lo que protege la regla de no mandar una versión vieja.
+
+Qué se espera: la coherencia se escribe como **exactamente una de dos ramas completas**, y falla con mensaje si no se cumple ninguna:
+- **Rama A:** «Mi título», el foco en «Cancelar» y ningún conflicto registrado. El siguiente «Guardar cambios» manda `version: 0`, recibe `409` y después aparece «Álgebra de otra persona» con el foco en «Título».
+- **Rama B/C:** «Álgebra de otra persona» y el foco en «Título». El siguiente «Guardar cambios» manda `version: 1`.
+- **El resumen** dice qué rama se dio en su corrida. En este arnés se espera la B/C, por la mutación D.
+
+### Problemas que no bloquean
+- **W.14.1, 2606:** «Deja de ser `null` en la siguiente aplicación de una respuesta que no registra un conflicto» queda sin marca. Con X.2, la frase correcta es «… de una respuesta que no es un conflicto», porque un conflicto sin registrar ya no la llena. Basta una marca *corregido por T-59*.
+- **X.9:** el grep cubre solo cuatro archivos. Sobre todo `src/`, `SESION_MODIFICADA` aparece también en las pruebas de 01f del mismo formulario: `formulario-sesion-01f`, `caminos-01f`, `en-vivo-01f`, `filas-01f` y `envivo-01f-r1`, `-r2` y `-r3.ataque`. Ninguna cambia, porque sin serie no hay T-56 ni otra vista. Conviene que X.9 las nombre con esa razón, para que la lista cerrada salga del grep completo, como pide `AGENTS.md`.
+- **13d:** las cifras de archivos son correctas: 38, 53, 83 y 87, con r3 dentro por el patrón; y 2132 casos con 1 rojo, como el tester. Falta la cifra esperada de casos nuevos de (n) y (o).
+  - Por el texto de X.6, son cinco de (n): A, la serie que vuelve, el reenvío, B y el mismo tic.
+  - Y cuatro de (o): dos códigos por dos órdenes.
+  - Si el arquitecto lo confirma, el número esperado es **2141**, y el resumen lo contrasta.
+- **W.3 (a):** la viñeta «Una recarga nunca lo borra … se vuelve a decidir en la vista que queda» puede llevar la misma marca que 2258: «salvo un conflicto, cuyo texto se queda como está (X.2)». La excepción ya está escrita en 2258, así que no es contradicción, solo lectura más directa.
+
+### Para el humano
+Nada. Los tres cambios son de texto, dentro de T-59 y sus vecinos. La línea de producción y la conducta que eligió el humano no cambian.
+
+### Lo que verifico en la enmienda
+- M-25, M-26 y M-27 con un `git diff --no-index` completo contra la copia de `b160f6f4…cc4b`.
+- Que la mutación 10 nueva y el conteo coincidan en X.7, 13c y 13e.
+
+## Verificación de M-25 a M-27 — §E10.X — 2026-12-07
+Veredicto: **APROBADO.** Sigue el programador con el paso 13.
+Verificación propia:
+- **El cotejo:** `git diff --no-index -U0` contra `plan-antes-m25.md` (`b160f6f4…cc4b`) da los mismos 10 hunks del orquestador: 691, 712, 1601, 1612, 1621, 2269, 2616, 2908, 2937 y 2968. El plan queda en 10265 líneas, `2ebd9b90…e7e0`.
+- **El código sigue sin cambio:** `formulario-sesion.tsx` en `3b15d565…037f`, y la línea de X.2 no cambió.
+- **El grep de X.9:** lo corrí y da los mismos **20 archivos**. Ninguna prueba lee `respuestaAplicada`.
+- No corrí suites.
+
+### M-25 — corregido
+- **691:** queda restringida a un conflicto **mostrado sin registrar**. Con uno **registrado** pendiente, manda M-16 (693–699), como en W.3 (c), orden A. B y C de X.3 quedan nombrados. Ya no contradice el texto vigente.
+- **712:** la frase vieja lleva su marca («vale para «Esta y las siguientes»; en «Solo esta» … lo escrito y `versionEditada`; O-14 y X.3»). Coincide con 664 y con X.3 A3–A5.
+
+### M-26 — corregido
+- **La 10 nueva aísla la mitad registrada, con mi expresión:** guarda solo los conflictos registrados.
+  - Se espera que no caiga nada.
+  - Su mecanismo es cierto en el código: T-56 exige `conflicto === null` (210), y M-16 (228), `descartarLoPorPintar` (320), «Repetir» (342) y el alcance (354) ponen `respuestaAplicada` en `null`. T-39 conserva el conflicto, así que T-56 tampoco corre.
+- **La 11** debe tumbar (n, A) y ATQ-1JB-40 (A).
+- **La 8** debe tumbar (m), (l, A), (l, B) y (n, A).
+- **El conteo:** «diez que deben caer y una de redundancia». Coincide en X.7, 13c y 13e.
+- **En esta ronda se corren tres:** la 8, la 10 nueva y la 11. Las demás no se repiten porque sus líneas no cambian. Es correcto.
+
+### M-27 — corregido
+(n, mismo tic) exige exactamente una de dos ramas completas, y falla con un mensaje que dice lo que se vio:
+- **Rama A:** «Mi título», el foco en «Cancelar» y ningún `PUT` más. Después, `version: 0`, `409` y M-16.
+- **Rama B/C:** «Álgebra de otra persona» y el foco en «Título». Después, `version: 1`.
+
+Un «Título» con otro valor, o una versión que no es la de su rama, hace fallar el caso. Las ramas se excluyen entre sí por el valor de «Título» y por la versión mandada. El resumen dice qué rama se dio (se espera la B/C).
+
+### Los detalles menores — corregidos
+- **W.3 (a), 2269:** lleva la excepción del conflicto, cuyo texto se queda como está.
+- **W.14.1, 2616:** marcada.
+- **X.9, 2968:** el grep sobre todo `src/`, con la razón de cada grupo:
+  - las de 01f, del mismo formulario y sin serie;
+  - `lib-01f` y `lib-01i`, que prueban `lib.ts`, que no cambia;
+  - las de 01h, del formulario de la sala.
+  - La lista cerrada sigue vacía.
+- **13d, 1612:** 2141 casos esperados. Una cifra distinta se explica con `npx vitest list` y no es PARADA por sí sola.
+
+### Detalle menor (no bloquea)
+- **El alcance de la corrida de la 10 nueva.** Para que la redundancia quede declarada con la misma base que la de O-18, conviene que no se corra solo con `-t "VIVO-1JB-24"`.
+  - Que se corra contra los cuatro archivos donde el tester corrió JB3-D1: `series-01jb-r1`, `-r2` y `-r3.ataque` y `alcance-01j`.
+  - El resumen trae la cifra de la corrida.
+  - No pide otra enmienda: lo puede hacer el programador y lo verifico en su resumen.
+
+### Para el humano
+Nada.
+
+## Verificación del resumen — ENVIVO-01jb, corrección de la ronda 3 (T-59, paso 13) — 2026-12-07
+Veredicto: **ACEPTADO.** Pasa a la ronda 4 del tester, acotada a T-59 y sus vecinos.
+Verificación propia: lint 0 · selección de 12l `87 passed (87)` · `2141 passed (2141)` · build `✓ built in 842ms`
+
+Lo revisado: `resumen-programador.md`, 7115–7222 (`a1e3a569…2d69`), contra §E10.X y el paso 13 del plan (`2ebd9b90…e7e0`). Desde `frontend/`, una corrida a la vez. El humano respondió para hoy que la otra copia no corre pruebas. El backend no corrió y no abrí ningún navegador.
+
+### Cifras: las mías frente a las del resumen
+| Qué | Resumen | Mi corrida |
+|---|---|---|
+| `npm run lint` | salida 0; `tsc -b` | salida 0; `tsc -b` |
+| `npx eslint --max-warnings 0` del formulario | sin salida, 0 | sin salida, 0 |
+| `npm run build` | `✓ built in 908ms` | `✓ built in 842ms` (solo cambia el tiempo) |
+| Selección de 12l (línea 1558 literal, con `node …/vitest.mjs`) | 38 / 53 / 83 | 38 / 53 / 83 |
+| Corrida | `87 passed (87)` · `2141 passed (2141)` | `87 passed (87)` · `2141 passed (2141)` · 208.74 s |
+| 2132 + 9 | 2141 | 2141 |
+| Mutación 11 (`-t "VIVO-1JB-24\|ATQ-1JB-40"` sobre `alcance-01j` y r3) | caen 4: (n, A), sus dos continuaciones y ATQ-1JB-40 (A) | `4 failed`: los mismos cuatro |
+| Mutación 10 nueva, sin filtro, sobre r1, r2, r3 y `alcance-01j` | `309 passed (309)` | `309 passed (309)` |
+| SHA | `formulario-sesion.tsx` `d0ba2046…6ba4`, `alcance-01j` `442cd5bb…d241`, el resto sin cambio | coinciden los diez |
+
+- **Las mutaciones:** las dos que repetí quedaron restauradas idénticas (`cmp` y SHA). La 8 no la repetí: toca la misma línea y lo que tumba es la suma de la 11 y de la 6, ya verificada.
+- **"No se toca" contra `a738631`:** ninguna `*.ataque` cambió. r1 `2e853617…`, r2 `a6dff3ee…` y r3 `d33ba43d…` siguen igual. El árbol solo cambió en `formulario-sesion.tsx` y `alcance-01j.test.tsx`.
+- **La redundancia de la 10 nueva cumple `AGENTS.md`, "Pruebas":** no cae nada, y el mecanismo declarado (7209–7212) coincide con el código (210, 228, 320, 342 y 354).
+- **Las dos de O-18 (7160–7163):** declaradas con el mecanismo que verifiqué en el arbitraje.
+
+### La rama A de (n, mismo tic): conciliación
+**Lo medí con una traza temporal**, siguiendo la regla de mutaciones:
+- copia previa;
+- en `formulario-sesion.tsx`, una línea `process.stderr.write` antes de `if (llegoOtraVersion) {`, un ancla que aparece una sola vez;
+- restauración y `cmp`: el archivo quedó idéntico, `d0ba2046…6ba4`.
+- Corrí tres casos sueltos con `-t`.
+
+La traza imprime el estado de cada render en que hay una respuesta por aplicar o se perdió la serie:
+- **(n, mismo tic):**
+  1. `{perdio: false, resp: "conflicto", ancla: true, alcance: "siguientes"}`;
+  2. `{perdio: true, resp: null, ancla: false}`;
+  3. después, el reenvío.
+  - La respuesta se pintó **con la serie todavía presente** (T-34 sin registrar, en «Esta y las siguientes»), y T-56 corrió en un render posterior sin nada que devolver. **Es el orden A**, como dice el programador.
+- **(d, mismo tic) y (a, mismo tic, 500), de la ronda 2:**
+  1. `{perdio: true, resp: "conflicto" | "general", ancla: false, alcance: "siguientes"}`;
+  2. `{perdio: false, resp: …, alcance: "esta"}`.
+  - La respuesta y la pérdida de la serie entran en **el mismo render**. **Es el orden C**, el mismo que mostró la mutación D.
+
+**Por qué difieren: el mecanismo de liberación no es la causa.**
+- La explicación del resumen (7144: «la recarga retenida se suelta con `listaActual(fetchMock)`, que es asíncrono») no puede ser la causa: los casos de la ronda 2 se sueltan con el mismo `listaActual(fetchMock)` (línea 1995 frente a 2581) y en el mismo orden (`recarga.soltar()` y después `put.soltar(…)`), y dan C.
+- Lo que cambia entre los dos es:
+  - la petición: la ruta 3 (`useEditarSesion`, `handleGuardar` y `mostrarErrorDelEnvio`) frente a `PUT …/siguientes`;
+  - el código del error;
+  - el estado del formulario.
+- No lo medí más. El orden entre el lote de `notifyManager` y el Scheduler de React no es un contrato (W.1), y para el remedio no importa. La frase del resumen ya se declaraba «explicación, no medición», pero es inexacta. Va como detalle menor; no devuelve el resumen.
+
+**Lo que afirmé en la verificación anterior sigue siendo cierto** para los casos de la ronda 2, y el resumen de la ronda 2 no necesita corrección. Lo que fue inexacto es mi expectativa de 13300–13346, y la del plan, de que (n, mismo tic) daría B/C: la conclusión de un arnés no se traslada a otra petición. El caso de M-27 lo absorbe, porque acepta exactamente una de las dos ramas.
+
+**¿Cubre (n, B) la rama B/C completa? Sí.** Con `reemplazaYMandaLaVersionViva` (2647–2664) afirma:
+- «Álgebra de otra persona»;
+- el foco en «Título»;
+- un solo T-34;
+- «Fecha y hora», es decir, «Solo esta»;
+- cero avisos;
+- y después «Guardar cambios» con `version: 1` y ningún `PUT …/siguientes`.
+
+Es la rama B/C de M-27 entera.
+
+**¿Hace falta forzar C para T-59? No. Queda declarado.**
+- En jsdom no lo puedo forzar en este arnés: el mismo bloque de liberación da A para la ruta 3.
+- Lo que distingue C de B es una sola cosa: que T-56 conserve la respuesta que espera su render (`respuestaPorAplicar ?? …`, 239). Esa línea la vigilan los casos del mismo tic de la ronda 2, que sí son C: la mutación D tumbó siete.
+- Lo demás de C es el camino de B: el paso 4 en `"editar"`, que registra, y M-16. Eso lo vigila (n, B).
+- Así, T-59 en C queda cubierto por la composición de esos dos casos, sin un caso propio. El tester puede intentarlo en la ronda 4. Si su arnés tampoco lo produce (O-19: su «mismo tic» es A), lo declara.
+
+### La línea y los casos, contra X.2 y X.6
+- **La línea (266–270),** comparada con la copia de `3b15d565`: solo cambian el comentario de X.2 (en dos líneas) y la expresión de X.2, letra por letra (Prettier la parte en tres líneas). No hay otro cambio en producción.
+- **(n, A)** (2666), **(n, A, la serie vuelve)** (2671) y **(n, A, el reenvío)** (2681) afirman lo que pide X.6 (`conservaLoEscrito`, 2631–2643):
+  - «Fecha y hora», «Mi título», `{ generales: [T34], deCampo: [] }`;
+  - el foco en «Cancelar» y cero avisos;
+  - una sola ruta 3 y ningún `…/siguientes`;
+  - los radios de vuelta con «Solo esta»;
+  - el reenvío con «Mi título» y `version: 0`, después M-16 y después `version: 1`.
+- **(n, B)** (2690): lo de X.6, más el reenvío con `version: 1`.
+- **(n, mismo tic)** (2700): tiene la forma de M-27.
+  - Calcula `ramaA` («Mi título» y el foco en «Cancelar») y `ramaBC` («Álgebra de otra persona» y el foco en «Título»), y exige `ramaA !== ramaBC`, con un mensaje que trae «Título», el foco y los `PUT`. Falla si no se cumple ninguna rama, o si se cumplen las dos.
+  - Cada rama es completa: la A afirma un solo `PUT` antes, el reenvío con `version: 0` y después M-16 con `version: 1`; la B/C, M-16 con `version: 1`.
+  - Antes de las ramas afirma un solo T-34, cero avisos y el foco dentro del formulario, nunca en `<body>`.
+- **(o)** (2731–2762), cuatro casos con dos códigos y dos órdenes:
+  - un solo aviso, el de `mensajeDeErrorDeSerie`;
+  - ningún `MensajeError`;
+  - «Fecha y hora» y «Mi cola»;
+  - el foco en «Guardar cambios», donde estaba;
+  - después de otra recarga, el aviso sigue siendo uno solo.
+
+### Hermanos, trazas y matriz
+- **La tabla de hermanos (7148–7158)** coincide con X.5 y con el código:
+  - los avisos y `ninguno` no se guardan (378–381);
+  - el conflicto al programar no existe (`lib.ts`, 372 y 1183);
+  - el `SERIE_MODIFICADA` mostrado en «Solo esta» no deja correr a T-56 (210, por el alcance);
+  - solo `campos` y `general` pueden volver.
+- **Las trazas A y B (7131–7140)** coinciden con lo que verifiqué para X.3 (P0, A1, A3, A5, B1 y B2) y con la traza medida arriba. La de C es correcta como traza del código, aunque ningún caso de T-59 la produzca (punto anterior).
+- **La fila de la matriz (7165–7170)** coincide.
+
+### Problemas que no bloquean
+- **7144:** la explicación de por qué (n, mismo tic) dio A no se sostiene. La misma liberación da C en la ronda 2, como muestra la traza de arriba. No pido otra entrega por esto: queda corregida en esta sección.
+
+### Para la ronda 4 del tester
+Acotada a T-59 y sus vecinos, además de sus 154 casos y la selección de 12l:
+1. **T-59 en C con su propio arnés.** Si no lo produce, que lo declare (O-19). Un intento posible: la ruta 3 contra `…/siguientes`, que en VIVO-1JB-24 dan órdenes distintos con la misma liberación.
+2. **(B) completo:** ampliar «ATQ-1JB-40 (B, documenta)** a los valores vivos, el foco en «Título» y el reenvío con `version: 1`.
+3. **La serie que vuelve después de A, y después el reenvío,** en el mismo caso: los radios, «Solo esta», `version: 0`, el `409`, M-16 y `version: 1`.
+4. **Un cambio de alcance de la persona después de T-59 en A.** «Esta y las siguientes» y de vuelta «Solo esta», con la serie de vuelta: T-34 se limpia (350), lo escrito y `versionEditada = 0` se quedan (O-14), y el siguiente «Guardar cambios» da el `409` en su vista y M-16. Que nada vuelva solo.
+5. **T-59 con un `VALIDACION` en lugar del `409`,** como control: sigue el mecanismo de §E10.W (vuelve sin mover el foco). Sirve para comprobar que la línea nueva solo afectó a `conflicto`.
+6. **El aviso que no cierra (`SIN_ACCESO_A_LA_CLASE`) en el camino de T-59:** enviado en «Solo esta» y mostrado en «Esta y las siguientes». Un aviso y nada guardado.
+7. **El `409` de T-59 con la lista que falla al renovarse** (T-39 no aplica, porque no hay un conflicto registrado). Después, la pérdida de la serie: un solo T-34, ninguna T-39 y nada reemplazado.
+
+## Revisión final — ENVIVO-01jb (2026-12-07)
+# Revisión del Manager — ENVIVO-01jb, la pantalla de las clases en vivo recurrentes — final
+Veredicto: **APROBADO**
+Verificación propia: lint `npm run lint` (frontend), salida 0, última línea `> tsc -b` · test: suite completa del frontend, `Test Files  439 passed (439)` · `Tests  10558 passed (10558)` · build `npm run build` (frontend), `✓ built in 832ms`. Backend: no cambia y su suite no corre; las tres pruebas del backend que leen `frontend/src`, `Test Files  3 passed (3)` · `Tests  40 passed (40)` (sección 1, N-59).
+
+Lo leído:
+- `plan.md` (`2ebd9b90…e7e0`, 10265 líneas): §E10.7, §E10.9, §E10.10 a §E10.12, §E10.15 y las correcciones §E10.U, §E10.V, §E10.W y §E10.X.
+- `reporte-tester.md` hasta la ronda 4 (`2511e484…6acc`, 6185 líneas).
+- `aprobacion.md` hasta «Ronda 4 del tester».
+- El diff contra `a738631`, completo.
+
+**Problemas que bloquean: ninguno.** Lo que sigue es la verificación, los dos arbitrajes, los pendientes con destino y lo que transcribe el orquestador.
+
+### 1. Suites (una a la vez; el humano respondió para hoy que la otra copia no corre pruebas)
+- **Frontend, `lint`:** `npm run lint` desde `frontend/`, salida 0. Última línea: `> tsc -b`.
+- **Frontend, `build`:** `npm run build`, salida 0. Última línea: `✓ built in 832ms`.
+- **Frontend, suite completa:** `node ../node_modules/vitest/vitest.mjs run` desde `frontend/` (el lanzador de N-53).
+  - `Test Files  439 passed (439)` · `Tests  10558 passed (10558)` · 669.35 s (`Start at 14:40:32`).
+  - Ningún rojo y ninguna prueba saltada.
+  - Cuadra con la de 01ja (431 archivos y 10085 casos) más los 8 archivos nuevos de 01jb: 4 del programador y 4 del tester.
+- **`shared/` y el backend no cambian:** `git diff a738631 -- shared backend infra` sale vacío, y ningún archivo nuevo sin seguimiento cae ahí. Su suite completa no corre, porque «Suites por ronda» la pide solo si la subentrega cambia sus archivos de producción o `shared/`.
+- **Pero tres pruebas del backend leen `frontend/src`** (N-59, sección 7), y el plan no las nombró. Las corrí:
+  - antes, `docker ps` mostró solo los dos contenedores de `infra/`, `postgres:17.11-trixie` (`campus-dev-postgres-1`) y `quay.io/minio/minio` (`campus-dev-minio-1`). Docker y red, con el permiso del humano para hoy;
+  - desde `backend/`, después de que terminó la del frontend: `node ../node_modules/vitest/vitest.mjs run test/envivo-sin-livekit.test.ts test/muro-c-r1.ataque.test.ts test/muro-c-r2.ataque.test.ts`;
+  - salida 0: `Test Files  3 passed (3)` · `Tests  40 passed (40)` · 26.87 s.
+  - Al terminar, además de los dos de `infra/`, quedaba el Ryuk de mi corrida (`testcontainers-ryuk-…`), que se retira solo. No toqué ningún contenedor.
+
+### 2. "No se toca", contra `a738631`
+- **Cambiados en el árbol, con seguimiento:**
+  - los 9 archivos de `frontend/` de la lista (1 a 8 y 15 de "Se toca", §E10.10: `envivoService.ts`, `types.ts`, `data.ts`, `lib.ts`, `hooks.ts`, `formulario-sesion.tsx`, `fila-de-sesion.tsx`, `lista-de-sesiones.tsx` y `estatico-01f.test.ts`);
+  - los 5 de `docs/trabajo/ENVIVO-01-clases-en-vivo/`.
+- **Nuevos, sin seguimiento:**
+  - los 6 de la lista (9 a 14: `campos-de-la-serie.tsx`, `alcance-de-la-serie.tsx`, `lib-01j.test.ts`, `formulario-serie-01j.test.tsx`, `alcance-01j.test.tsx` y `caminos-01j.test.tsx`);
+  - las 4 `*.ataque` del tester (`series-01jb-r1` a `-r4`);
+  - `docs/trabajo/DEPLOY-investigacion-vps.md`, que es ajeno y no entra en el commit.
+- **`docs/DESIGN.md`** (el 16 de "Se toca"): sin cambio, `a76d7a37…03f1`. Lo transcribe el orquestador (sección 6).
+- **`AGENTS.md`:** `87704967…05cf`, igual al hash de `aprobacion.md` y al commit. **`CLAUDE.md`** y **`.claude/`**: sin cambio.
+- **Las `*.ataque`:**
+  - Las 364 versionadas no cambiaron (`git diff --name-only a738631 -- '*.ataque.test.*'` sale vacío).
+  - Las cuatro nuevas tienen los SHA del reporte de la ronda 4: `2e853617…1b79`, `a6dff3ee…5ac2`, `d33ba43d…1838` y `5d75e02e…5260`.
+  - C-59, C-60 y C-61 los aplicó el tester sobre sus propias `*.ataque` de 01jb. El programador no tocó ninguna.
+  - Con el commit quedan 368.
+- **El código de producción** está en los SHA de mi verificación de la ronda 3. `formulario-sesion.tsx` sigue en `d0ba2046…6ba4` después de las tres mutaciones del tester, que restauró.
+
+### 3. Desacuerdos arbitrados: O-20 y O-21
+**O-20. ATQ-1JB-42 (`series-01jb-r4.ataque.test.tsx:669`) se queda como está, sin C-n.**
+- **Lo que hace el caso:**
+  - Suelta la lista retenida y, una macrotarea después (`setTimeout(…, 0)`), el `409` de la ruta 3.
+  - Según cómo agende jsdom esas dos tareas, la corrida cae en el orden C o en el A.
+  - El caso acepta exactamente una de dos ramas, y cada rama completa: los valores, un solo T-34, el foco, el reenvío con su versión y cero avisos. Su veredicto no depende de la rama que salga.
+- **Frente a la regla del reloj** (`tester.md`, 2026-10-07: «una prueba que depende de la hora real es hallazgo»):
+  - El caso no compara fechas ni textos relativos al tiempo.
+  - Ninguna aserción lee `Date.now()`, y la hora de la corrida no cambia nada.
+  - Lo que varía es el orden de dos tareas del agendador. Ni la regla ni M-13 hablan de eso. M-13 era otra cosa: un resultado que **cambiaba** con la hora real.
+- **Frente a la higiene de las pruebas:**
+  - No es un caso intermitente: no hay rama que falle con el código correcto. El tester lo corrió dos veces seguidas en verde, y yo una más en la suite completa.
+  - Tampoco termina sin aserción, porque las dos ramas afirman todo su recorrido.
+  - Es el mismo diseño que (n, mismo tic) de VIVO-1JB-24, que el plan pidió en M-27 precisamente porque el orden entre el lote de `notifyManager` y el Scheduler de React no es un contrato (W.1).
+  - Lo que el caso no da es vigilancia determinista del orden C. Ese hueco lo cubren los casos del mismo tic de la ronda 2 de VIVO-1JB-24, cuyo arnés da C siempre (lo comprobé con la traza en la verificación de la ronda 3). La mutación D los tumba.
+- **Cambiarlo** (por ejemplo, para forzar C) sería un C-n sin ganancia: no hay una liberación que lo fije (O-20), y forzarlo con una espía del Scheduler probaría la espía, no la pantalla.
+
+**O-21. Los casos que sí vigilan la línea de §E10.X bastan.**
+- La línea 267-269 (ningún conflicto es la respuesta a la vista) solo cambia la conducta en el orden A: en B y en C, la mutación JB4-M1 da lo mismo que el código.
+- Por eso la vigilan los casos que solo son A, cada uno con su propio camino:
+  - (n, A) del programador, con sus tres campos;
+  - ATQ-1JB-40, el caso de T-59;
+  - ATQ-1JB-44: la serie que vuelve y el reenvío;
+  - ATQ-1JB-45, en sus dos caminos: un cambio de alcance de la persona;
+  - ATQ-1JB-48: la recarga fallida y después la pérdida.
+- JB4-M1 los tumba en la corrida del tester, y la mutación 11 de mi verificación de la ronda 3 tumbó (n, A).
+- Que los casos de dos ramas no la vigilen es lo esperado de su diseño, no un hueco: su papel es fijar que **ningún** orden deja a la persona sin mensaje o con dos.
+
+### 4. El código final contra el plan
+Lo revisé en cuatro verificaciones de resumen, sin devoluciones. Desde la de la ronda 3, el código no cambió. Aquí solo lo que pide la revisión final:
+- **§E10.7 (las claves y los ganchos):**
+  - `claveProgramarSerie`, `claveEditarSiguientes` y `claveCancelarSiguientes` tienen su segmento fijo y el id canónico en la tercera posición.
+  - `useProgramarSerie`, `useEditarSiguientes` y `useCancelarSiguientes` invalidan las dos listas de la clase y renuevan tras el error, como `useProgramarSesion`.
+  - `useProgramacionEnVuelo` mira las dos claves de programar.
+- **§E10.9 (la pantalla):**
+  - «Repetir», con sus tres opciones.
+  - Los campos de la serie: siete casillas en un `fieldset` con `legend`, la hora y las fechas.
+  - La línea del conteo, con `aria-live="polite"`, y el número en el botón (DH-65 (c)).
+  - La línea RE-30 con otra zona.
+  - «Se repite …» con `Repeat` decorativo.
+  - El alcance, con dos radios y leyenda, y «Sí, cancelar clases».
+  - Los textos RE-17, RE-23 y RE-24 con «o ya terminaron» (T-54).
+- **§E10.U:** la tabla de destinos con la acción enviada (T-55), el alcance que vuelve a «Solo esta» sin quedar oculto (T-56) y el foco a «Título» o a «No cancelar» (T-57).
+- **§E10.V y §E10.W:**
+  - La respuesta espera al render que la pinta (`respuestaPorAplicar`).
+  - Se vuelve a decidir en la vista que queda, sin mover el foco (`yaSeAplico`).
+  - M-16 descarta la respuesta a la vista, y T-56 conserva el error general.
+  - Solo la descarta la persona o el éxito.
+- **§E10.X:** `formulario-sesion.tsx:266-270`, la línea y su comentario, tal como los fija X.2.
+  - Los destinos `ninguno` y `aviso` no se guardan nunca (`:378`). La invariante de X.6 (o) se cumple por construcción.
+- **"Solo lo planeado":** el diff se limita a "Se toca". No hay rutas, dependencias ni textos fuera de §E10.9 y sus correcciones.
+- **"Todo lo planeado":** falta solo `docs/DESIGN.md` §7.35, que por el plan lo transcribe el orquestador (sección 6).
+
+### 5. Definición de terminado (`AGENTS.md`) y reglas
+- [x] **Cumple el requisito** en lo que es de 01jb, la pantalla de RF-40 para las series:
+  - el encargo del humano del 2026-11-26 («por días de la semana y hora», «semanales o diarias»);
+  - DH-61 a DH-68, la aclaración de DH-66 (O-13, «Se queda como está») y T-54.
+  - El alumno ve «Se repite …» sin controles. Lo fijan las pruebas de 01jb y lo confirma el punto 6 de la comprobación humana.
+- [x] **Capas y middleware:**
+  - No hay endpoint nuevo.
+  - La pantalla llama a las tres rutas de 01ja solo por `apiClient`, desde `hooks.ts`.
+  - La seguridad sigue en el servidor: el alumno no ve los controles, pero quien lo niega es `protegido({ roles: ["maestro", "admin"], pertenencia: "propiedad" })` (01ja).
+- [x] **`lint`, `build` y `test`** en verde (sección 1).
+- [x] **Pruebas de autorización:** no hay endpoint nuevo. Las de las tres rutas son de 01ja (VIVO-1JA-25).
+- [x] **Migración:** no aplica; el esquema no cambia.
+- [x] **`infra/` y `.env.example`:** no cambian.
+- [ ] **Documentos:** falta `docs/DESIGN.md` §7.35 (sección 6), que transcribe el orquestador.
+  - ESSENTIALS, ARCHITECTURE, PRD y `CLAUDE.md` van al cierre de ENVIVO, con los textos de §E10.15 (DH-52 (a)). Así lo decidió el humano; no se adelantan.
+  - Con esa transcripción, el punto queda cumplido.
+
+**Reglas que no se rompen:**
+- 1 (capas) y 2 (autorización): sin cambio en el servidor.
+- 3 (estado de pago): la pantalla no lo lee.
+- 4 (consultas): la recarga de las listas usa `cancelRefetch: false` y la paginación de 01f.
+- 5 a 8: no aplican a la pantalla. Las fechas viajan en UTC ISO 8601 y `hasta` como `AAAA-MM-DD`, la excepción aceptada.
+- 9 a 13: sin secretos, sin infraestructura, sin proveedores, sin avisos ni correos, y sin cambios de autenticación.
+
+**Estilo de `CLAUDE.md`, sobre todo el diff de 01jb:**
+- Lo que no aparece: `any`, `?? []`, `else`, `fetch(` y ternarios anidados en el JSX.
+- Los únicos tipos de los componentes son sus `Props`.
+- Los tipos de la API se infieren de `shared/` y se reexportan desde `types.ts`. Los textos viven en `data.ts`, y las funciones puras en `lib.ts`.
+- Cada mutación lleva su guarda con ref en un manejador con nombre. `enEspera` va sin `disabled`.
+- Los errores pasan por `lib/errores-de-api.ts` y por `mensajeDeErrorEnVivo`.
+- El único `?? ""` que sobra es `lib.ts:1229` (O-17, sección 7).
+
+**Lista de diseño (hay cambios en `frontend/`):**
+- Solo tokens: `text-small`, `text-muted-foreground`, `size-4` y `accent-primary`. Ningún color, tamaño, radio ni sombra suelto.
+- Los controles son de `components/ui/` (`Input`, `NativeSelect`, `Button`, `Label` y `ErrorDeCampo`). Las únicas casillas y radios a mano son los nativos que pide §7.35, como los del selector de invitados.
+- El estado nunca va solo con color:
+  - «Se repite …» es texto con icono decorativo;
+  - la línea del conteo y la de la zona son texto normal;
+  - los errores van en `ErrorDeCampo` y en `MensajeError`.
+- Una sola acción principal: «Programar» o «Programar N clases en vivo».
+- Los textos están en español de México, sin emojis y sin palabras prohibidas.
+- Cada vista tiene sus estados de error y de vacío (los de 01f). El foco es visible y cada control tiene su etiqueta: `legend` en los dos `fieldset` y `aria-describedby` en los errores.
+- A 360 px, las casillas se acomodan y los campos van en columna hasta `sm`. Lo fija la estructura y lo confirma el punto 7 de la comprobación humana.
+- Ningún rasgo prohibido. No hay vidrio nuevo.
+- **Patrón visual nuevo:** §7.35, la parte de las series. Su texto está aprobado en el plan y lo transcribe el orquestador (sección 6). Con esa transcripción, cumple «todo patrón visual nuevo se documenta en este mismo encargo».
+
+### 6. `docs/DESIGN.md` §7.35: lo que transcribe el orquestador
+- **El texto:** `plan.md`, líneas **799 a 808** (el bloque que sigue a «**`docs/DESIGN.md`**, §7.35 (al final del patrón de «Clases en vivo»), en 01jb, este texto:», en la línea 798). Son diez líneas, sin el `> ` inicial de cada una:
+  - la línea de título «**Series de clases en vivo (ENVIVO-01jb).**»;
+  - nueve viñetas.
+  - La nota de la línea 810 no se transcribe.
+- **Dónde va:** en `docs/DESIGN.md` (`a76d7a37…03f1`), justo después de la línea que empieza con «- **«En vivo» del administrador: grabaciones y clases vinculadas (ENVIVO-01i):**». Hoy es la 1003, la última viñeta de §7.35, y el ancla aparece una sola vez.
+  - Antes del bloque va una línea en blanco.
+  - Después del bloque, la línea en blanco que ya hay antes de «## 8. Densidad por rol».
+  - Así, el título en negrita abre un párrafo propio dentro de §7.35, como en el texto del plan.
+- **¿Lo dejaron viejo U, V, W o X?** No.
+  - U sumó la novena viñeta (el foco cuando una recarga quita el alcance), que es conducta visible del patrón.
+  - V, W y X cambian el orden interno entre la respuesta y la recarga, y qué mensaje queda en cada orden. Eso no es un patrón visual nuevo: el formulario sigue diciendo un solo mensaje en su `MensajeError` o bajo su campo, como dicen §7.35 «Programar» y «Editar» desde 01f.
+  - Cada viñeta coincide con el código (sección 5, lista de diseño).
+- **Lo que se sumó después de la aprobación del plan por el humano (2026-12-06):** solo la novena viñeta, «Si una recarga quita el alcance con el foco en un radio o en un campo de la serie, el foco va a «Título» o a «No cancelar» de la misma fila.».
+  - La sumó §E10.U el 2026-12-07, por mi recomendación, con la nota de la línea 810.
+  - Las ocho viñetas anteriores y el título son idénticos al plan de `a738631`: comparé las líneas del bloque contra `git show a738631:docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md`.
+  - Como pide `aprobacion.md` («con la autorización expresa del humano y su SHA-256 aquí»), el orquestador le pide al humano la autorización para transcribir, con esa viñeta a la vista (sección 13, P-1).
+- **Después de transcribir:**
+  - El orquestador anota el SHA-256 de `docs/DESIGN.md` en `aprobacion.md`, con el cotejo `git diff -U0 a738631 -- docs/DESIGN.md`: un solo hunk de 11 líneas agregadas, la blanca y las diez del bloque.
+  - Corre `npx vitest run src/styles/tokens-r1.ataque.test.ts` desde `frontend/`, porque lee `DESIGN.md` (inventario (7)). El texto no trae ni valores ni tokens nuevos, así que debe quedar en verde. Si no queda, se detiene y me lo pasa.
+
+### 7. Problemas que no bloquean, detalles y pendientes con destino
+**N-59. Tres pruebas del backend leen `frontend/src`, y el plan dijo que el backend no corre en 01jb (§E10.10).**
+- Las tres:
+  - `backend/test/envivo-sin-livekit.test.ts` (VIVO-1A13: el nombre del servidor de video anterior);
+  - `muro-c-r1.ataque.test.ts:1127`: ninguna copia de la regla de los caracteres visibles;
+  - `muro-c-r2.ataque.test.ts:323`: ninguna copia de `normalizarTextoLargo`.
+- Las tres recorren `frontend/src`, y 01jb agrega y cambia archivos ahí.
+- El inventario (7) busca las pruebas del frontend que leen `shared/src` o `backend/src`, pero no las del backend que leen `frontend/src`. Por eso ni el plan ni mis revisiones las vieron.
+- **Lo resolví en esta revisión** corriendo esas tres (sección 1). Queda como lección (sección 9, la fila de las lecciones, y P-2).
+
+**Pendientes con destino** (cada uno, en el bloque de `ESTADO.md` de la sección 9):
+- **O-12** (de 01ja): la pantalla lo atacó en ATQ-1JB-08.
+  - La etiqueta dice la fecha de fin guardada, y «Esta y las siguientes» la propone.
+  - La pantalla no envía nada y pide una fecha de fin igual o posterior, con un solo `ErrorDeCampo` y el foco en el campo.
+  - Ninguna persona queda sin salida. El remedio del servidor, de una línea con su C-n sobre ATQ-1JA-22, sigue para la limpieza final de ENVIVO.
+- **O-13:** decidido por el humano el 2026-12-07 («Se queda como está»). No hay nada que hacer.
+- **O-15:** se queda como está (§E10.U). Es la misma conducta de 01f y el servidor la rechaza con `SERIE_MODIFICADA`. No es pendiente.
+- **O-17** (`lib.ts:1229`, `fuera[1] ?? ""`): un `"general"` vacío al que hoy no llega ningún camino de la pantalla. Va a la limpieza final de ENVIVO, con su C-n sobre «ATQ-1JB-25 (lib, documenta O-17)», con la fila de §E10.15.
+- **O-18:** las dos redundancias las declaró el programador con su mecanismo (X.8), así que cumplen «Pruebas» de `AGENTS.md`. Son inofensivas; si la limpieza final las quita, no cambia ninguna prueba.
+- **O-19, O-20 y O-21:** cerradas por el arbitraje (sección 3).
+  - Queda un riesgo: el orden C lo fija hoy solo el arnés de la ronda 2 de VIVO-1JB-24, que depende del orden entre el lote de `notifyManager` y el Scheduler de React.
+  - Si React o TanStack Query cambian de versión, conviene comprobar con la mutación D que esos casos siguen dando C.
+- **`DIAS_MAXIMOS_DE_ANTICIPACION_DE_LA_SERIE`:** ya tiene su fila de 01ja (la limpieza final de ENVIVO). 01jb no agrega otra copia: el frontend no la usa.
+- **`useClaseEnSoloLecturaAhora`** (`hooks.ts:209-217`):
+  - Su comentario dice que el `useCallback` es «para que el efecto del desmontaje del formulario dependa de ella» (M-20, §E10.V).
+  - Desde §E10.W ningún efecto depende de ella. El `useCallback` no hace daño, pero el comentario quedó viejo.
+  - Va a la limpieza final de ENVIVO: quitar el `useCallback` o el comentario, sin cambio de conducta.
+- **N-58:** decidido por el humano (la limpieza final de ENVIVO, con prioridad alta). Ya tiene su fila.
+- **RE-17, RE-23 y RE-24** dicen «ya se abrieron o ya terminaron» (T-54), y el humano lo sabe desde 01ja.
+  - El texto corto («ya se abrieron») sería un ajuste trivial, con su C-n sobre los casos que fijan esos textos.
+  - Lo decide el humano al ver el punto 5 de la comprobación (P-3).
+
+**Detalles menores:**
+- El resumen de la ronda 3 del programador explica el orden A con que `listaActual` es asíncrona. No es la causa: la misma liberación da C en el arnés de la ronda 2. No cambia el código ni las pruebas.
+- §7.35 no nombra la línea «Desde el {fecha}» (RE-10), que en «Esta y las siguientes» reemplaza a «Fecha de inicio».
+  - El texto lo aprobó el humano así y es un texto, no un patrón.
+  - Si se quiere completar, va con los documentos del cierre de ENVIVO (DH-52 (a)). No cambia la transcripción de hoy.
+
+### 8. Comprobación humana de 01jb
+- **Confirmada tal como está en §E10.12** (`plan.md:1362-1372`): 7 puntos, máximo 10 minutos, en el navegador del humano con su sesión. Ningún agente la hace.
+  1. «Cada semana», lunes, miércoles y viernes, dos semanas: la línea dice 6 y aparecen 6 filas con «Se repite …».
+  2. «Cada día, de lunes a viernes», una semana: 5 filas.
+  3. «Editar» la tercera, «Esta y las siguientes», martes y jueves a las 19:00, con su aviso.
+  4. «Cancelar clase» con «Solo esta» y con «Esta y las siguientes»: el foco en la vecina.
+  5. «Iniciar» una de la serie y después «Esta y las siguientes» desde una anterior: «1 ya se había abierto o ya había terminado…».
+  6. Como alumno: «Se repite …» sin «Editar» ni «Cancelar clase».
+  7. A 360 px: los campos, el botón con el número y el alcance.
+- Ninguna corrección del plan (U, V, W ni X) pide un punto nuevo: lo que cambiaron es el orden entre la respuesta y la recarga, que el navegador no deja provocar a mano y que cubren las pruebas.
+- **Va a la lista única del PR final**, con las de 01g2c, 01i y 01d2. Lo demás queda «no verificada por decisión del humano, cubierta por pruebas automáticas».
+- El punto 5 abre el aula de prueba del proveedor en el navegador del humano. Ningún agente llama al proveedor.
+
+### 9. Documentos a actualizar: lo que transcribe el orquestador en `docs/ESTADO.md`
+**Cuándo:** con este APROBADO, después de transcribir §7.35 (sección 6).
+- Cada ancla aparece **una sola vez** en el archivo de hoy (1336 líneas, `25853982…4c9d`). Lo conté con `grep -o -F … | wc -l`.
+- Los textos van tal cual, sin las marcas `> `.
+- Donde dice «commit de 01jb», el orquestador pone el hash después del commit, como hizo con 01ja.
+- Los cinco «commit de 01ja» que quedan en el archivo (uno en la línea 5, dos en la 244, uno en la 607 y uno en la 686) desaparecen con los reemplazos (b) a (e): ningún texto nuevo de este bloque lo repite, y el hash `a738631` queda en su lugar.
+
+**Línea 3:**
+- (a) Ancla: «Última actualización: 2026-12-06, por el orquestador (». Reemplazo:
+> Última actualización: 2026-12-07, por el orquestador (
+
+**Línea 5:**
+- (b) Ancla: «01ja (las series en el servidor, con la migración `envivo_01j_series`) cerrada el 2026-12-07 con la revisión final del manager, tras la corrección de M-13; siguen el commit de 01ja y 01jb (la pantalla); las comprobaciones humanas de 01g2c, de 01i, de 01d2 y de 01jb se hacen al preparar el PR final». Reemplazo:
+> 01ja (las series en el servidor, con la migración `envivo_01j_series`) cerrada, commit `a738631`; 01jb (la pantalla de las series) cerrada el 2026-12-07 con la revisión final del manager, APROBADO; siguen el commit de 01jb y el adaptador del MP4; las comprobaciones humanas de 01g2c, de 01i, de 01d2 y de 01jb se hacen al preparar el PR final
+
+**§2, el párrafo de ENVIVO (línea 244):**
+- (c) Ancla: «**Orden vigente:** 01ja → 01jb → adaptador del MP4 → cierre y PR final. **Sigue:** el commit de 01ja y 01jb (base: commit de 01ja).». Reemplazo:
+> 01ja tiene commit: `a738631`. **01jb cerrada el 2026-12-07 con la revisión final del manager, APROBADO** (la pantalla: 15 archivos de `frontend/` y 4 `*.ataque` nuevas, más `docs/DESIGN.md` §7.35, que transcribió el orquestador con la autorización del humano; base `a738631`): «Programar clase en vivo» suma «Repetir» («Cada semana» con los días elegidos o «Cada día, de lunes a viernes», hasta 6 meses), con la línea de cuántas clases se crearán y el número en el botón; editar y cancelar una clase de una serie eligen «Solo esta» o «Esta y las siguientes», en la zona horaria de la serie (con una línea si el navegador está en otra); las que ya se abrieron o ya terminaron se conservan y se cuentan (T-54); la fila dice «Se repite …»; una recarga que quita la serie deja «Solo esta» sin perder lo que respondió el servidor, en cualquier orden. Recorrido: rondas 0 bis, 0 ter y 0 cuater del tester (C-59, C-60 y C-61); r1 ROTO (T-55 y T-56, medias; T-57, baja; corrección §E10.U, devuelta dos veces por el manager); r2 ROTO (T-58, media; §E10.V, devuelta una vez); una PARADA del programador (PARADA-4: el remedio de V.2 no cerraba T-58; §E10.W, devuelta una vez); r3 ROTO (T-59, media), con las tres rondas agotadas: el humano autorizó una ronda 4 acotada («Ronda 4 corta (Recomendada)»; §E10.X, una línea, devuelta una vez por texto); r4 RESISTE (O-20 y O-21). Suite completa del manager: frontend 439 archivos y 10558 casos; `lint` y `build` del frontend en verde; `shared/` y el backend no cambiaron (las tres pruebas del backend que leen `frontend/src`, en verde; N-59); 368 `*.ataque`. **Orden vigente:** adaptador del MP4 → cierre y PR final. **Sigue:** el commit de 01jb (base del adaptador del MP4: commit de 01jb).
+
+**§3, la fila del encargo de clases recurrentes** (su segunda columna, con el texto de §E10.15):
+- (d) Ancla: «**01ja, hecho (2026-12-07, commit de 01ja):** el servidor de las series (`series_en_vivo` y `sesiones_en_vivo.serie_id`, PARADA-2) y sus tres rutas; falta 01jb, la pantalla |». Reemplazo:
+> **01ja y 01jb, hecho (2026-12-07; commits `a738631` y commit de 01jb):** una serie crea una sesión por fecha (`series_en_vivo` y `sesiones_en_vivo.serie_id`, PARADA-2); «Repetir» con «Cada semana» o «Cada día, de lunes a viernes», hasta 6 meses, con la línea de cuántas se crearán y el número en el botón; editar o cancelar «Solo esta» o «Esta y las siguientes», con las abiertas y las terminadas sin abrir conservadas y en la zona guardada de la serie; las salas no se repiten. Su comprobación humana va al PR final |
+- Nota: el texto de §E10.15 dice «con las abiertas conservadas». Le sumo «y las terminadas sin abrir» por T-54 (§E10.T), que el texto de §E10.15 no recogió. No cambia nada más.
+
+**§3, la fila de la lección del inventario (7):**
+- (e) Ancla: «(«Sí, autorizo el cambio (Recomendada)»); va en el commit de 01ja |». Reemplazo:
+> («Sí, autorizo el cambio (Recomendada)»); entró en el commit `a738631`, el de 01ja |
+
+**§3, la fila de O-12** (su destino):
+- (f) Ancla: «El tester de 01jb lo ataca; se decide en la limpieza final de ENVIVO |». Reemplazo:
+> La pantalla de 01jb lo resiste (ATQ-1JB-08): «Esta y las siguientes» propone esa fecha de fin, pero no envía y pide una igual o posterior, con un solo `ErrorDeCampo` y el foco en el campo; el remedio del servidor se decide en la limpieza final de ENVIVO |
+
+**§3, filas nuevas** (justo después de la fila que empieza con «| Una prueba que depende de la hora real (lección de ENVIVO-01ja, M-13):», una por línea):
+> | ENVIVO-01jb (O-17 del tester): `destinoEnLaVista` puede dar un `"general"` vacío (`features/envivo/lib.ts:1229`, `fuera[1] ?? ""`), sin camino desde la pantalla: `erroresDeFormularioDeApi` pasa siempre el texto por `textoVisibleOGenerico` | La limpieza final de ENVIVO, con su C-n sobre «ATQ-1JB-25 (lib, documenta O-17)» | `plan.md`, §E10.V (V.6) |
+> | ENVIVO-01jb (limpieza): el `useCallback` de `useClaseEnSoloLecturaAhora` (`features/envivo/hooks.ts:209-217`) y su comentario («para que el efecto del desmontaje del formulario dependa de ella», M-20) quedaron sin efecto que proteger desde §E10.W; y las dos redundancias declaradas de O-18 en `formulario-sesion.tsx` (`setRespuestaAplicada(null)` en `handleCambiarRepeticion` y `setAlcanceQuitadoPorLaRecarga(false)` en `descartarLoPorPintar`), sin efecto observable | La limpieza final de ENVIVO, de baja prioridad; sin cambio de conducta | `revision.md`, "Revisión final — ENVIVO-01jb", sección 7; `reporte-tester.md`, "ENVIVO-01jb · Ronda 3" (O-18) |
+> | ENVIVO-01jb (O-19 a O-21 del tester): el orden C (la respuesta de un envío y la recarga que quita la serie, en el mismo render) lo fijan de forma determinista solo los casos del mismo tic de VIVO-1JB-24 (`alcance-01j.test.tsx`, el arnés de la ronda 2); ATQ-1JB-42 acepta dos ramas completas (O-20) y no vigila la línea de §E10.X (O-21; la vigilan los casos que solo son A). El orden depende del lote de `notifyManager` de TanStack Query y del Scheduler de React, que no son un contrato | Al actualizar React o TanStack Query: comprobar con la mutación D (T-56 con `null ??`) que esos casos siguen dando C | `revision.md`, "Revisión final — ENVIVO-01jb", sección 3 |
+> | ENVIVO-01jb (RE-17, RE-23 y RE-24): por T-54 dicen «ya se abrieron o ya terminaron» (o «ya se había abierto o ya había terminado»); el texto corto «ya se abrieron» sería un ajuste trivial, con su C-n sobre los casos que fijan esos textos | El humano, al ver el punto 5 de la comprobación de 01jb en el PR final | `revision.md`, "Revisión final — ENVIVO-01ja", sección 10, y "Revisión final — ENVIVO-01jb", sección 7 |
+> | El orden entre una respuesta y una recarga (lección de ENVIVO-01jb: T-58, PARADA-4 y T-59, dos rondas extra seguidas sobre el mismo mecanismo): el plan prescribió dos remedios que dependían del orden en que llegan la respuesta de un envío y una recarga que cambia la vista, y el manager los aprobó sin seguirlos en cada orden; además, una invariante («T-56 no puede devolver un conflicto») se aceptó sin cotejarla con la tabla de destinos, y una conclusión sobre el orden que da un arnés se trasladó a otra petición. Un remedio así se sigue, antes de aprobarlo, con una traza real en cada orden (la respuesta antes, la recarga antes y las dos en el mismo render), con el arnés que da cada uno; cada invariante «X nunca pasa porque…» se coteja con cada fila de la tabla de destinos; y cada línea que el remedio cambia lleva un caso determinista que cae al mutarla (un caso que acepta dos ramas no la vigila) | Los planes y las revisiones siguientes; propuesta para `AGENTS.md`, pendiente del humano | `revision.md`, "Arbitraje — ENVIVO-01jb, ronda 3 del tester (T-59 y O-18)" y "Revisión final — ENVIVO-01jb", sección 10 |
+> | Pruebas del backend que leen `frontend/src` (lección de ENVIVO-01jb, N-59): el inventario (7) busca las del frontend que leen `shared/src` o `backend/src`, pero no al revés; `envivo-sin-livekit.test.ts`, `muro-c-r1.ataque` y `muro-c-r2.ataque` recorren `frontend/src`, y el plan de 01jb dijo que el backend no corría. Un encargo que solo cambia el frontend corre esas lectoras del backend (buscadas por grep sobre `frontend/src` en `backend/test`), con Docker | Los planes siguientes; propuesta para `AGENTS.md`, inventario (7), pendiente del humano | `revision.md`, "Revisión final — ENVIVO-01jb", N-59 |
+
+**§4, decisiones** (sub-viñeta nueva, después de la que empieza con «  - **Enmienda 10 y 01ja (2026-12-06 y 2026-12-07), por escrito:**»):
+>   - **01jb (2026-12-07), por escrito:** con el commit `a738631` (01ja), «commit realizado, docker encendido y red de casa» (Docker y red solo para ese día). Al cierre de 01ja, O-13 («Se queda como está (Recomendada)»: una clase que terminó sin abrirse se reprograma o se cancela con «Solo esta»; DH-66 vale para «Esta y las siguientes»), N-58 («En la limpieza final (Recomendada)») y la lección del inventario (7) para `AGENTS.md` («Sí, autorizo el cambio (Recomendada)»). Con T-59 y las tres rondas agotadas, «Ronda 4 corta (Recomendada)»: una ronda 4 acotada a T-59 y sus vecinos, con el cambio de una línea de §E10.X. Al cierre, la autorización para transcribir `docs/DESIGN.md` §7.35 (literal y SHA-256 en `aprobacion.md`). Literales en `aprobacion.md`, «ENVIVO-01ja · Decisiones del humano al cierre», «ENVIVO-01ja · Commit (2026-12-07) y arranque de 01jb» y «ENVIVO-01jb · Decisión del humano sobre T-59».
+
+**§6, medición** (bloque nuevo, antes de la línea que empieza con «**Medición en ENVIVO-01ja** (», hoy la 773; el ancla aparece una vez, y su forma con «(«» al final no aparece):
+> **Medición en ENVIVO-01jb** (datos del manager en `docs/trabajo/ENVIVO-01-clases-en-vivo/revision.md`, "Revisión final — ENVIVO-01jb (2026-12-07)"). `programador` en `opus`, esfuerzo `medium`.
+>
+> | Concepto | Valor |
+> |---|---|
+> | Rondas del tester | rondas 0 bis, 0 ter y 0 cuater (C-59, C-60 y C-61, cada una antes de su corrección); r1 **ROTO** (T-55 y T-56, medias; T-57, baja; O-14 y O-15); r2 **ROTO** (T-58, media; O-16 y O-17); r3 **ROTO** (T-59, media; O-18 y O-19), con las tres rondas agotadas; r4 **RESISTE** (O-20 y O-21), autorizada por el humano y acotada a T-59 |
+> | Rondas extra por hermanos o estados vecinos | **2** (r2 y r3), seguidas y sobre el mismo mecanismo: la respuesta de un envío y la recarga que quita la serie, en distinto orden. Su origen es el plan y mis revisiones, no un remedio sin extender del programador. El `programador` ya estaba en `opus`, así que la regla del modelo no cambia nada |
+> | Resúmenes devueltos | 0 de 4 (la implementación y las correcciones de las rondas 1, 2 y 3) |
+> | Revisión final devuelta | 0 |
+> | PARADAS | ninguna planeada; una del programador, PARADA-4 (paso 12: el remedio de V.2 no cerraba T-58); ninguna del tester |
+> | Correcciones del plan | §E10.U (devuelta dos veces por el manager: M-14 a M-16, y M-17 y M-18); §E10.V (M-19 y M-20); §E10.W (M-21 a M-24); §E10.X (M-25 a M-27, solo texto). Plan final: 10265 líneas, `2ebd9b90…e7e0` |
+> | Hallazgos por origen | T-55, T-56 y T-57: huecos del plan (el error que llega en otro modo, el alcance sin serie y el foco al quitarse el alcance); T-58: el mecanismo de §E10.U y §E10.V, que aprobé sin seguir el orden (PARADA-4); T-59: la invariante de W.4, que acepté sin cotejarla con la tabla de destinos. Ninguno del programador |
+> | Decisiones llevadas al humano | «Ronda 4 corta (Recomendada)» (T-59). Al cierre: la transcripción de §7.35, dos propuestas para `AGENTS.md` y, si quiere, el texto corto de RE-17, RE-23 y RE-24 |
+> | Reglas nuevas | ninguna (las dos propuestas, pendientes del humano) |
+> | Interrupciones | ninguna registrada en `aprobacion.md` |
+> | Desviaciones de proceso | **Mías:** aprobé V.2 sin seguir el orden (T-58); acepté la invariante de W.4 sin cotejarla con la tabla de destinos (T-59); en la tabla del arbitraje de T-59 dije que T-56 podía devolver un `aviso` o un `ninguno` (la línea 378 no los guarda; lo corrigió el arquitecto); esperé la rama B/C en (n, mismo tic) por una conclusión de otro arnés (la traza dio A); y no inventarié las tres pruebas del backend que leen `frontend/src` hasta la revisión final (N-59). **Del programador:** su explicación del orden A en el resumen de la ronda 3 no es la causa (detalle menor); declaró las redundancias de O-18. **Del tester:** ninguna. **Del arquitecto:** el mecanismo de V.2 y la invariante de W.4 (con mi visto bueno), y «el backend no corre en 01jb» sin las lectoras de `frontend/src` |
+> | Incidentes | ninguno |
+
+### 10. Lecciones y propuestas para `AGENTS.md` (las decide el humano)
+- **Lección 1, el orden entre una respuesta y una recarga.** T-58, PARADA-4 y T-59 fueron dos rondas extra seguidas sobre el mismo mecanismo. En las dos, el remedio dependía del orden, y yo lo aprobé sin seguirlo en cada orden. Propuesta de texto para `AGENTS.md`, "Reglas del equipo", «Inventarios del plan», como punto (8):
+  > (8) en toda vista donde la respuesta de un envío y una recarga que cambia esa vista pueden llegar en cualquier orden, la matriz trae los tres órdenes (la respuesta antes, la recarga antes y las dos en el mismo render), cada uno con el arnés que lo produce, comprobado con una traza real y no trasladado de otra petición; cada invariante del plan del tipo «X nunca pasa porque…» se coteja, fila por fila, con la tabla de destinos; y cada línea que el remedio cambia lleva al menos un caso determinista que cae al mutarla (un caso que acepta dos ramas no cuenta como vigilancia). Motivo: T-58, PARADA-4 y T-59 de ENVIVO-01jb.
+- **Lección 2, las pruebas del backend que leen el frontend (N-59).** Propuesta: en el inventario (7), después de «y las del frontend que leen `shared/src` o `backend/src` (como `errores-ch3-r2.ataque`)», sumar:
+  > ; y, al revés, las del backend que leen `frontend/src` (hoy `envivo-sin-livekit`, `muro-c-r1.ataque` y `muro-c-r2.ataque`, buscadas con `rg -ln "frontend/src" backend/test`), que corren aunque la subentrega solo cambie el frontend
+- Ninguna de las dos bloquea el commit de 01jb. Si el humano las autoriza, `AGENTS.md` entra en el commit de 01jb con su SHA-256 en `aprobacion.md`, como en 01ja.
+
+### 11. Archivos del commit de 01jb
+- **Los 15 de `frontend/` de "Se toca"** (§E10.10): 9 modificados y 6 nuevos.
+  - `frontend/src/services/envivoService.ts`;
+  - en `frontend/src/features/envivo/`: `types.ts`, `data.ts`, `lib.ts` y `hooks.ts`;
+  - en `frontend/src/features/envivo/components/`: `formulario-sesion.tsx`, `fila-de-sesion.tsx`, `lista-de-sesiones.tsx`, `campos-de-la-serie.tsx` y `alcance-de-la-serie.tsx`;
+  - en `frontend/src/features/envivo/`: `lib-01j.test.ts`, `formulario-serie-01j.test.tsx`, `alcance-01j.test.tsx`, `caminos-01j.test.tsx` y `estatico-01f.test.ts`.
+- **Las cuatro `*.ataque` nuevas del tester**, en `frontend/src/features/envivo/`: `series-01jb-r1.ataque.test.tsx`, `series-01jb-r2.ataque.test.tsx`, `series-01jb-r3.ataque.test.tsx` y `series-01jb-r4.ataque.test.tsx`.
+- **`docs/DESIGN.md`**, después de la transcripción de §7.35 (sección 6).
+- **Los documentos del encargo**, en `docs/trabajo/ENVIVO-01-clases-en-vivo/`: `aprobacion.md`, `plan.md`, `reporte-tester.md`, `resumen-programador.md` y `revision.md`.
+- **`docs/ESTADO.md`.**
+- **`AGENTS.md`**, solo si el humano autoriza alguna de las propuestas de la sección 10 (P-2).
+- **Nunca** `docs/trabajo/DEPLOY-investigacion-vps.md`, ni ningún `.env`.
+- En total, 26 archivos (27 con `AGENTS.md`).
+
+Mensaje propuesto:
+```
+feat(envivo): ENVIVO-01jb, clases en vivo recurrentes en la pantalla
+
+«Programar clase en vivo» suma «Repetir»: «Cada semana» con los días elegidos o «Cada día, de
+lunes a viernes», hasta 6 meses, con la línea de cuántas clases se crearán y el número en el
+botón. Editar y cancelar una clase de una serie eligen «Solo esta» o «Esta y las siguientes», en
+la zona horaria de la serie (con una línea si el navegador está en otra); las que ya se abrieron
+o ya terminaron se conservan y se cuentan. La fila dice «Se repite …». Si una recarga quita la
+serie, el formulario vuelve a «Solo esta», sin perder lo que respondió el servidor y sin mover el
+foco, llegue antes la respuesta o la recarga. DESIGN.md §7.35: el patrón de las series.
+Tester: r1, r2 y r3 ROTO (T-55 a T-59); r4 RESISTE, autorizada por el humano.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+```
+
+### 12. Resumen para el humano (máximo 15 líneas)
+> **ENVIVO-01jb, la pantalla de las clases en vivo recurrentes: lista, APROBADO por el manager.**
+> 1. Al programar, «Repetir» permite «Cada semana» con los días que elijas o «Cada día, de lunes a viernes», hasta 6 meses. Una línea dice cuántas clases se crearán, y el botón lleva el número.
+> 2. Al editar o cancelar una clase de una serie, eliges «Solo esta» o «Esta y las siguientes». Las que ya se abrieron o ya terminaron se conservan, y el aviso las cuenta.
+> 3. Cada fila de la serie dice «Se repite …». El alumno lo ve sin botones.
+> 4. El tester rompió la pantalla en tres rondas (cinco hallazgos). Todos venían del plan, y dos de ellos también de mis revisiones; ninguno del programador. Tú autorizaste una cuarta ronda, que resistió.
+> 5. Pruebas de la pantalla completas en verde: 439 archivos y 10558 casos. El servidor no cambió.
+> 6. Necesito tu permiso para que el orquestador copie en `docs/DESIGN.md` el texto del patrón que aprobaste en el plan. Una de sus viñetas (el foco cuando una recarga quita el alcance) se sumó después de tu aprobación.
+> 7. Te dejo dos propuestas para `AGENTS.md`, nacidas de los errores de este encargo. Ninguna es urgente.
+> 8. Tu comprobación en el navegador (7 puntos, 10 minutos) va a la lista del PR final.
+> 9. Sigue: el commit de 01jb y después el adaptador del MP4.
+
+### 13. Para el humano
+Cada pregunta se entiende sola. Solo P-1 se necesita antes del commit.
+
+**P-1. ¿Autorizas copiar en `docs/DESIGN.md` el texto del patrón de las series?**
+- Es el texto de `plan.md`, líneas 799 a 808, que va al final de «Clases en vivo» (§7.35). El título y las ocho primeras viñetas son las que aprobaste el 2026-12-06.
+- La novena se sumó el 2026-12-07, durante las correcciones: «Si una recarga quita el alcance con el foco en un radio o en un campo de la serie, el foco va a «Título» o a «No cancelar» de la misma fila.»
+- (a) **Sí, con las nueve viñetas (Recomendada):** describe lo que la pantalla ya hace.
+- (b) Sí, sin la novena: la conducta se queda en el código y en las pruebas, pero el documento de diseño no la menciona.
+
+**P-2. ¿Llevamos a `AGENTS.md` las dos lecciones de este encargo?** (los textos, en la sección 10)
+- **Lección 1:** cuando la respuesta de un guardado y una recarga de la lista pueden llegar en cualquier orden, el plan prueba los tres órdenes con un caso fijo cada uno, y yo reviso cada promesa del tipo «esto nunca pasa» contra la tabla completa de casos. Sin esta regla, este encargo gastó dos rondas extra.
+- **Lección 2:** tres pruebas del servidor revisan también el código de la pantalla. Un cambio que solo toca la pantalla también las corre.
+- (a) **Sí, las dos (Recomendada).**
+- (b) Solo una de las dos.
+- (c) Ninguna: se quedan como filas de lecciones en `docs/ESTADO.md`.
+
+**P-3. ¿Quieres el texto corto en los avisos de «Esta y las siguientes»?** No urge; se decide al hacer el punto 5 de tu comprobación.
+- Hoy dicen «Las que ya se abrieron o ya terminaron se conservan» y «1 ya se había abierto o ya había terminado y no cambió». Es exacto: una clase que terminó sin que nadie la abriera también se conserva.
+- (a) **Se queda así (Recomendada):** dice lo que pasa.
+- (b) El texto corto, «ya se abrieron»: es un ajuste trivial, pero deja fuera las que terminaron sin abrirse.

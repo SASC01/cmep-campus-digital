@@ -5432,3 +5432,754 @@ Todas desde `backend/`, una a la vez.
 No hay nada que atribuir por ruta. El control positivo y el inventario se cotejan en la corrida completa, que es del manager.
 
 **Para la corrida completa del manager:** la envoltura del reloj vuelve a correr los 35 casos de `envivo-series-01j.integracion.test.ts` con el reloj fijo, y la suite completa crece en 36 casos. Con el reloj por omisión pasan los 36.
+
+## ENVIVO-01jb · Ronda 1 (2026-12-07)
+# Reporte del Tester — Series de clases en vivo (la pantalla) — Ronda 1
+Veredicto: **ROTO** (3 hallazgos: 2 medios y 1 bajo)
+Verificación propia: `npm run lint` termina con 0 · selección de 83 archivos: `Test Files  1 failed | 82 passed (83)` · `Tests  10 failed | 1877 passed (1887)`. Los 10 rojos son de mi archivo (T-55, T-56 y T-57). Ninguna prueba del programador ni de otro encargo quedó en rojo.
+
+**Base.**
+- Plan `89dbfa6b…03fcc5`, de 8900 líneas: §E10.9, §E10.10 (la selección), §E10.11 y §E10.12 (los puntos de ataque, O-12).
+- Resumen del programador desde la línea 6467.
+- Verificación del manager, `revision.md` 11926 a 12123, con sus seis puntos de §9.
+- Código: `a738631` más los 15 archivos de `frontend/src/` del encargo.
+- Corridas: solo el frontend, ninguna a la vez que otra. Sin navegador ni servidor de desarrollo. La otra copia de trabajo no corrió pruebas.
+
+**Archivo nuevo** (solo pruebas; no toqué producción ni las pruebas del programador):
+
+| Archivo | Casos | Líneas | SHA-256 |
+|---|---|---|---|
+| `frontend/src/features/envivo/series-01jb-r1.ataque.test.tsx` | 45 (ATQ-1JB-01 a 14) | 1205 | `14ef1f524d55dbbf41a0477469f1df1c5eb4bbaab1e858425d02b791799e0e84` |
+
+**Cómo está hecho.**
+- La página «Clases en vivo» completa: el router real (`rutas`) dentro de `Providers` de `app/providers.tsx`. La configuración es la de la aplicación: `staleTime` de 30 s, un reintento y `refetchOnWindowFocus: false`.
+- Un servidor doble con dos clases. La serie es de Ciudad de México, los lunes a las 00:30, del 14 al 28 de diciembre. El doble atiende las rutas 1 a 5 de 01b y 22 a 24 de 01ja, puede perder respuestas y puede retener peticiones.
+- **El reloj:** solo `Date`, fijo en el lunes 7 de diciembre de 2026 a las 10:00 locales. Se devuelve en `afterEach`, antes de `cleanup`.
+- **La recarga en segundo plano que no mueve el foco** (`recargarAlVolverLaConexion`): el reloj avanza 31 s, pasado el `staleTime`, y la ventana dispara `offline` y luego `online`. Es el `refetchOnReconnect` por omisión de TanStack Query, que `app/providers.tsx` no apaga.
+- Ninguna prueba busca elementos por clases de estilo.
+
+## Hallazgos
+### T-55 — El error de un envío que llega después de cambiar «Repetir» o el alcance no se ve en ningún lado
+Severidad: media
+Prueba: `frontend/src/features/envivo/series-01jb-r1.ataque.test.tsx`
+- «ATQ-1JB-01 («Cada semana» → «No se repite»)», con «dias: Elige al menos un día»;
+- «ATQ-1JB-01 («Cada semana» → «Cada día»)», con el mismo `dias`;
+- «ATQ-1JB-01 («Cada semana» → «No se repite», desde)», con «desde: La fecha de inicio no puede ser anterior a hoy»;
+- «ATQ-1JB-01 («Cada semana» → «No se repite», hasta)», con «hasta: No hay ninguna clase…»;
+- «ATQ-1JB-02 (hasta)» y «ATQ-1JB-02 (dias)», en la edición: el `PUT …/siguientes` en vuelo y la persona pasa a «Solo esta».
+
+**Cómo se llega.** La persona envía. Con la petición en vuelo, cambia «Repetir» (o el alcance, en la edición). El servidor responde un `400 VALIDACION` de un campo que se pinta en el modo del envío.
+
+**Esperado.** Un solo mensaje legible (un `ErrorDeCampo` o un `MensajeError`, nunca los dos ni ninguno), lo escrito se conserva y el botón sale de la espera. Lo dicen §E10.11 (VIVO-1JB-10, «un solo mensaje legible»), `AGENTS.md` (los `VALIDACION` fuera de contrato) y la matriz de §E10.11 en la columna «En vuelo a la vez».
+
+**Obtenido.** `Se esperaba un solo mensaje; se ven {"generales":[],"deCampo":[]}: expected +0 to be 1`, en los seis casos. Lo escrito se conserva y el botón sale de la espera, pero la persona no lee nada: el envío falló en silencio. El foco tampoco se mueve, porque el campo no existe en el modo que se ve.
+
+**Mecanismo.**
+- `mostrarErrorDeLaSerie(error, modo)` (`formulario-sesion.tsx:312-323`) aplica `destinoDelErrorDeLaSerie` con el modo del envío, no con el que se ve.
+- `CAMPOS_PINTADOS_DE_LA_SERIE[modo]` lo clasifica como `campos` y `setErrores({ dias: … })` lo guarda.
+- Pero «No se repite» no pinta `dias`, `desde` ni `hasta`, y «Cada día» no pinta `dias`.
+- En la edición pasa lo mismo: `handleCambiarAlcance` no espera al `PUT`, y «Solo esta» no pinta `dias` ni `hasta`.
+
+**Hermano del mismo mecanismo** (verde, documenta). «ATQ-1JB-02 (SERIE_MODIFICADA)»: el `409` llega con «Solo esta» a la vista, y el formulario de una sola clase muestra RE-20 («Otra persona cambió esta serie…»). `aplicarDestino` guarda además un conflicto con `alcance: "siguientes"`. No hay ni cero ni dos mensajes, pero el texto habla de la serie en un formulario que ya no la edita. El remedio de T-55 debería alcanzarlo.
+
+**Requisito o regla violada:** §E10.11 (VIVO-1JB-10 y la matriz, «En vuelo a la vez») y `AGENTS.md`, «Reglas del equipo», sobre los `VALIDACION` fuera de contrato («nunca ambos ni ninguno»). El punto 1 de §9 del manager lo anticipó.
+
+### T-56 — El alcance «Esta y las siguientes» sobrevive oculto y vuelve solo cuando la serie reaparece
+Severidad: media
+Prueba: `frontend/src/features/envivo/series-01jb-r1.ataque.test.tsx`
+- «ATQ-1JB-03 (b, edición)»;
+- «ATQ-1JB-03 (d, confirmación)».
+
+**Cómo se llega.**
+1. La persona elige «Esta y las siguientes» en la edición o en la confirmación.
+2. Una recarga trae la fila con la serie sin `zona`. Pasa igual con la serie sin `version` o con una zona que el navegador no conoce: los tres casos comparten `tieneSerieGestionable`.
+3. Los radios desaparecen y queda lo de «Solo esta».
+4. Otra recarga trae la serie completa.
+
+**Esperado.** La persona nunca envía con un alcance que no eligió a la vista. Si la serie vuelve, lo que se ve no cambia solo de alcance.
+
+**Obtenido.**
+- **En la edición:** «Esta y las siguientes» reaparece marcada (`expected true to be false`) y el formulario vuelve a los campos de la cola, con los valores y la versión de la serie de cuando se eligió. Nadie lo pidió.
+- **En la confirmación:** el botón destructivo vuelve solo a «Sí, cancelar clases» y el texto a RE-17 (`expected <button …> to be null`). Un clic en ese momento cancela toda la cola.
+- Mientras la serie no está, la confirmación pasa en silencio a «Sí, cancelar clase» y la edición a «Fecha y hora». Eso coincide con lo que se ve, así que no lo cuento como hallazgo aparte.
+
+**Mecanismo.**
+- `alcance` (`formulario-sesion.tsx:155`) y `alcanceAlCancelar` (`fila-de-sesion.tsx:106`) no se reinician cuando `ancla` pasa a `undefined`.
+- `cancelaLaCola = ancla !== undefined && alcanceAlCancelar === "siguientes"` y `anclaDeLaCola = … alcance === "siguientes" ? ancla : undefined` se vuelven a encender cuando `ancla` regresa.
+
+**Alcance.** Hacen falta dos recargas: la primera trae la serie incompleta y la segunda, completa. Para un maestro o el administrador, el servidor siempre manda la zona y la versión, así que en producción es raro. Pero el plan (N-46 y la desviación 1) trata esos estados como posibles, y lo que cambia solo es el alcance de una acción destructiva.
+
+**Requisito o regla violada:** §E10.9 (el alcance lo elige la persona: «Solo esta», marcada) y el punto 2 de §9 del manager («la persona nunca envía con un alcance que no ve»). También se aparta de la regla de 01f para una recarga que quita un control con su formulario abierto (plan, línea 7101): el formulario se cierra.
+
+### T-57 — Cuando la recarga quita los radios, el foco sale de la fila abierta y va al encabezado de la lista
+Severidad: baja
+Prueba: `frontend/src/features/envivo/series-01jb-r1.ataque.test.tsx`
+- «ATQ-1JB-03 (a, edición)»;
+- «ATQ-1JB-03 (c, confirmación)».
+
+**Esperado.** El foco queda en un control de la fila o en su raíz, donde siguen abiertos la edición o la confirmación. Es el punto 2 de §9 del manager. Para el caso vecino, el inventario (6) de §E10.10 manda el foco «al control «Iniciar» de la misma fila o a la fila».
+
+**Obtenido.** `El foco quedó en H3 «Próximas»`. No es `<body>`, así que se cumple la regla de `CLAUDE.md`. Pero la persona pierde su lugar: el formulario o la confirmación siguen abiertos, más abajo.
+
+**Mecanismo.** `useFocoDeLaLista` (`hooks.ts:468-471`): si la fila sigue en la lista, busca su «Entrar» o «Iniciar». En edición y en confirmación, `controles()` no los pinta, así que el foco va al `h3`.
+
+**Requisito o regla violada:** el inventario (6) de §E10.10 y el punto 2 de §9 del manager.
+
+## Los seis puntos del manager (§9 de su verificación)
+1. **El error que llega después de cambiar el modo o el alcance:** **ROTO**, T-55 (ATQ-1JB-01 y 02). El hermano con `SERIE_MODIFICADA` en «Solo esta» está documentado dentro de T-55.
+2. **La fila pierde la serie gestionable con «Esta y las siguientes» elegido:** **ROTO**, T-56 y T-57 (ATQ-1JB-03 (a) a (d)).
+3. **«Solo esta» tras alternar el alcance:** **confirmado; es una pregunta para el plan**, no un error del programador (ATQ-1JB-04; ver O-14).
+   - **Control:** sin alternar, el `PUT` lleva la versión 0 de cuando se abrió y vuelve `409 SESION_MODIFICADA` con T-34 (T-12 se cumple).
+   - **Alternando** «Esta y las siguientes» y después «Solo esta», tras la recarga que trajo la versión 1 de otra persona: el `PUT` de la ruta 3 lleva `version: 1` con el título y la fecha de antes (`inicio` 06:30Z). El servidor lo acepta y pisa el cambio sin `409`.
+4. **La recarga tras el fallo todavía en vuelo al salir, en las frases 1 a 3:** **RESISTE** (ATQ-1JB-05, 12 casos: las tres frases por los cuatro caminos `avisos`, `otra-clase`, `h1` y `h2`). La escritura se hizo y su respuesta se perdió, y la recarga que provocó el fallo queda retenida.
+   - Al volver se ven los datos nuevos: la serie programada, o la cola guardada o cancelada.
+   - La frase desaparece.
+   - Nunca hay más recargas vivas que antes más una.
+   - Al soltar la retenida con un `500`, la lista no cambia.
+5. **Una zona que `Intl` no conoce («Marte/Olimpo»):** **RESISTE** (ATQ-1JB-06).
+   - La página se pinta y la etiqueta RE-19 se ve.
+   - La edición y la confirmación no ofrecen el alcance.
+   - Guardar va por la ruta 3 y cancelar por la ruta 4, sin `…/siguientes` y sin ningún aviso de error.
+6. **El número del botón frente a la línea del conteo:** **RESISTE** (ATQ-1JB-07). En 21 pasos, el botón dice siempre el número de la línea, o «Programar» si no hay línea. Los pasos incluyen:
+   - el título vacío o de espacios;
+   - la hora que ya pasó hoy y `hasta` = hoy;
+   - `hasta` antes del inicio o a medio escribir;
+   - la hora a medio escribir;
+   - «Cada día»;
+   - ningún día marcado;
+   - y la vuelta a «No se repite».
+
+## Atacado sin hallazgos
+- **O-12** (ATQ-1JB-08). La serie tiene `hasta` = 2026-12-14, antes del ancla del 21.
+  - La etiqueta dice ese `hasta`.
+  - «Esta y las siguientes» propone «Fecha de fin» = 2026-12-14 y la línea del conteo está vacía.
+  - Al enviar no sale ningún `PUT` y no hay ningún `MensajeError`. Hay un solo `ErrorDeCampo`, «La fecha de fin debe ser igual o posterior a la de esta clase», enlazado por `aria-describedby`, y el foco va a «Fecha de fin».
+  - Con 2026-12-28, la línea dice «Quedarán 2…», el `PUT` lleva ese `hasta` y sale RE-23.
+- **O-09** (ATQ-1JB-09). Con la zona del navegador guardada en minúsculas o en mayúsculas:
+  - se ofrece el alcance;
+  - RE-30 no aparece;
+  - «Hora» es la del ancla en la zona del navegador;
+  - el `PUT` sale.
+- **El doble clic** (ATQ-1JB-10 (a) y (b)).
+  - «Guardar cambios» de la cola: dos clics y un `submit` mandan un solo `PUT`.
+  - «Sí, cancelar clases»: dos clics mandan un solo `DELETE`. Si después se pasa a «Solo esta» y se pulsa «Sí, cancelar clase» con la espera puesta, no sale el `DELETE` de una sola.
+- **El control montado de nuevo** (ATQ-1JB-10 (c)): ver O-15.
+- **El foco tras la cola con la vecina abierta, sin «Editar»** (ATQ-1JB-11): va a la fila de la vecina, nunca a `<body>`.
+- **Los códigos que redirigen** (ATQ-1JB-12, 6 casos: `ACCESO_RESTRINGIDO` y `CAMBIO_DE_CONTRASENA_REQUERIDO` en las tres escrituras). Ningún aviso ni mensaje en la vista, e `irA` se llama.
+- **La etiqueta con los 7 días en otro orden** (ATQ-1JB-13): «Se repite todos los días hasta el …».
+- **Los `VALIDACION` fuera de contrato en la confirmación de la cola** (ATQ-1JB-14, 4 casos: un campo que nadie pinta, un mensaje vacío, solo espacios, y un prefijo con ruta `dias.0:`). Sale un solo aviso legible, sin la ruta; la confirmación sigue y el botón sale de la espera.
+
+**Mutaciones** (solo en "Se toca" de 01jb: copia previa, un ancla que aparece una vez, restauración desde la copia y `cmp`). Script: `scratchpad/jb-r1/mut-jb.sh`; salidas: `scratchpad/jb-r1/mut/JB-M*.txt`.
+
+| Id | Archivo y cambio | Corrida (mi archivo, con `-t`) | La mata |
+|---|---|---|---|
+| JB-M1 | `lib.ts`: el botón con `conteo.total + 1` cuando pasa de 3 | `1 failed \| 44 skipped (45)` | ATQ-1JB-07 |
+| JB-M2 | `lib.ts`: `tieneSerieGestionable` sin `esZonaValida` | `1 failed \| 44 skipped (45)` | ATQ-1JB-06 |
+| JB-M3 | `lib.ts`: `zonaDistintaDeLaDelNavegador` compara el texto guardado tal cual | `2 failed \| 43 skipped (45)` | ATQ-1JB-09 (las dos formas) |
+| JB-M4 | `lib.ts`: la revisión siempre en modo `"nueva"` | `1 failed \| 44 skipped (45)` | ATQ-1JB-08 (el texto de RE-28) |
+| JB-M5 | `formulario-sesion.tsx`: `handleGuardarSiguientes` sin `enviandoRef.current` en la guarda | `1 failed \| 44 skipped (45)` | ATQ-1JB-10 (a) |
+
+Las cinco quedaron restauradas idénticas (`cmp`). `sha256sum -c` da `OK` para `lib.ts` (`b45718b9…6dce0`) y para `formulario-sesion.tsx`, contra los hashes que tomé antes de mutar.
+
+## Observaciones
+- **O-14 (pregunta para el plan, punto 3).** §E10.9 dice que cambiar de alcance «toma la versión del alcance nuevo». En «Solo esta», `handleCambiarAlcance` toma `sesion.version`, la de la fila viva, y conserva los valores escritos. Tras una recarga con el cambio de otra persona, basta alternar el alcance para que «Guardar cambios» pise ese cambio sin `409`. Es justo lo que T-12 cerró para la edición de una sola. Lo decide el plan: por ejemplo, conservar `versionEditada` al volver a «Solo esta», o reemplazar también los valores.
+- **O-15 (ATQ-1JB-10 (c), documenta).** Con el `PUT …/siguientes` en vuelo, la persona cierra la edición (abre otra confirmación), vuelve a abrir «Editar», elige «Esta y las siguientes» y guarda. Sale un segundo `PUT` con la misma versión 0.
+  - No rompe la regla de `CLAUDE.md`: hacen falta varios clics y una nueva elección, no un solo clic sobre el control montado de nuevo.
+  - El servidor lo rechaza con `SERIE_MODIFICADA` en cuanto el primero confirma, así que no hay daño.
+  - Es la misma conducta de la edición de una sola de 01f.
+- **Las desviaciones 1 y 2 del programador:**
+  - la 1 la ataqué en el punto 5 y en T-56;
+  - la 2 (el reloj en `afterEach`) no cambia nada en mis corridas. En mi archivo devuelvo el reloj antes de `cleanup`.
+
+## No atacado y por qué
+- **«Fecha de inicio» = hoy cerca de la medianoche y las zonas raras en la interfaz:** la regla del servidor la cubre 01ja (ATQ-1JA-06, 11, 12 y 18). El cliente usa la misma `revisarSerie`. No moví la zona del proceso desde Git Bash (O-10).
+- **La clase que se archiva con el formulario de la cola abierto, y `SESION_TERMINADA` con el formulario abierto:** los cubren VIVO-1JB-16 y 19 del programador, que pasaron en mi selección. No los repetí.
+- **El rechazo del servidor seguido de un rechazo local:** lo cubre VIVO-1JB-10 (v). No lo repetí.
+- **Lo visual a 360 px:** exige un navegador. Queda en el punto 7 de la comprobación humana de §E10.12.
+
+## Corridas
+Todas desde `frontend/`, una a la vez, con `node ../node_modules/vitest/vitest.mjs run`.
+- **Mi archivo:** `Tests  12 failed | 33 passed (45)` la primera vez. De esos 12, dos eran de mi prueba y los corregí:
+  - **ATQ-1JB-07:** con «No se repite» no hay línea, y el ayudante exigía su existencia;
+  - **ATQ-1JB-10 (c):** pasó a documentar O-15.
+  - Con `-t "ATQ-1JB-07|ATQ-1JB-10"`: `Tests  4 passed | 41 skipped (45)`.
+  - Los 10 rojos que quedan son T-55 (6), T-56 (2) y T-57 (2).
+- **La selección**, por el comando de §E10.10 de 01jb, desde Git Bash:
+  - **Lectores:** `rg -l -g '*.test.{ts,tsx}' --glob '!**/.env' --glob '!**/.env.*' 'import\.meta\.glob[^"]*"/src/(\*\*|features/\*\*)' src` da **38**.
+  - **Pantallas:** el patrón de §E10.10 da **49**: los 48 del manager más mi archivo.
+  - **Unión:** **79**.
+  - Ninguna lista salió vacía, y ningún patrón empieza con `/` (N-55).
+- **La suma por directorios:**
+  - `src/features/envivo` y `src/components/en-vivo` tienen **32** archivos de prueba (31 más el mío). De ellos, 29 están en la unión y **3 no**: `estatico-01g2-r1.ataque.test.ts`, `estatico-01g2-r2.ataque.test.ts` y `lib-01h.test.ts`.
+  - De las 4 que el plan y el orquestador nombran aparte (`styles/clases-r1.ataque`, `styles/tokens-r1.ataque`, `lib/guardas-de-doble-clic-estatico` y `lib/estado-por-id-estatico-ch6`), 3 ya están en la unión. **`tokens-r1.ataque` no.**
+  - **Total:** 79 + 3 + 1 = **83**.
+- **Resultado:** `Test Files  1 failed | 82 passed (83)` · `Tests  10 failed | 1877 passed (1887)` · `Duration  117.33s`. Los 10 rojos son los de T-55 a T-57; 1887 = las 1842 del manager + mis 45. Salida: `scratchpad/jb-r1/seleccion.txt`.
+- **`npm run lint`:** termina con 0; la última línea es `> tsc -b`. Antes, ESLint y Prettier sobre mi archivo, sin avisos.
+
+**Pendiente para el programador:** T-55, T-56 y T-57. Las tres son estados vecinos del alcance y del modo con datos que cambian mientras la vista está abierta; conviene que su lista de hermanos cubra los dos formularios y la confirmación.
+
+## ENVIVO-01jb · Ronda 0 bis (2026-12-07)
+
+Encargo: aplicar C-59 (plan §E10.U, línea 1843, y la viñeta de la línea 907; plan de 9200 líneas, SHA-256 `b2cc60b25f4f2301ceabe7ccac0ffd8079082d54bd30ddfabb6bfe5b3294d1ed`) en `frontend/src/features/envivo/series-01jb-r1.ataque.test.tsx`, y nada más. O-14 quedó decidida: «Solo esta» conserva la versión con que se abrió el formulario.
+
+### Lo aplicado
+- Copia previa en el scratchpad de la sesión (`jb-r0bis/copia.tsx`).
+- Las dos anclas se leyeron del plan (líneas 1847 y 1856 a 1863) quitando los 3 espacios de sangría del plan. Cada una apareció **exactamente una vez** en el archivo (`ancla1: 1`, `ancla2: 1`). Se reemplazaron por el texto literal de las líneas 1851 y 1852 y 1867 a 1875, sin interpretar.
+  1. Título de ATQ-1JB-04: ahora dice «el PUT lleva la versión de cuando se abrió (0) con los valores de antes, y el servidor responde SESION_MODIFICADA con T-34 sin pisar el cambio de la otra persona». Va precedido por el comentario `// ENVIVO-01jb, C-59 (§E10.U, O-14): …`.
+  2. Aserciones de ATQ-1JB-04:
+     - `version: 1` pasa a `version: 0`.
+     - La espera de `aviso.success` con `TEXTOS_EN_VIVO.guardados` se reemplaza por dos aserciones:
+       - `mensajesDe(formulario).generales` es `[T34]`;
+       - `aviso.success` no se llamó.
+     - El título de la fila en el servidor sigue siendo «Álgebra de otra persona».
+- No se tocó ningún otro caso, ni código de producción, ni otra prueba.
+
+### SHA-256
+- Antes: `14ef1f524d55dbbf41a0477469f1df1c5eb4bbaab1e858425d02b791799e0e84`. Es el de la ronda 1 y coincide con la copia.
+- Después: `2e853617f6be0974c3767b58d306a98d4a1c348fb6d81e6256c055141f7a1b79`.
+
+### `git diff --no-index --stat <copia> <archivo>`
+```
+ .../src/features/envivo/series-01jb-r1.ataque.test.tsx         | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+```
+Hay dos hunks, uno en la línea 743 (título y comentario) y otro en la línea 758 (aserciones), los dos dentro de ATQ-1JB-04.
+
+### Corridas (desde `frontend/`, una a la vez; la otra copia de trabajo no corre pruebas hoy, según la respuesta del humano)
+- `node ../node_modules/vitest/vitest.mjs run src/features/envivo/series-01jb-r1.ataque.test.tsx`
+  - Resultado: `Tests  11 failed | 34 passed (45)`. Última línea: `Duration  29.11s (transform 2.74s, setup 1.25s, import 1.07s, tests 21.72s, environment 4.29s)`.
+- `npm run lint`: exit 0. Prettier: `All matched files use Prettier code style!`. Después corre `tsc -b` sin salida.
+
+### Casos en rojo
+Son 11: los 10 de la ronda 1, en el mismo estado, más ATQ-1JB-04, que es el rojo esperado.
+
+| Caso | Hallazgo | Estado |
+|---|---|---|
+| ATQ-1JB-01 («Cada semana» → «No se repite») | T-55 | rojo, como en la ronda 1 |
+| ATQ-1JB-01 («Cada semana» → «Cada día») | T-55 | rojo, como en la ronda 1 |
+| ATQ-1JB-01 («Cada semana» → «No se repite», desde) | T-55 | rojo, como en la ronda 1 |
+| ATQ-1JB-01 («Cada semana» → «No se repite», hasta) | T-55 | rojo, como en la ronda 1 |
+| ATQ-1JB-02 (hasta) | T-55 | rojo, como en la ronda 1 |
+| ATQ-1JB-02 (dias) | T-55 | rojo, como en la ronda 1 |
+| ATQ-1JB-03 (a, edición) | T-57 | rojo, como en la ronda 1 |
+| ATQ-1JB-03 (b, edición) | T-56 | rojo, como en la ronda 1 |
+| ATQ-1JB-03 (c, confirmación) | T-57 | rojo, como en la ronda 1 |
+| ATQ-1JB-03 (d, confirmación) | T-56 | rojo, como en la ronda 1 |
+| ATQ-1JB-04 | O-14, decidida por C-59 | **nuevo rojo, esperado** |
+
+- ATQ-1JB-04 falla en la línea 759. Se esperaba `"version": 0` y se recibió `"version": 1`: con el código de hoy, `handleCambiarAlcance` sigue poniendo `setVersionEditada(sesion.version)`. Es el rojo que la línea 907 del plan anuncia hasta que el programador corrija.
+- Ningún caso que pasaba en la ronda 1 empezó a fallar: los otros 34 siguen en verde.
+- No hay condición de PARADA:
+  - las dos anclas aparecieron una vez cada una;
+  - ATQ-1JB-04 quedó en rojo;
+  - no cambió el estado de ningún otro caso.
+
+## ENVIVO-01jb · Ronda 2 (2026-12-07)
+Veredicto: **ROTO** (1 hallazgo media; 2 observaciones)
+Verificación propia (desde `frontend/`, una corrida a la vez; la otra copia no corre pruebas hoy; el backend no corre):
+- **lint:** `npm run lint` → salida 0; `All matched files use Prettier code style!` y, al final, `> tsc -b`.
+- **Selección de la corrección** (el comando de §E10.U, plan línea 1895, con `node ../node_modules/vitest/vitest.mjs run`): `lectores: 38; pantallas y funciones: 52; unión: 82`. Resultado: `Test Files  1 failed | 85 passed (86)` · `Tests  3 failed | 1998 passed (2001)`; última línea `Duration  126.45s (…)`. Los 3 rojos son los de T-58.
+
+Plan: 9200 líneas, SHA-256 `b2cc60b25f4f2301ceabe7ccac0ffd8079082d54bd30ddfabb6bfe5b3294d1ed` (verificado antes y después). Resumen atacado: `resumen-programador.md` desde la línea 6738; verificación del manager: `revision.md`, 12270 a 12454.
+
+### Archivos y SHA-256
+| Archivo | Casos | SHA-256 |
+|---|---|---|
+| `frontend/src/features/envivo/series-01jb-r1.ataque.test.tsx` (ronda 1 con C-59, sin tocar) | 45 | `2e853617f6be0974c3767b58d306a98d4a1c348fb6d81e6256c055141f7a1b79` |
+| `frontend/src/features/envivo/series-01jb-r2.ataque.test.tsx` (nuevo, 1302 líneas) | 48 | `76af37c311f50350a651ee676f7435d80f09c2a103b739ab5279b397e5417e00` |
+
+### Corridas
+| Comando | Resultado | Última línea |
+|---|---|---|
+| `node ../node_modules/vitest/vitest.mjs run src/features/envivo/series-01jb-r1.ataque.test.tsx` | `Tests  45 passed (45)` | `Duration  20.72s (…)` |
+| `node ../node_modules/vitest/vitest.mjs run src/features/envivo/series-01jb-r2.ataque.test.tsx` | `Tests  3 failed \| 45 passed (48)` | `Duration  44.08s (…)` |
+| La selección de §E10.U (arriba) | `Tests  3 failed \| 1998 passed (2001)` en 86 archivos | `Duration  126.45s (…)` |
+| `npm run lint` | salida 0 | `> tsc -b` |
+
+**Suma por directorios de la selección: 82 + 3 + 1 = 86.**
+- La unión del grep da 82: las 81 del manager más mi archivo nuevo, que entra por «pantallas y funciones» (menciona `sesiones-en-vivo` y `destinoEnLaVista`), por eso ese grep pasa de 51 a 52.
+- De los 33 archivos de prueba de `src/features/envivo` y `src/components/en-vivo` (32 + el mío), quedan fuera de la unión 3: `estatico-01g2-r1.ataque.test.ts`, `estatico-01g2-r2.ataque.test.ts` y `lib-01h.test.ts`.
+- De los tres archivos fijos, queda fuera de la unión 1: `src/styles/tokens-r1.ataque.test.ts`.
+- Los dos `src/app/foco-*-02d` siguen dentro de la unión, por el `useFocoDeLaLista` de `components/layout`.
+- Casos: 1953 (la cifra del manager) + 48 de mi archivo = 2001.
+
+## Hallazgos
+
+### T-58 — La recarga que quita la serie y la respuesta de la cola, en el mismo tic: la persona no ve ningún mensaje
+Severidad: media
+Prueba: `frontend/src/features/envivo/series-01jb-r2.ataque.test.tsx`, los tres casos «ATQ-1JB-21 (c, 500)», «ATQ-1JB-21 (c, VALIDACION de dias)» y «ATQ-1JB-21 (c, VALIDACION de titulo)».
+
+**Pasos:**
+1. «Esta y las siguientes» con el `PUT …/siguientes` en vuelo.
+2. Una recarga en segundo plano trae la fila sin `zona` (T-56).
+3. La recarga llega y, en el mismo tic, sin un render entre las dos, llega la respuesta del `PUT`.
+
+**Esperado** (tabla de hermanos de §E10.U, fila «Esta y las siguientes» → «Solo esta» (por la persona o por T-56); y «la respuesta en vuelo sigue la tabla»):
+- `500`: RE-25 en el `MensajeError`.
+- `dias`: «Elige al menos un día» en el `MensajeError`.
+- `titulo`: el `ErrorDeCampo` bajo «Título».
+
+**Obtenido:** en los tres, `{"generales":[],"deCampo":[]}`. No queda ningún mensaje.
+- El formulario queda en «Solo esta» con lo escrito y el botón sale de la espera.
+- Nada dice que la cola no se guardó.
+
+**El control** (con un render entre la recarga y la respuesta) sí deja RE-25: «ATQ-1JB-21 (c, control)», en verde.
+
+**Por qué ocurre, según lo que leí y lo que mostró la mutación diagnóstica JB2-M1:**
+- TanStack Query 5.103.2 avisa a la vista de los datos nuevos con `setTimeout(0)` (`notifyManager`).
+- La respuesta del `PUT` se procesa en microtareas antes de ese aviso, así que `mostrarErrorDeLaSerie` lee `vistaRef` todavía en `"siguientes"`.
+- Con eso decide el destino: RE-25 o `titulo` quedan como están, y `dias` va bajo «Días».
+- En el render siguiente, la fila ya no tiene serie y el bloque de T-56 (`formulario-sesion.tsx:207-213`) limpia `errores` y `errorGeneral`.
+- Con JB2-M1 (el bloque de T-56 sin `setErrores({})` ni `setErrorGeneral(null)`):
+  - `500` y `titulo` pasan a verde;
+  - `dias` sigue en rojo, porque su error quedó en `errores.dias` y «Solo esta» no pinta «Días».
+- Son las dos mitades del mismo hueco: el destino se decide con una vista que ya no es la que se verá, y lo que se aplicó se borra sin que la persona lo vea.
+
+**Hermanos comprobados en el mismo tic:**
+- `SERIE_MODIFICADA` sí deja RE-20. El conflicto se registra porque la vista todavía dice «siguientes», y M-16 lo reemplaza. Ver O-16.
+- «Programar» y «Guardar cambios» de «Solo esta», con «Repetir» o el alcance cambiados por la persona, resisten (ATQ-1JB-21 (a), (a2), (b) y (b2)).
+- Una respuesta que ya estaba a la vista antes de la recarga también se limpia. Eso es la conducta aprobada de T-56 («se limpian los errores, sin aviso»), así que no lo cuento como hallazgo. Lo distinto aquí es que la persona nunca llegó a ver el mensaje.
+
+**Requisito o regla violada:** §E10.U, tabla de hermanos, y «la respuesta en vuelo sigue la tabla»; §E10.9, T-55 (el destino, con lo que se ve al llegar la respuesta); la regla de los `VALIDACION` fuera de contrato de `AGENTS.md` (un mensaje legible, nunca ninguno).
+
+## Observaciones
+
+### O-16 — En el mismo tic, `SERIE_MODIFICADA` deja RE-20 por otro camino: el reemplazo de M-16 en lugar del «sin conflicto» de la tabla
+Prueba: «ATQ-1JB-21 (c, SERIE_MODIFICADA)», en verde.
+
+Las dos formas en que puede llegar el `409`:
+
+| Cuándo llega el `409` | Qué pasa con el conflicto | Valores y versión | Lo que se ve |
+|---|---|---|---|
+| Después del render de la recarga (tabla de §E10.U) | Pasa a `"general"` y no se registra | Se queda lo escrito | RE-20 |
+| En el mismo tic que la recarga (esta prueba) | Se registra, porque la vista todavía dice «siguientes» | M-16 los reemplaza con la fila viva (el título vuelve a «Álgebra 21»), junto con `versionEditada` | RE-20 |
+
+- En los dos casos queda un solo mensaje y se ve RE-20, así que no hay daño. Por eso no lo cuento como hallazgo.
+- Se anota porque el remedio de T-58 puede cambiar esto.
+
+### O-17 — `destinoEnLaVista` puede dar un «general» vacío, pero hoy ningún camino de la pantalla llega ahí
+Prueba: «ATQ-1JB-25 (lib, documenta O-17)», en verde; documenta la conducta de hoy.
+
+- Con `{ dias: undefined }` o `{ dias: "" }` fuera de la vista, la función devuelve `{ tipo: "general", texto: "" }` (`lib.ts:1226`, `fuera[1] ?? ""`).
+- Por la pantalla no se alcanza: `erroresDeFormularioDeApi` siempre pasa el texto por `textoVisibleOGenerico`.
+- Los 8 casos de interfaz de ATQ-1JB-25 lo confirman. Con `dias:`, `dias:` seguido de espacios, `dias:` seguido de un carácter invisible y un mensaje vacío, enviados en «Cada semana» y vistos en «No se repite», o en la cola y vistos en «Solo esta», queda siempre un solo `MensajeError`, con RE-25 y nunca vacío.
+- Es el detalle menor 5 de la verificación del manager; no lo subo a hallazgo.
+
+### Los puntos del encargo, cada uno con su caso
+| # | Punto | Casos (`series-01jb-r2.ataque.test.tsx`) | Resultado |
+|---|---|---|---|
+| 1 | Los 45 casos de la ronda 1, sin tocarlos | `series-01jb-r1.ataque.test.tsx` completo | 45 en verde |
+| 2 | T-39 y una recarga sin la serie gestionable | ATQ-1JB-15, en las cuatro formas de perderla | Resiste. No queda ningún mensaje; los valores son los vivos y el foco va a «Título». Cuando la serie vuelve, «Solo esta» y el `PUT` de la ruta 3 con la versión viva (2). El único aviso es el de la recarga fallida de la lista (T-17), de antes |
+| 3 | (b2) «Iniciar ahora»: éxito con la entrada fallida, y la pestaña en el camino del error | ATQ-1JB-16: (a) con «Cada semana» y con «Cada día»; (b) con `500`, red y `VALIDACION` de `duracionMinutos`; (c) con `ACCESO_RESTRINGIDO` | Resiste. Con la entrada fallida: la serie en sus valores iniciales (`Repetir` en «no», sin Lunes, sin hora ni fecha de fin), un solo aviso, la pestaña cerrada una vez y ningún mensaje. Con el `POST` fallido: la pestaña cerrada, un solo mensaje legible y lo escrito de la serie conservado. Con lo que redirige: ni aviso ni mensaje |
+| 4 | «Cada día» → «Cada semana» con un error de `dias` | ATQ-1JB-17: con texto, con prefijo con ruta, sin texto y con espacios | Resiste. Un solo `MensajeError` (RE-25 cuando no hay texto), ningún `ErrorDeCampo`, ni el grupo «Días» ni sus casillas con `aria-invalid`, y el foco fuera de las casillas |
+| 5a, 7 | El orden de T-56 frente al conflicto pendiente, con las otras tres formas de perder la serie y con la misma versión de la serie sin ancla | ATQ-1JB-18 (5 casos) | Resiste. Gana el reemplazo: los valores vivos (título y duración 90), RE-20 como único mensaje, el foco en «Título» y «Fecha y hora». Cuando la serie vuelve, «Solo esta» y el `PUT` de la ruta 3 con la versión 1 |
+| 5b | El éxito de la cola cuando el ancla ya perdió la serie | ATQ-1JB-19, «sin zona» y «sin serie» | Resiste. RE-23 una vez; salen el ancla y la 28; el foco va a la vecina (la 9); ningún `PUT` de la ruta 3 ni llamada inesperada |
+| 5c | La serie que se va y vuelve dos veces con lo abierto | ATQ-1JB-20 (a) confirmación, (b) edición | Resiste. Cada vez que se va: «Sí, cancelar clase» y el foco en «No cancelar», o «Fecha y hora» y el foco en «Título». Cada vez que vuelve: «Solo esta». Al final, el `DELETE` de la ruta 4, o el `PUT` de la ruta 3 con versión 0 |
+| 6 | El cambio de vista y la respuesta en el mismo tic | ATQ-1JB-21 (a), (a2), (b), (b2), (c ×3), (c, control), (c, SERIE_MODIFICADA) | **T-58** en (c); lo demás resiste (O-16) |
+| 8 | Un conflicto registrado y «Solo esta» antes de la recarga | ATQ-1JB-22 | Resiste. Al llegar la versión nueva no se reemplaza nada («Mi cola» se queda) y el foco sigue en el radio. «Guardar cambios» manda la ruta 3 con versión 0 y sale T-34; la otra persona no pierde su cambio |
+| 9 | El foco en «Duración» (y sus vecinos) cuando se pierde la serie | ATQ-1JB-23: edición con el foco en «Duración», «Lunes» y «Fecha de fin»; confirmación con el foco en «Sí, cancelar clases» | Resiste. En la edición, el foco va a «Título», nunca a `<body>`. En la confirmación, el foco se queda en el mismo botón, que ahora se llama «Sí, cancelar clase» |
+| 10 | Muchas recargas seguidas con un error de campo a la vista | ATQ-1JB-24 (a): «Solo esta» con el error de «Título», en las cuatro formas, con una recarga extra sin cambio en cada vuelta. (b): «Esta y las siguientes» con el error de «Fecha de fin», tres vueltas | Resiste. Ningún «Too many re-renders» ni «Maximum update depth» en `console.error`. En (a), el error de «Título» se queda igual en cada vuelta. En (b), cada pérdida lo limpia sin aviso. Ninguna petición |
+| 11 | Un error sin texto | ATQ-1JB-25: 8 casos de interfaz y 1 de `lib` | Resiste en la interfaz (O-17) |
+
+**El punto 6 dentro de un solo `act`:**
+- Hice un caso exploratorio, que no quedó en el archivo: dentro de un solo `await act(async () => { soltar(…); fireEvent.change(«Repetir», "no"); … })`, enviado en «Cada semana».
+- Pasó: queda un solo `MensajeError` con «Elige al menos un día». Con «Repetir» (un evento discreto), `vistaRef` llega a tiempo incluso así.
+- El archivo quedó idéntico a su copia (`cmp`).
+
+### Mutaciones
+Solo toqué archivos de "Se toca" de 01jb.
+
+**Cómo las hice:**
+- Con `scratchpad/jb-r2/mut-jb2.sh`: copia previa, `mutar-g2b.js` (exige que el ancla aparezca una sola vez), la corrida de mi archivo con `-t`, la restauración desde la copia y `cmp`.
+- Las seis dieron «restaurado idéntico».
+- Al terminar, `sha256sum -c` de `formulario-sesion.tsx`, `fila-de-sesion.tsx`, `hooks.ts` y `lib.ts` contra los valores de antes: los cuatro `OK`.
+- No repetí las ocho del programador.
+
+| Id | Archivo y mutación | Cayeron |
+|---|---|---|
+| JB2-M1 (diagnóstica) | `formulario-sesion.tsx`: el bloque de T-56 sin `setErrores({})` ni `setErrorGeneral(null)` | ATQ-1JB-21 (c, 500) y (c, titulo) pasan a verde; (c, dias) sigue en rojo (`1 failed \| 8 passed`). Muestra el mecanismo de T-58 |
+| JB2-M2 | `formulario-sesion.tsx`: sin `if (recargaFallida) setErrorGeneral(null)` en el reemplazo | Los 4 casos de ATQ-1JB-15 |
+| JB2-M3 | `formulario-sesion.tsx`: el efecto de `vistaRef` con `[]` (la vista se queda en la del montaje) | Los 4 de ATQ-1JB-21 (c) (`4 failed \| 22 passed`). ATQ-1JB-16, 17 y 25 y ATQ-1JB-21 (a) y (b) no caen: van de una vista de serie a la del montaje, y con la vista del montaje el destino sale igual |
+| JB2-M3b | La misma mutación, sobre los casos que agregué para cubrir el otro sentido | ATQ-1JB-21 (a2) y (b2) (`2 failed`) |
+| JB2-M4 | `formulario-sesion.tsx`: sin `cerrarPestana(pestana)` en el `catch` de «Iniciar ahora» | Los 6 de ATQ-1JB-16 |
+| JB2-M5 | `formulario-sesion.tsx`: `handleCambiarAlcance` sin `setConflicto(null)` | ATQ-1JB-22 |
+
+## Atacado sin hallazgos (ronda 2)
+- Los puntos 1 a 5, 7 a 11 y los cuatro casos de ATQ-1JB-21 que van en un sentido, con lo que muestra la tabla de arriba.
+- El remedio no rompió lo que resistió en la ronda 1:
+  - los 45 casos de `series-01jb-r1.ataque.test.tsx` están en verde, también dentro de la selección;
+  - siguen en verde ATQ-1JB-05 a 14: las frases de recuperación por los cuatro caminos, la zona desconocida, el número del botón, O-12, O-09, el doble clic, el foco con la vecina, lo que redirige, los siete días y los `VALIDACION` fuera de contrato de la confirmación.
+- Revisión estática del código tocado:
+  - ningún `?? []` nuevo, ningún valor por defecto de `estadoPago`, `rol` ni `accesoRestringido`, ningún `fetch` fuera de `apiClient`;
+  - las guardas con ref siguen en cada envío;
+  - el tipo `VistaDelFormulario` vive en `types.ts`.
+
+## No atacado y por qué
+- **Navegador real y 360 px:** ningún agente abre navegadores. Que React 19 vacíe en el mismo evento el render de un evento discreto y sus efectos pasivos (por eso el punto 6 con «Repetir» resiste) lo vi en jsdom, no en un navegador. Queda como no verificada en navegador.
+- **El backend:** no corre en esta ronda; 01jb no toca `shared/` ni el backend.
+- **El orden inverso de T-58** (la respuesta del `PUT` llega y se pinta antes de la recarga que quita la serie): la limpia la conducta aprobada de T-56 («se limpian los errores, sin aviso»). No lo cuento como hallazgo; lo menciono en T-58 para que el manager lo tenga a la vista.
+
+## ENVIVO-01jb · Ronda 0 ter (2026-12-07)
+
+Encargo: aplicar C-60 (plan §E10.V, V.8; viñeta de la línea 908 y paso 12a de §E10.14) en `frontend/src/features/envivo/series-01jb-r2.ataque.test.tsx`, y nada más. Plan: 9427 líneas, SHA-256 `6cfda08891749fd692e8fe29117c6b5c928f7aaa1cc28cdf901528365bbe5bfb`, verificado antes y después.
+
+### Lo aplicado
+Hice una copia previa en el scratchpad de la sesión (`jb-r0ter/copia.tsx`). Leí las anclas del plan quitando los 3 espacios de sangría de la lista numerada.
+
+| Cambio | Ancla (plan) | Veces en el archivo | Reemplazo (plan) |
+|---|---|---|---|
+| 1 | línea 2061 | 1, en la línea 1077 | líneas 2065 y 2066 |
+| 2 | líneas 2070 a 2074 | 1, en las líneas 1093 a 1097 | líneas 2078 a 2083 |
+
+Apliqué el texto literal, sin adaptarlo.
+
+1. **Título de «ATQ-1JB-21 (c, SERIE_MODIFICADA)».** Ahora dice «en el mismo tic, la respuesta sigue la tabla en «Solo esta»: RE-20 sin conflicto, lo escrito se conserva y «Fecha y hora»», precedido por el comentario `// ENVIVO-01jb, C-60 (§E10.V, O-16): …`.
+2. **Aserciones del mismo caso:**
+   - la espera del título «Álgebra 21» se reemplaza por la espera de que el botón salga de la espera;
+   - después de `reposar(300)` se afirma «Título» = «Mi cola»;
+   - siguen «Fecha y hora» y un solo mensaje, RE-20.
+
+No toqué ningún otro caso, ni código de producción, ni las pruebas del programador, ni `series-01jb-r1.ataque.test.tsx`.
+
+### Cotejo de V.8 con §E10.U y §E10.V
+- C-60 afirma lo mismo que la fila «Esta y las siguientes» → «Solo esta» (por la persona o por T-56) de la tabla de hermanos de §E10.U: RE-20 en el `MensajeError`, sin conflicto, y lo escrito se conserva.
+- También coincide con V.3: sin registrar el conflicto, lo escrito se conserva y no pasa por el reemplazo de M-16.
+- No encontré ninguna contradicción.
+
+### SHA-256 y diff
+- **Antes:** `76af37c311f50350a651ee676f7435d80f09c2a103b739ab5279b397e5417e00`. Coincide con la ronda 2 y con la copia.
+- **Después:** `c0dc2574d2dcd6e8e457773925e40ff0becde778b22fae2483a21d9e07a2bc99`. El archivo tiene 1304 líneas y 48 casos.
+- **`git diff --no-index --stat <copia> <archivo>`:** `1 file changed, 4 insertions(+), 2 deletions(-)`. Son tres hunks (`@@ -1077 +1077,2 @@`, `@@ -1094 +1095 @@` y `@@ -1095,0 +1097 @@`), todos dentro de ese caso.
+- **`series-01jb-r1.ataque.test.tsx`:** sin cambio, `2e853617f6be0974c3767b58d306a98d4a1c348fb6d81e6256c055141f7a1b79`.
+
+### Corridas
+Las hice desde `frontend/`, una a la vez. La otra copia no corre pruebas hoy, según la respuesta del humano.
+
+**`node ../node_modules/vitest/vitest.mjs run src/features/envivo/series-01jb-r2.ataque.test.tsx`**
+- Resultado: `Tests  4 failed | 44 passed (48)`.
+- Última línea: `Duration  44.00s (transform 2.40s, setup 275ms, import 700ms, tests 41.53s, environment 1.32s)`.
+
+**`npm run lint`**
+- Salida 0. Última línea: `> tsc -b`.
+
+### Casos en rojo: los 4 esperados del paso 12a
+| Caso | Por qué está en rojo |
+|---|---|
+| ATQ-1JB-21 (c, 500) | T-58, igual que en la ronda 2 |
+| ATQ-1JB-21 (c, VALIDACION de dias) | T-58, igual que en la ronda 2 |
+| ATQ-1JB-21 (c, VALIDACION de titulo) | T-58, igual que en la ronda 2 |
+| ATQ-1JB-21 (c, SERIE_MODIFICADA) | Por C-60. Falla en la línea 1097: `expected 'Álgebra 21' to be 'Mi cola'`. Con el código de hoy, el conflicto se registra con la vista vieja y el reemplazo de M-16 pone los valores de la fila viva. Queda en rojo hasta el paso 12d |
+
+Los otros 44 casos siguen en verde. No hubo condición de PARADA.
+
+## ENVIVO-01jb · Ronda 0 cuater (2026-12-07)
+
+**Encargo:** aplicar C-61 (plan §E10.W, W.8; la viñeta de la línea 912 y el paso 12h de §E10.14) a `frontend/src/features/envivo/series-01jb-r2.ataque.test.tsx`, y nada más. C-61 deshace C-60 y agrega una aserción del foco.
+
+**Plan:** 9978 líneas, SHA-256 `938f60f123cc78845034f2f372338284016205aa3a00e283ca4e93c9cf960075`, verificado antes y después.
+
+### Lo aplicado
+- Antes de tocar el archivo guardé una copia en el scratchpad de la sesión (`jb-r0cuater/copia.tsx`).
+- Leí las anclas y los reemplazos del plan quitando los **5** espacios del bloque, como pide la corrección de M-23 en W.8. Cada ancla apareció **una sola vez**, así que no hubo PARADA:
+
+  | Cambio | Ancla en el plan | Dónde está en el archivo | Reemplazo en el plan |
+  |---|---|---|---|
+  | 1. El comentario y el título | líneas 2398 y 2399 | líneas 1077 y 1078 | líneas 2403 y 2404 |
+  | 2. Las aserciones | líneas 2408 a 2410 | líneas 1097 a 1099 | líneas 2414 a 2417 |
+
+- Apliqué el texto literal, sin adaptarlo. En «ATQ-1JB-21 (c, SERIE_MODIFICADA)» quedó así:
+  - el comentario de C-60 se cambió por el de C-61;
+  - el título ahora dice «el conflicto de la cola sigue a M-16 (W.3 (c)): RE-20, los valores vivos, «Fecha y hora» y el foco en «Título»»;
+  - «Título» vuelve a «Álgebra 21»;
+  - se mantienen «Fecha y hora» y un solo mensaje, RE-20;
+  - se agrega que el foco está en «Título».
+- No toqué ningún otro caso, ni código de producción, ni las pruebas del programador, ni `series-01jb-r1.ataque.test.tsx` (`2e853617f6be0974c3767b58d306a98d4a1c348fb6d81e6256c055141f7a1b79`).
+
+### Cotejo
+C-61 dice lo mismo que estas tres fuentes, así que no encontré contradicciones:
+- **W.3 (c):** con el alcance quitado por la recarga, M-16 hace el reemplazo: los valores de la fila viva, RE-20, el foco en «Título» y «Solo esta».
+- **ATQ-1JB-18:** el reemplazo gana, RE-20 es el único mensaje, el foco va a «Título» y se ve «Fecha y hora».
+- **La tabla de §E10.U:** W.3 (c) limita la excepción al alcance que quitó la recarga. Cuando lo quitó la persona, la fila de la tabla sigue igual: RE-20 sin conflicto y lo escrito se conserva (ATQ-1JB-02 y ATQ-1JB-21 (b) no cambian).
+
+### SHA-256 y diff
+| | SHA-256 |
+|---|---|
+| Antes (igual al de la ronda 0 ter y al de la copia) | `c0dc2574d2dcd6e8e457773925e40ff0becde778b22fae2483a21d9e07a2bc99` |
+| Después | `a6dff3ee6bddab5f5e5a6a1c145683c7e15714afa84e16d7226143aaf9335ac2` |
+
+- El archivo tiene 1305 líneas y 48 casos.
+- `git diff --no-index --stat <copia> <archivo>` da `1 file changed, 4 insertions(+), 3 deletions(-)`.
+- Son tres bloques de cambios (`@@ -1077,2 +1077,2 @@`, `@@ -1097 +1097 @@` y `@@ -1099,0 +1100 @@`), todos dentro de ese caso.
+
+### Corridas
+Desde `frontend/`, una a la vez. La otra copia no corre pruebas hoy, según la respuesta del humano.
+
+| Comando | Resultado | Última línea |
+|---|---|---|
+| `node ../node_modules/vitest/vitest.mjs run src/features/envivo/series-01jb-r2.ataque.test.tsx` | `Tests  3 failed \| 45 passed (48)` | `Duration  44.01s (transform 2.41s, setup 263ms, import 705ms, tests 41.52s, environment 1.35s)` |
+| `npm run lint` | salida 0; Prettier dice `All matched files use Prettier code style!` | `> tsc -b` |
+
+### Casos en rojo
+Quedaron los 3 rojos que espera el paso 12h, todos de T-58:
+1. «ATQ-1JB-21 (c, 500)»
+2. «ATQ-1JB-21 (c, VALIDACION de dias)»
+3. «ATQ-1JB-21 (c, VALIDACION de titulo)»
+
+- Con el árbol de hoy, que tiene a medias el intento de V.2 del programador, «ATQ-1JB-21 (c, SERIE_MODIFICADA)» queda en **verde** con C-61.
+- Los otros 44 casos siguen en verde.
+- No hubo condición de PARADA.
+
+## ENVIVO-01jb · Ronda 3 (2026-12-07)
+# Reporte del Tester — ENVIVO-01jb, corrección de T-58 con §E10.W — Ronda 3
+Veredicto: **ROTO** (un hallazgo, T-59, de severidad media)
+Verificación propia: lint `npm run lint`, salida 0 (última línea: `> tsc -b`) · test: selección de 12l `Test Files 1 failed | 86 passed (87)` · `Tests 1 failed | 2131 passed (2132)`. El único rojo es T-59.
+
+Lo leído: `plan.md` (`938f60f1…0075`), §E10.W completo (W.1 a W.14.5) y el paso 12l; `resumen-programador.md` 6838–7113; `revision.md` 12914–13029 (los once puntos para esta ronda). Código: `formulario-sesion.tsx` (`3b15d565…037f`), `types.ts` (`dd479416…7f0c`), `lib.ts` (`f2cfed8f…a6e7`), `hooks.ts` (`c7211d19…6db5`), `lista-de-sesiones.tsx` y `useFocoDeLaLista`.
+
+Trabajo en paralelo: el humano respondió para hoy que la otra copia no corre pruebas. Corrí una suite a la vez, desde `frontend/`, con `node ../node_modules/vitest/vitest.mjs run` (N-53). El backend no corrió. No abrí navegador ni servidor de desarrollo. No toqué código de producción ni pruebas del programador.
+
+### Mis 93 casos anteriores, sin tocarlos
+- `series-01jb-r1.ataque.test.tsx` (`2e853617…1b79`): `Tests 45 passed (45)`.
+- `series-01jb-r2.ataque.test.tsx` (`a6dff3ee…5ac2`, con C-61): `Tests 48 passed (48)`. Los tres rojos de T-58 pasaron a verde.
+
+### Hallazgos
+#### T-59 — Un `409 SESION_MODIFICADA` de «Solo esta», mostrado sin registrar en «Esta y las siguientes», vuelve con T-56 y se registra: M-16 reemplaza lo escrito y mueve el foco sin que la persona haga nada
+Severidad: **media**.
+Prueba: `frontend/src/features/envivo/series-01jb-r3.ataque.test.tsx`, «ATQ-1JB-40 (A): T-34 se queda con lo escrito; nada se reemplaza solo ni se mueve el foco (§E10.9 «nada se reemplaza solo»; W.4 «T-56 no puede devolver un conflicto»; W.14.4 (2))».
+
+Reproducción:
+1. Se abre «Editar» de «Álgebra 21» en «Solo esta» y se escribe «Mi título».
+2. Se pulsa «Guardar cambios»; el `PUT` de la ruta 3 queda en vuelo.
+3. Con el `PUT` en vuelo, la persona elige «Esta y las siguientes» (lo permite hoy; ATQ-1JB-21 (b2)).
+4. Llega `409 SESION_MODIFICADA`. Es la otra vista, así que sale la tabla: T-34 en el `MensajeError`, sin registrar el conflicto, con «Mi título». La lista se renueva y trae la fila con la versión 1.
+5. La persona lleva el foco a «Cancelar».
+6. Una recarga en segundo plano trae la fila sin la serie gestionable.
+
+Esperado: «Solo esta», «Mi título», un solo T-34 y el foco en «Cancelar».
+Obtenido (con `expect.soft`, las tres en la misma corrida):
+- «Título» con «Álgebra de otra persona»: M-16 reemplazó lo escrito;
+- el foco en «Título» (`INPUT`, `data-foco-de-lo-abierto`) en lugar de «Cancelar»;
+- el mensaje, un solo T-34 (esta aserción sí pasa).
+
+El mecanismo, en el código:
+- El paso 4 guarda en `respuestaAplicada` toda respuesta que no **registra** un conflicto (línea 267: `aplicacion?.registraConflicto === true ? null : respuestaPorAplicar`). Un `409` de otra vista llega a `aplicacionDeLaRespuesta` como `"general"` (por `destinoEnLaVista`), así que no registra. Se guarda con su `destino` original de tipo `"conflicto"` y `enviadaEn: "editar"`.
+- T-56 la devuelve con `yaSeAplico: true` (238–241).
+- El paso 4 la vuelve a decidir con `vistaVisible = "editar"`, que es su propia vista. `destinoEnLaVista` devuelve el `"conflicto"`, así que se registra con la versión enviada (0) (274–280).
+- En la pasada siguiente, la versión viva es 1 y corre M-16 (215–229): los valores de la fila viva y `setFocoAlTitulo`, que no mira `yaSeAplico`.
+
+Diagnóstico, para el manager (no es una propuesta). Dos mutaciones, cada una con copia, ancla única, restauración y `cmp` idéntico:
+- **JB3-M11:** T-56 no devuelve `respuestaAplicada`. ATQ-1JB-40 (A) pasa a verde.
+- **JB3-D1:** el paso 4 nunca guarda un `destino` de tipo `"conflicto"`. ATQ-1JB-40 (A) pasa a verde, y `series-01jb-r1`, `-r2` y `-r3` y `alcance-01j.test.tsx` quedan `300 passed (300)`.
+
+Requisito o regla que contradice:
+- **§E10.9**, la regla del conflicto de versión en otra vista: «el mismo texto (RE-20 o T-34) en el `MensajeError`, sin registrar el conflicto: nada se reemplaza solo».
+- **W.3 (a)**, *corregido por M-21*: «Un conflicto nunca se guarda como respuesta a la vista».
+- **W.4**, «Sin ciclo», *corregido por M-21*: «T-56 no puede devolver un conflicto, porque ni el paso 4 ni M-16 lo dejan en `respuestaAplicada`». El código sí lo deja, cuando el conflicto se mostró sin registrar.
+- **W.14.4 (2)**, la reaplicación por T-56: «el mismo texto, vuelto a decidir en «Solo esta»; el foco no se mueve».
+- **La regla de W.3 (c)**, por analogía: cuando la persona cambió el alcance con el envío en vuelo, manda la tabla, «con lo escrito … aunque después la serie también se pierda».
+
+**Desacuerdo, para que decida el manager:**
+- El plan no inventarió este caso: la persona deja la vista del envío y después la recarga la devuelve a ella.
+- En el **orden B** (la recarga quita la serie antes de que llegue el `409`), la respuesta llega ya en su propia vista y sigue el mecanismo de hoy: registra el conflicto, M-16 reemplaza y lleva el foco a «Título». Lo documenta «ATQ-1JB-40 (B, documenta)». Solo afirma lo que no depende de esta decisión: un T-34, sin avisos y el foco en el formulario. Antes de reducirla, en una corrida con `expect.soft` vi «Álgebra de otra persona» y el foco en «Título».
+- W.1 pide que el resultado no dependa del orden. Hoy los dos órdenes coinciden en reemplazar, y eso contradice las frases de arriba.
+- Si se decide que en A no se reemplaza, A y B quedan distintos, y eso pide una excepción a W.1, como la de M-22.
+- Si se decide que el reemplazo es correcto, las frases de W.3 (a), W.4 y W.14.4 (2) del plan son inexactas, y ATQ-1JB-40 (A) necesita un C-n.
+- Hermanos revisados, sin este defecto:
+  - RE-20 de la cola mostrado en «Solo esta»: T-56 no corre, porque el alcance ya es «Solo esta»; si la persona vuelve a «Esta y las siguientes», `handleCambiarAlcance` descarta la respuesta.
+  - «Programar»: no hay T-56.
+  - `SESION_MODIFICADA` sin otra versión en la lista: no corre M-16 en el acto, pero el conflicto queda registrado igual (no lo afirmo con caso).
+
+### Observaciones (sin hallazgo)
+- **O-18. Dos descartes sin efecto observable** (redundancias sin declarar; `AGENTS.md`, "Pruebas"). Cada mutación se corrió con copia, ancla única, restauración y `cmp` idéntico, contra `series-01jb-r1`, `-r2` y `-r3`, `alcance-01j`, `formulario-serie-01j` y `caminos-01j`:
+  - **JB3-M5:** sin `setRespuestaAplicada(null)` en `handleCambiarRepeticion` (342), da `1 failed | 397 passed (398)`. El único rojo es T-59, que ya lo estaba.
+    - **Por qué no se ve:** `respuestaAplicada` solo la lee T-56, que exige `esEditar`, y al editar no hay «Repetir».
+  - **JB3-M9:** sin `setAlcanceQuitadoPorLaRecarga(false)` en `descartarLoPorPintar` (321), da el mismo resultado.
+    - **Por qué no se ve:** la bandera solo la lee el paso 4 con un conflicto enviado en «Esta y las siguientes». Para enviar de nuevo la cola hace falta cambiar el alcance, y `handleCambiarAlcance` la apaga.
+    - Mientras la cola vuela, `enviandoRef` impide cualquier otro envío.
+  - Ninguna prueba dice vigilarlas, y W.10 no las incluye en sus mutaciones. Las dos son inofensivas.
+- **O-19. Mi «mismo tic» es el orden A de jsdom, no el C.**
+  - **JB3-M3** (la mutación D del manager: T-56 con `null ??`) no tumba ninguno de mis casos del mismo tic: `23 passed` en ATQ-1JB-26, 31 y 35.
+  - Coincide con lo que vio el manager: en mi arnés la respuesta entra por microtareas antes del lote de `notifyManager`.
+  - El orden C lo cubren los casos del mismo tic de VIVO-1JB-24.
+
+### Atacado sin hallazgos
+Por cada punto, el caso; todos en `series-01jb-r3.ataque.test.tsx`.
+1. **El mismo tic con `duracionMinutos`, `dias`, `hora` y `hasta`.** ATQ-1JB-26 (cuatro casos):
+   - un solo mensaje sin la ruta (con `duracionMinutos`, bajo «Duración» con `aria-invalid`);
+   - «Mi cola», «Solo esta», cero avisos;
+   - el foco dentro del formulario, nunca en `<body>`.
+2. **La serie que se va y vuelve con la bandera encendida (estado vecino 8).** ATQ-1JB-27:
+   - (a) RE-25 se queda al volver la serie y con otra versión de la serie, sin conflicto fantasma, y el foco no se mueve. «Guardar cambios» manda la ruta 3 con «Mi cola» y `version: 0`, y no manda ningún `PUT …/siguientes` más.
+   - (b) el `409 SERIE_MODIFICADA` que llega después de que la serie volvió va a M-16 con la serie viva: «Álgebra 21», RE-20, «Solo esta» y el foco en «Título». Después, la ruta 3 con `version: 0`.
+   - (c) tras ese M-16, «Esta y las siguientes» manda la cola con `version: 1`.
+3. **M-21.** ATQ-1JB-28:
+   - (a) el camino 2 dos veces seguidas, con otra versión de la serie entre vuelta y vuelta: RE-20 y «Mi cambio n» en cada vuelta, ningún reemplazo ni `PUT` de más. Al final, la ruta 3 con «Mi cambio 2».
+   - (b) el camino 1 con «Solo esta» y vuelta en medio: ningún RE-25 vuelve, ni en el formulario ni en los avisos.
+   - El camino 1 con «Repetir» no aplica: al editar no hay «Repetir».
+4. **El error de campo que deja M-16 y una T-56 posterior (W.14.2).** ATQ-1JB-29, con `titulo`, `dias` y `500`:
+   - ningún `ErrorDeCampo` huérfano y «Título» sin `aria-invalid`;
+   - con `500`, RE-25 se queda.
+5. **`VALIDACION` fuera de contrato en la reaplicación, en A y en B.** ATQ-1JB-30 (ocho casos), con:
+   - un mensaje sin texto, «dias:» seguido de espacios, un prefijo con ruta (`dias.0:`) y un campo que no pinta ninguna vista (`zona`);
+   - en todos, un solo mensaje legible, lo escrito y el botón fuera de la espera.
+6. **Las cuatro formas de perder la serie, en B y en el mismo tic.** ATQ-1JB-31, 16 casos, con `500` y `SERIE_MODIFICADA`.
+7. **«Solo esta» con éxito y una recarga en vuelo.** ATQ-1JB-32: la recarga quita la serie, no cambia nada o quita la fila. En los tres:
+   - el formulario se cierra una vez;
+   - un solo «Cambios guardados.» y ningún aviso de error;
+   - el foco en «Editar» de la fila, o fuera de `<body>` si la fila salió.
+8. **(j) sin vecina, con un `500` en vuelo (estado vecino 9).** ATQ-1JB-33, en A, B y el mismo tic:
+   - el foco, en el `h3` «Próximas»;
+   - en A, cero avisos; en B, un RE-25; en el mismo tic, como mucho uno.
+9. **El fallo de la lista en el mismo tic que el `409` (M-19).** ATQ-1JB-34:
+   - si el reintento también falla, T-39 sale una sola vez y «Guardar cambios» pide la lista sin `PUT`;
+   - si el reintento trae la serie nueva, M-16;
+   - en los dos, el siguiente `PUT …/siguientes` lleva `version: 1`: nunca se manda la versión vieja.
+10. **StrictMode.** ATQ-1JB-35:
+    - (a) `titulo` en el orden A: el foco va una sola vez a «Título», y la reaplicación no lo pide de nuevo (se queda en «Cancelar»);
+    - (b) el mismo tic con `500` y con `SERIE_MODIFICADA`: el resultado de W.6 y sin ciclo.
+11. **«Programar» con «Repetir» cambiado con la respuesta en vuelo.** ATQ-1JB-36 (a) y (b): el mensaje se ve una vez con la vista nueva; «Repetir» lo descarta, y las recargas no lo repiten ni lo devuelven.
+
+Además:
+- **Que un mensaje conservado nunca se quede pegado.** ATQ-1JB-37: lo quitan el envío nuevo (en vuelo, cero mensajes; después, solo el genérico de la ruta 3), el alcance, «Cancelar» y el éxito.
+- **Que el foco no salte cuando la persona está en otro control.** ATQ-1JB-38 (cuatro casos): «Cancelar» del formulario, o «Título» de «Programar», fuera de la lista.
+- **Muchas recargas.** ATQ-1JB-39: cuatro pérdidas y regresos de la serie, con su versión cambiada en cada vuelta. RE-25 una sola vez, el foco quieto, ningún `PUT` y sin ciclo.
+- **El envío nuevo con la serie perdida mientras vuela.** ATQ-1JB-41: la respuesta anterior no vuelve, y al llegar solo queda el mensaje nuevo.
+
+### Mutaciones
+Archivo `components/formulario-sesion.tsx`, en "Se toca" de 01jb. Cada mutación se hizo con copia previa, un solo cambio en un ancla única, restauración desde la copia y `cmp` idéntico. Al final, el SHA es `3b15d565…037f`.
+
+| # | Mutación | Cae |
+|---|---|---|
+| JB3-M1 | sin `!respuestaPorAplicar.yaSeAplico` (285) | ATQ-1JB-35 (a); ATQ-1JB-38 (titulo, «Cancelar»), (titulo, «Programar») y (duracionMinutos) |
+| JB3-M2 | T-56 sin encender la bandera (237) | ATQ-1JB-27 (b) y (c); ATQ-1JB-31 (B, las 4 pérdidas, SERIE_MODIFICADA) |
+| JB3-M3 | T-56 con `null ??` (la mutación D del manager) | ninguno de mis casos (O-19) |
+| JB3-M4 | sin `setRespuestaAplicada(null)` en el alcance (354) | ATQ-1JB-28 (b) y ATQ-1JB-37 (alcance) |
+| JB3-M5 | sin `setRespuestaAplicada(null)` en «Repetir» (342) | nada nuevo (O-18) |
+| JB3-M6 | sin `setRespuestaAplicada(null)` en M-16 (228) | ATQ-1JB-29 (titulo) y (dias) |
+| JB3-M7 | `setErrorGeneral(null)` de vuelta en T-56 | ATQ-1JB-28 (a) y ATQ-1JB-29 (500) |
+| JB3-M8 | sin `setRespuestaAplicada(null)` en `descartarLoPorPintar` | ATQ-1JB-41 |
+| JB3-M9 | sin apagar la bandera en `descartarLoPorPintar` | nada nuevo (O-18) |
+| JB3-M10 | la vista sin la regla de W.3 (c) | las mismas seis que JB3-M2 |
+| JB3-M11 | T-56 sin devolver `respuestaAplicada` | ATQ-1JB-26 (los 4), ATQ-1JB-30 (A, «dias:» y espacios), ATQ-1JB-35 (a) y ATQ-1JB-38 (los 4). ATQ-1JB-40 (A) pasa a verde |
+| JB3-D1 | diagnóstico de T-59: el paso 4 nunca guarda un `destino` `"conflicto"` | ATQ-1JB-40 (A) pasa a verde; r1, r2, r3 y `alcance-01j` dan `300 passed (300)` |
+
+### Cifras de mis corridas (desde `frontend/`, una a la vez)
+- r1: `Tests 45 passed (45)`. r2: `Tests 48 passed (48)`.
+- r3: `Tests 1 failed | 60 passed (61)`, 79.43 s. `vitest list` da 61 casos ATQ-1JB. El único rojo es ATQ-1JB-40 (A).
+- Selección de 12l, con el patrón del plan (líneas 1558–1559), sin cambios: «lectores: 38; pantallas y funciones: 53; unión: 83».
+  - Sube en 1 frente a 52 y 82 porque `series-01jb-r3.ataque` entra por los nombres del patrón.
+  - Corrida: `Test Files 1 failed | 86 passed (87)` · `Tests 1 failed | 2131 passed (2132)` · 137.62 s.
+- Suma por directorios: la unión (83), más los tres de `src/features/envivo` fuera de ella (`estatico-01g2-r1.ataque`, `estatico-01g2-r2.ataque` y `lib-01h`), más `src/styles/tokens-r1.ataque` = **87**. Coincide con la corrida.
+- Casos: 2071 de la ronda del programador + 61 = 2132. Coincide.
+- `npm run lint`: salida 0. Prettier dice «All matched files use Prettier code style!» y la última línea es `> tsc -b`.
+
+### SHA-256 de mis tres archivos de ataque
+- `frontend/src/features/envivo/series-01jb-r1.ataque.test.tsx`: `2e853617f6be0974c3767b58d306a98d4a1c348fb6d81e6256c055141f7a1b79` (sin cambio).
+- `frontend/src/features/envivo/series-01jb-r2.ataque.test.tsx`: `a6dff3ee6bddab5f5e5a6a1c145683c7e15714afa84e16d7226143aaf9335ac2` (sin cambio).
+- `frontend/src/features/envivo/series-01jb-r3.ataque.test.tsx`: `d33ba43dcef0a506f85651f3e8eb6fd4565c446a71ccc6c511d6007dac621838` (nuevo; 1558 líneas, 61 casos).
+
+### No atacado y por qué
+- **El orden C real (las dos en el mismo render):** mi arnés no lo produce en jsdom (O-19). Lo cubre VIVO-1JB-24, con la mutación D del manager.
+- **Lo que solo se ve en un navegador** (el orden real de dos tareas de red, el foco visible): no abro navegadores. Queda cubierto por los órdenes A y B de jsdom.
+- **El backend:** no corre en 01jb, que no toca `shared/` ni el backend.
+
+## ENVIVO-01jb · Ronda 4 (2026-12-07)
+# Reporte del Tester — ENVIVO-01jb, corrección de T-59 con §E10.X — Ronda 4
+Veredicto: **RESISTE**
+Verificación propia: `npm run lint`, salida 0 (última línea: `> tsc -b`) · test: selección de 12l `Test Files 88 passed (88)` · `Tests 2155 passed (2155)`.
+
+Lo leído:
+- `plan.md` (`2ebd9b90…e7e0`): §E10.X (X.1 a X.11) y el paso 13.
+- `revision.md` 13030–13456: el arbitraje, las revisiones de §E10.X y los siete puntos para esta ronda.
+- El código: `formulario-sesion.tsx` (`d0ba2046…6ba4`, líneas 266–270) y `alcance-01j.test.tsx` (`442cd5bb…d241`, VIVO-1JB-24 (n) y (o)).
+
+La ronda está acotada por el humano a T-59 y sus vecinos. No vi nada fuera de ese alcance que reportar.
+
+Corrí desde `frontend/`, una suite a la vez, con `node ../node_modules/vitest/vitest.mjs run` (N-53). El humano respondió para hoy que la otra copia no corre pruebas. El backend no corrió. No abrí navegador. No toqué código de producción ni pruebas del programador.
+
+### Mis 154 casos anteriores, sin tocarlos
+`series-01jb-r1`, `-r2` y `-r3` dan `Test Files 3 passed (3)` · `Tests 154 passed (154)`. ATQ-1JB-40 (A), el caso de T-59, pasa tal como está.
+
+### Hallazgos
+Ninguno.
+
+### Observaciones
+- **O-20. El orden C de T-59 con mi arnés: lo produje, pero no de forma determinista.**
+  - La liberación que lo da: suelto la lista retenida y, una macrotarea después (`setTimeout(…, 0)`), el `409` de la ruta 3.
+  - **Clasifiqué cada corrida con la mutación D** (T-56 con `null ??`). D solo cambia el orden C, donde la respuesta se pierde y queda «Mi título» con cero mensajes. Con esa liberación:
+    - unas corridas dieron C (cero mensajes con D);
+    - otras dieron A («Mi título» y T-34 también con D);
+    - ninguna dio B.
+    - Por eso, sin la mutación, un resultado con los valores vivos con esa liberación solo puede ser C. Lo vi en una corrida exploratoria, que dio «Álgebra de otra persona» con un solo T-34, como pide X.3: «C da lo mismo que B».
+  - **Las liberaciones exploradas:**
+    - con microtareas de retraso (0 a 20) en cualquiera de los dos lados, dan siempre A;
+    - con dos o tres macrotareas, dan B.
+  - **Cómo quedó el caso:** ATQ-1JB-42 acepta exactamente una de dos ramas completas, como M-27. En la corrida de JB4-D cayó, así que esa vez fue C. No afirmo C con un caso propio determinista: el orden entre el lote de `notifyManager` y el Scheduler de React no es un contrato (W.1).
+- **O-21. Los casos de dos ramas no vigilan la línea de §E10.X.**
+  - Con JB4-M1 (la línea vuelta a `aplicacion?.registraConflicto === true ? null : respuestaPorAplicar`), el orden A registra y reemplaza. Da justo la rama B/C, así que ATQ-1JB-42 sigue en verde. Por la misma razón, también (n, mismo tic) del programador.
+  - La línea la vigilan los casos que solo son A: ATQ-1JB-44, 45 (los dos) y 48, más (n, A) del programador. Es informativo; no pido nada.
+
+### Atacado sin hallazgos (los siete puntos)
+Todos en `frontend/src/features/envivo/series-01jb-r4.ataque.test.tsx`.
+1. **T-59 en el orden C.** ATQ-1JB-42, con dos ramas completas (O-20):
+   - **A:** «Mi título», el foco en «Cancelar», el reenvío con `version: 0`, el `409`, M-16 y después `version: 1`;
+   - **B/C:** «Álgebra de otra persona», el foco en «Título» y el reenvío con `version: 1`.
+   - En las dos ramas: «Solo esta», un solo T-34 y cero avisos.
+2. **El orden B completo.** ATQ-1JB-43:
+   - «Solo esta», los valores vivos, un solo T-34 y el foco en «Título»;
+   - cero avisos;
+   - el reenvío con «Álgebra de otra persona» y `version: 1`, con éxito y ningún `PUT …/siguientes`.
+3. **A, la serie que vuelve y el reenvío, en un mismo caso.** ATQ-1JB-44:
+   - con la serie perdida: «Mi título», un solo T-34 y el foco en «Cancelar»;
+   - con la serie de vuelta: los radios aparecen con «Solo esta» marcada y nada más cambia;
+   - después, `version: 0`, el `409`, M-16 (los valores vivos, un T-34 y el foco en «Título») y `version: 1`.
+4. **Un cambio de alcance de la persona después de T-59 en A.** ATQ-1JB-45, por dos caminos: «Esta y las siguientes» y de vuelta «Solo esta»; o «Esta y las siguientes» y otra pérdida de la serie.
+   - T-34 se limpia y no vuelve con las recargas.
+   - Se quedan «Mi título» y la versión 0.
+   - El siguiente «Guardar cambios» da el `409` en su vista, M-16 y después `version: 1`.
+5. **El control con `VALIDACION`.** ATQ-1JB-46, con `inicio` y `titulo` en A, `inicio` en B e `inicio` con la liberación C. Sigue §E10.W:
+   - un solo `ErrorDeCampo` bajo su campo, con `aria-invalid`, en «Solo esta», con «Mi título»;
+   - en A, la reaplicación no mueve el foco;
+   - en B, la primera aplicación lo lleva al campo;
+   - con la liberación C, lo uno o lo otro.
+6. **El aviso que no cierra.** ATQ-1JB-47: `SIN_ACCESO_A_LA_CLASE` en A y en B, y `ROL_NO_PERMITIDO` en A y con la liberación C.
+   - Un solo aviso, el de `mensajeDeErrorEnVivo`, y ningún mensaje en el formulario.
+   - El foco se queda en «Cancelar».
+   - Tras dos recargas más, el aviso sigue siendo uno.
+   - El reenvío va con `version: 0`, el `409` y M-16.
+7. **La renovación de la lista fallida y después la pérdida de la serie.** ATQ-1JB-48:
+   - un solo T-34 y ninguna T-39;
+   - nada reemplazado y el foco quieto;
+   - un solo aviso T-17 de la lista;
+   - el reenvío va con `version: 0`, el `409` y M-16.
+
+### Mutaciones
+Archivo `components/formulario-sesion.tsx`, en "Se toca" de 01jb. Cada mutación se hizo con copia previa, un solo cambio en un ancla única, restauración y `cmp` idéntico. Al final, el SHA es `d0ba2046…6ba4`.
+
+| # | Mutación | Cae en r4 |
+|---|---|---|
+| JB4-M1 | la línea de §E10.X vuelta a la de la ronda 3 | ATQ-1JB-44, ATQ-1JB-45 (los dos) y ATQ-1JB-48 |
+| JB4-M2 | sin `!respuestaPorAplicar.yaSeAplico` | ATQ-1JB-46 (A, inicio) y (A, titulo) |
+| JB4-D | T-56 con `null ??` (solo cambia C) | ATQ-1JB-42, en esa corrida (O-20) |
+
+ATQ-1JB-47 no lo vigila ninguna mutación. Fija que los avisos no se guardan (línea 378, X.6 (o)), y esa línea no está en las mutaciones de esta ronda.
+
+### Cifras de mis corridas (desde `frontend/`, una a la vez)
+- r1, r2 y r3: `154 passed (154)`.
+- r4: `Tests 14 passed (14)`, dos corridas seguidas.
+- Selección de 12l, con el patrón del plan sin cambios: «lectores: 38; pantallas y funciones: 54; unión: 84». Es lo que espera el plan con r4.
+  - Corrida: `Test Files 88 passed (88)` · `Tests 2155 passed (2155)` · 144.86 s.
+- Suma por directorios: la unión (84), más los tres de `src/features/envivo` fuera de ella (`estatico-01g2-r1.ataque`, `estatico-01g2-r2.ataque` y `lib-01h`), más `src/styles/tokens-r1.ataque` = **88**. Coincide con la corrida.
+- Casos: 2141 + 14 = 2155. Coincide.
+- `npm run lint`: salida 0, con la última línea `> tsc -b`.
+
+### SHA-256 de mis cuatro archivos de ataque
+- `frontend/src/features/envivo/series-01jb-r1.ataque.test.tsx`: `2e853617f6be0974c3767b58d306a98d4a1c348fb6d81e6256c055141f7a1b79` (sin cambio)
+- `frontend/src/features/envivo/series-01jb-r2.ataque.test.tsx`: `a6dff3ee6bddab5f5e5a6a1c145683c7e15714afa84e16d7226143aaf9335ac2` (sin cambio)
+- `frontend/src/features/envivo/series-01jb-r3.ataque.test.tsx`: `d33ba43dcef0a506f85651f3e8eb6fd4565c446a71ccc6c511d6007dac621838` (sin cambio)
+- `frontend/src/features/envivo/series-01jb-r4.ataque.test.tsx`: `5d75e02ed5eee4d51b0c5ad9a03baa850c24e995a0a91ae5d45ae4f0266a5260` (nuevo; 904 líneas, 14 casos)
+
+### No atacado y por qué
+- **El orden C determinista:** mi arnés no lo fija (O-20). Lo cubren ATQ-1JB-42, con sus dos ramas, y la composición que describe el manager (los casos del mismo tic de la ronda 2 y (n, B)).
+- **Fuera del alcance de la ronda 4:** nada que reportar.
+- **El backend:** no corre en 01jb.

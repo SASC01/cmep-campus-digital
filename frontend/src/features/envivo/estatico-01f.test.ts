@@ -33,6 +33,8 @@ const ESPERADOS = [
   "/src/components/en-vivo/data.ts",
   "/src/components/en-vivo/hooks.ts",
   "/src/components/en-vivo/lib.ts",
+  "/src/features/envivo/components/alcance-de-la-serie.tsx",
+  "/src/features/envivo/components/campos-de-la-serie.tsx",
   "/src/features/envivo/components/dialogo-borrar-grabacion.tsx",
   "/src/features/envivo/components/fila-de-grabacion-admin.tsx",
   "/src/features/envivo/components/fila-de-sala.tsx",
@@ -71,7 +73,7 @@ const fallasDe = (
   )
 
 describe("VIVO-1F27 · revisión estática de lo nuevo de 01f", () => {
-  it("VIVO-1F27 (precondición): el glob ve los veintinueve archivos de producción de 01f, 01g1, 01h e 01i", () => {
+  it("VIVO-1F27 (precondición): el glob ve los treinta y un archivos de producción de 01f, 01g1, 01h, 01i y 01jb", () => {
     expect(DE_01F.map(([ruta]) => ruta).sort()).toEqual(ESPERADOS)
   })
 

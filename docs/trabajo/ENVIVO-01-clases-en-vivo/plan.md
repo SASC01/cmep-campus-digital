@@ -1,5 +1,22 @@
 # Plan — ENVIVO-01 · clases en vivo con BigBlueButton
-Estado: **LISTO para 01d2a y 01d2b (Enmienda de arranque de 01d2, 2026-12-02: §E-01d2; base `cdb1bdf`). El humano aprobó por escrito el plan y la migración de PARADA-1 el 2026-12-02 (literales en `aprobacion.md`). La PARADA del programador de 01d2a (VIVO-1D2A-05 afirmaba una elección del planificador) está resuelta en §E-01d2.P: cambian VIVO-1D2A-05 y el punto 5 de VIVO-1D2B-01, sin cambiar la sentencia de producción ni lo aprobado. Ronda 1 del tester en 01d2a (2026-12-06), T-50 a T-53, en §E-01d2.T: el 2026-12-06 el humano decidió DH-60 (a) y autorizó por escrito `config/correo.ts`, así que T-50 a T-53 van en una sola vuelta del programador, después de la ronda 1 bis del tester (C-55 y C-56).**
+Estado: **LISTO para 01ja** (y 01jb después de su commit). Enmienda 10, 2026-12-06: §E10, clases en vivo recurrentes; base de 01ja: el commit de 01d2b, `c99bb14`. Corregida con M-09 a M-12 y N-33 a N-42 y aprobada por el manager. Ajustada después con N-43 a N-47 de su verificación (§E10.R), sin tocar el SQL.
+- **El humano aprobó por escrito el plan y el SQL literal de PARADA-2 el 2026-12-06** (literales en `aprobacion.md`, «Enmienda 10 · Aprobación del humano: el plan, el SQL de PARADA-2 y DH-68»).
+  - La condición de la PARADA es la de PARADA-1: el programador crea la migración sin aplicarla y se detiene; el orquestador la coteja letra por letra, y el humano confirma antes de aplicarla, solo en la base de desarrollo local y en la desechable de las pruebas, nunca contra producción.
+- **Decisiones del humano del 2026-12-06**, marcadas en §E10.1:
+  - DH-61 (a), DH-62 (a), DH-63 (a), DH-64 (a), **DH-65 (c)**, DH-66 (a) y **DH-67 (b)** (la zona se guarda en la serie);
+  - la excepción de `DATE`, aceptada (§E10.13);
+  - **DH-68 (a)**, con el nombre de la zona en español y el IANA de respaldo (N-45; §E10.9).
+- **Pendiente del humano:** nada nuevo. La PARADA del programador de 01ja del 2026-12-07 (O-4 de `lecturas-fx-r2.ataque` en rojo por `serieEnVivo.deleteMany`) se resuelve en §E10.P con C-58, en una ronda 0 bis del tester, sin cambiar la producción, lo aprobado ni el SQL (*corregido por §E10.P*).
+- **T-54** (ronda 1 del tester de 01ja, 2026-12-07) se corrige en §E10.T. Manda DH-66 (a): una sesión de la cola que terminó sin abrirse se conserva y se cuenta. Las candidatas suman `termina_en >= ahora`. El programador lo aplica en el paso 11 de §E10.14, sin C-n, sin pregunta para el humano y sin tocar el SQL ni el esquema. 01ja sigue en 21 archivos (*corregido por T-54*).
+- **El corte, por conteo** (§E10.10): unos 37 archivos juntos, partidos en dos. DH-65 (c), DH-67 (b), DH-68 (a) y N-45 no suman archivos:
+  - 01ja, 21 (20 más C-58; *corregido por §E10.P*): `shared/`, la migración, `core/`, `adapters/`, `handlers/`, sus pruebas, los dos README y `lecturas-fx-r2.ataque`;
+  - 01jb, 16: `features/envivo/`, `services/envivoService.ts`, sus pruebas y `docs/DESIGN.md` §7.35.
+- **01ja lleva PARADA-2:** la tabla `series_en_vivo` (con `zona`) y la columna `sesiones_en_vivo.serie_id`, con sus tres `CHECK` y su índice; solo agrega. Su SQL literal y el orden de M-10 están en §E10.5.
+- **Lista cerrada:** `backend/test/clases-archivadas-matriz.integracion.test.ts` (01ja) y `frontend/src/features/envivo/estatico-01f.test.ts` (01jb). **C-n:** C-57 (ronda 0 de 01ja) y C-58 (ronda 0 bis de 01ja; §E10.P).
+- **La comprobación humana de 01jb** (7 puntos, §E10.12) va a la lista del PR final, con las de 01g2c e 01i.
+- **Orden:** Enmienda 10 (01ja → 01jb) → adaptador del MP4 → cierre y PR final.
+
+Antes (01d2a y 01d2b, cerradas: `5f9a698` y `c99bb14`): **LISTO para 01d2a y 01d2b (Enmienda de arranque de 01d2, 2026-12-02: §E-01d2; base `cdb1bdf`). El humano aprobó por escrito el plan y la migración de PARADA-1 el 2026-12-02 (literales en `aprobacion.md`). La PARADA del programador de 01d2a (VIVO-1D2A-05 afirmaba una elección del planificador) está resuelta en §E-01d2.P: cambian VIVO-1D2A-05 y el punto 5 de VIVO-1D2B-01, sin cambiar la sentencia de producción ni lo aprobado. Ronda 1 del tester en 01d2a (2026-12-06), T-50 a T-53, en §E-01d2.T: el 2026-12-06 el humano decidió DH-60 (a) y autorizó por escrito `config/correo.ts`, así que T-50 a T-53 van en una sola vuelta del programador, después de la ronda 1 bis del tester (C-55 y C-56).**
 - **El corte, por conteo:** unos 44 archivos juntos, partidos en dos:
   - 01d2a, sin migración, 28: el cupo por grupo (DH-30) y la salida del aula a `/inicio` (DH-32 con DH-58), con dos archivos del frontend, `env.test.ts` y C-53 y C-54;
   - 01d2b, 16: la clase terminada fuera de «Próximas» (DH-29), con la revisión que ve el aula en uso (DH-59 (a)).
@@ -17,8 +34,8 @@ Estado: **LISTO para 01d2a y 01d2b (Enmienda de arranque de 01d2, 2026-12-02: §
 - **01i cerrada (`cdb1bdf`).** Las comprobaciones en navegador de 01g2c y 01i se hacen al preparar el PR final.
 
 Antes: LISTO para 01i (Enmienda de arranque de 01i, 2026-12-02: §E-01i; «Grabaciones» y «Clases vinculadas» del administrador, con el control «Salas · Grabaciones · Clases vinculadas» en una ruta de diseño, y las grabaciones en el aviso de borrar una clase; base `f67daa8`; solo `frontend/`, `docs/DESIGN.md` y `CLAUDE.md`, sin `backend/`, `shared/` ni migración, sin PARADA; 29 archivos, sin corte; lista cerrada: `estatico-01f.test.ts`; C-50 y C-51 (V-06 y V-07 de `styles/clases-r1.ataque`); DH-50 a DH-54 decididas por el humano el 2026-12-02, todas en (a), y textos EI-01 a EI-37 aprobados (EI-35 con P-03), con `DESIGN.md` y `CLAUDE.md` autorizados para el cierre; corregida con M-01 y N-01 a N-04 de la revisión del manager, §E-01i.R: confirmación en línea al cambiar de origen (DH-53), el control sin deslizamiento como DH-54, las opciones de «Vincular» por nombre); 01g2c cerrada (`f67daa8`; su comprobación humana sigue pendiente). Orden: 01i → 01d2 → Enmienda 10 → adaptador del MP4 → cierre y PR. Antes: LISTO para 01g2c (Enmienda de arranque de 01g2c, 2026-12-01: §E-01g2c; la comprobación humana de 01g2b falló en los puntos 5 y 6 en Chromium; base `01516fd`; solo `frontend/` y `docs/DESIGN.md`, sin `backend/`, `shared/` ni migración, sin PARADA; 7 archivos tras la corrección (antes 8), sin C-n y con la lista cerrada vacía; DH-48 y DH-49, sobre los dos menores, no bloquean y el plan está escrito con la (a) de cada una; corregida con M-01, M-02 y N-01 a N-06 de la revisión del manager, §E-01g2c.R: el sostén dura hasta que la persona actúa, sin fin por la carga, y sobrevive a `StrictMode`); 01g2b cerrada (`01516fd`). Antes: LISTO para 01g2b (Enmienda de arranque de 01g2b, 2026-12-01: §E-01g2b; correcciones de la comprobación humana de 01g2; base: el commit de 01e2; solo `frontend/`, `docs/DESIGN.md` y `CLAUDE.md`, sin `backend/`, `shared/` ni migración, sin PARADA; 11 archivos, sin C-n y con la lista cerrada vacía; arranca con DH-44 a DH-47 decididas en (a) y GR-19 y GR-20 aprobados; sin decisiones pendientes; corregida con M-01 y N-01 a N-03 de la revisión del manager, §E-01g2b.R; PARADA del programador del 2026-12-01 por ATQ-CH4-33 resuelta en §E-01g2b.P: la marca de `usePantallaCompleta` guarda el `iframe` (`iframeEnPantallaCompletaRef`), sin C-n, y la unión de la selección es 98). 01e2 sigue LISTO, aprobada por el humano (plan `fe10162c…6796`, RC-01 tal cual y DH-43 (a)) y en implementación, con la PARADA del programador del 2026-12-01 resuelta en §E-01e2.P (VIVO-1E15 (c) dependía de las estadísticas; "Se toca" 11 y la lista cerrada con ese caso; sin código de producción ni decisión del humano; corregida con M-01 de la verificación: la comprobación del plan no depende del orden, del método de unión ni del de acceso, y R-41 sale; y con M-02: la llave se exige solo donde `g` lleva condición de índice, con la tabla de las formas; T-48 de la ronda 1 del tester, duplicar una vinculada mientras su origen publica, corregido en §E-01e2.T: la toma de la publicación pasa a `FOR NO KEY UPDATE`, sin tocar ADMIN-01 ni pedir decisión del humano, con C-49 para el tester); 01g2b arranca después de su commit. Orden: 01e2 → 01g2b → 01i → 01d2 → Enmienda 10 → adaptador del MP4. Antes: LISTO para 01e2 (Enmienda de arranque de 01e2, 2026-12-01: §E-01e2; base `523c16d`; solo `backend/`, sin `shared/`, `frontend/` ni migración, sin PARADA; 10 archivos, sin C-n y con la lista cerrada vacía; arranca con DH-43 y el texto RC-01 por decidir, el plan escrito con DH-43 (a); corregida con M-01 y N-01 a N-05 de la revisión del manager, §E-01e2.R); 01e cerrada (`523c16d`). Antes: LISTO para 01e (Enmienda de arranque de 01e, 2026-12-01: §E-01e; base `e615c70`; servidor y `shared/`, sin migración ni PARADA; 30 archivos; los recursos compartidos (PB-2 a) pasan a 01e2, por conteo; arranca con DH-39 a DH-41 decididas; la corrección por T-47 de la ronda 1 suma DH-42, §E-01e.3 y los textos VC-01 y VC-02 aprobados, §E-01e.9); 01g2 cerrada (`e615c70`; su comprobación humana sigue pendiente del humano). Antes: LISTO para 01g2 (Enmienda de arranque de 01g2, 2026-11-30: §E-01g2; base `2d0cb34`; solo `frontend/` y `docs/DESIGN.md`, sin `backend/`, `shared/` ni migración, sin PARADA; arranca con DH-33 a DH-38 decididas y los textos GR-01 a GR-18 aprobados en bloque, §E-01g2.8); 01d cerrada (`2d0cb34`). Antes: LISTO para 01d (Enmienda de arranque de 01d, 2026-11-30: §E-01d; rama `feat/envivo-02-grabaciones-y-recurrentes` desde `9271877`; orden 01d → 01g2 → 01e → 01i confirmado, sin PARADA; arranca con DH-27 a DH-32 decididas y D-01 aprobado; la PARADA-1 solo si DH-29 es a, y su migración no es de 01d); 01a a 01h2 fusionadas en `main` (PR #41). Antes: LISTO para 01h2 (Enmienda 9, 2026-11-26, corregida con M-01, N-01 y N-02 del manager: §E9, correcciones de la comprobación humana antes del PR; arranca con DH-24, DH-25 y DH-26 decididas, §E9.7; sin PARADA ni textos nuevos); 01h cerrada (`b4e0493`, `2e6f273`). Antes: LISTO para 01h (Enmienda 8, 2026-11-25: §E8; arranca con la aprobación en bloque de S-01 a S-30 y las decisiones DH-21 a DH-23, §E8.8; sin PARADA); 01g1 cerrada (`9ddd0e8`). Grabaciones (§E8.9, decisión del humano del 2026-11-25): 01d, 01e, 01g2 e 01i ya no esperan al proveedor y van después de 01h, con su enmienda de arranque; sin PARADA. Antes: LISTO para 01g1 (Enmienda 7, 2026-11-25: §E7) y 01h; 01f cerrada (`75dc22e`). Antes: LISTO para 01f (§E6.B escrita y corregida con K-01 a K-09), 01g1 y 01h; 01d, 01e, 01g2 y 01i EN ESPERA del proveedor (PARADA de §D-1: la API no lista el MP4; decisiones del humano sobre grabaciones en §E6.8). Enmienda 6 (2026-11-24)**: 01c2 cerrada (`c4b0c03`); comprobación 2 pasa, comprobación 3 no (PARADA; el humano pregunta al proveedor); §E6 manda en lo que toca. Antes: **LISTO, Enmienda 5 (2026-11-23)**: 01c cerrada (`3b70f0f`); la corrección ENVIVO-01c2 (§E5) va antes de 01d; §E5 manda en lo que toca. Antes: **LISTO, Enmienda 4 (2026-11-23)**: 01b cerrada (`601332e`); 01c lista con §E4, que manda sobre §E3, §E2 y §E1 en lo de 01c. Antes: **LISTO, Enmienda 3 (2026-11-18)**: aprobado por escrito por el humano el 2026-11-17 (PB-1 a, PB-2 a y las DH en a); 01a cerrada (`fff958a`); 01b lista con §E3, que manda sobre §E2 y §E1; 01d condicionada a las comprobaciones 2 y 3 (PARADA si fallan). Antes: **BLOQUEADO (parcial), Enmienda 2 (2026-11-17)** (§E2 manda sobre §E1); antes, Enmienda 1 (2026-11-17) sobre la revisión del manager; lo vigente para la aprobación está en §E1.1 a §E1.3. Antes (versión original): ENVIVO-01a, 01b y 01c están **LISTOS** y pueden aprobarse y arrancar ya. ENVIVO-01d espera **PB-1** y el resultado de las tres comprobaciones (§D-1); ENVIVO-01e espera **PB-2**. Las subentregas de frontend (01f a 01i) dependen de las de backend y llevan una enmienda corta de arranque (§D-R0). Las DH-01 a DH-18 traen una opción por omisión y no bloquean: el plan está escrito con la recomendada.
-Carril: **sensible** (migración de Prisma en 01b; `middleware/` en 01c, por el sexto paso de las salas; `infra/` en 01a, por el retiro de LiveKit; restricción de acceso: el alumno restringido no obtiene entrada ni grabaciones). Aprobación **explícita y por escrito** del humano.
-Requisitos: RF-20 y RF-22 (en parte, abajo), RF-23, RF-40, RF-41, RF-42 (en parte), RF-63 (el bloque de grabaciones), RF-75, RF-76, RF-77; RN-03 (alumno restringido), RN-10 (clase archivada y borrado definitivo), RN-12; RNF-06, RNF-09, RNF-10; PRD §6 (vistas "Desde DOCS-05"); PRD §11, preguntas 7, 9 y 18 a 22 (las que cierra este plan, en "Preguntas bloqueantes" y "Decisiones para el humano").
+Carril: **sensible** (migración de Prisma en 01b, en 01d2b y en 01ja; `middleware/` en 01c, por el sexto paso de las salas; `infra/` en 01a, por el retiro de LiveKit; restricción de acceso: el alumno restringido no obtiene entrada ni grabaciones). Aprobación **explícita y por escrito** del humano.
+Requisitos: el encargo del humano del 2026-11-26 (clases en vivo recurrentes; §E10), RF-20 y RF-22 (en parte, abajo), RF-23, RF-40, RF-41, RF-42 (en parte), RF-63 (el bloque de grabaciones), RF-75, RF-76, RF-77; RN-03 (alumno restringido), RN-10 (clase archivada y borrado definitivo), RN-12; RNF-06, RNF-09, RNF-10; PRD §6 (vistas "Desde DOCS-05"); PRD §11, preguntas 7, 9 y 18 a 22 (las que cierra este plan, en "Preguntas bloqueantes" y "Decisiones para el humano").
 
 Rama: `feat/envivo-01-clases-en-vivo`, creada desde `main` = **`21de3c3`** (merge de FORO-01, PR #40). Base de "No se toca": **`21de3c3`**, fuera de los paquetes y, dentro de ellos, para 01a; para las siguientes, dentro de los paquetes, el commit de la subentrega anterior (`AGENTS.md`, "Commits y cierre de subentregas"). El plan se leyó contra el árbol de `d03368b`; los paquetes no cambiaron entre `d03368b` y `21de3c3` (dato del orquestador). `docs/trabajo/DEPLOY-investigacion-vps.md` es del humano y `docs/trabajo/ENVIVO-01-clases-en-vivo/aprobacion.md` es del orquestador: este plan no los toca.
 
@@ -27,6 +44,1565 @@ Rama: `feat/envivo-01-clases-en-vivo`, creada desde `main` = **`21de3c3`** (merg
 Prefijo de los ids de las pruebas: **`VIVO-`** (las del programador, `VIVO-1A01`…; las del tester, `ATQ-VIVO-…`). `rg "\b(ENV|VIVO|EV1)-[0-9A-Z]" backend frontend shared` no da ninguna coincidencia hoy.
 
 Entrada de diseño aprobada: `docs/trabajo/ENVIVO-investigacion-bigbluebutton.md` (citada como "inv. §n"). Decisiones que este plan no reabre: BigBlueButton por su API con un proveedor alojado detrás de `adapters/live` (D-33); LiveKit descartado y retirado en la primera subentrega (DH-03 a de DOCS-05); las grabaciones se copian a nuestro almacenamiento y quedan ligadas a su clase; nada se borra automáticamente y solo el administrador borra grabaciones; la clase vinculada recibe las grabaciones en cuanto están listas; en `dev` no hay URL pública y las grabaciones se recuperan por sondeo; la plataforma sale sin NOTIFICACIONES; fuera de `prod` no sale un correo real y las pruebas nunca llaman al proveedor.
+
+## §E10. Enmienda 10 (2026-12-06): clases en vivo recurrentes (01ja y 01jb)
+Estado de esta enmienda: **LISTO**, con PARADA-2 (la migración, §E10.5). DH-61 a DH-68 y la excepción de `DATE` están decididas por el humano (2026-12-06; §E10.1), y el plan está escrito con lo elegido. El manager aprobó la corrección. El humano aprobó por escrito el plan y el SQL de PARADA-2 el 2026-12-06, con la condición de PARADA-1 (la cabecera). *Corregido por M-09 y por la aprobación.*
+Carril: **sensible** (migración de Prisma; restricción de acceso: el alumno restringido no programa ni cambia nada, como hoy).
+Requisito: el encargo del humano del 2026-11-26, literal: «las clases en vivo se programan por días de la semana y hora (ejemplo: lunes, miércoles y viernes a las 18:00); programarlas una por una unicamente no sirve, agrega la opcion de clases semanales o diarias» (`docs/ESTADO.md` §3, la fila de «clases en vivo recurrentes»). No está en el PRD (inv. §11.3). Lo acompañan RF-40 (programar), RNF-07 (la zona de quien ve), RN-03 (alumno restringido) y RN-10 (clase archivada y borrado definitivo), y las reglas 4, 5, 7 y 8 de `AGENTS.md`.
+Decisiones ya tomadas por el humano el 2026-11-30 (`aprobacion.md`, "Decisiones del humano del 2026-11-30"), que esta enmienda no reabre:
+- programan series el maestro y el administrador, en «Clases en vivo» de la clase;
+- las salas del administrador no se repiten;
+- tope: la fecha de fin que se elige, como máximo 6 meses después del inicio, con aviso de cuántas sesiones se crearán antes de confirmar;
+- una sesión por fecha, cada una con su entrada, su aviso, su grabación y su lugar en «Próximas»;
+- editar o cancelar «solo esta» o «esta y las siguientes».
+
+Rama `feat/envivo-02-grabaciones-y-recurrentes`. Base de "No se toca": **01ja, el commit de 01d2b** (fuera y dentro de los paquetes: el árbol de hoy ya es el de 01d2b cerrado); **01jb, el commit de 01ja**. Orden: Enmienda 10 (01ja → 01jb) → adaptador del MP4 → cierre y PR final.
+
+Prefijos de las pruebas: **`VIVO-1JA-`** y **`VIVO-1JB-`** (programador) y **`ATQ-1JA-`** y **`ATQ-1JB-`** (tester). `rg "1J[0-9A-Z]" backend frontend shared` no da ninguna coincidencia hoy. Los ids libres que usa esta enmienda: DH-61 a DH-68, R-61 en adelante, C-57 en adelante, PARADA-2 y los textos RE-01 en adelante (ninguno existe en el plan).
+
+Fuentes leídas para esta enmienda: `core/envivo/sesiones.ts`, `adapters/db/sesiones-en-vivo.ts`, `adapters/db/borrado-de-clase.ts`, `adapters/queue/index.ts` (`encolarVarios` es un solo `insert`; `cancelarVarios`, un solo `cancel` con la lista), `handlers/envivo/sesiones.ts`, `shared/src/envivo.ts`, el modelo `SesionEnVivo` de `schema.prisma`, la migración de 01b, y en el frontend `features/envivo/` (`formulario-sesion.tsx`, `fila-de-sesion.tsx`, `lista-de-sesiones.tsx`, `hooks.ts`, `lib.ts`, `data.ts`), `services/envivoService.ts`, `lib/fecha-local.ts`, `lib/format.ts` y DESIGN §7.14 y §7.35.
+
+### §E10.1. Preguntas bloqueantes y decisiones para el humano
+**Preguntas bloqueantes:** ninguna. Lo que falta decidir trae una opción recomendada y el plan está escrito con ella.
+
+**Aprobación por escrito:** el SQL literal de PARADA-2 (§E10.5), como en PARADA-1. **Dada por el humano el 2026-12-06** («Apruebo el SQL (Recomendada)»), con la condición de PARADA-1: la migración se crea sin aplicarse, el orquestador la coteja letra por letra y el humano confirma antes de aplicarla, solo en la base local y en la desechable de las pruebas, nunca contra producción. El plan, también aprobado («Apruebo el plan (Recomendada)»).
+
+**Las marcas de las decisiones** (el humano, 2026-12-06, por escrito; literales en `aprobacion.md`, «Enmienda 10 · Decisiones del humano», primera y segunda ronda). Las alternativas descartadas se conservan abajo:
+- **DH-61 (a)**, «De lunes a viernes (Recomendada)»;
+- **DH-62 (a)**, «También se reemplaza (Recomendada)»: sin columna de más;
+- **DH-63 (a)**, «Desde la clase que se edita (Recomendada)». La pregunta le dijo que (a) se aparta de la lectura literal de su decisión del 2026-11-30 (una serie puede durar más de 6 meses en total), y la eligió. Sin columna de más;
+- **DH-64 (a)**, «Cancelar «Solo esta» (Recomendada)»;
+- **DH-65 (c)**, «Línea y número en el botón (Recomendada)»: el plan pasó de (a) a (c) (§E10.9);
+- **DH-66 (a)**, «Se conservan y se avisa (Recomendada)»;
+- **DH-67 (b)**, «Sí, guardarla en la serie (Recomendada)»: cambia PARADA-2 (§E10.5), el contrato (§E10.6) y el formulario de «Esta y las siguientes» (§E10.9);
+- **la excepción de `DATE`** (M-09), «Sí, fecha sin hora (Recomendada)»: `hasta` queda `DATE` (§E10.13).
+- **DH-68 (a)**, «Los de la serie, con aviso (Recomendada)» (2026-12-06; literal en `aprobacion.md`, «Enmienda 10 · Aprobación del humano: el plan, el SQL de PARADA-2 y DH-68»). Con ella, el nombre de la zona en RE-30 (N-45): «Nombre en español (Recomendada)», el que da el navegador y, si no lo tiene, el IANA de respaldo (§E10.9).
+
+**Decisiones para el humano** (cada una se entiende sola; la recomendada va primero, con su motivo):
+
+**DH-61. Qué crea la opción diaria.** *Decidida (a), 2026-12-06.* El encargo pide «clases semanales o diarias». En el formulario, «Repetir» ofrece «No se repite», «Cada semana» (con los días que se marquen) y una opción diaria.
+- **(a) Recomendada: «Cada día, de lunes a viernes».** Crea una clase en vivo de lunes a viernes. Motivo: en una escuela la clase diaria es de días hábiles; con (b) se crearían clases en sábado y domingo que habría que cancelar una por una. Quien quiera los 7 días los marca en «Cada semana».
+- (b) «Cada día», los 7 días de la semana.
+- (c) Sin opción diaria: solo «Cada semana», con los días marcados (lunes a viernes son cinco clics).
+- Cambia solo un texto y un arreglo de `data.ts`; ni el servidor ni la migración.
+
+**DH-62. Las clases de la serie que se cambiaron una por una.** *Decidida (a), 2026-12-06.* Ejemplo: alguien movió «Solo esta» (el miércoles 10, de 18:00 a 19:00) y después cambia «Esta y las siguientes» desde una fecha anterior.
+- **(a) Recomendada: también se reemplazan.** «Esta y las siguientes» borra las que no se han abierto desde esa fecha y crea las nuevas con el horario elegido. Motivo: es lo que dice el control, y la línea del conteo muestra cuántas se crearán antes de guardar; no hace falta recordar qué se cambió a mano.
+- (b) Se respetan: la que se cambió una por una queda como está. Necesita una columna más en la migración de PARADA-2 (que marque la sesión cambiada a mano) y una regla para su fecha.
+
+**DH-63. Hasta cuándo se puede alargar una serie al editarla.** *Decidida (a), 2026-12-06.* El tope es la fecha de fin, como máximo 6 meses después del inicio.
+- **(a) Recomendada: los 6 meses se cuentan desde la fecha de la clase que se edita.** Motivo: una serie se puede prolongar al periodo siguiente sin crear otra, y cada cambio sigue limitado a 6 meses hacia adelante y a 366 días desde hoy (la regla de hoy para una clase en vivo).
+- (b) Desde el inicio original de la serie: nunca más de 6 meses en total. Necesita guardar la fecha de inicio de la serie (otra columna en PARADA-2).
+- *Corregido por la respuesta del manager a DH-63:* (b) es la lectura literal de la decisión del humano del 2026-11-30 («como máximo 6 meses después del inicio»). Su costo es una columna `"desde" DATE NOT NULL` en `series_en_vivo`, una tabla nueva, sin costo de compatibilidad. Con (a), una serie puede durar más de 6 meses en total si se alarga al editarla.
+- *Decidida (a), 2026-12-06*, sabiendo que se aparta de esa lectura literal.
+
+**DH-64. Días festivos.** *Decidida (a), 2026-12-06.*
+- **(a) Recomendada: se cancela «Solo esta» en cada festivo**, desde la lista. Motivo: es lo mínimo que cumple el encargo y el formulario no crece.
+- (b) Un campo «Excepto» con las fechas que no se crean. Más formulario y más reglas, sin migración.
+
+**DH-65. El aviso de cuántas clases se crearán «antes de confirmar».** *Decidida (c), 2026-12-06.*
+- **(a) Recomendada: una línea en el formulario que se actualiza al escribir**, por ejemplo «Se programarán 24 clases en vivo: la primera el lunes, 7 de diciembre de 2026 y la última el viernes, 4 de junio de 2027.»; «Programar» las crea. Motivo: el número está a la vista antes de pulsar, sin un paso más; una serie creada por error se cancela entera con «Esta y las siguientes» desde la primera.
+- (b) Un paso de confirmación en línea: «Programar» muestra el número y pide «Sí, programar 24 clases» o «Volver». Más seguro ante un clic distraído, con un control y un estado más (y su `enEspera`, que cambia la cuenta de V-06).
+- (c) *Agregada por la respuesta del manager a DH-65:* la línea de (a) y, además, el botón dice el número («Programar 24 clases en vivo») cuando los datos son válidos. El número queda en el mismo clic que confirma, sin un paso ni un estado más, y sin otro `enEspera`.
+- ***Decidida (c), 2026-12-06.*** Lo que cambia respecto de (a):
+  - los textos del botón (RE-32, §E10.9);
+  - las pruebas (*una sola versión, corregido por N-47*): VIVO-1JB-01 (`textoDelBotonProgramar`), VIVO-1JB-06 a 09 (ubican «Programar» en los modos que se repiten, por su nombre exacto) y VIVO-1JB-13 (en «Esta y las siguientes» sigue «Guardar cambios»);
+  - el texto de §7.35.
+  - No aplica a «Esta y las siguientes», que sigue diciendo «Guardar cambios» (§E10.9).
+
+**DH-66. Clases ya abiertas dentro de lo que se cambia o se cancela.** *Decidida (a), 2026-12-06.* Una clase en vivo que ya se abrió (o terminó) no se edita ni se cancela: es historia y puede tener grabación.
+- **(a) Recomendada: se conservan tal cual y no se crea otra en su fecha;** el aviso dice cuántas se conservaron. Motivo: el resto del cambio sí se hace; rechazar todo obligaría a ir una por una.
+- (b) Se rechaza toda la operación (`409`) si alguna ya se abrió.
+
+**DH-67. La zona horaria de la serie.** *Nueva por M-09 (era S-E10-6). Decidida (b), 2026-12-06.* Los días, la hora y las fechas de una serie se eligen en la hora local de quien la programa. Para calcular las fechas, el servidor necesita la zona horaria (por ejemplo, America/Mexico_City).
+- (a) La zona viaja en cada petición, la del navegador de quien la hace, y no se guarda. Al cambiar o cancelar «Esta y las siguientes», cuentan la zona de quien edita. Si esa persona está en otra zona y la hora cruza la medianoche, los días se corren uno. Ejemplo: lunes a las 00:30 en Ciudad de México es domingo a las 22:30 en Tijuana.
+- **(b) La zona con que se programó se guarda en la serie** (`series_en_vivo.zona`, texto, `NOT NULL`, con un `CHECK` de longitud), y toda edición o cancelación de «Esta y las siguientes» calcula en esa zona. Motivo: los días no se corren según quién edite, y la columna, en una tabla nueva, no tiene costo de compatibilidad. Costo: una columna y un `CHECK` en PARADA-2. El formulario de «Esta y las siguientes» muestra los días y la hora en la zona de la serie (DH-68).
+
+**DH-68. La hora de «Esta y las siguientes» cuando quien edita está en otra zona horaria.** *Nueva por DH-67 (b). Decidida (a), 2026-12-06*, con el nombre de la zona en español (N-45). Ninguna opción cambiaba el SQL. Con la zona guardada, el servidor lee los días y la hora en la zona de la serie. Si el navegador de quien edita está en otra zona, el formulario puede mostrarlos de dos maneras razonables:
+- **(a) Recomendada: en la zona de la serie, con una línea que lo dice.** «Días», «Hora» y las fechas del conteo son los de la serie. Bajo «Hora», solo cuando las dos zonas difieren, la línea RE-30: «Los días y la hora son de la zona horaria de la serie ({zona}).». {zona} es el nombre en español que da el navegador y, si no lo tiene, el IANA («America/Mexico_City»; *corregido por N-45*, decisión del humano; §E10.9). Motivo: lo que se ve es lo que el servidor guarda, sin conversión. Las filas de la lista siguen mostrando cada sesión en la hora del navegador (RNF-07), como hoy.
+- (b) En la zona de quien edita, con la conversión a la de la serie al enviar. Una hora que cruza la medianoche cambia también los días marcados. Si las dos zonas cambian de horario en fechas distintas, la conversión no es la misma en todas las fechas, así que no hay un solo juego de días y hora que la represente.
+- (c) Sin «Esta y las siguientes» cuando las zonas difieren: solo «Solo esta», con un texto que lo explica.
+- Con la institución en una sola zona, el caso es raro: la línea casi nunca se ve.
+
+**La excepción de `DATE`** (M-09; aceptada por el humano el 2026-12-06, «Sí, fecha sin hora (Recomendada)»). `series_en_vivo.hasta` es la primera columna de fecha sin hora del esquema, y se aparta de «Fechas `timestamptz` en UTC» de ESSENTIALS. La justificación, la alternativa y el texto para ESSENTIALS están en §E10.13.
+
+### §E10.2. Suposiciones
+- **S-E10-1. Sin aviso a los alumnos al cancelar.** Hoy cancelar una clase en vivo no avisa (no hay RF; es de NOTIFICACIONES). La serie hace lo mismo: cada sesión cancelada pierde su trabajo `CLASE_POR_COMENZAR`, nada más.
+- **S-E10-2. «Próximas clases en vivo» de los inicios no cambia:** cada sesión de una serie sale como cualquier otra, sin etiqueta (su respuesta no cambia).
+- **S-E10-3. Clases vinculadas:** reciben las grabaciones de cada sesión como hoy; la serie no las toca.
+- **S-E10-4. Duplicar una clase** no copia sesiones (hoy no las copia) ni series.
+- **S-E10-5. Despliegue:** nada de ENVIVO está en `prod`. El orden (migración, backend, frontend) va a DEPLOY con lo demás de ENVIVO.
+- **S-E10-6.** *Pasó a DH-67 por M-09 (decidida (b)).* Al programar, la zona es la del navegador de quien programa (RNF-07): viaja como nombre IANA en `zona` (`Intl.DateTimeFormat().resolvedOptions().timeZone`) y se guarda en la serie. Al cambiar o cancelar «Esta y las siguientes», el servidor usa la zona guardada.
+- **S-E10-7. No entra convertir:** ni una clase en vivo suelta en serie ni una serie en sueltas. «Solo esta» (las rutas de hoy) deja la sesión en su serie.
+- **S-E10-8. Una serie sin sesiones:** cancelar con «Solo esta» la última sesión de una serie deja su fila en `series_en_vivo` sin sesiones. No se ve, no estorba y se borra con la clase. «Esta y las siguientes» sí la borra si no queda ninguna.
+- **S-E10-9. «Iniciar ahora» no se repite:** con «Repetir» distinto de «No se repite», el botón no está.
+- **S-E10-10. «Esta y las siguientes» solo desde «Próximas».** En «Anteriores» solo existe «Cancelar clase» de una clase que nunca se abrió, como hoy. *Corregido por N-33:* el servidor también lo exige. Un ancla que ya no es de «Próximas» (`esDelMomento(ancla, "proximas", ahora)` falso; sin abrir, eso es que su `termina_en` ya pasó, porque una cerrada ya se abrió y da antes `SESION_YA_INICIADA`) da `409 SESION_TERMINADA` en las rutas 23 y 24, sin escribir nada (§E10.4).
+- **S-E10-11. Título y duración:** una serie crea todas sus sesiones con el mismo título y la misma duración; «Esta y las siguientes» pone los nuevos en las que crea. Una a una, se cambian como hoy.
+
+### §E10.3. Alcance
+**Entra:**
+- **01ja (servidor, `shared/` y migración):** la tabla `series_en_vivo` y la columna `sesiones_en_vivo.serie_id` (PARADA-2); la expansión de una serie a fechas en `shared/` (sin dependencias); tres rutas nuevas (programar una serie, cambiar «esta y las siguientes» y cancelar «esta y las siguientes»); la serie en la vista de cada sesión (`serie`, opcional); y sus pruebas.
+- **01jb (interfaz):**
+  - «Repetir» en «Programar clase en vivo», con los días, la hora, las fechas de inicio y de fin y la línea del conteo;
+  - la etiqueta de la fila de una sesión de una serie;
+  - «Solo esta» y «Esta y las siguientes» al editar y al cancelar, en línea;
+  - el patrón nuevo en `DESIGN.md` §7.35.
+
+**No entra:**
+- salas del administrador que se repiten (decisión del humano);
+- excepciones por festivo (DH-64 (a));
+- convertir sueltas en series o al revés (S-E10-7);
+- avisos a alumnos (S-E10-1);
+- el calendario (módulo `calendario`, otro encargo);
+- cambiar «Próximas clases en vivo» de los inicios (S-E10-2);
+- cambiar las rutas de hoy (programar, editar y cancelar una, la entrada y las listas): solo su respuesta suma `serie` cuando la sesión es de una serie.
+
+### §E10.4. Diseño
+**El modelo.** Una serie es una fila de `series_en_vivo` (la clase, los días como mapa de bits, la fecha de fin, la zona horaria con que se programó (DH-67 (b)) y una versión). Cada fecha de la serie es una fila propia de `sesiones_en_vivo`, igual que hoy, con `serie_id`:
+- tiene su `meeting_id`, su trabajo `CLASE_POR_COMENZAR`, su entrada, su grabación y su lugar en «Próximas»;
+- nada de lo que ya lee `sesiones_en_vivo` cambia: la entrada, el cierre de aulas, el sondeo de grabaciones, «Próximas» de los inicios, las grabaciones, las vinculadas y el borrado definitivo;
+- la serie guarda solo lo que hace falta para «Esta y las siguientes» y para la etiqueta: los días (`dias`), la fecha de fin (`hasta`), la zona (`zona`) y su `version`;
+- el título, la hora y la duración viven en cada sesión.
+
+**Las fechas (regla 7) y el cambio de horario.**
+- **Dónde se calculan:** en el servidor, que es la autoridad. Al programar, con la zona que manda el navegador (`zona`, nombre IANA), que queda guardada en la serie. Al cambiar o cancelar «Esta y las siguientes», con la zona guardada, y nunca con una que traiga la petición (DH-67 (b); *corregido por M-09*). El cliente usa **la misma función** de `shared/` solo para la línea del conteo y la validación local: con la zona del navegador al programar, y con la de la serie en «Esta y las siguientes».
+- **Sin dependencias:** `Intl.DateTimeFormat` con `timeZone`; Node trae ICU completo y los navegadores también. Una librería de recurrencias o de zonas sería una dependencia nueva, y no hace falta: el cálculo es de unas 60 líneas puras, con sus pruebas.
+- **Lo que se elige es local:** los días de la semana, la hora (`HH:mm`, 24 h) y las fechas de inicio y de fin (`AAAA-MM-DD`, la de fin incluida) son de la zona de la serie (la de quien la programó). Las fechas se recorren como calendario (`Date.UTC` día por día), sin zona; solo la hora de cada fecha pasa a un instante.
+- **Cada sesión se guarda en UTC** (`inicio`, `termina_en`), como hoy. «Hoy» es la fecha local de `ahora` en esa zona.
+- **El paso de una fecha y una hora locales a UTC** (`instanteLocal(fecha, hora, zona)` de `shared/`) sigue la regla «compatible» de Temporal:
+  - el desfase de la zona en un instante sale de `formatToParts` (con `hourCycle: "h23"`), como `Date.UTC(partes) − instante`;
+  - se toman `ingenuo = Date.UTC(fecha, hora)`, `d1` = desfase en `ingenuo − 24 h` y `d2` = desfase en `ingenuo + 24 h`, y los candidatos `ingenuo − d1` e `ingenuo − d2`; vale el que, vuelto a la zona, da la misma fecha y hora;
+  - **hora repetida** (al atrasar el reloj, los dos valen): el más temprano. Ejemplo: America/New_York, 2027-11-07 a la 01:30 ⇒ 05:30 UTC (horario de verano);
+  - **hora que no existe** (al adelantar el reloj, ninguno vale): `ingenuo − d1`, que corre la hora hacia adelante lo que dura el salto. Ejemplo: America/New_York, 2027-03-14 a las 02:30 ⇒ 07:30 UTC, que es las 03:30 local;
+  - **lo normal:** la hora local se mantiene en todas las sesiones y lo que cambia es su UTC. Ejemplo: los lunes a las 18:00 en America/Tijuana pasan de 02:00 UTC del martes a 01:00 UTC desde el 15 de marzo de 2027.
+  - America/Mexico_City no cambia de horario desde 2022 (desfase fijo de −06:00). Las pruebas cubren las dos clases de zona y las raras (§E10.11).
+  - En 6 meses caben a lo más dos cambios de horario; cada fecha se resuelve por separado.
+- **Los topes:**
+  - `hasta` ≤ `fechaMaximaDeFin(desde)`: 6 meses de calendario, con el día recortado al último del mes (2026-08-31 ⇒ 2027-02-28), incluido. A lo más son 185 sesiones (los 7 días);
+  - ninguna sesión antes de `ahora` (las de hoy cuya hora ya pasó no se crean, sin error);
+  - ninguna sesión después de `ahora` + 366 días (la regla de hoy, `DIAS_MAXIMOS_DE_ANTICIPACION`);
+  - al menos una sesión.
+
+**Programar una serie** (`POST /api/clases/:claseId/series-en-vivo`, ruta 22):
+1. `protegido(...)` (§E10.6) y `validarCuerpo(programarSerieSchema)`. El handler genera el id de la serie y pasa `nuevoId = randomUUID` para las sesiones y sus trabajos.
+2. `programarSerie` (adaptador), en **una sola transacción**:
+   - `bloquearClase`;
+   - `planearSerieNueva` de `core/` valida el título y la duración (las reglas de `validarSesion`) y las fechas (`revisarSerie` de `shared/`, con «desde no antes de hoy»), y devuelve los inicios;
+   - `serieEnVivo.create`, con `zona` (la del cuerpo, ya validada);
+   - **un** `sesionEnVivo.createMany` con todas las sesiones (cada una con su `meeting_id`, su `termina_en`, su `trabajo_id` y `serie_id`);
+   - `alGuardar(sql, avisos)`, y el handler hace **un** `encolarVarios(COLA_CLASE_POR_COMENZAR, …, { sql })`, con `startAfter` = `momentoDelAviso(inicio, ahora)` de cada una.
+3. Responde `201 { sesionesProgramadas }`. Si algo lanza, no queda serie, sesión ni trabajo.
+
+**Cambiar «Esta y las siguientes»** (`PUT /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId/siguientes`, ruta 23). La sesión de la ruta es el **ancla**; `desde` es su fecha local en la zona de la serie (`serie.zona`; DH-67 (b)). Si el cuerpo trae `zona`, el esquema la descarta (`z.object` quita las llaves que no declara) y no cuenta (VIVO-1JA-17). En una sola transacción:
+1. `bloquearClase`. Se lee el ancla dentro de la clase, con `serie_id`, `abierta_en`, `inicio`, `termina_en`, `cerrada_en` y la `version` y la `zona` de su serie. `decidirOperacionDeCola` de `core/`, en este orden:
+   - no existe ⇒ `404 SESION_NO_ENCONTRADA`;
+   - sin serie ⇒ `409 SESION_SIN_SERIE`;
+   - abierta ⇒ `409 SESION_YA_INICIADA`;
+   - ya no es de «Próximas» (`esDelMomento(ancla, "proximas", ahora)` falso: terminó sin abrirse) ⇒ `409 SESION_TERMINADA` (*corregido por N-33*: rechazarla, porque la cola de un ancla pasada borraría también las pasadas sin abrir que la siguen, y no se volverían a crear);
+   - otra versión de la serie ⇒ `409 SERIE_MODIFICADA`.
+2. `core/` valida el título, la duración y la regla de `hasta` contra `desde` (igual o posterior, y dentro de `fechaMaximaDeFin(desde)`; DH-63 (a)).
+3. Se leen las **candidatas**: las sesiones de la serie con `inicio >= ancla.inicio`, `abierta_en IS NULL` y `termina_en >= ahora` (id y `trabajo_id`). Son las de la cola que siguen en «Próximas», el mismo filtro que `esDelMomento(…, "proximas", ahora)`; una sin abrir no tiene `cerrada_en`. Después, **un** `deleteMany` por esos ids con `abierta_en IS NULL`.
+   - *Corregido por T-54:* antes no tenía `termina_en >= ahora`, y una sesión de la cola que terminó sin abrirse se borraba. Eso contradecía DH-66 (a) («Una clase en vivo que ya se abrió (o terminó) no se edita ni se cancela»), que manda.
+   - El `deleteMany` no repite `termina_en >= ahora`: `ahora` es fijo en la transacción, y `termina_en` solo cambia con la ruta 3, que espera la misma fila de la clase.
+4. Se leen **las que quedan** de la serie desde el inicio del día `desde` (`instanteLocal(desde, "00:00", serie.zona)`):
+   - entre ellas están las abiertas de la cola (DH-66 (a)), las que alguien abrió en medio (la entrada no toma la clase) y las que terminaron sin abrirse (*corregido por T-54*), que se conservan con su trabajo;
+   - las candidatas que no quedan son las borradas.
+5. `planearCola` de `core/` (sobre `revisarSerie`, sin «desde no antes de hoy», con `serie.zona`) expande los días con `fechasOcupadas` = las fechas locales **en `serie.zona`** de las que quedan (*corregido por N-47*), así que no repite una fecha. Si no queda ninguna sesión que crear, `400 VALIDACION` en `hasta` y la transacción se revierte.
+6. **Un** `createMany` con las nuevas.
+7. La serie toma los días y la fecha de fin nuevos (la `zona` no cambia) y sube su versión con un `updateMany` condicionado a la versión leída (si toca 0 filas, `409 SERIE_MODIFICADA`).
+8. `alReprogramar(sql, { cancelar, programar })`: el handler hace **un** `cancelarVarios` con los trabajos de las borradas y **un** `encolarVarios` con los nuevos (regla 8, en la misma transacción).
+9. Responde `200 { sesionesProgramadas, sesionesConservadas }`. Las conservadas son las que quedan con `inicio >= ancla.inicio`: las abiertas y, *corregido por T-54*, las terminadas sin abrir de la cola. Su fecha no se repite (paso 5), aunque sea la del ancla: una terminada que se conserva en el día del ancla deja sin volver a crear la fecha del ancla, como una abierta (DH-66 (a): «no se crea otra en su fecha»).
+
+**Cancelar «Esta y las siguientes»** (`DELETE /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId/siguientes`, ruta 24, sin cuerpo ni consulta; *corregido por DH-67 (b)*: la zona ya no viaja, y una `?zona=` que llegue se ignora). En una sola transacción:
+1. `bloquearClase`, el ancla y `decidirOperacionDeCola` sin versión: `404`; `409 SESION_SIN_SERIE`; `409 SESION_YA_INICIADA`; `409 SESION_TERMINADA` (N-33). Cancelar no lleva versión, como cancelar una sola hoy.
+2. Las candidatas (las del paso 3 de la ruta 23, con `termina_en >= ahora`), **un** `deleteMany` y las que quedan con `inicio >= ancla.inicio`: las abiertas y, *corregido por T-54*, las terminadas sin abrir, que se conservan y se cuentan. Sus trabajos no se cancelan, porque no son candidatas. Si queda una terminada, la serie no se borra, y su fecha cuenta para `hasta` (paso 4).
+3. Si no se borró ninguna (el ancla se abrió en medio), `motivoSinFilasAfectadas` con el ancla releída ⇒ `409 SESION_YA_INICIADA`, como hoy.
+4. La última sesión que queda en la serie (`findFirst` por `inicio` descendente):
+   - si no queda ninguna, la serie se borra (`deleteMany` con `sesiones: { none: {} }`);
+   - si queda alguna, `hasta` pasa a su fecha local en `serie.zona` y la versión sube.
+5. `alCancelar(sql, trabajos)`: **un** `cancelarVarios`.
+6. Responde `200 { sesionesCanceladas, sesionesConservadas }` (no `204`: el aviso dice cuántas).
+
+**«Solo esta»** son las rutas 2 y 3 de hoy, sin cambios en su conducta:
+- editar una sesión de una serie la deja en su serie (`serie_id` no cambia) con su nueva fecha y hora;
+- cancelarla la borra;
+- su respuesta suma `serie` (abajo).
+
+**La sesión en las respuestas** (`vistaDeSesion`). `serie` va solo si la sesión es de una serie, y se omite si no (ninguna respuesta de hoy cambia):
+- `id`, `dias` (del 1, lunes, al 7, domingo), `hasta` (`AAAA-MM-DD`), `zona` y `version`;
+- `version` y `zona` van solo a quien gestiona (la versión, como la de la sesión; la zona, porque solo la usa el formulario de «Esta y las siguientes»);
+- el alumno recibe `serie` sin `version` ni `zona`, para la etiqueta «Se repite».
+
+**Estados y casos límite:**
+- **Abierta, cerrada (`cerrada_en`, que exige `abierta_en`) o terminada:** nunca se edita ni se cancela; en la cola se conserva y se cuenta (DH-66 (a)). *Corregido por T-54:* «terminada» es `termina_en < ahora` sin abrir. Queda fuera de las candidatas por `termina_en >= ahora` (paso 3), se conserva con su trabajo, se cuenta en `sesionesConservadas` y su fecha no se repite. Solo se llega con «Solo esta», que deja en la serie una sesión que empieza después del ancla y termina antes que ella.
+- **El ancla ya empezó y nadie la abrió** (sigue en «Próximas»): entra en la cola como las demás. Al cambiarla, su fecha solo vuelve a crearse si la hora nueva es futura y ninguna sesión que se conserva ocupa ese día; al cancelarla, sale. *Corregido por T-54:* lo mismo vale para cualquier otra sesión de la cola que ya empezó sin abrirse y no ha terminado. Con `termina_en = ahora` sigue en «Próximas» y es candidata (el borde de `esDelMomento`).
+- **El ancla ya terminó sin abrirse** (está en «Anteriores»): `409 SESION_TERMINADA` en las rutas 23 y 24 (N-33). En la interfaz pasa solo si el formulario o la confirmación quedaron abiertos hasta después de su fin.
+- **Pasadas sin abrir anteriores al ancla:** no son de la cola y no se tocan. No se cuentan como conservadas (`inicio < ancla.inicio`). En la ruta 23, una del mismo día local que el ancla ocupa su fecha (VIVO-1JA-18), igual que antes de T-54 (*corregido por T-54*: solo se aclara).
+- **Clase archivada:** las tres rutas cerradas (`409 CLASE_ARCHIVADA`, por omisión de `protegido`). Archivar y restaurar no tocan series ni sesiones (como hoy).
+- **Borrado definitivo:** sin cambio de código.
+  - `borrado-de-clase.ts` ya cancela, en una sola llamada, los trabajos de **todas** las sesiones de la clase (las de una serie lo son).
+  - La cascada desde `clases` borra las sesiones y las series (`series_en_vivo.clase_id` es `ON DELETE CASCADE`).
+  - El aviso del borrado (grabaciones que se borran y que se conservan) no cambia.
+- **Clases vinculadas:** sin cambio (S-E10-3).
+- **Salas del administrador:** el `CHECK sesiones_en_vivo_serie_solo_en_clase` impide que una sala tenga serie; ninguna ruta de salas la pone.
+
+**Concurrencia:**
+- `bloquearClase` pone en serie programar, editar y cancelar (una o la serie) en la misma clase.
+- La entrada de un moderador no toma la clase. Si abre una candidata entre la lectura y el `deleteMany`, la condición `abierta_en IS NULL` no la borra: queda y se conserva con su trabajo (paso 4).
+- Si la entrada llega a una sesión que ya se borró, `marcarSesionAbierta` da `false` y la entrada responde `404` sin firmar (N-09, como hoy).
+- El cierre de aulas y el sondeo de grabaciones solo tocan sesiones abiertas: no se cruzan con la cola, que solo borra las no abiertas.
+- **El orden de los bloqueos** es la fila de la clase, después las sesiones y después la serie. Es el mismo orden que el borrado definitivo (la clase `FOR UPDATE` primero y después la cascada), así que no se forma un ciclo.
+
+**Volumen (reglas 4 y 5):**
+- programar crea a lo más 185 sesiones;
+- una cola lee a lo más las sesiones futuras de una serie, acotadas por la regla de los 366 días (unas 367 por serie): es una lectura interna acotada por regla, no una lista de una respuesta;
+- *corregido por T-54:* la lectura de las candidatas sigue siendo la misma sentencia, con una condición más. Recorre el índice (`serie_id`, `inicio`) desde `ancla.inicio`, y filtra `abierta_en` y `termina_en` sobre esas filas. No hay consulta nueva, índice nuevo ni cambio de esquema;
+- cada operación hace un número fijo de sentencias (de 6 a 9), sin importar cuántas sesiones toque, y ninguna consulta dentro de un ciclo;
+- los ciclos son de `core/` y de `shared/`, puros.
+
+### §E10.5. PARADA-2: la migración de 01ja
+**No se aplica nada hasta tu aprobación por escrito de este SQL**, que ya es el de lo elegido: DH-62 (a), DH-63 (a), DH-67 (b) y la excepción de `DATE` aceptada. Lleva `zona` y no lleva las columnas de DH-62 (b) ni de DH-63 (b).
+
+**El orden** (*corregido por M-10*: el mismo de PARADA-1, §E-01d2), desde `backend/`:
+1. **La línea base**, antes de tocar nada: `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script | sha256sum`.
+   - Compara la base de desarrollo con el modelo de hoy y escribe el SQL en la salida, sin crear archivos. El resumen trae el hash.
+   - La salida puede no estar vacía hoy: son las piezas que Prisma no expresa y que ya están a mano en migraciones anteriores, como los índices parciales (`schema.prisma:87`, `:607-614`, …).
+   - El CLI lee `backend/.env` por `prisma.config.ts`, como `migrate dev`. El agente no lo abre.
+   - *Corregido por N-43:* además del hash, el resumen copia **las líneas de la línea base que contengan `CONSTRAINT` o `INDEX`**: los `CHECK` y los índices parciales hechos a mano que Prisma pueda reportar. Las migraciones tienen hoy 54 líneas con `CHECK`.
+2. **El cambio de `schema.prisma`** (abajo), y después `npx prisma validate` y `npx prisma format` (solo en `backend/`).
+3. **`npx prisma migrate dev --create-only --name envivo_01j_series`.** Prisma genera `backend/prisma/migrations/<AAAAMMDDhhmmss>_envivo_01j_series/migration.sql` desde el modelo; la marca de tiempo la pone Prisma.
+4. **A mano, en ese archivo:** el comentario de cabecera arriba y el bloque «A mano» con los tres `CHECK` al final, tal cual el literal.
+5. **El cotejo:** el archivo se compara letra por letra con el literal de abajo.
+   - El orden en que Prisma escribe sus sentencias puede ser otro; eso se anota y no es una diferencia.
+   - Cualquier otra diferencia (un nombre, un tipo, `TIMESTAMPTZ(3)`, el `DATE`, el `TEXT`, un `ON UPDATE`) se reporta y **no se corrige por cuenta propia**.
+6. **PARADA:** el programador muestra el archivo y el cotejo, y espera la confirmación del humano.
+7. **Con la confirmación:** `npx prisma migrate dev` (aplica la migración), `npx prisma validate` y `npx prisma generate`.
+8. **La comprobación final,** sin escribir archivos:
+   - el comando del paso 1 otra vez, con su hash;
+   - **se espera el mismo hash que en el paso 1**: Prisma no ve ninguna diferencia nueva entre la base y el modelo;
+   - los tres `CHECK` no aparecen, porque Prisma no los compara; las piezas a mano de antes aparecen igual que en la línea base;
+   - además, `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script | rg -c "series_en_vivo|serie_id|zona"` no da ninguna coincidencia (`rg` sale con 1).
+   - Si el hash cambia o hay coincidencias, PARADA con las dos salidas.
+   - *Corregido por N-43:* si la línea base ya traía `CHECK` hechos a mano (por ejemplo, un `DROP CONSTRAINT` de `archivos_tamano_positivo`), los tres nuevos también pueden salir al final, y el hash cambiaría sin que haya un error.
+     - El programador no lo resuelve: se detiene (PARADA) con las dos salidas y con las líneas con `CONSTRAINT` o `INDEX` de cada una.
+     - **Si esa PARADA se debe solo a esto, lo decide el manager.** Su criterio: la salida final es la línea base más exactamente los tres `CHECK` nuevos (`series_en_vivo_dias`, `series_en_vivo_zona` y `sesiones_en_vivo_serie_solo_en_clase`), y nada sobre `serie_id`, la tabla o sus índices.
+- **Si `--from-config-datasource` o `--to-schema` no existen en Prisma 7.10** (`npx prisma migrate diff --help`), PARADA con la ayuda del comando. No se usa nada que cree o borre archivos (ni una base sombra) sin preguntar al humano.
+
+**`migration.sql`, literal:**
+```sql
+-- ENVIVO-01ja (PARADA-2, §E10): las series de clases en vivo. Una serie agrupa las sesiones que se
+-- programaron juntas por días de la semana y hora; cada sesión sigue siendo una fila propia de
+-- sesiones_en_vivo, con su entrada, su aviso y su grabación. Solo agrega: una tabla, una columna
+-- nullable, dos índices, dos llaves foráneas y tres CHECK; no reescribe ninguna tabla ni cambia las
+-- filas que ya existen.
+
+-- AlterTable
+ALTER TABLE "sesiones_en_vivo" ADD COLUMN "serie_id" UUID;
+
+-- CreateTable
+CREATE TABLE "series_en_vivo" (
+    "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+    "clase_id" UUID NOT NULL,
+    "dias" INTEGER NOT NULL,
+    "hasta" DATE NOT NULL,
+    "zona" TEXT NOT NULL,
+    "version" INTEGER NOT NULL DEFAULT 0,
+    "creado_en" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "actualizado_en" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "series_en_vivo_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE INDEX "series_en_vivo_clase_id_idx" ON "series_en_vivo"("clase_id");
+
+-- CreateIndex
+CREATE INDEX "sesiones_en_vivo_serie_id_inicio_idx" ON "sesiones_en_vivo"("serie_id", "inicio");
+
+-- AddForeignKey
+ALTER TABLE "sesiones_en_vivo" ADD CONSTRAINT "sesiones_en_vivo_serie_id_fkey" FOREIGN KEY ("serie_id") REFERENCES "series_en_vivo"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "series_en_vivo" ADD CONSTRAINT "series_en_vivo_clase_id_fkey" FOREIGN KEY ("clase_id") REFERENCES "clases"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- A mano (ENVIVO-01ja, §E10.5; Prisma no expresa CHECK): los días son un mapa de bits (lunes = 1,
+-- martes = 2, … domingo = 64) con al menos un día; la zona horaria con que se programó la serie
+-- (nombre IANA) no está vacía ni pasa de 64 caracteres; solo las sesiones de una clase son de una
+-- serie (las salas del administrador no se repiten).
+ALTER TABLE "series_en_vivo" ADD CONSTRAINT "series_en_vivo_dias"
+  CHECK ("dias" BETWEEN 1 AND 127);
+ALTER TABLE "series_en_vivo" ADD CONSTRAINT "series_en_vivo_zona"
+  CHECK (char_length("zona") BETWEEN 1 AND 64);
+ALTER TABLE "sesiones_en_vivo" ADD CONSTRAINT "sesiones_en_vivo_serie_solo_en_clase"
+  CHECK ("serie_id" IS NULL OR "clase_id" IS NOT NULL);
+```
+
+**El cambio de `schema.prisma`:**
+- **modelo nuevo `SerieEnVivo`**, después de `SesionEnVivo`, con el estilo de los de 01b:
+  - `id` (`@id @default(dbgenerated("gen_random_uuid()")) @db.Uuid`), `claseId` (`@map("clase_id") @db.Uuid`), `dias Int`, `hasta DateTime @db.Date` y `zona String` (DH-67 (b); `TEXT`);
+  - `version Int @default(0)`, `creadoEn` (`@default(now()) @map("creado_en") @db.Timestamptz(3)`) y `actualizadoEn` (`@default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)`);
+  - `clase Clase @relation(fields: [claseId], references: [id], onDelete: Cascade)` y `sesiones SesionEnVivo[]`;
+  - `@@index([claseId])` y `@@map("series_en_vivo")`;
+  - comentario: «ENVIVO-01ja (§E10): una serie de clases en vivo de una clase. dias es un mapa de bits (lunes = 1 … domingo = 64); hasta, la fecha de fin local e incluida (DATE: excepción aceptada a «Fechas timestamptz en UTC»); zona, la zona horaria IANA con que se programó, en la que se leen dias y hasta. El título, la hora y la duración viven en cada sesión. A mano en la migración: los CHECK series_en_vivo_dias, series_en_vivo_zona y sesiones_en_vivo_serie_solo_en_clase.»;
+- **`SesionEnVivo`:**
+  - después de `trabajoId`, `serieId String? @map("serie_id") @db.Uuid`;
+  - después de `grabaciones`, `serie SerieEnVivo? @relation(fields: [serieId], references: [id], onDelete: SetNull)`;
+  - `@@index([serieId, inicio])`, con el comentario «La cola de una serie («Esta y las siguientes»).»;
+  - su comentario suma «serie_id agrupa las sesiones de una serie (ENVIVO-01ja).»;
+- **`Clase`:** la relación inversa `seriesEnVivo SerieEnVivo[]`, junto a `sesionesEnVivo`.
+- Los comandos y su orden son los de arriba (M-10).
+
+**Por qué cada pieza:**
+- **`series_en_vivo`:** «Esta y las siguientes» necesita saber qué sesiones son de la misma serie y con qué días y qué fecha de fin se programó (para proponerlos al editar). Una tabla propia evita repetir los días en cada sesión.
+- **`dias` como mapa de bits (`INTEGER`)**: el esquema no usa listas escalares ni tipos de arreglo. Un entero con su `CHECK` es lo más simple de validar y de leer; `core/` hace la conversión.
+- **`hasta` como `DATE`**: es una fecha de calendario local (la de fin, incluida), no un instante. Se lee en `zona`. Es la excepción a ESSENTIALS que aceptó el humano (§E10.13; *corregido por M-09*).
+- **`zona` (`TEXT NOT NULL`) con `series_en_vivo_zona`** (DH-67 (b)): los días y la fecha de fin se leen siempre en la zona con que se programó, sin importar quién edite.
+  - El `CHECK` acota la longitud (1 a 64, el mismo tope de `zonaSchema`).
+  - Que el nombre sea una zona IANA válida lo valida la aplicación (`esZonaValida`): PostgreSQL no lo comprueba en un `CHECK` sin una función propia.
+- **`version`**: el `409 SERIE_MODIFICADA` si otra persona cambió la serie desde que se abrió el formulario, como `SESION_MODIFICADA` de una sesión.
+- **`serie_id` nullable con `ON DELETE SET NULL`**: las sesiones de hoy y las sueltas no tienen serie. Si una serie se borra (solo pasa sin sesiones, o en la cascada de la clase), ninguna sesión se pierde por eso.
+- **`sesiones_en_vivo_serie_id_inicio_idx`**: la cola (`serie_id = $1 AND inicio >= $2`) y la última sesión de una serie (`ORDER BY inicio DESC LIMIT 1`). También sirve a la llave foránea al borrar una serie.
+- **`series_en_vivo_clase_id_idx`**: la cascada desde `clases` y la llave foránea.
+- **Los otros dos `CHECK`**: al menos un día y solo días válidos; y que una sala (`clase_id IS NULL`) nunca tenga serie (decisión del humano: las salas no se repiten).
+- **Lo que la base no asegura** (detalle menor de la revisión): que una sesión y su serie sean de la misma clase. Lo asegura el adaptador, que solo pone `serie_id` a sesiones que crea en la clase de la serie, y VIVO-1JA-12 y 17 lo comprueban. Una llave foránea compuesta `(serie_id, clase_id)` lo haría en la base, pero pediría un índice único más en `series_en_vivo`. No entra.
+
+**Compatible hacia atrás:**
+- la columna nueva es nullable y sin valor por omisión: en PostgreSQL 17.11 (la imagen de `infra/`, la misma de las pruebas) es un cambio de catálogo, sin reescribir la tabla;
+- la tabla nueva nace vacía;
+- el índice nuevo de `sesiones_en_vivo` se construye leyendo la tabla una vez (pocas filas en el piloto), con un bloqueo `SHARE` de milisegundos;
+- el `CHECK` y la llave foránea validan las filas existentes en el acto, y todas cumplen (`serie_id` en `NULL`);
+- la migración corre en la transacción de Prisma, sin `CONCURRENTLY` (como las de 01b y 01d2);
+- el código de 01d2b y anterior no lee ni escribe la columna ni la tabla: funciona igual antes y después.
+
+**Las filas que ya existen:** quedan con `serie_id` en `NULL`; son clases en vivo sueltas, como hoy, y se editan y cancelan igual.
+
+**Cómo se revierte:** Prisma no tiene migraciones hacia atrás. Revertir es una migración nueva (con su propia PARADA) con:
+```sql
+ALTER TABLE "sesiones_en_vivo" DROP CONSTRAINT "sesiones_en_vivo_serie_solo_en_clase";
+ALTER TABLE "sesiones_en_vivo" DROP CONSTRAINT "sesiones_en_vivo_serie_id_fkey";
+DROP INDEX "sesiones_en_vivo_serie_id_inicio_idx";
+ALTER TABLE "sesiones_en_vivo" DROP COLUMN "serie_id";
+DROP TABLE "series_en_vivo";
+```
+- `DROP TABLE` se lleva su índice, sus dos `CHECK` (`series_en_vivo_dias` y `series_en_vivo_zona`) y su llave foránea (*corregido por N-47*);
+- las sesiones que creó una serie quedan como sesiones sueltas (se pierde solo el agrupamiento), y el código de 01ja y 01jb sale con ella;
+- sin revertir la base, basta quitar las tres rutas y la interfaz: con `serie_id` sin usar, todo vuelve a la conducta de hoy.
+
+**Mientras no la apruebes:** 01ja no empieza (todo lo demás depende de la columna), y 01jb tampoco.
+
+### §E10.6. Contrato: rutas, esquemas y códigos (01ja)
+**Las tres rutas nuevas** (las rutas 1 a 21 no cambian; solo su `sesion` suma `serie` cuando la hay). Las tres llevan `protegido({ roles: ["maestro", "admin"], pertenencia: "propiedad" })`, la misma cadena de las rutas 2 a 4, en su orden: `authenticate` → `withProfile` → `withPasswordGate` → `withAccess` → `requireRole` → `requireOwnership` (el sexto paso, con la clase archivada **cerrada** por omisión) → handler. Ninguna verificación a mano en el handler.
+
+| # | Método y ruta | Cuerpo o consulta | Éxito | Errores propios (además de los de la cadena) |
+|---|---|---|---|---|
+| 22 | `POST /api/clases/:claseId/series-en-vivo` | `programarSerieSchema` | `201 { sesionesProgramadas }` | `400 VALIDACION` |
+| 23 | `PUT /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId/siguientes` | `editarSiguientesSchema` (sin `zona`) | `200 { sesionesProgramadas, sesionesConservadas }` | `400 VALIDACION`; `404 SESION_NO_ENCONTRADA`; `409 SESION_SIN_SERIE`, `SESION_YA_INICIADA`, `SESION_TERMINADA` y `SERIE_MODIFICADA` |
+| 24 | `DELETE /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId/siguientes` | ninguno | `200 { sesionesCanceladas, sesionesConservadas }` | `404 SESION_NO_ENCONTRADA`; `409 SESION_SIN_SERIE`, `SESION_YA_INICIADA` y `SESION_TERMINADA` |
+
+*Corregido por DH-67 (b) y N-33:*
+- **La zona solo viaja al programar** (ruta 22) y se guarda en la serie.
+- **Las rutas 23 y 24 usan la guardada.** Una `zona` en el cuerpo de la 23 la descarta el esquema (`z.object`), y una `?zona=` en la 24 no se lee. En los dos casos la operación usa la de la serie (VIVO-1JA-17 y 20).
+- **N-35 ya no aplica:** la zona no viaja en la consulta del `DELETE`, así que un `+` («Etc/GMT+5») no se puede leer como espacio. En el cuerpo JSON del `POST` viaja tal cual.
+- **`SESION_TERMINADA`** es el ancla que ya no es de «Próximas» (§E10.4).
+
+Los de la cadena, iguales a los de las rutas 2 a 4:
+- `401` sin sesión;
+- `403 CAMBIO_DE_CONTRASENA_REQUERIDO`, `403 ACCESO_RESTRINGIDO` y `403 ROL_NO_PERMITIDO`;
+- la respuesta de `requireOwnership` ante una clase ajena;
+- `409 CLASE_ARCHIVADA`;
+- `400` de `claseId` o `sesionEnVivoId` mal formados.
+
+Una sesión de otra clase, o una sala, con el `claseId` de la ruta es `404 SESION_NO_ENCONTRADA` sin escribir nada.
+
+**`shared/src/envivo.ts`** (esquemas; mensajes sin prefijo, porque `validarCuerpo` arma «campo: mensaje» con la ruta de zod):
+- Mensajes exportados, para el cliente:
+  - `MENSAJE_DIAS_SERIE` = «Elige al menos un día»;
+  - `MENSAJE_HORA_SERIE` = «Elige la hora»;
+  - `MENSAJE_DESDE_SERIE` = «Elige la fecha de inicio»;
+  - `MENSAJE_HASTA_SERIE` = «Elige la fecha de fin»;
+  - `MENSAJE_ZONA_SERIE` = «La zona horaria no es válida».
+- `diasDeLaSerieSchema`: arreglo de enteros del 1 (lunes) al 7 (domingo), de 1 a 7 elementos y sin repetidos; todo error con `MENSAJE_DIAS_SERIE`.
+  - *Corregido por N-34:* `validarCuerpo` une la ruta de zod con puntos (`handlers/validacion.ts:16`).
+  - Un elemento inválido da la ruta del elemento: `[0]`, `[8]`, `[1.5]` y `["1"]` ⇒ «dias.0: Elige al menos un día»; con `[1, 9]` ⇒ «dias.1: …».
+  - El arreglo vacío, uno de 8 elementos, los repetidos (`refine` del arreglo) y un valor que no es arreglo (`"1"`) ⇒ «dias: Elige al menos un día».
+  - En el cliente, «dias.0: …» es una ruta (caso (iii)): va al `MensajeError` y no bajo «Días». Es aceptable porque la interfaz nunca lo envía (manda los días de las casillas).
+- `horaDeLaSerieSchema`: `/^([01]\d|2[0-3]):[0-5]\d$/`, con `MENSAJE_HORA_SERIE`.
+- `zonaSchema`: texto de hasta 64 caracteres que cumple `esZonaValida` (de `serie-en-vivo.ts`), con `MENSAJE_ZONA_SERIE`.
+- **`programarSerieSchema`:**
+  - los campos: `titulo` (el de hoy), `duracionMinutos` (el de hoy, con 60 por omisión), `dias`, `hora`, `desde` (`z.iso.date`, con `MENSAJE_DESDE_SERIE`), `hasta` (ídem, con `MENSAJE_HASTA_SERIE`) y `zona`;
+  - un `superRefine` que empieza con un retorno temprano si `desde` o `hasta` no son fechas válidas (zod 4 lo corre aunque haya errores de campo);
+  - después aplica `errorDeLasFechas(desde, hasta, "nueva")` de `serie-en-vivo.ts`, con la ruta `["hasta"]`.
+- **`editarSiguientesSchema`:** `titulo`, `duracionMinutos` (sin valor por omisión, como al editar), `dias`, `hora`, `hasta` y `version` (de la serie: un entero ≥ 0, con «La versión de la serie no es válida»).
+  - Sin `desde`: es la fecha del ancla, y la regla de `hasta` la aplica `core/`.
+  - Sin `zona` (DH-67 (b)): `z.object`, que descarta una `zona` que llegue.
+- **Sin esquema de consulta para la ruta 24** (*corregido por DH-67 (b)*: `cancelarSiguientesConsultaSchema` sale).
+- **`serieDeLaSesionSchema`** (`strictObject`): `id` uuid; `dias`, arreglo de 1 a 7 enteros del 1 al 7; `hasta`, `z.iso.date()`; `zona`, texto de 1 a 64 caracteres, opcional; `version`, entero ≥ 0 y opcional.
+- **`sesionEnVivoSchema`** suma `serie: serieDeLaSesionSchema.optional()`.
+- **Las respuestas** (`strictObject`):
+  - `serieProgramadaRespuestaSchema`: `{ sesionesProgramadas: int ≥ 1 }`;
+  - `siguientesEditadasRespuestaSchema`: `{ sesionesProgramadas: int ≥ 1, sesionesConservadas: int ≥ 0 }`;
+  - `siguientesCanceladasRespuestaSchema`: `{ sesionesCanceladas: int ≥ 1, sesionesConservadas: int ≥ 0 }`.
+- **`CODIGOS_ENVIVO`** suma `SERIE_MODIFICADA`, `SESION_SIN_SERIE` y `SESION_TERMINADA` (N-33).
+- **Los tipos** (`z.infer`): `ProgramarSerie`, `EditarSiguientes`, `SerieDeLaSesion`, `SerieProgramadaRespuesta`, `SiguientesEditadasRespuesta` y `SiguientesCanceladasRespuesta`.
+
+**`shared/src/serie-en-vivo.ts`** (nuevo, puro, sin dependencias; lo usan `core/` y el cliente):
+- `MESES_MAXIMOS_DE_LA_SERIE = 6`;
+- `esZonaValida(zona: string): boolean`: `new Intl.DateTimeFormat("en-US", { timeZone: zona })` dentro de `try`;
+- `fechaLocal(instante: Date, zona: string): string`, en `AAAA-MM-DD`, y `horaLocal(instante: Date, zona: string): string`, en `HH:mm` (DH-67 (b): la hora del ancla en la zona de la serie, para el formulario);
+- `sumarDias(fecha: string, dias: number): string` y `diaDeLaSemana(fecha: string): number` (ISO: 1 lunes … 7 domingo), por calendario;
+- `instanteLocal(fecha: string, hora: string, zona: string): Date`, con la regla «compatible» de §E10.4;
+- `fechaMaximaDeFin(desde: string): string`, que suma 6 meses y recorta al último día del mes;
+- `expandirSerie({ dias, hora, desde, hasta, zona, fechasOcupadas }): Date[]`: un instante por fecha de `[desde, hasta]` cuyo día está en `dias` y que no está en `fechasOcupadas`, en orden;
+- `errorDeLasFechas(desde, hasta, modo: "nueva" | "cola"): ErrorDeLaSerie | null`:
+  - `hasta < desde` ⇒ `hasta` con «La fecha de fin debe ser igual o posterior a la de inicio» («… a la de esta clase» en `"cola"`);
+  - `hasta > fechaMaximaDeFin(desde)` ⇒ `hasta` con «La serie puede durar hasta 6 meses» («… 6 meses desde esta clase» en `"cola"`);
+- `revisarSerie({ dias, hora, desde, hasta, zona, ahora, fechasOcupadas, modo }): ResultadoDeLaSerie`, en este orden:
+  1. `errorDeLasFechas`;
+  2. en `"nueva"`, `desde < fechaLocal(ahora, zona)` ⇒ `desde` con «La fecha de inicio no puede ser anterior a hoy»;
+  3. `expandirSerie`, quitando los inicios anteriores a `ahora`;
+  4. si no queda ninguno ⇒ `hasta` con «No hay ninguna clase en esos días entre las dos fechas»;
+  5. si el último pasa de `ahora` + 366 días ⇒ `hasta` con «La serie se puede programar hasta 366 días adelante»;
+  6. si no, `{ tipo: "ok", inicios }`.
+  - El error es `{ tipo: "error", campo: "desde" | "hasta", mensaje }`.
+  - Los mensajes viven en constantes del archivo, sin prefijo.
+- Sus tipos (`ErrorDeLaSerie`, `ResultadoDeLaSerie`) se exportan desde `index.ts`. Es lógica pura, como `contarCaracteresVisibles`: en `shared/` para que la línea del conteo del cliente y el servidor no puedan diferir.
+
+**Los textos del servidor** para los códigos nuevos (`core/envivo/series.ts`):
+- `SERIE_MODIFICADA` (409): «Otra persona cambió esta serie de clases en vivo. Revisa los datos y vuelve a guardar.»
+- `SESION_SIN_SERIE` (409): «Esta clase en vivo no se repite.»
+- `SESION_TERMINADA` (409; N-33): «Esta clase en vivo ya terminó. Elige una de «Próximas» para cambiar o cancelar las siguientes.»
+
+### §E10.7. Cambios por capa
+**01ja — `shared/`:** los dos archivos de arriba y `index.ts` (las exportaciones nuevas, junto a las de `envivo.ts`).
+
+**01ja — `backend/core/envivo/series.ts`** (nuevo; importa de `@campus/shared` y de `core/`, nada de infraestructura):
+- `mascaraDeDias(dias: readonly number[]): number` y `diasDeLaMascara(mascara: number): number[]`: bit `n − 1` por el día ISO `n`, con los días en orden. `diasDeLaMascara` lee solo los bits 0 a 6: `0` ⇒ `[]` y `128` ⇒ `[]` (el `CHECK` impide los dos en la base; detalle menor de la revisión).
+- `errorSerieModificada(): AppError`, `errorSesionSinSerie(): AppError` y `errorSesionTerminada(): AppError` (N-33).
+- `planearSerieNueva({ titulo, duracionMinutos, dias, hora, desde, hasta, zona, ahora }): PlanDeSerie` (`zona`, la del cuerpo):
+  - `revisarSerie(… "nueva")`; un error lanza `VALIDACION` con `${campo}: ${mensaje}` (el nombre en una variable, como pide `errores-ch3-r2.ataque`);
+  - `validarSesion` sobre el primer inicio (título y duración, con sus textos de hoy);
+  - devuelve `{ titulo, duracionMinutos, mascara, sesiones: { inicio, terminaEn }[] }`.
+- `planearCola({ …, zona, fechasOcupadas }): PlanDeSerie`: lo mismo en `"cola"`, con `zona` = la guardada en la serie (DH-67 (b)).
+- `decidirOperacionDeCola({ ancla, versionEnviada, ahora }): void`: los `404` y `409` de §E10.4, en ese orden (con `SESION_TERMINADA` por `esDelMomento` de `sesiones.ts`, N-33). `versionEnviada` es opcional (cancelar no la lleva).
+- `fechaDeCalendario(fecha: Date): string` (la `DATE` de Prisma, a medianoche UTC, a `AAAA-MM-DD`) y `fechaParaLaBase(fecha: string): Date`.
+- `vistaDeLaSerie(serie: FilaDeSerieParaVista, relacion: RelacionConClase): SerieDeLaSesion`: sin `version` ni `zona` para el alumno.
+
+**01ja — `backend/core/envivo/sesiones.ts`:**
+- `FilaDeSesionParaVista` suma `serie?: FilaDeSerieParaVista | null` (opcional: las llamadas de hoy compilan igual);
+- `vistaDeSesion` suma `serie` **solo si la hay**, con un `...` condicional: nunca escribe la clave con `undefined` ni con `null`.
+
+**01ja — `backend/adapters/db/`:**
+- **`sesiones-en-vivo.ts`:**
+  - `SELECT_SESION` suma `serie: { select: { id: true, dias: true, hasta: true, zona: true, version: true } }`, y `SesionEnVivoDb` suma `serie: { … } | null`;
+  - `nuevoMeetingId` se exporta (la serie la usa; la regla S-05 no cambia);
+  - nada más: el texto `instantaneaUnica: true` sigue apareciendo las mismas veces (`lecturas-fx-r1.ataque`).
+- **`series-en-vivo.ts`** (nuevo; sin SQL propio, solo Prisma; sin `instantaneaUnica`), con los pasos de §E10.4:
+  - `programarSerie(datos: { serieId, claseId, creadoPor, nuevoId: () => string, ahora, titulo, duracionMinutos, dias, hora, desde, hasta, zona }, alGuardar: (sql: EjecutorSql, avisos: AvisoDeSesion[]) => Promise<void>, ejecutor?): Promise<{ sesionesProgramadas: number }>`;
+  - `editarSiguientes(datos: { claseId, sesionEnVivoId, creadoPor, nuevoId, ahora, titulo, duracionMinutos, dias, hora, hasta, version }, alReprogramar: (sql, plan: { cancelar: string[]; programar: AvisoDeSesion[] }) => Promise<void>, ejecutor?): Promise<{ sesionesProgramadas: number; sesionesConservadas: number }>`, sin `zona`: la lee de la serie (DH-67 (b));
+  - `cancelarSiguientes(datos: { claseId, sesionEnVivoId, ahora }, alCancelar: (sql, trabajoIds: string[]) => Promise<void>, ejecutor?): Promise<{ sesionesCanceladas: number; sesionesConservadas: number }>`, también sin `zona`.
+- **`index.ts`:** las exportaciones.
+
+**01ja — `backend/handlers/envivo/sesiones.ts`:** las rutas 22 a 24, en el mismo plugin (`app.ts` no cambia):
+- ruta 22: el handler genera `serieId` y pasa `nuevoId: randomUUID`. `alGuardar` hace **un** `encolarVarios(COLA_CLASE_POR_COMENZAR, avisos.map(…), { sql })`, con `datos: { sesionEnVivoId }`, `id: trabajoId` e `inicio`;
+- ruta 23: `alReprogramar` hace **un** `cancelarVarios` y, si hay qué programar, **un** `encolarVarios`;
+- ruta 24: `alCancelar` hace **un** `cancelarVarios`. No lee la consulta (DH-67 (b));
+- cada respuesta pasa por su esquema (`….parse`);
+- importa `cancelarVarios` y `encolarVarios` de `adapters/queue` (ya existen; `adapters/queue/` no cambia).
+
+**01ja — `backend/prisma/`:** PARADA-2 (§E10.5). **`infra/` y `.env.example`:** nada (ni servicios ni variables nuevas). **`workers/`:** nada: `CLASE_POR_COMENZAR` y su consumidor no cambian.
+
+**01jb — `frontend/`** (§E10.9 trae la conducta y los textos):
+- **`services/envivoService.ts`:** `claveProgramarSerie(claseId)` = `["envivo", "programar-serie", claseId]`, `claveEditarSiguientes(sesionEnVivoId)` = `["envivo", "editar-siguientes", sesionEnVivoId]` y `claveCancelarSiguientes(sesionEnVivoId)` = `["envivo", "cancelar-siguientes", sesionEnVivoId]`.
+- **`features/envivo/types.ts`:**
+  - reexporta los tipos nuevos de `shared/`;
+  - suma `Repeticion` (`"no" | "semana" | "dia"`), `AlcanceDeLaSerie` (`"esta" | "siguientes"`), `AccionDeSerie` (`"guardar" | "cancelar"`), `ValoresDeLaSerie` (`repeticion`, `dias: number[]`, `hora`, `desde`, `hasta`, todas cadenas salvo `dias`), `ConteoDeLaSerie` (`{ total, primera: string, ultima: string }`: las fechas locales `AAAA-MM-DD` en la zona del cálculo; *corregido por DH-67 (b)*, para que la zona del navegador no las mueva de día) y `DestinoDelErrorDeLaSerie`;
+  - `ValoresDelFormularioDeSesion` **no cambia** (sus pruebas lo construyen tal cual).
+- **`features/envivo/data.ts`:**
+  - `VALORES_INICIALES_DE_LA_SERIE`;
+  - `DIAS_DE_LA_SEMANA` (`[{ dia: 1, nombre: "Lunes", plural: "lunes" }, …, { dia: 7, nombre: "Domingo", plural: "domingos" }]`) y `DIAS_DE_CADA_DIA` = `[1, 2, 3, 4, 5]` (DH-61 (a));
+  - `TEXTOS_SERIES` (RE-01 a RE-32);
+  - `GENERICOS_DE_SERIES` y `GENERICOS_DE_SERIES_SIN_PROMESA`;
+  - `TRADUCCION_DE_ERRORES_SERIES`: un mapa **aparte**, porque VIVO-1I21 (c) fija las llaves de `TRADUCCION_DE_ERRORES_EN_VIVO.mensajesPorCodigo`. Lleva lo de esa traducción, más `SERIE_MODIFICADA`, `SESION_SIN_SERIE` y `SESION_TERMINADA` con RE-20, RE-21 y RE-31;
+  - `CODIGOS_QUE_RENUEVAN_LA_LISTA_DE_LA_SERIE` (`SESION_NO_ENCONTRADA`, `SESION_YA_INICIADA`, `SERIE_MODIFICADA`, `SESION_SIN_SERIE` y `SESION_TERMINADA`);
+  - `CAMPOS_PINTADOS_DE_LA_SERIE`: por modo, `{ semana: ["titulo", "dias", "hora", "desde", "hasta", "duracionMinutos"], dia: ["titulo", "hora", "desde", "hasta", "duracionMinutos"], siguientes: ["titulo", "dias", "hora", "hasta", "duracionMinutos"] }`, y `ORDEN_DE_LOS_CAMPOS_DE_LA_SERIE` (el mismo orden).
+- **`features/envivo/lib.ts`** (puras; sin frases, VIVO-1F27 (b)):
+  - `zonaDelNavegador()`;
+  - `diasDeLaRepeticion(valores)` (con «Cada día», `DIAS_DE_CADA_DIA`);
+  - `zonaDeLaSerie(sesion)`: `sesion.serie.zona` (DH-67 (b)). Solo se llama con el alcance ofrecido, que exige la zona (N-46);
+  - `ofreceElAlcance(sesion, gestiona, soloLectura, momento)` (*corregido por N-46*): `true` solo en «Próximas», para quien gestiona, fuera de solo lectura y con `serie`, `serie.zona` y `serie.version` presentes;
+  - `valoresDeLaSerie(sesion)`, para «Esta y las siguientes»: los días y `hasta` de `sesion.serie`, y la hora del ancla **en la zona de la serie** (`horaLocal(new Date(sesion.inicio), serie.zona)` de `shared/`; DH-68 (a)), ya no `isoAFechaLocal`;
+  - `desdeDeLaCola(sesion)`, la fecha local del ancla en la zona de la serie;
+  - `zonaDistintaDeLaDelNavegador(sesion)`: si se pinta RE-30 (DH-68 (a)). *Corregido por T-54 (O-09 del tester):*
+    - El servidor guarda la zona tal como llegó (`utc`, `america/mexico_city`, `US/Eastern` o `Asia/Kathmandu` son válidas), así que compara los nombres **resueltos en este navegador**: `new Intl.DateTimeFormat("en-US", { timeZone: z }).resolvedOptions().timeZone` de `serie.zona` y de `zonaDelNavegador()`, no el texto.
+    - Si `Intl` lanza con `serie.zona`, compara el texto tal cual.
+    - Nunca lanza.
+  - `nombreDeLaZona(zona: string): string` (*corregido por N-45*, decisión del humano; `lib.ts` del módulo, ya en "Se toca": es una función pura sin frases, como `textoDeLaRepeticion`):
+    - toma la parte `timeZoneName` de `new Intl.DateTimeFormat("es-MX", { timeZone: zona, timeZoneName: "longGeneric" }).formatToParts(new Date(0))`; el nombre genérico no depende del instante;
+    - devuelve `zona`, el identificador IANA tal cual, si `Intl` lanza (una zona que no conoce u opciones que no admite), si no hay parte `timeZoneName`, si viene vacía o solo con espacios, o si es un desfase y no un nombre (empieza con «GMT» o «UTC», como «GMT-06:00»);
+    - nunca lanza;
+    - el componente pinta RE-30 con `{zona}` = `nombreDeLaZona(serie.zona)`;
+  - `cuerpoDeProgramarSerie(valores, base, zona)` y `cuerpoDeEditarSiguientes(valores, base, version)` (sin `zona`), donde `base` son el título y la duración del formulario;
+  - `validarFormularioDeLaSerie(valores, base, modo, ahora, zona, desdeDeLaCola?)`: el esquema de `shared/` y `revisarSerie`, con las incidencias por `erroresPorCampo`. `zona` es la del navegador al programar y la de la serie en «siguientes»;
+  - `conteoDeLaSerie(…): ConteoDeLaSerie | null` (`null` si la validación local tiene errores), con `primera` y `ultima` como fechas locales en la zona del cálculo;
+  - `textoDelBotonProgramar(conteo)` (DH-65 (c)): con `null` (datos no válidos o incompletos), «Programar»; con 1, «Programar 1 clase en vivo»; con n, «Programar {n} clases en vivo» (RE-32). Con «No se repite» el formulario no la llama: el botón dice «Programar», como hoy;
+  - `textoDeLaRepeticion(serie)`, con `Intl.ListFormat("es-MX")` y `TEXTOS_SERIES`;
+  - `fechaDeFinVisible(hasta)`, con `formatearFechaLargaConAno` del mediodía UTC de esa fecha en `"UTC"`, para que la zona no la mueva de día. La usan también RE-10, RE-11 y RE-12, cuyas fechas ahora son de calendario (DH-67 (b));
+  - `mensajeDeErrorDeSerie(error, accion)`, `avisoDeSerieFueraDeLaVista(error, accion, soloLectura)`, `destinoDelErrorDeLaSerie(error, modo)`, `destinoDelErrorAlCancelarLaSerie(error)` y `renuevaLaListaPorLaSerie(error)`;
+  - las rutas `rutaDeLasSeries(claseId)` y `rutaDeLasSiguientes(claseId, id)`; el `DELETE` usa la misma, sin consulta (DH-67 (b): `rutaDeCancelarSiguientes` no hace falta, y N-35 deja de aplicar);
+  - **`avisoTrasLaSoloLectura` y `avisoConLaVistaDesmontada` no se tocan:** `avisoDeSerieFueraDeLaVista` aplica la misma regla con la traducción y los genéricos de la serie (una función nueva; ninguna de hoy cambia de firma ni de conducta).
+- **`features/envivo/hooks.ts`:**
+  - `useProgramarSerie(claseId)`: con éxito, las listas se marcan viejas como al programar una; también ante un fallo de la red o del servidor (la serie pudo crearse y la respuesta perderse: la lista lo muestra antes de que la persona repita);
+  - `useEditarSiguientes(claseId, id)` y `useCancelarSiguientes(claseId, id)`: **con éxito**, las listas se marcan viejas como al editar o cancelar una (`marcarViejasLasListas`). TanStack Query 5 vuelve a pedir cada página cargada con el cursor de la página anterior **recién llegada** (`getNextPageParam`), no con el guardado, así que una fila borrada no deja un cursor vencido en la recarga. Mientras dura, «Ver más» está en espera (`enEspera={isFetching}`). **Ante un fallo de la red o del servidor**, las listas también se marcan viejas: si la cola sí se hizo y la respuesta se perdió, la recarga lo muestra (la fila del ancla sale y el foco va a la vecina); si no se hizo, la fila sigue con su formulario o su confirmación para repetir. Así, ir a otra sección y volver nunca sirve de la caché una lista que pudo cambiar;
+  - ante `CLASE_ARCHIVADA`, el detalle de la clase; ante los códigos que renuevan, la lista (`invalidateQueries`, sin cancelar lo que vuela);
+  - `useProgramacionEnVuelo(claseId)` mira **las dos** claves de programar (`exact`), para que «Programar» no envíe dos veces aunque cambie el modo.
+- **`components/campos-de-la-serie.tsx`** (nuevo): los días (siete casillas en un `fieldset` con su `legend`), la hora (`Input type="time"`), en «siguientes» y con otra zona la línea RE-30 bajo la hora (DH-68 (a)), las fechas (`Input type="date"`; la de inicio no está en «Esta y las siguientes», que muestra en su lugar «Desde el {fecha}») y la línea del conteo (`aria-live="polite"`). Sin `enEspera` y sin vidrio. A 360 px, las casillas se acomodan en varias líneas (`flex-wrap`), y «Hora» y las fechas van una debajo de otra, a todo el ancho; desde `sm`, en una fila (N-40).
+- **`components/alcance-de-la-serie.tsx`** (nuevo): el grupo «Solo esta» / «Esta y las siguientes» (dos `input type="radio"` nativos, `size-4 accent-primary` como las casillas de `selector-de-invitados.tsx`), con su `legend`. Sin `enEspera`.
+- **`components/formulario-sesion.tsx`:**
+  - «Repetir» (`NativeSelect`) al programar;
+  - con «Cada semana» o «Cada día», `CamposDeLaSerie` en lugar de «Fecha y hora», y sin «Iniciar ahora»;
+  - al editar una sesión de una serie en «Próximas», `AlcanceDeLaSerie` arriba y el modo «siguientes»;
+  - el mismo botón de envío, con `enEspera` de la mutación que corresponde (sin un `enEspera=` más; V-06 sigue en 119). En los modos que se repiten, su texto es `textoDelBotonProgramar(conteo)` (DH-65 (c));
+  - guardas con ref en `handleProgramarSerie` y `handleGuardarSiguientes`.
+- **`components/fila-de-sesion.tsx`:**
+  - la etiqueta «Se repite …» (icono `Repeat` de `lucide-react`, `aria-hidden`, y el texto);
+  - en la confirmación, `AlcanceDeLaSerie` y el texto y el botón según el alcance, con un solo botón destructivo (`enEspera` de la mutación del alcance elegido; V-06 sigue igual);
+  - `handleCancelarSiguientes` con su guarda.
+- **`components/lista-de-sesiones.tsx`:** `handleSalirLaCola(ancla)` suma a `salieron`, en el acto, los ids de `idsDeLaCola(filas, ancla)` (`lib.ts`: las filas cargadas de la misma `serie.id`, con `inicio` igual o posterior al del ancla y sin abrir), y se pasa a cada fila como `alSalirLaCola`. El foco lo resuelve `useFocoDeLaLista` con la regla de la vecina de hoy (§E10.9). **`en-vivo-view.tsx`:** no cambia.
+
+### §E10.8. Acceso a datos y autorización
+**Acceso a datos** (ninguna consulta dentro de un ciclo; cada operación es una transacción con un número fijo de sentencias):
+
+| Operación | Sentencias | Índice | Paginación |
+|---|---|---|---|
+| Ruta 22 | `bloquearClase` (PK de `clases`); `series_en_vivo` `INSERT`; `sesiones_en_vivo` **un** `INSERT` de varias filas (`createMany`); **un** `insert` de pg-boss con el mismo ejecutor | PK, `meeting_id` único | no aplica (a lo más 185 filas, por el tope) |
+| Ruta 23 | `bloquearClase`; el ancla (`id`, `clase_id`; PK) con su serie (PK); las candidatas (`serie_id = $1 AND clase_id = $2 AND inicio >= $3 AND abierta_en IS NULL`); **un** `DELETE … WHERE id IN (…) AND abierta_en IS NULL`; las que quedan (`serie_id = $1 AND inicio >= $2`); **un** `createMany`; **un** `UPDATE` de la serie por PK y versión; **un** `cancel` y **un** `insert` de pg-boss | `sesiones_en_vivo_serie_id_inicio_idx` para las dos lecturas de la cola | acotada por la regla de los 366 días (unas 367 filas por serie), lectura interna |
+| Ruta 24 | Lo mismo sin `createMany` (la `zona`, de la serie leída con el ancla), más la última de la serie (`serie_id = $1 ORDER BY inicio DESC LIMIT 1`) y **un** `UPDATE` o `DELETE` de la serie por PK; **un** `cancel` | el mismo índice, también al revés | ídem |
+| Listas de la ruta 1 y respuestas de las rutas 2 y 3 | la de hoy más la relación `serie`: Prisma la carga con **una** consulta `WHERE id IN (…)` por página (PK de `series_en_vivo`), dentro de la misma instantánea | PK | la de hoy (20 por página) |
+| Borrado definitivo | sin cambio de código; la cascada usa `series_en_vivo_clase_id_idx`, y el `SET NULL` usa el índice de `serie_id` | — | — |
+
+**Autorización:**
+- **Pueden** (rutas 22 a 24): el maestro de la clase y el administrador, en una clase activa.
+- **No pueden:**
+  - el estudiante: `403 ROL_NO_PERMITIDO`;
+  - el alumno restringido: `403 ACCESO_RESTRINGIDO` de `withAccess`, antes del rol;
+  - el maestro de otra clase: la respuesta de `requireOwnership`, como en la ruta 2;
+  - cualquiera en una clase archivada: `409 CLASE_ARCHIVADA`;
+  - sin sesión: `401`; con cambio de contraseña pendiente: `403 CAMBIO_DE_CONTRASENA_REQUERIDO`.
+  - En todos, nada se escribe (ni serie, ni sesiones, ni trabajos).
+- **Campos que se omiten:**
+  - las respuestas de las rutas 22 a 24 llevan solo conteos;
+  - en la lista, el alumno recibe `serie` sin `version` ni `zona` (y la sesión sin `version`, como hoy);
+  - ninguna respuesta lleva `meeting_id`, `trabajo_id`, correos, estado de pago ni restricción.
+
+### §E10.9. La interfaz (01jb): conducta, foco, textos y `DESIGN.md`
+**«Programar clase en vivo»** (`FormularioSesion` sin `sesion`):
+- **El orden:** «Título»; «Repetir» (RE-01: «No se repite», «Cada semana» y «Cada día, de lunes a viernes»; RE-02 a RE-04); y después lo de cada modo:
+  - **«No se repite»:** lo de hoy («Fecha y hora», «Duración», «Programar» e «Iniciar ahora»), sin ningún cambio de conducta;
+  - **«Cada semana»:** «Días» (un `fieldset` con su `legend` RE-05 y las siete casillas RE-06, en una fila que se ajusta), «Hora» (RE-07), «Fecha de inicio» (RE-08), «Fecha de fin» (RE-09) y «Duración», la línea del conteo y «Programar»;
+  - **«Cada día, de lunes a viernes»:** lo mismo sin «Días» (se mandan los días `DIAS_DE_CADA_DIA`).
+- **Al pasar a un modo que se repite,** «Fecha de inicio» toma hoy (la fecha local) si estaba vacía; «Fecha de fin» y «Hora» quedan vacías. «Título» y «Duración» se conservan al cambiar de modo, y los errores se limpian.
+- **La línea del conteo** (RE-11), un `<p>` con `aria-live="polite"` bajo los campos: sale de `conteoDeLaSerie` con la misma `revisarSerie` del servidor, la zona del navegador y la hora de ese momento. Solo se ve cuando la validación local pasa; con errores no hay línea, y al enviar se ven los errores de campo.
+- **El botón dice el número** (DH-65 (c)), en «Cada semana» y «Cada día, de lunes a viernes»:
+  - con datos válidos, «Programar {n} clases en vivo», o «Programar 1 clase en vivo» con una (RE-32), del mismo `conteoDeLaSerie` que la línea;
+  - con datos no válidos o incompletos (sin línea), «Programar»;
+  - con «No se repite», «Programar», como hoy.
+  - Su nombre accesible es su texto visible (sin `aria-label`). El número cambia al escribir, pero no se anuncia: lo anuncia la línea, con `aria-live`.
+  - Si entre el último cálculo y la respuesta cambia el número (por ejemplo, pasó la hora de la primera, que ya no se crea), manda el servidor: RE-22 dice cuántas se crearon.
+  - **No aplica a «Esta y las siguientes»:** ese botón sigue diciendo «Guardar cambios». El número de su línea (RE-12) no es exacto, porque el cliente no sabe qué clases abiertas se conservarán (R-63), y la acción reemplaza clases, no solo las crea. El aviso RE-23 dice el número real.
+- **«Programar»** (`handleProgramarSerie`):
+  - guarda con ref (`enviandoRef` y `programacion.sigueEnVuelo()`, que ahora mira las dos claves);
+  - limpia el error del servidor antes de validar;
+  - valida en local (`validarFormularioDeLaSerie`; el foco al primer campo con error, por `ORDEN_DE_LOS_CAMPOS_DE_LA_SERIE`);
+  - `useProgramarSerie().mutateAsync(cuerpoDeProgramarSerie(…))`;
+  - con éxito, el aviso RE-22, los valores iniciales (con «No se repite») y el foco se queda en «Programar», como hoy.
+- **Los errores** (`destinoDelErrorDeLaSerie(error, modo)`, con la vista montada):
+  - lo que redirige, nada;
+  - `CLASE_ARCHIVADA`, `SIN_ACCESO_A_LA_CLASE` y `ROL_NO_PERMITIDO`: un aviso (T-36 y los de hoy);
+  - `VALIDACION` de un campo pintado **en ese modo** (`CAMPOS_PINTADOS_DE_LA_SERIE`): bajo su campo;
+  - cualquier otro, en el `MensajeError` del formulario.
+  - Con la clase en solo lectura o la vista desmontada, `avisoDeSerieFueraDeLaVista` (un aviso o nada, como hoy).
+
+**Editar una sesión de una serie** (en «Próximas», con `version`):
+- **«Editar»** abre la edición en línea, como hoy, y el foco va a «Título». Arriba, `AlcanceDeLaSerie` con la leyenda RE-13 y RE-15 («Solo esta», marcada) y RE-16 («Esta y las siguientes»).
+- **«Solo esta»:** el formulario de hoy, con su conducta de hoy (ruta 3).
+- **«Esta y las siguientes»:**
+  - los campos: «Título», RE-10 («Desde el {fecha del ancla}»), «Días», «Hora», «Fecha de fin», «Duración», la línea RE-12, «Guardar cambios» y «Cancelar»;
+  - «Días», «Hora» y «Fecha de fin» salen de `valoresDeLaSerie(sesion)`; «Título» y «Duración» se conservan de lo escrito;
+  - la versión que se manda es `sesion.serie.version`, la de cuando se eligió el alcance;
+  - **la zona** (DH-67 (b) con DH-68 (a)): «Días», «Hora», RE-10 y las fechas de RE-12 son de la zona de la serie, y la validación local y el conteo usan esa zona. Cuando el navegador está en otra zona, bajo «Hora» aparece RE-30 con el nombre de la zona de la serie. Ejemplo: una serie de Ciudad de México los lunes a las 00:30, editada desde Tijuana, muestra «Lunes» y «00:30», con RE-30 y el nombre en español de esa zona, o «… (America/Mexico_City).» si el navegador no lo tiene (N-45). La fila de la lista sigue mostrando esa sesión en la hora del navegador (domingo, 22:30 o 23:30 según la fecha).
+- **Cambiar de alcance** deja el foco en el radio, limpia los errores, el error general, el conflicto y la recarga fallida, y toma la versión del alcance nuevo.
+- **«Guardar cambios»** en «siguientes» (`handleGuardarSiguientes`): guarda con ref, limpia y valida en local (con `desdeDeLaCola`).
+  - **Con éxito:** el aviso RE-23; el ancla y las demás filas cargadas de la cola salen en el acto (`alSalirLaCola`), y el foco va al mismo control («Editar») de la vecina: la fila que ocupa el lugar del ancla, que es la siguiente que queda o, si no hay, la anterior. Si no queda ninguna, va al `h3` «Próximas» (`useFocoDeLaLista`, la regla de hoy). Las filas nuevas llegan con la recarga y no mueven el foco.
+  - **`SERIE_MODIFICADA`:** RE-20 en el formulario y la lista se pide otra vez (el mecanismo de T-34 y T-39 de hoy, con la versión de la serie). Cuando llega la fila con otra `serie.version`, los valores se reemplazan por los de la fila (también título y duración) y el foco va a «Título». Si la recarga falla, el texto T-39 y «Guardar cambios» vuelve a pedir la lista sin enviar.
+  - **`SESION_YA_INICIADA`:** aviso T-33; el formulario se cierra y el foco va a «Iniciar» de la fila.
+  - **`SESION_NO_ENCONTRADA`:** aviso T-35; la fila sale y el foco va a la vecina.
+  - **`SESION_SIN_SERIE`:** aviso RE-21; el formulario se cierra, la lista se renueva y la fila vuelve sin la etiqueta ni el alcance.
+  - **`SESION_TERMINADA`** (N-33; el formulario quedó abierto hasta después del fin del ancla): aviso RE-31, el formulario se cierra y la lista se renueva. La fila sale de «Próximas» en el acto y el foco va a la vecina, como tras un `404`.
+  - **Red o servidor:** el genérico RE-25 en el formulario, que se conserva, y las listas se marcan viejas. Si la recarga muestra que la cola sí se hizo, la fila del ancla sale y el foco va a la vecina.
+- **El alcance no se ofrece** en «Anteriores», a una sesión sin serie, al alumno ni en una clase en solo lectura.
+- *Corregido por N-46:* tampoco se ofrece si a maestro o administrador la fila le llega con `serie` pero **sin `serie.zona` o sin `serie.version`** (el esquema las hace opcionales porque el alumno no las recibe).
+  - Ni en la edición ni en la confirmación: queda solo lo de hoy («Solo esta», sin el grupo de radios).
+  - Nunca se usa la zona del navegador ni una versión por omisión (`CLAUDE.md`, «Valores por defecto»).
+  - Lo decide `ofreceElAlcance(sesion, gestiona, soloLectura, momento)` de `lib.ts`, que exige las dos.
+
+**Cancelar una sesión de una serie** (en «Próximas»):
+- **«Cancelar clase»** abre la confirmación en línea (§7.14), con el foco en «No cancelar», como hoy. Arriba, `AlcanceDeLaSerie` con la leyenda RE-14 y «Solo esta» marcada.
+- **Con «Solo esta»:** el texto y el botón de hoy («Nadie podrá entrar a esta clase en vivo y saldrá de la lista.» y «Sí, cancelar clase»).
+- **Con «Esta y las siguientes»:** RE-17 y RE-18 («Sí, cancelar clases»). Es el mismo botón destructivo, con `enEspera` de la mutación elegida.
+- **Cambiar de alcance** deja el foco en el radio.
+- **Con éxito:** el aviso RE-24; el ancla y las filas cargadas de la cola salen en el acto (`alSalirLaCola`), y el foco va a «Cancelar clase» de la vecina, a la vecina o al `h3` (la regla de hoy).
+- **Los errores** (`destinoDelErrorAlCancelarLaSerie`):
+  - `SESION_YA_INICIADA`: aviso T-33 y la confirmación se cierra;
+  - `SESION_NO_ENCONTRADA`: aviso T-35 y la fila sale;
+  - `SESION_SIN_SERIE`: aviso RE-21, la confirmación se cierra y la lista se renueva;
+  - `SESION_TERMINADA` (N-33): aviso RE-31, la fila sale y el foco va a la vecina; la lista se renueva;
+  - `CLASE_ARCHIVADA`: T-36;
+  - red o servidor: el aviso RE-26, la confirmación sigue para repetir y las listas se marcan viejas (si la recarga muestra que sí se canceló, la fila sale y el foco va a la vecina).
+- **En «Anteriores»**, la confirmación de hoy, sin alcance (S-E10-10).
+
+**La fila de una sesión de una serie** (las dos listas, las tres perspectivas): bajo la línea de fecha y duración, la etiqueta RE-19 (`textoDeLaRepeticion`):
+- un `<p>` `text-small text-muted-foreground` con el icono `Repeat` (`size-4`, `aria-hidden`) y el texto;
+- no es una insignia ni un color: es texto;
+- con la clase en solo lectura, se sigue viendo.
+
+**Claves de mutación e invalidaciones** (inventario (3) y (4) de §E10.10). Las claves nuevas cuelgan de `["envivo"]` con un segmento fijo propio, y el id siempre en la tercera posición (el canónico: `claseId` de la ruta y el `id` de la sesión de la respuesta):
+- `["envivo", "programar-serie", claseId]`;
+- `["envivo", "editar-siguientes", id]`;
+- `["envivo", "cancelar-siguientes", id]`.
+Ninguna ocupa el lugar de un segmento fijo de otra (`"sesiones"`, `"proximas"`, `"salas"`, `"sala"` y `"grabaciones"` no se repiten).
+
+**Textos nuevos** (tono de DESIGN §9: tuteo, 24 h, verbo y objeto en los botones, qué pasó y qué hacer, sin emojis). Viven en `features/envivo/data.ts` (`TEXTOS_SERIES`, los genéricos y la traducción), salvo RE-27 y RE-28, en `shared/src/envivo.ts` y `shared/src/serie-en-vivo.ts`. Se aprueban en bloque:
+
+| Id | Dónde | Texto |
+|---|---|---|
+| RE-01 | «Repetir», etiqueta | Repetir |
+| RE-02 | opción | No se repite |
+| RE-03 | opción | Cada semana |
+| RE-04 | opción (DH-61 (a); con (b), «Cada día») | Cada día, de lunes a viernes |
+| RE-05 | leyenda de las casillas | Días |
+| RE-06 | casillas | Lunes · Martes · Miércoles · Jueves · Viernes · Sábado · Domingo |
+| RE-07 | campo | Hora |
+| RE-08 | campo | Fecha de inicio |
+| RE-09 | campo | Fecha de fin |
+| RE-10 | «Esta y las siguientes», en lugar de la fecha de inicio | Desde el {fecha} |
+| RE-11 | conteo al programar | Se programarán {n} clases en vivo: la primera el {fecha} y la última el {fecha}. · con 1: Se programará 1 clase en vivo: el {fecha}. |
+| RE-12 | conteo en «Esta y las siguientes» | Quedarán {n} clases en vivo desde esta: la primera el {fecha} y la última el {fecha}. · con 1: Quedará 1 clase en vivo: el {fecha}. |
+| RE-13 | leyenda al editar | ¿Qué clases cambian? |
+| RE-14 | leyenda al cancelar | ¿Qué clases se cancelan? |
+| RE-15 | radio | Solo esta |
+| RE-16 | radio | Esta y las siguientes |
+| RE-17 | confirmación (*corregido por T-54*) | Nadie podrá entrar a esta clase en vivo ni a las siguientes de la serie, y saldrán de la lista. Las que ya se abrieron o ya terminaron se conservan. |
+| RE-18 | botón destructivo | Sí, cancelar clases |
+| RE-19 | etiqueta de la fila | Se repite los {días} hasta el {fecha} · Se repite de lunes a viernes hasta el {fecha} · Se repite todos los días hasta el {fecha} |
+| RE-20 | `SERIE_MODIFICADA` (copia del servidor) | Otra persona cambió esta serie de clases en vivo. Revisa los datos y vuelve a guardar. |
+| RE-21 | `SESION_SIN_SERIE` (copia del servidor) | Esta clase en vivo no se repite. |
+| RE-22 | aviso de éxito | Se programaron {n} clases en vivo. · con 1: Se programó 1 clase en vivo. |
+| RE-23 | aviso de éxito | Cambios guardados en {n} clases en vivo. · con 1: Cambios guardados en 1 clase en vivo. Más, si hay conservadas (*corregido por T-54*): 1 ya se había abierto o ya había terminado y no cambió. · {m} ya se habían abierto o ya habían terminado y no cambiaron. |
+| RE-24 | aviso de éxito | Se cancelaron {n} clases en vivo. · con 1: Se canceló 1 clase en vivo. Más, si hay conservadas (*corregido por T-54*): 1 ya se había abierto o ya había terminado y se conserva. · {m} ya se habían abierto o ya habían terminado y se conservan. |
+| RE-25 | genérico al guardar (y sin promesa) | No pudimos guardar las clases en vivo. Inténtalo de nuevo. · No pudimos guardar las clases en vivo. |
+| RE-26 | genérico al cancelar (y sin promesa) | No pudimos cancelar las clases en vivo. Inténtalo de nuevo. · No pudimos cancelar las clases en vivo. |
+| RE-27 | errores de campo (`shared/`) | Elige al menos un día · Elige la hora · Elige la fecha de inicio · Elige la fecha de fin · La zona horaria no es válida · La versión de la serie no es válida |
+| RE-28 | reglas de las fechas (`shared/`) | La fecha de fin debe ser igual o posterior a la de inicio (… a la de esta clase) · La serie puede durar hasta 6 meses (… 6 meses desde esta clase) · La fecha de inicio no puede ser anterior a hoy · No hay ninguna clase en esos días entre las dos fechas · La serie se puede programar hasta 366 días adelante |
+| RE-29 | los días en plural, para RE-19 | lunes · martes · miércoles · jueves · viernes · sábados · domingos |
+| RE-30 | bajo «Hora» en «Esta y las siguientes», solo si la zona de la serie no es la del navegador (DH-68 (a)) | Los días y la hora son de la zona horaria de la serie ({zona}). |
+| RE-31 | `SESION_TERMINADA` (copia del servidor; N-33) | Esta clase en vivo ya terminó. Elige una de «Próximas» para cambiar o cancelar las siguientes. |
+| RE-32 | botón al programar una serie con datos válidos (DH-65 (c)) | Programar {n} clases en vivo · con 1: Programar 1 clase en vivo |
+
+- `{fecha}` en RE-10 a RE-12 es la fecha de calendario en la zona del cálculo, con `fechaDeFinVisible` («lunes, 7 de diciembre de 2026»; *corregido por DH-67 (b)*). `{zona}` en RE-30 es `nombreDeLaZona(serie.zona)` (*corregido por N-45*): el nombre en español que da el navegador (por ejemplo, «Los días y la hora son de la zona horaria de la serie (hora del centro).», según el ICU del navegador) y, si no lo tiene, el IANA de respaldo («… (America/Mexico_City).»). El texto literal de RE-30 está en la tabla, con su marcador `{zona}`.
+- En RE-19 es `fechaDeFinVisible(hasta)`, y `{días}` es la lista de RE-29 unida con `Intl.ListFormat("es-MX")` («lunes, miércoles y viernes»).
+- Las variantes de RE-19: con `[1, 2, 3, 4, 5]` exactos, la segunda; con los 7, la tercera.
+- Los textos de hoy que se reutilizan sin cambio: T-33, T-35, T-36, T-39 y los de «Solo esta».
+
+**`docs/DESIGN.md`**, §7.35 (al final del patrón de «Clases en vivo»), en 01jb, este texto:
+> **Series de clases en vivo (ENVIVO-01jb).**
+> - «Programar clase en vivo» suma «Repetir» (`NativeSelect`): «No se repite», «Cada semana» y «Cada día, de lunes a viernes».
+> - Al repetir, «Fecha y hora» se reemplaza por «Días», «Hora», «Fecha de inicio» y «Fecha de fin», e «Iniciar ahora» no está. «Días» son siete casillas nativas (`size-4 accent-primary`, como las del selector de invitados) en un `fieldset` con su leyenda visible.
+> - Bajo los campos, una línea de texto normal con `aria-live="polite"` dice cuántas clases se crearán y la primera y la última fecha. No es un aviso ni un color, y solo aparece cuando los datos son válidos. Con datos válidos, el botón principal dice el número («Programar 24 clases en vivo»); si no, «Programar».
+> - A 360 px, las siete casillas se acomodan en varias líneas, y «Hora», «Fecha de inicio» y «Fecha de fin» van una debajo de otra, a todo el ancho; desde `sm`, en una fila.
+> - En «Esta y las siguientes», los días y la hora son los de la zona horaria de la serie. Si el navegador está en otra zona, una línea de texto normal bajo «Hora» lo dice, con el nombre de la zona.
+> - La fila de una clase en vivo de una serie lleva, bajo la fecha, «Se repite …» en `text-small` y `text-muted-foreground`, con el icono `Repeat` decorativo. Es texto, no una insignia.
+> - **El alcance:** al editar o cancelar en «Próximas» una clase en vivo de una serie, un grupo de dos radios nativos con leyenda («Solo esta», marcada, y «Esta y las siguientes») encabeza la edición o la confirmación en línea (§7.14). El alcance cambia los campos del formulario, o el texto y el botón de la confirmación («Sí, cancelar clases»). Sigue habiendo un solo botón destructivo y el foco inicial no cambia (en «No cancelar» o en «Título»).
+> - Tras «Esta y las siguientes», las filas de la cola salen de la lista en el acto y el foco va a la vecina, como al cancelar una (§7.14).
+
+### §E10.10. El corte, "Se toca", "No se toca", lista cerrada, C-n, inventarios y selección
+**El corte, por conteo:** unos 37 archivos juntos (pasa de 30), partidos en dos:
+- **01ja, 21:** `shared/`, la migración y el servidor, más la `*.ataque` de C-58 (*corregido por §E10.P*; eran 20);
+- **01jb, 16:** la interfaz y `DESIGN.md`.
+01jb necesita el contrato de 01ja ya en el árbol; cada parte queda por debajo de 30.
+
+**"Se toca" de 01ja: 21 archivos** (20 en el plan aprobado, más C-58 por §E10.P). Base: el commit de 01d2b. Salen de leer el código y de estas búsquedas:
+- desde `backend/`: `rg -n "sesiones-en-vivo|vistaDeSesion|SELECT_SESION|SesionEnVivoDb|FilaDeSesionParaVista|nuevoMeetingId|CODIGOS_ENVIVO|POLITICAS" src test --glob '!**/.env' --glob '!**/.env.*'`;
+- desde la raíz: `rg -n "CodigoEnVivo|CODIGOS_ENVIVO|sesionEnVivoSchema" shared/src frontend/src --glob '!**/.env' --glob '!**/.env.*'`.
+
+1. `shared/src/serie-en-vivo.ts` (nuevo)
+2. `shared/src/envivo.ts`
+3. `shared/src/index.ts`
+4. `backend/prisma/schema.prisma`
+5. `backend/prisma/migrations/<AAAAMMDDhhmmss>_envivo_01j_series/migration.sql` (nuevo; **PARADA-2**)
+6. `backend/src/core/envivo/series.ts` (nuevo)
+7. `backend/src/core/envivo/sesiones.ts` (`FilaDeSesionParaVista.serie?` y `vistaDeSesion`)
+8. `backend/src/adapters/db/series-en-vivo.ts` (nuevo)
+9. `backend/src/adapters/db/sesiones-en-vivo.ts` (`SELECT_SESION`, `SesionEnVivoDb`, exportar `nuevoMeetingId`)
+10. `backend/src/adapters/db/index.ts`
+11. `backend/src/handlers/envivo/sesiones.ts` (rutas 22 a 24)
+12. `backend/src/adapters/README.md` y 13. `backend/src/handlers/README.md`
+14. `backend/src/core/envivo/series-01j.test.ts` (nuevo: `core/` y las funciones de `shared/serie-en-vivo.ts`; `shared/` no tiene pruebas propias)
+15. `backend/test/migracion-envivo-01j.integracion.test.ts` (nuevo)
+16. `backend/test/envivo-series-01j.integracion.test.ts` (nuevo: las tres rutas, la transacción, la cola y las carreras)
+17. `backend/test/envivo-series-autorizacion-01j.integracion.test.ts` (nuevo)
+18. `backend/test/envivo-series-estatico-01j.test.ts` (nuevo: la revisión estática del adaptador y del handler)
+19. `backend/test/clases-archivadas-matriz.integracion.test.ts` (**lista cerrada**)
+20. `backend/test/sesiones-y-cadena.ataque.test.ts` (**C-57**, del tester)
+21. `backend/test/lecturas-fx-r2.ataque.test.ts` (**C-58**, del tester, ronda 0 bis; *corregido por §E10.P*). Con él, 01ja tiene 21 archivos y el corte sigue valiendo (21 y 16, cada parte por debajo de 30).
+
+**"Se toca" de 01jb: 16 archivos.** Base: el commit de 01ja. Búsqueda, desde `frontend/`: `rg -n "FormularioSesion|FilaDeSesion|ListaDeSesiones|useProgramacionEnVuelo|claveProgramarSesion|ESPERADOS|enEspera=" src --glob '!**/.env' --glob '!**/.env.*'`.
+1. `frontend/src/services/envivoService.ts`
+2. `frontend/src/features/envivo/types.ts`
+3. `frontend/src/features/envivo/data.ts`
+4. `frontend/src/features/envivo/lib.ts`
+5. `frontend/src/features/envivo/hooks.ts`
+6. `frontend/src/features/envivo/components/formulario-sesion.tsx`
+7. `frontend/src/features/envivo/components/fila-de-sesion.tsx`
+8. `frontend/src/features/envivo/components/lista-de-sesiones.tsx`
+9. `frontend/src/features/envivo/components/campos-de-la-serie.tsx` (nuevo)
+10. `frontend/src/features/envivo/components/alcance-de-la-serie.tsx` (nuevo)
+11. `frontend/src/features/envivo/lib-01j.test.ts` (nuevo)
+12. `frontend/src/features/envivo/formulario-serie-01j.test.tsx` (nuevo)
+13. `frontend/src/features/envivo/alcance-01j.test.tsx` (nuevo)
+14. `frontend/src/features/envivo/caminos-01j.test.tsx` (nuevo)
+15. `frontend/src/features/envivo/estatico-01f.test.ts` (**lista cerrada**)
+16. `docs/DESIGN.md` (§7.35, el texto de §E10.9)
+
+**"No se toca"** (01ja, base el commit de 01d2b; 01jb, base el commit de 01ja):
+- `infra/`, los `.env*` (también `.env.example`), `.claude/`, `AGENTS.md`, `CLAUDE.md`, ESSENTIALS, ARCHITECTURE y PRD (DH-52 (a): sus textos van al cierre, §E10.15);
+- `docs/DESIGN.md` en 01ja;
+- las migraciones existentes y el cliente generado (se regenera con `prisma generate`; nunca a mano);
+- de `backend/src`:
+  - `middleware/`, `adapters/auth`, `adapters/queue/` (`encolarVarios` y `cancelarVarios` ya existen), `core/eventos/`, `workers/`, `config/`, `scripts/`, `app.ts`;
+  - `adapters/db/borrado-de-clase.ts`, `salas.ts`, `proximas.ts` y `grabaciones.ts`;
+  - `handlers/envivo/salas.ts`, `grabaciones.ts` y `vinculos.ts`;
+- del frontend: nada en 01ja; en 01jb, todo salvo la lista de arriba (en particular `components/en-vivo/`, `features/clases/`, `lib/` y `app/`);
+- toda prueba existente salvo la lista cerrada y el C-n.
+- **Una prueba normal no inventariada en rojo en la ronda 0 es PARADA.**
+
+**Lista cerrada de pruebas normales que el programador puede cambiar** (por grep, con el método por regla):
+- **01ja:** `backend/test/clases-archivadas-matriz.integracion.test.ts`, `POLITICAS`. Debajo de la línea 131 (``[`POST ${C}/sesiones-en-vivo/:sesionEnVivoId/entrada`]: "cerrada",``, una vez en el archivo) se agregan:
+  ```ts
+    // ENVIVO-01ja (§E10.6, rutas 22 a 24; lista cerrada): programar una serie y cambiar o cancelar
+    // «esta y las siguientes» quedan cerradas en una archivada.
+    [`POST ${C}/series-en-vivo`]: "cerrada",
+    [`PUT ${C}/sesiones-en-vivo/:sesionEnVivoId/siguientes`]: "cerrada",
+    [`DELETE ${C}/sesiones-en-vivo/:sesionEnVivoId/siguientes`]: "cerrada",
+  ```
+  - ADM-1A09 (a) («las rutas con `:claseId` de `printRoutes` son exactamente las de la tabla») queda en rojo sin esto.
+  - Ninguna otra aserción cambia.
+- **01jb:** `frontend/src/features/envivo/estatico-01f.test.ts`:
+  - en `ESPERADOS` (`:31-:61`), después de `"/src/components/en-vivo/lib.ts",` (la línea 35), se agregan `"/src/features/envivo/components/alcance-de-la-serie.tsx",` y `"/src/features/envivo/components/campos-de-la-serie.tsx",`, en ese orden (el orden de `sort`);
+  - en el título de la precondición (`:74`), «los veintinueve archivos de producción de 01f, 01g1, 01h e 01i» pasa a «los treinta y un archivos de producción de 01f, 01g1, 01h, 01i y 01jb»;
+  - las reglas (a) a (g) no cambian: los archivos nuevos las cumplen.
+- **No cambian** (comprobado por grep; si alguna queda en rojo, PARADA):
+  - **las vistas de `vistaDeSesion`** (`sesiones.test.ts:252-273`) y las respuestas exactas de las rutas 1 a 3 en las pruebas de integración: `serie` se omite en las sesiones sin serie, y `FilaDeSesionParaVista.serie` es opcional;
+  - **`envivo-sesiones.integracion.test.ts`** (`programarSesion` directo, `:119` y `:149`): su firma no cambia;
+  - **las pruebas del frontend que ubican «Fecha y hora», «Duración», «Programar» e «Iniciar ahora»**: con «No se repite», que es el valor inicial, son los de hoy;
+  - **`lib-01i.test.ts`, VIVO-1I21 (c)** (las llaves exactas de `TRADUCCION_DE_ERRORES_EN_VIVO.mensajesPorCodigo`): la serie usa `TRADUCCION_DE_ERRORES_SERIES`, aparte;
+  - **`traduccion-01g1.test.ts`**, VIVO-1G11 (h) y VIVO-1G15: no se redefine `textoDeFechaDeLaSesion` ni los textos de la entrada;
+  - **`styles/clases-r1.ataque.test.ts`**:
+    - V-06: 119 `enEspera=`, y `formulario-sesion.tsx` 2 y `fila-de-sesion.tsx` 1, porque los componentes nuevos no llevan `enEspera`, y el formulario y la fila conservan un botón por modo;
+    - V-07 (vidrio): sin vidrio nuevo;
+    - V-13 (texto rojo): sin `text-danger` ni `text-destructive`.
+
+**C-n** (los aplica el tester):
+- **C-57, ronda 0 de 01ja (texto fijo, antes del programador):** `backend/test/sesiones-y-cadena.ataque.test.ts`, la lista exacta de rutas bajo `/api`:
+  - debajo de la línea 654 (`"DELETE /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId",`), `"DELETE /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId/siguientes",`;
+  - entre las líneas 799 y 800, delante de `"POST /api/clases/:claseId/sesiones-en-vivo",`, la línea `"POST /api/clases/:claseId/series-en-vivo",` («series» va antes que «sesiones» con `sort`);
+  - debajo de la línea 827 (`"PUT /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId",`), `"PUT /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId/siguientes",`;
+  - en el título (`:614`), «… ENVIVO-01b, ENVIVO-01c, ENVIVO-01d y ENVIVO-01e: …» pasa a «… ENVIVO-01b, ENVIVO-01c, ENVIVO-01d, ENVIVO-01e y ENVIVO-01ja: …»;
+  - debajo de la línea 613, el comentario «// ENVIVO-01ja, C-57 (§E10.6, rutas 22 a 24): se agregan exactamente las 3 entradas de las series: POST de /api/clases/:claseId/series-en-vivo; PUT y DELETE de /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId/siguientes. Ninguna crea cuentas ni cambia roles y ninguna es pública.»;
+  - **queda en rojo hasta que el programador registre las rutas:** es el rojo esperado de la ronda 0;
+  - **si un ancla no aparece exactamente una vez, PARADA del tester.**
+- **C-58, ronda 0 bis de 01ja** (*corregido por §E10.P*): `backend/test/lecturas-fx-r2.ataque.test.ts`, la lista exacta de los modelos que se borran (O-4). Su texto literal y sus anclas están en §E10.P. Queda en verde con el código ya escrito.
+- **01jb:** ningún C-n. Si una `*.ataque` queda en rojo, PARADA del tester.
+
+**Inventarios** (por regla, contra cada construcción nueva, repetidos en cada corrección):
+- **(1) Las pruebas que leen el código.**
+  - **Las construcciones nuevas:**
+    - 01ja: una tabla (con `zona`), una columna, dos índices, dos llaves foráneas y tres `CHECK` (*corregido por N-47*); un adaptador solo con Prisma (`createMany`, `deleteMany` con `in`, `findMany`, `findFirst`, `updateMany`); tres rutas con `protegido`; un archivo de `shared/` con `Intl`;
+    - 01jb: dos componentes con `input` nativos (`checkbox`, `radio`, `time` y `date`), `Intl.ListFormat` en `lib.ts`, tres claves de mutación y `aria-live`.
+  - **Del backend (49 hoy, con `cierre-01d2b-r1.ataque`; el grep de la selección las da; *corregido por N-39*):**
+    - E6 de `bloqueo-usuario.integracion.test.ts:698` (los archivos con `$queryRaw` o `$executeRaw`): no la alcanza, porque el adaptador nuevo no tiene SQL;
+    - E7 (bloqueos sobre `usuarios`): no;
+    - las de `FOR KEY SHARE` y la de `bloquearClase` (solo se define en `bloqueo-clase.ts`): no, porque solo se importa;
+    - `higiene-de-pruebas.integracion.test.ts`: aplica a las carreras nuevas (`NOWAIT`, `formadasDetrasDe` y un `timeout` explícito);
+    - las de `printRoutes`: `sesiones-y-cadena` (C-57), `clases-archivadas-matriz` (lista cerrada) y `clases-archivadas-r1.ataque` ADM-T1A09, que recorre sola las rutas con `:claseId` y espera cerradas las escrituras (las tres lo son, por omisión). `gestion-clases-autorizacion` PR-2A24, `recursos-autorizacion` CL3-A18, `movimientos-inscripcion` PR-B16g y las `guarda-*` no fijan una lista exacta;
+    - las de arquitectura (qué importa `core/`; quién importa Prisma o `pg-boss`): `core/envivo/series.ts` importa solo `@campus/shared` y `core/`; el adaptador, `cliente.ts`; el handler, `adapters/queue`;
+    - `lecturas-fx-r1.ataque` (`:758-:855`, la cuenta exacta de `instantaneaUnica: true` por archivo, comentarios incluidos): el archivo nuevo no lo escribe y `sesiones-en-vivo.ts` no cambia su cuenta;
+    - *corregido por §E10.P:* **`lecturas-fx-r2.ataque` O-4** (`:976-:1014`) reúne de todo `backend/src` cada `.<modelo>.delete(` y `.deleteMany(` y lo compara con una lista exacta. El borrado de la serie vacía (`serieEnVivo.deleteMany`) la cambia, así que va con C-58. El plan aprobado no la nombraba: fue la PARADA del programador del 2026-12-07.
+  - **La del frontend que lee el backend y `shared/`** (`lib/errores-ch3-r2.ataque.test.ts`): ningún literal de `shared/src` empieza con «palabra: » (los mensajes nuevos no llevan prefijo), y en `core/` el prefijo va con `${campo}`; nada en el backend sigue con un nombre en camelCase pegado a dos puntos.
+  - **Del frontend en 01jb** (las que leen todo `src/` más `estado-por-id-estatico-ch6`, que lee `/src/features/**/*.tsx`; la cifra la da el grep de la selección, *corregido por M-11*):
+    - `estatico-01f` (lista cerrada; reglas (a) a (g): tipos solo en `types.ts`, textos solo en `data.ts`, `lib.ts` y `hooks.ts` sin frases, sin `disabled`, sin la palabra «Ocultar», sin `fixed`, sin valores arbitrarios ni colores sueltos);
+    - `lib-01i` (VIVO-1I21);
+    - `styles/clases-r1` (V-06, V-07 y V-13);
+    - `lib/guardas-de-doble-clic-estatico` (CH4-01: guarda con ref en un manejador con nombre; CH4-02: ninguna mutación desde una flecha en línea);
+    - `errores-de-api-estatico` (nadie lee `.message` fuera de `lib/errores-de-api.ts`);
+    - `estado-por-id-estatico-ch6` (el estado del formulario vive en la fila, que ya va con `key={sesion.id}`);
+    - las de tokens y textos sueltos.
+- **(2) Conducta con la vista desmontada, sin observador o por conteo:**
+  - backend: las pruebas que cuentan trabajos por sesión (`trabajosDeSesion`) siguen con una sesión suelta;
+  - frontend: `useProgramacionEnVuelo` mira además la clave de la serie, y ninguna prueba de hoy la usa (la cuenta de «una petición» de «Programar» e «Iniciar ahora» no cambia);
+  - las pruebas que cuentan los `GET` tras programar, editar o cancelar una siguen igual (la misma invalidación).
+- **(3) Mutaciones que cambian lo que muestran las partes nuevas:**
+  - **programar una serie:** prefijo de sesiones de la clase y `CLAVE_PROXIMAS`; también ante red o servidor;
+  - **cambiar o cancelar la cola:** lo mismo, con éxito y ante red o servidor; ante los códigos que renuevan, el prefijo de sesiones de la clase;
+  - **las de hoy** (programar, editar y cancelar una, y la entrada) no cambian;
+  - **de otros módulos:** `features/clases` marca viejo todo `["envivo"]` al editar, archivar, restaurar o borrar una clase (ENVIVO-01i), y eso alcanza la serie.
+- **(4) Claves de caché nuevas:** solo las tres de mutación de §E10.9. Ningún id en la posición de un segmento fijo, y siempre el canónico. Ninguna clave de consulta nueva.
+- **(5) Listas paginadas que escriben la respuesta de una mutación:** ninguna (solo se marcan viejas). Con páginas cargadas, la recarga recorre las páginas con el cursor de la página anterior recién llegada (TanStack Query 5), y las filas de la cola ya salieron por `salieron`. «Ver más» espera a la recarga (`enEspera={isFetching}`).
+- **(6) El foco** cuando un control desaparece:
+  - tras «Esta y las siguientes», a la vecina o al `h3` (§E10.9);
+  - tras `SESION_YA_INICIADA` o `SESION_SIN_SERIE`, al control «Iniciar» de la misma fila o a la fila;
+  - tras un `404` o un `SESION_TERMINADA` (N-33), a la vecina;
+  - **con la clase en solo lectura** (llega `CLASE_ARCHIVADA` o la clase se archiva en medio): el alcance y los controles desaparecen, y el foco va al `h1` (§7.32, como hoy);
+  - **lo que la persona ve en lugar de un aviso excluido:** con la vista desmontada o en solo lectura, `avisoDeSerieFueraDeLaVista` da un aviso o nada; ante lo que redirige, la pantalla a la que la lleva `apiClient`.
+- **(7) Conjuntos exactos** (grep sobre los mapas y archivos que cambian: `CODIGOS_ENVIVO`, `TRADUCCION_DE_ERRORES_EN_VIVO`, `TEXTOS_EN_VIVO`, `CAMPOS_PINTADOS`, `ESPERADOS`, `POLITICAS` y la lista de rutas):
+  - `CODIGOS_ENVIVO` no se fija con `toEqual` en ninguna prueba (`rg -n "CODIGOS_ENVIVO" backend frontend --glob '*.test.*'` no da nada); suma tres códigos (con `SESION_TERMINADA`, N-33);
+  - `TRADUCCION_DE_ERRORES_EN_VIVO` no cambia;
+  - `TEXTOS_EN_VIVO` no suma llaves (los textos nuevos van en `TEXTOS_SERIES`);
+  - `CAMPOS_PINTADOS` y `CODIGOS_QUE_RENUEVAN_LA_LISTA` no cambian;
+  - `ESPERADOS`, `POLITICAS` y la lista de rutas son la lista cerrada y C-57;
+  - *corregido por §E10.P:* **los conjuntos que una prueba deriva del código** (una expresión regular sobre todo `src/` comparada con una lista exacta). La lista de modelos que se borran (O-4 de `lecturas-fx-r2.ataque`) cambia con `serieEnVivo` y va con C-58. El repaso completo, por grep, está en §E10.P.
+
+**Selección de cada ronda** (`AGENTS.md`, "Suites por ronda", con sus tres reglas; antes, la pregunta de "Trabajo en paralelo"). Pegado tal cual en Git Bash:
+- **01ja, backend, desde `backend/`:** `npm run lint`, `npm run build` y `npx prisma validate`; después:
+  ```bash
+  lectoras=$(rg -l -g '*.test.ts' --glob '!**/.env' --glob '!**/.env.*' 'readFileSync|readdirSync|readdir\(|readFile\(|import\.meta\.glob|printRoutes' src test) && [ -n "$lectoras" ] && caminos=$(rg -l -g '*.test.ts' --glob '!**/.env' --glob '!**/.env.*' 'sesiones-en-vivo|series-en-vivo|/siguientes|vistaDeSesion|listarSesiones|programarSesion|editarSesion|cancelarSesion|SesionEnVivoDb|sesionEnVivoSchema|programarSerie|editarSiguientes|cancelarSiguientes|borrado-de-clase|conteo-de-borrado|construirApp' src test) && [ -n "$caminos" ] && seleccion=$(printf '%s\n' $lectoras $caminos | tr '\134' '/' | sort -u) && echo "pruebas que leen el código: $(printf '%s\n' "$lectoras" | wc -l); pruebas de las rutas y las funciones que cambian: $(printf '%s\n' "$caminos" | wc -l); unión: $(printf '%s\n' "$seleccion" | wc -l)" && npx vitest run src/core/envivo $seleccion
+  ```
+  - `construirApp` está porque las rutas nuevas se registran en la aplicación. Si el grep reúne más de unos dos tercios de los archivos de `npx vitest list --filesOnly` (contados con `grep -ac`), la ronda corre la suite completa del backend, y el resumen dice cuál corrió.
+  - *Corregido por N-39:* según el manager, hoy son 49 lectoras y la unión da 234 de 365 archivos (64 %), menos de dos tercios. Así, la ronda de 01ja corre **la selección**, no la suite completa. Manda la cifra del comando de cada ronda: si pasa de dos tercios, la suite completa.
+  - Necesita Docker Desktop (Testcontainers) y la red de "Pruebas" de `AGENTS.md` (Ryuk).
+- **01ja, `shared/`** (desde la raíz): `npm run build -w shared`, porque toca `shared/`.
+- **01ja, frontend** (desde `frontend/`, porque cambia `shared/`): `npm run lint`, `npm run build` y:
+  ```bash
+  lectores=$(rg -l -g '*.test.{ts,tsx}' --glob '!**/.env' --glob '!**/.env.*' 'import\.meta\.glob[^"]*"/src/(\*\*|features/\*\*)' src) && [ -n "$lectores" ] && pantallas=$(rg -l -g '*.test.{ts,tsx}' --glob '!**/.env' --glob '!**/.env.*' 'sesiones-en-vivo|sesionEnVivoSchema|CODIGOS_ENVIVO|shared/src' src) && [ -n "$pantallas" ] && seleccion=$(printf '%s\n' $lectores $pantallas | tr '\134' '/' | sort -u) && echo "pruebas que leen todo src/: $(printf '%s\n' "$lectores" | wc -l); pruebas que tocan el contrato: $(printf '%s\n' "$pantallas" | wc -l); unión: $(printf '%s\n' "$seleccion" | wc -l)" && npx vitest run src/features/envivo src/components/en-vivo $seleccion
+  ```
+- **01jb, frontend, desde `frontend/`:** `npm run lint`, `npm run build` y:
+  ```bash
+  lectores=$(rg -l -g '*.test.{ts,tsx}' --glob '!**/.env' --glob '!**/.env.*' 'import\.meta\.glob[^"]*"/src/(\*\*|features/\*\*)' src) && [ -n "$lectores" ] && pantallas=$(rg -l -g '*.test.{ts,tsx}' --glob '!**/.env' --glob '!**/.env.*' 'sesiones-en-vivo|series-en-vivo|/siguientes|/en-vivo|FormularioSesion|FilaDeSesion|ListaDeSesiones|useProgramarSesion|useEditarSesion|useCancelarSesion|useProgramacionEnVuelo|claveProgramarSesion|clavePrefijoDeSesiones|claveSesiones|CLAVE_PROXIMAS|envivoService' src) && [ -n "$pantallas" ] && seleccion=$(printf '%s\n' $lectores $pantallas | tr '\134' '/' | sort -u) && echo "pruebas que leen todo src/: $(printf '%s\n' "$lectores" | wc -l); pruebas de las pantallas y los ganchos que cambian: $(printf '%s\n' "$pantallas" | wc -l); unión: $(printf '%s\n' "$seleccion" | wc -l)" && npx vitest run src/features/envivo src/components/en-vivo src/styles/clases-r1.ataque.test.ts src/styles/tokens-r1.ataque.test.ts src/lib/guardas-de-doble-clic-estatico.test.ts $seleccion
+  ```
+  - *Corregido por §E10.P:* suma `src/styles/tokens-r1.ataque.test.ts`, que lee `docs/DESIGN.md` (`?raw`), porque 01jb cambia §7.35. Solo lee §3 y §4 (Tokens a Materiales, Radios a Bordes, Escala hasta «## 5.») y que el documento contenga ciertos valores; agregar §7.35 no quita nada, así que no se espera rojo, pero ningún grep de lectores la reúne: lee con `?raw` y no con `import.meta.glob`.
+  - 01jb no toca el backend ni `shared/`: el backend no corre en sus rondas.
+  - *Corregido por M-11:* el patrón de los lectores acepta también los globs de `"/src/features/**`, así que reúne `lib/estado-por-id-estatico-ch6.test.ts`, que lee todos los `.tsx` de `features/`. Los otros `import.meta.glob` que no empiezan por `"/src/**` leen su propio módulo (`./**` en `features/admin` y `features/clases`), archivos fijos de `features/clases`, `features/tareas/**`, o `shared/` y el backend (`errores-ch3-r2.ataque`, que en 01ja entra por `shared/src`). Ninguno lee `features/envivo`.
+  - La cifra cambia respecto de la versión anterior del plan (una lectora más); la que vale es la del comando.
+- **Nunca dos suites a la vez:** primero el backend y, cuando termine, el frontend.
+- **La suite completa de cada paquete** la corre el manager al cerrar cada parte (en 01ja, las dos, una después de otra, por `shared/`).
+- **La cifra que vale es la del comando:** el resumen la trae y, si cambia entre rondas, dice por qué. Si una lista sale vacía, el agente se detiene.
+
+### §E10.11. Pruebas requeridas
+Prefijos `VIVO-1JA-` y `VIVO-1JB-` (los ataques, `ATQ-1JA-` y `ATQ-1JB-`). Reglas para todas:
+- ninguna prueba llama al proveedor;
+- toda prueba ejecuta al menos una aserción;
+- cada guarda se comprueba quitándola (mutación real, restaurada; en "Se toca" sin preguntar, con copia y comparación byte a byte);
+- **las consultas se prueban por regla con su control, nunca por el nombre del índice;**
+- **el reloj, alineado (lección de 01d2b):**
+  - las pruebas de `core/` y de `shared/` usan un `ahora` fijo;
+  - las de integración (que van por HTTP con la hora real) toman `desde` = la fecha local de hoy en la zona del caso **más 2 días** y nunca prueban «hoy» por HTTP («desde = hoy» y «la hora de hoy ya pasó» se prueban en `core/`, con `ahora` fijo);
+  - la zona de cada caso va explícita en el cuerpo del `POST`;
+  - *corregido por N-38:* **las del frontend que dependen de «hoy» o de `ahora`** (VIVO-1JB-01, 06 a 09 y 13) fijan `Date` con `vi.useFakeTimers({ toFake: ["Date"] })` y `vi.setSystemTime(…)` en un instante elegido lejos de la medianoche, y devuelven el reloj con `vi.useRealTimers()` en un `finally` (como `conRelojEn` de 01d2b). Solo se falsea `Date`: las promesas y los temporizadores de TanStack Query y de Testing Library siguen reales. Lo esperado se calcula con el mismo instante.
+
+**01ja — `core/` y `shared/` (`backend/src/core/envivo/series-01j.test.ts`):**
+- **VIVO-1JA-01:** `mascaraDeDias` y `diasDeLaMascara`: `[1, 3, 5]` ⇔ 21; los 7 ⇔ 127; `[7]` ⇔ 64; la vuelta da los días en orden; `diasDeLaMascara(0)` ⇒ `[]` y `diasDeLaMascara(128)` ⇒ `[]` (solo lee los bits 0 a 6; el `CHECK` impide los dos en la base).
+- **VIVO-1JA-02: `instanteLocal`**, con estos ejemplos fijos:
+  - America/Mexico_City 2027-03-15 18:00 ⇒ `2027-03-16T00:00:00.000Z` (sin cambio de horario);
+  - America/New_York 2027-03-14 02:30 (no existe) ⇒ `07:30Z` (03:30 local);
+  - America/New_York 2027-11-07 01:30 (se repite) ⇒ `05:30Z` (la más temprana);
+  - Europe/Madrid 2027-03-28 02:30 ⇒ `01:30Z`;
+  - Europe/Madrid 2027-10-31 02:30 ⇒ `00:30Z`;
+  - America/Tijuana, lunes 2027-03-08 18:00 ⇒ `2027-03-09T02:00Z` y lunes 2027-03-15 18:00 ⇒ `2027-03-16T01:00Z`;
+  - Asia/Kathmandu (+05:45) y Pacific/Kiritimati (+14: la fecha local va un día delante de la UTC);
+  - `horaLocal` y `fechaLocal` (DH-67 (b)): el lunes 2027-03-08 a las 06:30 UTC es «2027-03-08» y «00:30» en America/Mexico_City, y «2027-03-07» y «22:30» en America/Tijuana.
+  - **La regla por propiedad**, en cada minuto de los días de cambio de America/New_York, Europe/Madrid, America/Tijuana y Australia/Lord_Howe (su cambio es de 30 minutos):
+    - si la hora local existe una vez, el resultado vuelto a la zona da la misma fecha y hora;
+    - si existe dos veces, es la más temprana de las dos;
+    - si no existe, es `ingenuo − d1` y su hora local es la pedida más el salto.
+  - **Control:** con la regla «la más tardía» en una copia de la función, el caso de la hora repetida falla.
+- **VIVO-1JA-03:** `fechaMaximaDeFin`: 2026-08-31 ⇒ 2027-02-28; 2027-08-31 ⇒ 2028-02-29; 2026-12-15 ⇒ 2027-06-15; 2026-01-31 ⇒ 2026-07-31. Y `sumarDias` y `diaDeLaSemana` cruzan fin de mes, fin de año y el 29 de febrero.
+- **VIVO-1JA-04:** `expandirSerie`:
+  - lunes, miércoles y viernes a las 18:00 en America/Mexico_City, del lunes 2026-12-07 al viernes 2026-12-18 ⇒ 6 instantes, en orden, uno por fecha;
+  - con `fechasOcupadas` = {2026-12-09} ⇒ 5;
+  - en America/Tijuana, cruzando el 2027-03-14, cada instante da 18:00 local y los UTC son dos distintos;
+  - `desde = hasta` en un día que está en `dias` ⇒ 1, y en uno que no ⇒ 0.
+- **VIVO-1JA-05:** `revisarSerie`, con `ahora` fijo y en el orden de §E10.6:
+  - cada error con su campo y su texto exacto;
+  - `desde` = hoy con la hora de hoy ya pasada ⇒ la primera es la siguiente fecha, sin error;
+  - el borde exacto de 366 días (pasa a 366 días justos y falla un minuto después);
+  - en `"cola"`, «desde antes de hoy» no aplica y los textos son los de «esta clase»;
+  - la serie más larga (los 7 días, de `desde` a `fechaMaximaDeFin(desde)`) da tantas sesiones como días hay entre las dos fechas, incluidas, y nunca más de 185.
+- **VIVO-1JA-06:** `esZonaValida`:
+  - «America/Mexico_City», «UTC» y «Etc/GMT+5» ⇒ `true`;
+  - «Marte/Olimpo», «» y «America/Mexico_City » (con espacio) ⇒ `false`;
+  - y `zonaSchema` rechaza 65 caracteres.
+- **VIVO-1JA-07:** `planearSerieNueva` y `planearCola`:
+  - lanzan `VALIDACION` con el mensaje exacto `campo: texto` (por ejemplo, «hasta: No hay ninguna clase en esos días entre las dos fechas»);
+  - el título vacío da el texto de hoy de `validarSesion`;
+  - cada sesión lleva `terminaEn = inicio + duración`.
+- **VIVO-1JA-08:** `decidirOperacionDeCola`, con `ahora` fijo:
+  - el orden: `null` ⇒ 404; sin serie ⇒ `SESION_SIN_SERIE`; abierta ⇒ `SESION_YA_INICIADA` aunque también haya terminado o la versión difiera; sin abrir y con `termina_en < ahora` ⇒ `SESION_TERMINADA` aunque la versión también difiera (N-33); otra versión ⇒ `SERIE_MODIFICADA`;
+  - el borde: con `termina_en = ahora`, sigue en «Próximas» (el mismo corte que `esDelMomento`) y no da `SESION_TERMINADA`;
+  - sin `versionEnviada`, no compara versiones.
+- **VIVO-1JA-09:** `vistaDeSesion`:
+  - sin serie, el objeto de hoy, **sin la llave** `serie` (`Object.keys`);
+  - con serie, maestro y admin la reciben con `version` y `zona`, y el alumno sin ninguna de las dos (`Object.keys`);
+  - `dias` sale del mapa y `hasta` como `AAAA-MM-DD`;
+  - el resultado pasa `sesionEnVivoSchema.parse`.
+- **VIVO-1JA-10: los esquemas de `shared/`:**
+  - *corregido por N-34*, con el texto exacto que arma `validarCuerpo` (la ruta unida con puntos): `[]`, `[1, 1]`, `"1"` y 8 elementos ⇒ «dias: Elige al menos un día»; `[0]`, `[8]`, `[1.5]` y `["1"]` ⇒ «dias.0: Elige al menos un día»; `[1, 9]` ⇒ «dias.1: Elige al menos un día»;
+  - `hora` de «24:00», «7:00» y «18:60» ⇒ en `hora`;
+  - `desde` «2026-02-30» ⇒ un solo error, en `desde`: el `superRefine` no corre con una fecha inválida;
+  - `hasta < desde` y más de 6 meses ⇒ en `hasta`;
+  - `editarSiguientesSchema` exige `version` e ignora `desde` y `zona` (el resultado de `parse` no tiene esas llaves; DH-67 (b));
+  - las tres respuestas, `strictObject`: rechazan una llave de más y `0` donde piden ≥ 1.
+
+**01ja — migración (`backend/test/migracion-envivo-01j.integracion.test.ts`), VIVO-1JA-11:**
+- `serie_id` existe y es `uuid` nullable, y las columnas de `series_en_vivo` tienen sus tipos (`hasta` es `date`);
+- `series_en_vivo_dias` rechaza 0 y 128 y acepta 1 y 127;
+- `zona` es `text` y `NOT NULL`, y `series_en_vivo_zona` rechaza `''` y 65 caracteres y acepta 1 y 64 (DH-67 (b));
+- `sesiones_en_vivo_serie_solo_en_clase` rechaza una sala con serie y acepta una sesión de clase con serie;
+- borrar una serie deja sus sesiones con `serie_id` en `NULL` (`SET NULL`);
+- borrar la clase borra sus series (cascada);
+- las filas creadas sin serie quedan en `NULL`.
+- **Por regla, con su control** (*corregido por N-37*, como VIVO-1D2B-01): en una transacción con `timeout` que se revierte, con `SET LOCAL enable_seqscan = off`, `enable_bitmapscan = off` y `enable_sort = off`, se piden con `EXPLAIN (FORMAT JSON)` dos planes: el de `WHERE serie_id = $1 AND inicio >= $2` y el de `WHERE serie_id = $1 ORDER BY inicio DESC LIMIT 1`.
+  - Las reglas, en cada plan:
+    - ningún `Seq Scan`;
+    - todo nodo sobre `sesiones_en_vivo` es `Index Scan` o `Index Only Scan` de un índice cuya **primera columna es `serie_id` y la segunda `inicio`**, leídas de `pg_index` y `pg_attribute` por el nombre que da el plan, no comparando ese nombre con uno fijo;
+    - en el segundo, ningún `Sort` ni `Incremental Sort`.
+  - Con las tres formas penalizadas, el recorrido por ese índice es el único que no lo está, así que las reglas no dependen de una elección de costo.
+  - **Control:** la misma comprobación sobre `WHERE titulo = $1 ORDER BY inicio DESC LIMIT 1` falla la regla del índice.
+
+**01ja — rutas (`backend/test/envivo-series-01j.integracion.test.ts`):**
+- **VIVO-1JA-12, programar:**
+  - `201 { sesionesProgramadas: 6 }` exacto, para lunes, miércoles y viernes durante dos semanas;
+  - la base tiene 1 serie (días 21, `hasta`, la `zona` del cuerpo, versión 0) y 6 sesiones con `serie_id`, cada una con su `meeting_id` distinto, su `termina_en` y su `trabajo_id`;
+  - 6 trabajos `CLASE_POR_COMENZAR` en estado `created`, con `start_after` = inicio − 15 min.
+- **VIVO-1JA-13, una sola transacción:** el adaptador, llamado directo con un `alGuardar` que encola y después lanza ⇒ ni serie, ni sesiones, ni trabajos. Con el `createMany` forzado a fallar (autor inexistente) ⇒ `alGuardar` no se llama y no queda nada.
+- **VIVO-1JA-14, sin N+1 por conducta:** `alGuardar` se llama **una vez** con los 6 avisos; `alReprogramar` y `alCancelar`, una vez cada uno con las listas completas. Con 60 sesiones, lo mismo.
+- **VIVO-1JA-15, la lista** (ruta 1) como maestro:
+  - cada sesión de la serie trae `serie: { id, dias: [1, 3, 5], hasta, zona, version: 0 }`;
+  - como alumno, sin `version` ni `zona`;
+  - una sesión suelta, sin la llave `serie`.
+- **VIVO-1JA-16, `400 VALIDACION`:** por campo, con el mensaje exacto `campo: texto`, en `dias` (también «dias.0: …» con `[8]`, N-34), `hora`, `desde`, `hasta` (sin sesiones, más de 6 meses, antes de `desde` y más de 366 días) y `zona` (sin ella, vacía, «Marte/Olimpo» y 65 caracteres). En cada uno no se escribe nada.
+  - «Etc/GMT+5» en el cuerpo del `POST` se acepta y se guarda tal cual (N-35: en JSON el `+` no cambia).
+- **VIVO-1JA-17, cambiar la cola:** una serie de 6 y el ancla en la tercera; a martes y jueves a las 19:00, con otra fecha de fin.
+  - Las dos primeras siguen igual (mismos ids e inicios, mismos trabajos vivos).
+  - Las 4 de la cola ya no existen y sus trabajos están `cancelled`.
+  - Las nuevas tienen `serie_id`, la hora local 19:00 y trabajos `created`.
+  - La serie tiene los días 10, la fecha de fin nueva y la versión 1.
+  - La respuesta es exacta.
+  - Una sesión de la cola movida antes con «Solo esta» también se reemplaza (DH-62 (a)).
+  - **La zona guardada** (DH-67 (b); el caso de M-09):
+    - una serie programada con `zona` America/Mexico_City, los lunes a las 00:30;
+    - «Esta y las siguientes» desde la segunda, con los mismos días y hora y una `zona` «America/Tijuana» de más en el cuerpo;
+    - toda sesión nueva cae en lunes a las 00:30 en Ciudad de México (`fechaLocal` y `diaDeLaSemana` en esa zona), no en domingo;
+    - la serie sigue con `zona` America/Mexico_City;
+    - el mismo cuerpo sin la `zona` de más da el mismo resultado.
+  - **Mutación real** (archivo de "Se toca", con copia y restauración): en `series-en-vivo.ts`, pasar a `planearCola` la zona «America/Tijuana» en lugar de `serie.zona`. Las sesiones caen entonces en lunes a las 00:30 de Tijuana (en Ciudad de México, lunes 01:30 o 02:30, según la fecha), y el caso falla.
+- **VIVO-1JA-18, una abierta en la cola** (`abierta_en` puesta en la base): se conserva con su id, su `abierta_en` y su trabajo sin cancelar; su fecha local no se repite y `sesionesConservadas` es 1.
+- **VIVO-1JA-19, los errores de la cola:** en cada uno, nada cambia (filas, trabajos y versión de la serie).
+  - el ancla no existe, es de otra clase o es una sala ⇒ `404`;
+  - un ancla sin serie ⇒ `409 SESION_SIN_SERIE`;
+  - un ancla abierta ⇒ `409 SESION_YA_INICIADA`, también con la versión vieja;
+  - un ancla que terminó sin abrirse (`inicio` y `termina_en` puestos en el pasado en la base) ⇒ `409 SESION_TERMINADA`, en las rutas 23 y 24, y las pasadas sin abrir que la siguen no se tocan (N-33);
+  - una versión vieja ⇒ `409 SERIE_MODIFICADA`;
+  - sin sesiones que crear tras quitar las ocupadas ⇒ `400` en `hasta`;
+  - `hasta` a más de 6 meses del ancla ⇒ `400`.
+- **VIVO-1JA-20, cancelar la cola:**
+  - se borran las de la cola, sus trabajos quedan `cancelled` y las anteriores siguen;
+  - `hasta` pasa a la fecha local de la última que queda y la versión sube;
+  - con el ancla en la primera, la serie se borra;
+  - las abiertas se conservan y se cuentan;
+  - la respuesta es exacta;
+  - *corregido por DH-67 (b)*: el `DELETE` va sin consulta. Con `?zona=Etc%2FGMT%2B5` o `?zona=Marte` de más, el resultado es el mismo, y `hasta` es la fecha local de la última en la zona guardada (una serie de Ciudad de México a las 00:30 de los lunes queda con `hasta` en lunes).
+- **VIVO-1JA-27, una terminada sin abrir dentro de la cola** (*nueva por T-54*; en `backend/test/envivo-series-01j.integracion.test.ts`, ya en "Se toca").
+  - **El escenario,** con `inicio` y `termina_en` puestos en la base, como VIVO-1JA-19:
+    - el ancla empezó hace 60 minutos, termina dentro de 60 y sigue sin abrir;
+    - otra sesión de la serie, del mismo día local, empezó 30 minutos después del ancla y terminó hace 15, sin abrir;
+    - las demás de la serie quedan en fechas futuras.
+  - (a) **Ruta 24:**
+    - la terminada sigue, con su trabajo sin cancelar;
+    - salen el ancla y las futuras;
+    - la respuesta es `{ sesionesCanceladas: n, sesionesConservadas: 1 }` exacta;
+    - la serie no se borra y `hasta` es la fecha local de la terminada.
+  - (b) **Ruta 23,** con la hora nueva en el futuro:
+    - la terminada sigue;
+    - su fecha (la del ancla) no se vuelve a crear;
+    - las futuras se vuelven a crear;
+    - la respuesta trae `sesionesConservadas: 1`;
+    - el `cancelarVarios` lleva los trabajos del ancla y de las futuras, y no el de la terminada.
+  - (c) **El borde:** una sesión de la cola con `termina_en` igual a `ahora` es candidata y se borra.
+    - El caso usa `ahora` fijo, llamando a `cancelarSiguientes` con su `ahora`, como VIVO-1JA-22 llama a los adaptadores.
+    - Un milisegundo antes de `ahora`, la misma se conserva.
+  - (d) **El vecino:** otra sesión de la cola que ya empezó, sin abrir y sin terminar, es candidata como el ancla. En la ruta 24 sale con su trabajo cancelado.
+  - **Mutación real** (archivo de "Se toca", con copia y restauración): quitar `terminaEn: { gte: ahora }` de `borrarCandidatas`. (a) y (b) fallan.
+  - **Mutación real:** `gt` en lugar de `gte`. (c) falla.
+- **VIVO-1JA-21, «Solo esta»:** la ruta 3 sobre una sesión de una serie la deja con su `serie_id` (la respuesta trae `serie`); la ruta 4 borra solo esa.
+- **VIVO-1JA-22, carreras** (`test/ayudas-concurrencia.ts`; ningún `LOCK TABLE`; cada transacción retenida con `timeout` explícito; «formada» solo con `formadasDetrasDe`, la espera de **esa fila**):
+  - (a) una transacción retiene una candidata (`FOR UPDATE`); se lanza el cambio de la cola y, cuando espera esa fila, la retenida pone `abierta_en` y confirma. La sesión se conserva con su trabajo vivo, su fecha no se repite y la respuesta cuenta 1 conservada.
+  - (b) dos cambios de la cola de la misma serie a la vez, con la misma versión: uno da `200` y el otro `409 SERIE_MODIFICADA`, y queda un solo juego de sesiones.
+  - (c) una serie de una sola sesión, con el ancla abierta en medio (como (a)), al cancelar: `409 SESION_YA_INICIADA` y nada cambia.
+  - (d) el borrado definitivo de la clase y programar una serie a la vez. *Corregido por N-42:* por HTTP no se puede armar, porque la cadena rechaza programar en una clase archivada y el borrado definitivo exige una archivada. Se arma **llamando a los dos adaptadores** (`programarSerie` y el borrado de `borrado-de-clase.ts`) sobre una clase archivada, en los dos órdenes:
+    - (d1) **el borrado toma la clase primero:** el caso retiene el borrado después de tomar la clase (su `FOR UPDATE`) y, cuando `programarSerie` espera esa fila (`formadasDetrasDe`), lo suelta. Al confirmar el borrado, el `bloquearClase` de `programarSerie` no encuentra la clase y lanza `sinAcceso()` (403). No queda serie, sesión ni trabajo, y `alGuardar` no se llamó.
+    - (d2) **programar toma la clase primero:** `alGuardar` espera una promesa del caso. Mientras tanto se lanza el borrado y, cuando espera la fila de la clase (`formadasDetrasDe`), se suelta. Programar confirma, y el borrado ve las sesiones nuevas, cancela sus trabajos en su única llamada y las borra con la cascada, con la serie. Al final, ni series ni sesiones de esa clase, y sus trabajos quedan `cancelled`.
+    - Si el borrado no ofrece dónde retenerlo después de tomar la clase, (d1) retiene la fila de la clase con una transacción del caso (`FOR UPDATE`) que después la borra y confirma, y el reporte dice que (d1) no usó el adaptador del borrado. `borrado-de-clase.ts` no se toca.
+- **VIVO-1JA-23, borrado definitivo:** una clase archivada con una serie de 6 ⇒ al borrarla no quedan serie ni sesiones, y sus 6 trabajos quedan `cancelled` (lo hace `borrado-de-clase.ts`, sin cambios).
+- **VIVO-1JA-24, el cambio de horario por HTTP:**
+  - *corregido por N-36:* la prueba busca, día por día con el desfase, el primer cambio de horario de America/Tijuana cuya fecha sea **hoy + 3 días o después**. Uno que cae hoy, mañana o pasado no sirve, porque `desde` ya no podría quedar antes que él;
+  - programa los 7 días (`dias` 1 a 7) a las 18:00, con `desde` = el mayor entre hoy + 2 días y el cambio − 7 días (así queda al menos un día antes del cambio: Tijuana cambia en domingo, y con solo de lunes a viernes `desde` podría caer en sábado sin ninguna sesión antes), y `hasta` = el cambio + 6 días;
+  - todas quedan a las 18:00 locales, con dos desfases UTC distintos: antes y después del cambio.
+
+**01ja — autorización (`backend/test/envivo-series-autorizacion-01j.integracion.test.ts`), VIVO-1JA-25,** por cada una de las rutas 22 a 24:
+- sin token ⇒ `401`;
+- estudiante inscrito ⇒ `403 ROL_NO_PERMITIDO`;
+- alumno restringido ⇒ `403 ACCESO_RESTRINGIDO`;
+- maestro de otra clase ⇒ la misma respuesta (estado y código) que da la ruta 2 a ese actor, leída en el mismo caso;
+- cambio de contraseña pendiente ⇒ `403 CAMBIO_DE_CONTRASENA_REQUERIDO`;
+- clase archivada ⇒ `409 CLASE_ARCHIVADA`;
+- `claseId` o `sesionEnVivoId` mal formados ⇒ `400`;
+- el maestro de la clase y el admin ⇒ éxito.
+- En cada rechazo, ni series, ni sesiones, ni trabajos nuevos o cancelados.
+- **Sin estado de pago:** la lista de la ruta 1 como alumno, recorrida a fondo, no tiene `estadoPago`, `accesoRestringido`, `version`, `zona`, `meetingId` ni `trabajoId` en ningún nivel; las respuestas de las rutas 22 a 24 tienen solo sus conteos.
+
+**01ja — revisión estática (`backend/test/envivo-series-estatico-01j.test.ts`), VIVO-1JA-26,** con el analizador de TypeScript, sobre `adapters/db/series-en-vivo.ts` y las rutas 22 a 24 de `handlers/envivo/sesiones.ts`:
+- (a) ningún `await` dentro de `for`, `while`, `do` ni del callback de `.map`, `.forEach`, `.reduce` o `.flatMap`;
+  - **control:** un texto de prueba con `for (const fila of filas) await tx.sesionEnVivo.create(…)` sí falla la regla;
+- (b) ni `$queryRaw`, ni `$executeRaw`, ni `instantaneaUnica`;
+- (c) en las tres rutas, ni `encolar(` ni `cancelar(` sueltos: solo `encolarVarios` y `cancelarVarios`, una vez por ruta.
+
+**01jb — `lib.ts` (`frontend/src/features/envivo/lib-01j.test.ts`):**
+- **VIVO-1JB-01:** `validarFormularioDeLaSerie` y `conteoDeLaSerie` dan lo mismo que `revisarSerie` con la zona del navegador (`Intl.DateTimeFormat().resolvedOptions().timeZone`, la real del proceso; las pruebas no la falsean) y con `Date` fijo (N-38); `conteoDeLaSerie` es `null` con errores; «Cada día» manda `[1, 2, 3, 4, 5]`.
+  - En «siguientes», con la zona de la serie: con America/Mexico_City y un ancla del lunes a las 06:30 UTC, `valoresDeLaSerie` da «00:30» y el lunes marcado, y `desdeDeLaCola` el lunes, **sea cual sea la zona del proceso** (DH-67 (b) y DH-68 (a)).
+  - `zonaDistintaDeLaDelNavegador` es `true` con una zona de serie distinta de la del proceso y `false` con la misma (el caso toma la del proceso para el segundo).
+  - `textoDelBotonProgramar` (DH-65 (c)): `null` ⇒ «Programar»; 1 ⇒ «Programar 1 clase en vivo»; 24 ⇒ «Programar 24 clases en vivo».
+  - **`nombreDeLaZona`** (*corregido por N-45*). El nombre exacto depende del ICU instalado, así que las pruebas fijan **la regla**, no el literal, y siempre con una zona fija, sin depender de la del equipo:
+    - con `Intl.DateTimeFormat` sustituido (`vi.spyOn`, restaurado en un `finally`):
+      - si lanza, el resultado es «America/Mexico_City»;
+      - sin parte `timeZoneName`, «America/Mexico_City»;
+      - con «   », «America/Mexico_City»;
+      - con «GMT-06:00» o «UTC», «America/Mexico_City»;
+      - con «hora del centro», «hora del centro»;
+    - con el `Intl` real:
+      - «Marte/Olimpo» da «Marte/Olimpo» y no lanza;
+      - con «America/Mexico_City», el resultado no está vacío, y o es «America/Mexico_City» o no empieza con «GMT» ni con «UTC»;
+      - el caso no compara con un nombre en español fijo.
+    - **Mutación real:** sin la regla del desfase, el caso «GMT-06:00» falla.
+- **VIVO-1JB-02:** `textoDeLaRepeticion`:
+  - `[1, 3, 5]` ⇒ «Se repite los lunes, miércoles y viernes hasta el …»; `[1, 2, 3, 4, 5]` ⇒ «… de lunes a viernes …»; los 7 ⇒ «… todos los días …»; `[6]` ⇒ «Se repite los sábados hasta el …»;
+  - `fechaDeFinVisible("2027-06-04")` da el día 4 en la zona real.
+- **VIVO-1JB-03:**
+  - `mensajeDeErrorDeSerie` recorre `ENTRADAS_FUERA_DE_CONTRATO` con las dos acciones;
+  - `avisoDeSerieFueraDeLaVista` aplica la regla sin promesa, la red y lo que redirige (`null`);
+  - `destinoDelErrorDeLaSerie` por modo: `dias` en «dia», `desde` en «siguientes» y `version` en cualquiera ⇒ general, nunca un campo.
+- **VIVO-1JB-04:** `idsDeLaCola`: la misma serie, con `inicio` igual o posterior al del ancla y sin abrir; otra serie, una suelta y una abierta quedan fuera.
+- **VIVO-1JB-05:** los cuerpos:
+  - el de programar lleva `zona` = la del navegador; el de «Esta y las siguientes» no lleva `zona` (`Object.keys`; DH-67 (b));
+  - el título va normalizado, la duración es un número y `version` es la de la serie;
+  - la ruta del `DELETE` de la cola no lleva consulta (N-35 deja de aplicar).
+
+**01jb — programar (`formulario-serie-01j.test.tsx`), con la página «Clases en vivo» y un servidor falso:**
+*Corregido por N-38:* VIVO-1JB-06 a 09 y 13 corren con `Date` fijo. *Corregido por DH-65 (c):* en los modos que se repiten, el botón se ubica por su rol y su nombre exacto («Programar 6 clases en vivo», «Programar 1 clase en vivo» o «Programar»), nunca por un prefijo que acepte otro número. Con «No se repite» sigue siendo «Programar», así que las pruebas de hoy no cambian.
+- **VIVO-1JB-06:** «Repetir» cambia los campos de cada modo; «Iniciar ahora» solo existe con «No se repite»; «Título» y «Duración» se conservan; «Fecha de inicio» toma hoy (la fecha del `Date` fijo).
+- **VIVO-1JB-07:** la línea del conteo aparece con datos válidos, coincide con `expandirSerie`, tiene `aria-live="polite"` y desaparece con un error. Con una sola sesión, el texto de una.
+  - **El botón** (DH-65 (c)): con 6 válidas, «Programar 6 clases en vivo»; con 1, «Programar 1 clase en vivo»; con un error o sin «Fecha de fin», «Programar»; al volver a «No se repite», «Programar».
+  - El nombre accesible es el texto visible: `getByRole("button", { name: "Programar 6 clases en vivo" })`, y el botón no tiene `aria-label`.
+- **VIVO-1JB-08, «Programar» una serie:**
+  - un `POST` con el cuerpo exacto (con la `zona` del navegador);
+  - el aviso RE-22, los valores iniciales y un `GET` de «Próximas»;
+  - doble clic ⇒ un `POST`;
+  - cambiar de modo con el `POST` en vuelo y pulsar otra vez ⇒ ninguna petición más (las dos claves).
+  - **Mutación real:** sin la guarda con ref, dos `POST`.
+- **VIVO-1JB-09:** la validación local pone cada error bajo su campo y lleva el foco al primero; un `VALIDACION` del servidor de un campo pintado va bajo ese campo.
+- **VIVO-1JB-10:** los `VALIDACION` fuera de contrato (abajo).
+- **VIVO-1JB-11, red o servidor:** RE-25 en el formulario, lo escrito se conserva, el botón sale de la espera y las listas se piden otra vez (un `GET`).
+
+**01jb — editar y cancelar con alcance (`alcance-01j.test.tsx`):**
+- **VIVO-1JB-12:** la etiqueta RE-19 en las dos listas y en las tres perspectivas para una sesión de una serie, y nada para una suelta.
+- **VIVO-1JB-13:** el alcance aparece solo en «Próximas», con serie, para quien gestiona y en una clase activa.
+  - *Corregido por N-46:* como maestro, una fila con `serie` sin `zona` y otra sin `version` no muestran el grupo de radios ni al editar ni al cancelar. Editar es la ruta 3 y cancelar la de hoy, y ninguna petición va a `…/siguientes`. En `lib-01j.test.ts`, `ofreceElAlcance` da `false` en esos dos casos y `true` con las dos.
+  - «Solo esta» es el `PUT` de la ruta 3, como hoy;
+  - «Esta y las siguientes» es el `PUT …/siguientes` con el cuerpo exacto (`version` = `serie.version`, sin `zona`) y los valores propuestos de la serie;
+  - el botón sigue siendo «Guardar cambios», sin número (DH-65 (c) no aplica aquí);
+  - **la zona de la serie** (DH-67 (b) y DH-68 (a)): con una serie de America/Mexico_City los lunes a las 00:30, «Hora» muestra «00:30» y «Lunes» está marcado. RE-30, con `nombreDeLaZona("America/Mexico_City")` calculado en el caso (N-45; nunca un nombre fijo), está si y solo si la zona del proceso es otra. Para que el caso con RE-30 corra siempre, otra serie usa una zona que el caso elige distinta de la del proceso (Pacific/Kiritimati, o America/Mexico_City si el proceso está en Kiritimati), y ahí RE-30 siempre está. Con una serie en la zona del proceso, RE-30 no está. *Corregido por T-54 (O-09):* tampoco está con la zona del proceso escrita de otra forma que el `Intl` del proceso resuelve al mismo nombre (en minúsculas, por ejemplo). El caso arma esa forma y comprueba antes que se resuelve igual; si no se resuelve igual, el caso falla con un mensaje, sin `return` temprano. En `lib-01j.test.ts`, `zonaDistintaDeLaDelNavegador` da `false` con esa forma y `true` con una zona que no es la del proceso, y con una zona que `Intl` no conoce compara el texto, sin lanzar.
+- **VIVO-1JB-14, cambiar la cola con éxito:**
+  - RE-23, con 0, 1 y 2 conservadas;
+  - las filas cargadas de la cola salen en el acto;
+  - el foco va a «Editar» de la vecina, o al `h3` si no queda ninguna;
+  - las filas nuevas llegan con la recarga sin mover el foco;
+  - «Ver más» espera a la recarga.
+- **VIVO-1JB-15, `SERIE_MODIFICADA`:**
+  - RE-20 y un `GET` de la lista;
+  - con la fila de otra `serie.version`, los valores nuevos y el foco en «Título»;
+  - con la recarga fallida, T-39, y «Guardar cambios» pide la lista sin `PUT`.
+- **VIVO-1JB-16, los demás errores:** `SESION_YA_INICIADA`, `404`, `SESION_SIN_SERIE`, `SESION_TERMINADA` (N-33: RE-31, la fila sale y el foco va a la vecina) y `CLASE_ARCHIVADA`, cada uno con su destino y su foco (§E10.9), al guardar y al cancelar.
+- **VIVO-1JB-17, cancelar con alcance:**
+  - el texto y el botón cambian con el alcance;
+  - el foco empieza en «No cancelar» y se queda en el radio al cambiarlo;
+  - el `DELETE …/siguientes`, sin consulta (DH-67 (b));
+  - con éxito, RE-24, las filas salen y el foco va a la vecina;
+  - los errores;
+  - con red, RE-26, la confirmación sigue y las listas se piden otra vez;
+  - doble clic ⇒ un `DELETE`. **Mutación real:** sin la guarda, dos.
+- **VIVO-1JB-18:** cambiar de alcance limpia los errores, el error general, el conflicto y la recarga fallida.
+- **VIVO-1JB-19, la vista desmontada o la clase en solo lectura** al llegar la respuesta de cada una de las tres mutaciones: un solo aviso o ninguno (`avisoDeSerieFueraDeLaVista`), nunca dos.
+- **VIVO-1JB-20, las frases de recuperación** (`caminos-01j.test.tsx`; abajo).
+
+**`VALIDACION` fuera de contrato** (VIVO-1JB-10; en `formulario-serie-01j.test.tsx` para programar, en modos «Cada semana» y «Cada día», y en `alcance-01j.test.tsx` para «Esta y las siguientes» y para la confirmación). En cada caso: **un solo** mensaje legible (un `ErrorDeCampo` con texto o el `MensajeError` del formulario, o un solo aviso en la confirmación; nunca dos ni ninguno), lo escrito se conserva y el botón sale de la espera.
+- **(i) Un campo que no se pinta:**
+  - `"cuerpo: No es válido"` ⇒ `MensajeError`;
+  - `"zona: La zona horaria no es válida"` ⇒ `MensajeError` al programar; en «Esta y las siguientes», donde la petición ya no lleva zona (DH-67 (b)), lo mismo; y en la confirmación, un aviso con el texto sin la ruta;
+  - `"claseId: debe ser un identificador válido"` ⇒ su texto fijo T-37.
+- **(ii) Mensaje vacío o de solo espacios** (`""`, `"   "`, `"dias: "`): el genérico RE-25 (RE-26 en la confirmación). Si el prefijo nombra un campo pintado y el resto queda vacío, el genérico bajo ese campo, nunca un `ErrorDeCampo` vacío.
+- **(iii) Prefijo con ruta** (`"dias.0: Elige al menos un día"`, que es la forma real de N-34; `"dias.2: Elige al menos un día"`, `"hasta.fecha: Elige la fecha de fin"`, `"x.1.y: Algo"`): el texto sin la ruta en el `MensajeError`, sin marcar ningún campo.
+- **(iv) Un campo que se pinta solo en otro modo:**
+  - en «Cada día», `"dias: Elige al menos un día"`;
+  - en «Esta y las siguientes», `"desde: La fecha de inicio no puede ser anterior a hoy"`;
+  - en «Cada semana», `"version: La versión de la serie no es válida"`;
+  - en «No se repite» (el formulario de hoy), `"dias: …"` y `"hora: …"`.
+  - En todos ⇒ `MensajeError`, nunca un `ErrorDeCampo` fantasma.
+- **(v) Un rechazo del servidor seguido de un envío que la validación local rechaza** (`"hora: Elige la hora"` del servidor y después «Título» vacío): solo el error de «Título»; el del servidor ya no está.
+- Además, `lib-01j.test.ts` recorre `ENTRADAS_FUERA_DE_CONTRATO` con `mensajeDeErrorDeSerie` (VIVO-1JB-03).
+
+**Frases de recuperación** (`caminos-01j.test.tsx`, VIVO-1JB-20; con `rutas` de `app/router` y el `QueryClient` de `app/providers.tsx`, `staleTime` de 30 s y `retry` 1; en cada camino, la acción vuelve a pedir lo prometido, sin servir de la caché lo que ya se sabe viejo, y el texto desaparece):
+1. **RE-25 al programar una serie** («Inténtalo de nuevo.»):
+   - (a) repetir «Programar» ⇒ otro `POST` y, con éxito, sin RE-25;
+   - (b) ir a «Avisos» y volver antes de los 30 s ⇒ el formulario vuelve vacío y sin RE-25, y «Próximas» se pide otra vez (quedó vieja tras el fallo), así que muestra la serie si la primera sí se creó;
+   - (c) saltar a «Clases en vivo» de otra clase y volver ⇒ igual que (b).
+   - El texto no nombra una sección: «pulsar la sección estando en ella» no aplica, y el caso lo afirma (el formulario conserva RE-25 hasta el siguiente envío).
+2. **RE-25 al guardar «Esta y las siguientes»:**
+   - (a) repetir «Guardar cambios» ⇒ otro `PUT`;
+   - (b) ir a «Avisos» y volver ⇒ la lista se pide otra vez y el formulario no está;
+   - (c) con la cola sí guardada y la respuesta perdida, la recarga quita la fila del ancla, y la repetición no es posible ni hace falta.
+3. **RE-26 al cancelar «Esta y las siguientes»:** (a) repetir «Sí, cancelar clases» ⇒ otro `DELETE`; (b) y (c) como en 2.
+4. **RE-20, `SERIE_MODIFICADA`** («Revisa los datos y vuelve a guardar.»):
+   - (a) volver a guardar después de la recarga ⇒ `PUT` con la versión nueva, `200`, y el formulario sale con la cola;
+   - (b) «Cancelar» y volver a abrir «Editar» con «Esta y las siguientes» ⇒ los datos de la recarga y sin RE-20;
+   - (c) ir a otra sección y volver ⇒ el formulario ya no está y la lista se pidió otra vez;
+   - (d) pulsar «Clases en vivo» del encabezado estando en la página ⇒ la lista no se vuelve a pedir si está fresca, y el formulario sigue con RE-20 hasta (a), como T-34 en 01f;
+   - (e) saltar a la misma página de otra clase y volver (la vista va con `key={claseId}`) ⇒ el formulario ya no está.
+5. **T-39 tras `SERIE_MODIFICADA`** («Revisa tu conexión e inténtalo de nuevo.»):
+   - (a) repetir «Guardar cambios» ⇒ pide la lista, no el `PUT`; al llegar, valores nuevos y sin T-39;
+   - (b) pulsar «Clases en vivo» estando en la página ⇒ la lista en error se vuelve a pedir; al llegar, igual que (a);
+   - (c) ir a otra sección y volver.
+6. **T-16, T-17 y T-18:** no cambian y no se repiten. El caso nuevo: tras cambiar o cancelar una cola con dos páginas cargadas, la recarga no da T-18 (la segunda página se pide con el cursor de la primera recién llegada).
+7. **Atrás y adelante del historial** (*corregido por M-12*; un caso por frase y por camino, antes de que venzan los 30 s del `staleTime`, con el historial en memoria del router real):
+   - **Los dos caminos:**
+     - (h1) con la frase a la vista, ir a «Avisos» con su enlace y regresar con **atrás**;
+     - (h2) con la frase a la vista, ir con **atrás** a la página de la que se llegó (el caso entra a «Clases en vivo» desde «Avisos») y regresar con **adelante**.
+   - **RE-25 al programar:** en (h1) y (h2), el formulario vuelve vacío y sin RE-25, y «Próximas» se pide otra vez (quedó vieja tras el fallo), así que muestra la serie si se creó.
+   - **RE-25 al guardar «Esta y las siguientes»** y **RE-26 al cancelarla:** en (h1) y (h2), la lista se pide otra vez y el formulario o la confirmación ya no está. Si la cola sí se hizo, la fila del ancla ya no está.
+   - **RE-20 (`SERIE_MODIFICADA`):** en (h1) y (h2), el formulario ya no está y la lista muestra los datos de la recarga que pidió el conflicto. Si esa recarga ya llegó, sale de la caché, que ya es la nueva, sin otro `GET`. Si seguía en vuelo, el regreso no la duplica (`cancelRefetch: false`). Se cumple lo que promete la frase: se ven los datos nuevos para volver a editar.
+   - **T-39 (la recarga tras `SERIE_MODIFICADA` falló):** en (h1) y (h2), la lista en error se vuelve a pedir al regresar (la consulta en error queda vieja), y al llegar no hay T-39 ni formulario.
+   - En cada caso, el texto desaparece. Si un camino no cumpliera su frase, el programador se detiene (PARADA) y el plan cambia el texto o el remedio.
+
+**Matriz de 01jb** (la esperada; el primer resumen del programador la trae completa y el manager la contrasta antes del tester):
+
+| Disparador | Reemplaza (R) | Redirige (D) | 409 / 404 | 5xx o red | En vuelo a la vez | Vista desmontada o solo lectura |
+|---|---|---|---|---|---|---|
+| «Programar» (serie) | — | sin aviso | `CLASE_ARCHIVADA`: aviso T-36 y solo lectura | RE-25 en el formulario; las listas, viejas | guarda con ref y las dos claves de programar: una petición | un aviso o ninguno (`avisoDeSerieFueraDeLaVista`); con éxito, RE-22 |
+| «Guardar cambios» (siguientes) | — | sin aviso | `SERIE_MODIFICADA`: RE-20, recarga y foco a «Título»; `SESION_YA_INICIADA`: T-33 y foco a «Iniciar»; `404`: T-35 y foco a la vecina; `SESION_SIN_SERIE`: RE-21, cierra y renueva; `SESION_TERMINADA`: RE-31, la fila sale y foco a la vecina (N-33); `CLASE_ARCHIVADA`: T-36 | RE-25; las listas, viejas; si la cola se hizo, la fila sale y el foco va a la vecina | guarda con ref: una petición | un aviso o ninguno; con éxito, RE-23 |
+| «Sí, cancelar clases» | — | sin aviso | `SESION_YA_INICIADA`: T-33; `404`: T-35; `SESION_SIN_SERIE`: RE-21; `SESION_TERMINADA`: RE-31 y foco a la vecina (N-33); `CLASE_ARCHIVADA`: T-36 | aviso RE-26; la confirmación sigue; las listas, viejas | guarda con ref: una petición | un aviso o ninguno; con éxito, RE-24 |
+| La recarga de las listas tras la cola | otro `4xx`: la lista se reemplaza por su error, sin aviso | sin aviso | cursor: T-18 (solo en un «Ver más» que no esperó, lo que `enEspera` impide) | conserva; un aviso T-17 | `cancelRefetch: false` | al volver, una petición por lista vieja. Una fila de la cola que alguien abrió en medio salió en el acto y **vuelve con la recarga sin mover el foco** (DH-66 (a); detalle menor de la revisión) |
+
+### §E10.12. Comprobación humana y puntos de ataque
+**Comprobación humana** (en el navegador del humano, con su sesión; ningún agente la hace; máximo 7 puntos y 10 minutos; **va a la lista del PR final**, con las de 01g2c e 01i):
+1. Programar «Cada semana» lunes, miércoles y viernes a las 18:00 durante dos semanas. La línea dice 6; con «Programar», aparecen 6 filas a las 18:00 con «Se repite los lunes, miércoles y viernes hasta el …».
+2. «Cada día, de lunes a viernes» durante una semana: 5 filas.
+3. «Editar» la tercera, «Esta y las siguientes», martes y jueves a las 19:00. Las dos primeras siguen; el resto cambia; el aviso dice cuántas.
+4. «Cancelar clase» con «Solo esta» en una, y con «Esta y las siguientes» en otra: salen, y el foco se ve en la fila vecina.
+5. «Iniciar» una de la serie (abre el aula de prueba) y después «Esta y las siguientes» desde una anterior: la abierta se queda y el aviso dice «1 ya se había abierto o ya había terminado…» (*corregido por T-54*).
+6. Como alumno: se ve «Se repite …» y no hay «Editar» ni «Cancelar clase».
+7. A 360 px (*corregido por N-40*): «Días», «Hora» y las fechas se acomodan sin desbordar, el botón con el número («Programar 6 clases en vivo», DH-65 (c)) se lee completo, y el alcance también.
+
+Para quien compruebe (detalle menor de la revisión): «Se repite …» describe la serie como está hoy. Las clases anteriores a un cambio de «Esta y las siguientes» y las cambiadas con «Solo esta» pueden no seguirla, y eso es lo esperado. Con el navegador en la zona del colegio, RE-30 no aparece (DH-68 (a)).
+
+**Puntos de ataque para el Tester:**
+- **Zonas y calendario:**
+  - las horas que no existen o se repiten en zonas raras (Australia/Lord_Howe, de 30 minutos; America/Santiago y Asia/Beirut, que cambian a medianoche; Pacific/Kiritimati; Asia/Kathmandu);
+  - el 29 de febrero, el recorte a fin de mes, `desde = hasta`, el borde exacto de 366 días y una serie de 185;
+  - zonas mal formadas («utc», «Etc/GMT+5», con espacios, larguísimas, «../»).
+- **El cuerpo:** `dias` con repetidos, fuera de rango, decimales o textos; «23:59» y «00:00»; llaves de más; `version` negativa; `desde` en el cuerpo de la cola (se ignora); otra `zona` en el cuerpo de la cola o en la consulta del `DELETE` (se ignoran: manda la guardada, DH-67 (b)); un ancla ya terminada (`409 SESION_TERMINADA`, N-33).
+- **La autorización:**
+  - un ancla de otra clase con la ruta de la propia;
+  - un ancla que es una sala;
+  - el maestro de otra clase, el alumno restringido y la clase archivada, en las tres rutas;
+  - la lista del alumno sin `version` ni `zona` de la serie.
+- **Las carreras:**
+  - la cola contra la entrada de un moderador;
+  - dos colas a la vez;
+  - la cola contra «Solo esta»;
+  - la cola contra el borrado definitivo;
+  - archivar la clase entre la cadena y la transacción (heredado de hoy: R-66).
+- **La cola (regla 8):** que ningún trabajo de una borrada quede vivo, que ninguno de una conservada se cancele, y que tras un fallo a la mitad no quede nada a medias.
+- **La interfaz:**
+  - el doble clic en cada botón;
+  - cambiar de modo o de alcance con la petición en vuelo;
+  - el foco tras la cola con la vecina abierta (sin «Editar»);
+  - la línea del conteo con datos a medio escribir;
+  - «Fecha de inicio» = hoy cerca de la medianoche;
+  - la etiqueta con una sola fecha o con los 7 días;
+  - la confirmación con el alcance en «Anteriores» (no debe existir);
+  - el formulario de «Esta y las siguientes» abierto hasta después del fin del ancla (`SESION_TERMINADA`);
+  - una serie de otra zona: «Hora», los días marcados, RE-30 y la línea del conteo en la zona de la serie (DH-68 (a));
+  - el número del botón (DH-65 (c)) frente a la línea del conteo, también al cambiar de modo y a medio escribir.
+
+### §E10.13. Riesgos y desacuerdos
+- **R-61. Una serie repetida tras una respuesta perdida.** Si la red corta después de que el servidor creó la serie, repetir «Programar» crea otra (no hay llave de idempotencia; hoy pasa igual con una sola). Mitigación: tras el fallo, las listas se piden otra vez y muestran la serie; una serie de más se cancela entera con «Esta y las siguientes» desde la primera. Una llave de idempotencia sería otra columna y otra regla: no entra.
+- **R-62. La zona de la serie y la de quien la ve** (*corregido por M-09; DH-67 (b) y DH-68 (a)*). La zona con que se programó se guarda en la serie, y toda «Esta y las siguientes» calcula en ella, así que los días no se corren según quién edite. Lo que queda:
+  - quien edita desde otra zona ve en el formulario los días y la hora de la serie, con RE-30, y en la lista cada sesión en la hora de su navegador (RNF-07): una del lunes a las 00:30 en Ciudad de México sale en domingo en Tijuana;
+  - la etiqueta «Se repite los lunes …» habla de los días de la serie, aunque la fila muestre otro día en esa zona;
+  - un nombre de zona guardado que en el futuro dejara de existir en la tabla de zonas haría fallar «Esta y las siguientes» de esa serie (un `500` de `Intl`). La tabla de zonas conserva los nombres viejos como alias, así que no se espera.
+  - Se acepta para una institución en una sola zona.
+- **R-63. La línea del conteo de «Esta y las siguientes» no sabe qué clases ya abiertas o terminadas se conservarán** (*corregido por T-54*) (el cliente no las conoce todas): puede decir una o dos de más. El aviso final dice el número real.
+- **R-64. La tabla de zonas** (ICU o `tzdata`) del navegador puede ser más vieja o más nueva que la de Node, y diferir en un cambio de horario reciente: la línea del conteo diferiría del resultado, y manda el servidor. La imagen oficial de Node trae ICU completo; que la imagen de `prod` lo traiga es de DEPLOY.
+  - *Corregido por N-44:* **una zona que el navegador da y Node no reconoce.** Al programar, el servidor responde `400 VALIDACION` «zona: La zona horaria no es válida».
+  - Como `zona` no se pinta, la persona lee en el `MensajeError` del formulario el texto sin la ruta, RE-27 «La zona horaria no es válida». Lo escrito se conserva y el botón sale de la espera (el caso (i) de los `VALIDACION` fuera de contrato lo prueba).
+  - No hay una acción que la persona pueda hacer desde la página, y el texto no la promete. Es un riesgo conocido: el resumen del programador lo declara. Una frase con acción («Revisa la zona horaria de tu equipo») sería un texto nuevo en `data.ts`, que no entra sin pedirlo.
+- **R-65. Lecturas acotadas por regla, no por página:** la cola lee las sesiones futuras de una serie (unas 367 como máximo, por la regla de los 366 días), con un `IN` de ese tamaño. Es aceptable en el piloto; si la regla de anticipación cambia, se revisa.
+- **R-66. Heredado:** una clase que se archiva entre el sexto paso y la transacción no se vuelve a comprobar bajo el candado (igual que programar una hoy).
+- **R-67. Series sin sesiones** (S-E10-8): filas que no se ven; se van con la clase.
+- **R-68. `@db.Date`:** Prisma la entrega como `Date` a medianoche UTC. Convertirla con métodos locales la movería de día; `fechaDeCalendario` y sus pruebas lo cubren.
+- **R-69. DH-62 (a) reemplaza lo cambiado a mano sin preguntar** (decidida por el humano). Mitigación: la línea del conteo y el aviso.
+- **R-70. DH-63 (a):** una serie puede durar más de 6 meses en total si se alarga al editarla (decidida por el humano sabiendo que se aparta de la lectura literal; §E10.1). Cada cambio sigue limitado a 6 meses desde la clase que se edita y a 366 días desde hoy.
+- **R-71. Un ancla que se abre en medio, sin nada más que crear** (O-08 del tester, ronda 1 de 01ja; *corregido por T-54*). La misma carrera da `409 SESION_YA_INICIADA` en la ruta 24, pero en la ruta 23 da `400 VALIDACION` en `hasta`.
+  - Pasa en una serie de una sola sesión, o cuando todo lo que se crearía cae en fechas ocupadas. Lo manda el paso 5 de la ruta 23: la fecha del ancla abierta queda ocupada.
+  - En 01jb, la persona lee RE-28 «No hay ninguna clase en esos días entre las dos fechas» en «Fecha de fin». Es cierto, pero no dice que el ancla se abrió.
+  - **Se acepta y se vigila.** Es una carrera de segundos con un moderador entrando a la clase que se edita. El plan de 01jb no cambia: un `400` en `hasta` es un `ErrorDeCampo` y no renueva la lista.
+  - Si la comprobación humana o el piloto lo ven, el remedio sería del servidor: en la ruta 23, si el ancla no fue borrada, `motivoSinFilasAfectadas` antes de `planearCola`. Eso cambia ATQ-1JA-03, así que sería un C-n.
+- **Desacuerdo con ESSENTIALS: la excepción de `DATE`** (*corregido por M-09*; **aceptada por el humano el 2026-12-06**, «Sí, fecha sin hora (Recomendada)»).
+  - **ESSENTIALS dice** «Fechas `timestamptz` en UTC; ISO 8601 en la API». `series_en_vivo.hasta` es `DATE`: la primera columna de fecha sin hora del esquema (`rg "@db\.Date" schema.prisma` no da nada hoy).
+  - **Por qué `DATE`:** `hasta` es una fecha de calendario (el último día de la serie, incluido), no un instante. Se lee en la zona de la serie y viaja como `AAAA-MM-DD` (también ISO 8601). Las sesiones, que sí son instantes, siguen en `timestamptz` UTC.
+  - **La alternativa, `timestamptz`,** y por qué no:
+    - habría que elegir un instante que represente el día: la medianoche UTC, el fin del día en la zona de la serie o el inicio de la última sesión;
+    - la medianoche UTC cae en otro día en zonas con desfase positivo y se presta a correrlo al leerla con métodos locales;
+    - el fin del día en la zona cambia de desfase con el horario de verano;
+    - el inicio de la última sesión deja de valer en cuanto «Solo esta» la mueve o la cancela;
+    - en los tres casos, cada lectura vuelve a convertir el instante a fecha en la zona de la serie, para llegar al mismo `AAAA-MM-DD`.
+  - **El riesgo que queda** es R-68 (Prisma entrega `DATE` como `Date` a medianoche UTC), cubierto por `fechaDeCalendario` y sus pruebas.
+  - **El texto para ESSENTIALS al cierre** (DH-52 (a)), en §E10.15.
+- Las reglas 4, 5, 7 y 8 se cumplen en lote: una transacción, un `createMany`, un `insert` y un `cancel` de pg-boss por operación, y UTC al guardar los instantes. **Contradicciones entre documentos:** ninguna más. El encargo no está en el PRD, y §E10.15 trae el texto para agregarlo al cierre.
+
+### §E10.14. Pasos de implementación
+**01ja** (rama de hoy; base el commit de 01d2b; antes de correr una suite, la pregunta de "Trabajo en paralelo"):
+0. **Ronda 0 del tester:** C-57, con el rojo esperado.
+1. **`shared/`:** `serie-en-vivo.ts`, los esquemas, mensajes, códigos y tipos de `envivo.ts`, y las exportaciones de `index.ts`. Después `npm run build -w shared`.
+2. **`core/envivo/series.ts`** y el cambio de `vistaDeSesion`, con `series-01j.test.ts` (VIVO-1JA-01 a 10) en verde.
+3. **PARADA-2, en el orden de §E10.5** (*corregido por M-10*):
+   - la línea base con `prisma migrate diff`;
+   - el cambio de `schema.prisma`, con `validate` y `format`;
+   - `--create-only`;
+   - los tres `CHECK` y la cabecera, a mano;
+   - el cotejo con el literal, y **detenerse**.
+   - Con la confirmación: `npx prisma migrate dev`, `npx prisma validate` y `npx prisma generate`; la comprobación final (el mismo hash que la línea base); y VIVO-1JA-11.
+4. **El adaptador:** `SELECT_SESION` con `serie` y `nuevoMeetingId` exportado en `sesiones-en-vivo.ts`; `series-en-vivo.ts`; `index.ts`.
+5. **El handler:** las rutas 22 a 24.
+6. **La lista cerrada:** `POLITICAS`.
+7. **Las pruebas:** de integración, de autorización y estática (VIVO-1JA-12 a 26).
+8. **Los README** de `adapters/` y `handlers/`.
+9. **La verificación:** `lint` y `build` de `shared/`, del backend y del frontend; la selección del backend y, cuando termine, la del frontend (§E10.10).
+   - *Corregido por §E10.P:* el 2026-12-07, la selección del backend dio un solo rojo, O-4 de `lecturas-fx-r2.ataque`, y el programador se detuvo. Desde ahí:
+     - **9a. Ronda 0 bis del tester:** C-58, con sus tres anclas (§E10.P). Si un ancla no aparece exactamente una vez, o si O-4 sigue en rojo después de C-58, PARADA del tester. El tester no toca nada más.
+     - **9b. El programador repite la selección del backend** (el grep de §E10.10, en la corrida). Se espera `0 failed`; cualquier rojo es PARADA.
+     - **9c. Cuando termine, la selección del frontend de 01ja** (§E10.10), con la pregunta de "Trabajo en paralelo". Vigila `lib/errores-ch3-r2.ataque.test.ts`, que lee `shared/src`: se espera verde (§E10.P), y un rojo es PARADA.
+10. **El resumen verificable:** cada prueba requerida con su archivo y su título, las cifras con su comando y los hermanos. Sin matriz: 01ja no tiene interfaz. *Corregido por §E10.P:* trae la PARADA del paso 9 y las corridas de 9b y 9c, con su última línea.
+11. **La corrección de T-54** (ronda 1 del tester, 2026-12-07; *corregido por T-54*; el detalle está en §E10.T). La aplica el programador, sin ronda 0 del tester, porque no hay C-n:
+    - 11a. En `adapters/db/series-en-vivo.ts`, `borrarCandidatas` recibe `ahora` y suma `terminaEn: { gte: ahora }` a su `findMany`; el `deleteMany` no cambia. Las dos llamadas (`editarSiguientes` y `cancelarSiguientes`) pasan `datos.ahora`, y el comentario de la función dice el filtro nuevo.
+    - 11b. VIVO-1JA-27 en `envivo-series-01j.integracion.test.ts`, con sus dos mutaciones.
+    - 11c. En `adapters/README.md`, las dos líneas de la sección de series (§E10.15).
+    - 11d. La selección del backend de §E10.10, **más** las pruebas que ejercitan las rutas 23 y 24 o llaman a las dos funciones (`AGENTS.md`, "Suites por ronda", ENVIVO-01e2), reunidas en la corrida con este patrón, desde `backend/`:
+      ```
+      rg -l --glob '*.test.*' --glob '!**/.env' --glob '!**/.env.*' "/siguientes|editarSiguientes|cancelarSiguientes|borrarCandidatas" test src | tr '\134' '/'
+      ```
+      Si la lista sale vacía, PARADA. Hoy reúne 9 archivos de prueba; si la cifra cambia, el resumen dice por qué.
+      - Se espera `0 failed`, con **ATQ-1JA-17 (a) y (b) en verde sin que nadie las toque**.
+      - Cualquier otro rojo es PARADA, y si es una `*.ataque`, la arbitra el manager.
+    - 11e. El frontend no corre: T-54 no toca `shared/` ni el frontend.
+    - 11f. El resumen de la corrección, con los hermanos y los estados vecinos de §E10.T, uno por uno, y la cifra del patrón de 11d.
+
+**01jb** (base el commit de 01ja):
+1. `services/envivoService.ts`, `types.ts` y `data.ts` (RE-01 a RE-32, la traducción y los genéricos).
+2. `lib.ts`, con `lib-01j.test.ts` (VIVO-1JB-01 a 05).
+3. `hooks.ts`.
+4. `alcance-de-la-serie.tsx` y `campos-de-la-serie.tsx`.
+5. `formulario-sesion.tsx`, `fila-de-sesion.tsx` y `lista-de-sesiones.tsx`.
+6. La lista cerrada: `estatico-01f.test.ts`.
+7. `formulario-serie-01j.test.tsx`, `alcance-01j.test.tsx` y `caminos-01j.test.tsx` (VIVO-1JB-06 a 20).
+8. `docs/DESIGN.md` §7.35.
+9. `lint`, `build` y la selección del frontend.
+10. El resumen verificable, **con la matriz** de §E10.11 completa desde el primer resumen.
+
+### §E10.15. Documentos y `ESTADO.md`
+**En 01ja y 01jb:**
+- `backend/src/adapters/README.md`: una sección «Las series de clases en vivo en `db/series-en-vivo.ts` (ENVIVO-01ja, §E10)» con:
+  - el modelo;
+  - las tres operaciones y su orden de sentencias;
+  - la cola con las abiertas conservadas, y también las terminadas sin abrir: las candidatas llevan `termina_en >= ahora` (*corregido por T-54*; el programador corrige las líneas 934 y 944 del README, que hoy dicen «desde el inicio del ancla y sin abrir» y «Las abiertas de la cola se conservan»);
+  - un solo `createMany`, `insert` y `cancel` por operación;
+- `backend/src/handlers/README.md`: las rutas 22 a 24 en la entrada de `envivo/sesiones.ts`;
+- `docs/DESIGN.md` §7.35 (01jb; el texto de §E10.9).
+
+**Con DH-52 (a), al cierre de ENVIVO** (no se adelanta ninguno por la migración). Los textos:
+- **ESSENTIALS, "Clases en vivo":** «Una clase en vivo puede repetirse (ENVIVO-01j): «Cada semana» con los días elegidos o «Cada día, de lunes a viernes», a una hora, hasta una fecha de fin de como máximo 6 meses. Cada fecha es una sesión propia, con su entrada, su aviso y su grabación. Editar o cancelar es «Solo esta» o «Esta y las siguientes», y las que ya se abrieron se conservan. Las fechas se calculan en la zona horaria con que se programó la serie (la del navegador de quien la programa), que se guarda en la serie (`series_en_vivo.zona`), y cada sesión se guarda en UTC. Las salas del administrador no se repiten.» (*corregido por M-09 y DH-67 (b)*)
+- **ESSENTIALS, «Fechas `timestamptz` en UTC; ISO 8601 en la API» (línea 72)** (*corregido por N-41 y M-09*), a continuación: «Excepción aceptada por el humano (2026-12-06, ENVIVO-01j): una fecha de calendario sin hora se guarda como `DATE` y viaja como `AAAA-MM-DD`. Hoy es solo `series_en_vivo.hasta`, el último día de una serie de clases en vivo, que se lee en la zona guardada de la serie (`series_en_vivo.zona`).»
+- **ESSENTIALS, «Edición concurrente»** (*corregido por N-41*), suma: «`series_en_vivo.version`: cambiar «Esta y las siguientes» manda la versión de la serie y responde `409 SERIE_MODIFICADA` si otra persona la cambió; cancelar «Esta y las siguientes» no lleva versión, como cancelar una clase en vivo.»
+- **ESSENTIALS, "Tablas":** suma `series_en_vivo`.
+- **ARCHITECTURE §14 (modelo de datos):**
+  - `series_en_vivo` (`clase_id`, `dias` como mapa de bits, `hasta` como fecha local (`DATE`, la excepción), `zona` (la zona horaria IANA con que se programó), `version`), con `series_en_vivo_dias`, `series_en_vivo_zona` y su índice por clase;
+  - `sesiones_en_vivo.serie_id` (`SET NULL`), con `sesiones_en_vivo_serie_solo_en_clase` y el índice (`serie_id`, `inicio`).
+- **ARCHITECTURE, el flujo de programar** (la sección de clases en vivo): «Una serie se programa en una transacción: un `INSERT` de varias filas y un `insert` de pg-boss con todos los avisos. «Esta y las siguientes» borra y vuelve a crear la cola, y cancela y vuelve a encolar sus trabajos en esa misma transacción (regla 8).»
+- **PRD, RF-40:** «Programar una clase en vivo (fecha y hora), una serie por días de la semana y hora («Cada semana» o «Cada día, de lunes a viernes», hasta 6 meses; editar o cancelar «Solo esta» o «Esta y las siguientes»), o iniciarla en el momento».
+- **PRD §6, vista del maestro:** «… donde programa (también series que se repiten), edita, cancela e inicia …».
+- **`CLAUDE.md`, la fila de `envivo`:** suma «programar una serie («Repetir»: «Cada semana» o «Cada día, de lunes a viernes», hasta 6 meses, con la línea de cuántas se crearán y el número en el botón) y editar o cancelar «Solo esta» o «Esta y las siguientes», en la zona horaria de la serie (ENVIVO-01j)».
+- **`AGENTS.md`, "Comandos":** no cambia.
+
+**`docs/ESTADO.md` §3** (las escribe el orquestador al cerrar cada parte):
+- **La fila del encargo de clases recurrentes** (la del 2026-11-26), en su segunda columna, al cerrar 01jb: «**01ja y 01jb, hecho (fecha):** una serie crea una sesión por fecha (`series_en_vivo` y `sesiones_en_vivo.serie_id`, PARADA-2); «Repetir» con «Cada semana» o «Cada día, de lunes a viernes», hasta 6 meses, con la línea de cuántas se crearán y el número en el botón; editar o cancelar «Solo esta» o «Esta y las siguientes», con las abiertas conservadas y en la zona guardada de la serie; las salas no se repiten. Su comprobación humana va al PR final».
+- **Filas nuevas:**
+  - R-61, la serie repetida tras una respuesta perdida (una llave de idempotencia) | el retiro de compatibilidad e higiene antes de DEPLOY, de baja prioridad | este plan, §E10.13;
+  - R-62, la zona guardada en la serie frente a la de quien la ve (DH-67 (b), DH-68 (a)) | si el colegio opera en más de una zona | §E10.13;
+  - R-70, una serie que se alarga al editarla puede pasar de 6 meses en total (DH-63 (a)) | si el humano quiere el tope total, la columna `desde` | §E10.13;
+  - R-64, que la imagen de `prod` traiga ICU completo | DEPLOY | §E10.13;
+  - DH-64 (b), las excepciones por festivo, si el humano las pide después | encargo futuro | §E10.1.
+
+### §E10.R. Corrección de la revisión del manager (2026-12-06)
+Revisión: `revision.md`, «## Revisión de la Enmienda 10 — ENVIVO-01 (2026-12-06)», CAMBIOS REQUERIDOS. Plan de partida: 8381 líneas, SHA-256 `e71fed36…31f2`. En la misma pasada se aplicaron las decisiones del humano del 2026-12-06. Una línea por hallazgo y por decisión, y dónde quedó:
+
+**Hallazgos que bloqueaban:**
+- **M-09.** S-E10-6 pasó a DH-67 (§E10.1 y §E10.2). La excepción de `DATE` se declara como desacuerdo con ESSENTIALS, con la alternativa `timestamptz` y por qué no (§E10.13). Su texto para ESSENTIALS está en §E10.15. R-62 se reescribió con lo decidido (§E10.13).
+- **M-10.** PARADA-2 sigue el orden de PARADA-1 (§E10.5 y §E10.14, paso 3): la línea base con `prisma migrate diff … --script | sha256sum`; `schema.prisma`; `--create-only`; los `CHECK` a mano; el cotejo; la PARADA; y, después de `migrate dev`, el mismo hash, sin archivos nuevos.
+- **M-11.** El patrón de los lectores del frontend acepta `"/src/features/**` y reúne `estado-por-id-estatico-ch6` (§E10.10, las dos selecciones del frontend y el inventario (1)). Revisé los demás `import.meta.glob`: ninguno más lee `features/envivo`.
+- **M-12.** Atrás y adelante del historial, (h1) y (h2), para RE-25 (al programar y al guardar), RE-26, RE-20 y T-39 (§E10.11, frases de recuperación, punto 7).
+
+**Hallazgos que no bloqueaban:**
+- **N-33.** El servidor rechaza un ancla que ya no es de «Próximas» con `409 SESION_TERMINADA`, en las rutas 23 y 24. Quedó en S-E10-10, §E10.4, §E10.6 (código y texto), §E10.7, §E10.9 (RE-31), VIVO-1JA-08 y 19, VIVO-1JB-16, la matriz y el inventario (6).
+- **N-34.** Los textos exactos «dias.0: …», «dias.1: …» y «dias: …» (§E10.6, VIVO-1JA-10 y 16), y el caso (iii) del cliente con «dias.0».
+- **N-35.** Deja de aplicar con DH-67 (b): el `DELETE` va sin consulta (§E10.6, §E10.7 y VIVO-1JA-20). «Etc/GMT+5» viaja en el JSON del `POST` (VIVO-1JA-16).
+- **N-36.** VIVO-1JA-24: el cambio de horario se busca desde hoy + 3 días, con los 7 días y `hasta` = el cambio + 6.
+- **N-37.** VIVO-1JA-11: con `enable_seqscan`, `enable_bitmapscan` y `enable_sort` apagados, por reglas y con su control, como VIVO-1D2B-01.
+- **N-38.** El reloj fijo en las pruebas del frontend (§E10.11, las reglas, VIVO-1JB-01 y la nota antes de VIVO-1JB-06).
+- **N-39.** El backend lee 49; la unión queda por debajo de dos tercios, así que la ronda corre la selección (§E10.10 y el inventario (1)).
+- **N-40.** 360 px en la comprobación (punto 7), en `campos-de-la-serie.tsx` (§E10.7) y en el texto de §7.35.
+- **N-41.** ESSENTIALS al cierre, con «Edición concurrente» y la excepción de `DATE` (§E10.15).
+- **N-42.** VIVO-1JA-22 (d) se arma llamando a los adaptadores, con los dos órdenes (d1) y (d2).
+- **Detalles menores:**
+  - `diasDeLaMascara(0)` y `diasDeLaMascara(128)` (§E10.7 y VIVO-1JA-01);
+  - la llave foránea compuesta, que no entra (§E10.5);
+  - la fila conservada que vuelve sin mover el foco (la matriz);
+  - la nota de la etiqueta para la comprobación (§E10.12).
+
+**Las decisiones del humano (2026-12-06):**
+- **DH-61 (a), DH-62 (a), DH-64 (a) y DH-66 (a):** marcadas en §E10.1, sin cambios en el diseño.
+- **DH-63 (a):** marcada, con la nota de la lectura literal y el costo de (b) (§E10.1); R-70 nuevo (§E10.13 y §E10.15).
+- **DH-65 (c):** opción nueva en §E10.1. Cambia:
+  - §E10.7: `textoDelBotonProgramar`;
+  - §E10.9: el botón, RE-32 y §7.35;
+  - VIVO-1JB-01, 06 a 09 y 13 (la misma versión que §E10.1, por N-47);
+  - la comprobación, punto 7.
+  - No aplica a «Esta y las siguientes».
+- **DH-67 (b):** nueva por M-09, en §E10.1. Cambia:
+  - PARADA-2: la columna `zona` y `series_en_vivo_zona` (§E10.5);
+  - el contrato: la zona solo al programar; las rutas 23 y 24 usan la guardada e ignoran otra (§E10.4 y §E10.6);
+  - el adaptador, el handler y `lib.ts` (§E10.7);
+  - el formulario (§E10.9);
+  - las pruebas: el caso de Ciudad de México y Tijuana a las 00:30 en VIVO-1JA-02, 17 y 20, y VIVO-1JB-01 y 13;
+  - ESSENTIALS y ARCHITECTURE al cierre (§E10.15).
+- **La excepción de `DATE`:** aceptada; §E10.5 y §E10.13, y el texto para ESSENTIALS en §E10.15.
+- **DH-68** (§E10.1): la hora de «Esta y las siguientes» cuando quien edita está en otra zona. Nueva en esta corrección y decidida después (abajo).
+
+**El conteo no cambia:** 01ja tiene 20 archivos y 01jb 16, porque DH-65 (c), DH-67 (b), DH-68 (a) y N-33 caben en archivos que ya estaban en "Se toca". La lista cerrada y C-57 tampoco cambian.
+
+**Segunda pasada (2026-12-06), tras la verificación del manager (APROBADO, `revision.md`, «## Verificación de la corrección — Enmienda 10 (2026-12-06)», con N-43 a N-47) y la aprobación del humano.** No se tocó ningún carácter del bloque SQL de PARADA-2:
+- **La aprobación:** el humano aprobó por escrito el plan y el SQL de PARADA-2 el 2026-12-06, con la condición de PARADA-1. Quedó en la cabecera, en el estado de §E10 y en §E10.1 («Aprobación por escrito»).
+- **DH-68:** decidida (a), «Los de la serie, con aviso (Recomendada)». Quedó en la cabecera y en §E10.1, en las marcas y en la DH, con las alternativas a la vista.
+- **N-43:** la línea base y la comprobación final de M-10 reportan las líneas con `CONSTRAINT` o `INDEX`. Una PARADA solo por `CHECK` hechos a mano la decide el manager, con su criterio (§E10.5, pasos 1 y 8).
+- **N-44:** la zona que Node no reconoce: el `400`, lo que lee la persona (RE-27 en el `MensajeError`) y que no hay una acción (R-64, §E10.13).
+- **N-45:** RE-30 con el nombre en español, «Nombre en español (Recomendada)» por decisión del humano.
+  - `nombreDeLaZona` en `features/envivo/lib.ts`, ya en "Se toca", con el IANA de respaldo (§E10.7 y §E10.9; DH-68 (a) en §E10.1).
+  - Sus pruebas fijan la regla, no el literal que da el ICU (VIVO-1JB-01 y 13).
+- **N-46:** sin `serie.zona` o sin `serie.version`, no se ofrece «Esta y las siguientes» y no hay zona por omisión. `ofreceElAlcance` está en §E10.7 y §E10.9, con su caso en VIVO-1JB-13.
+- **N-47:**
+  - «tres `CHECK`» en el inventario (1);
+  - `fechasOcupadas` en `serie.zona` (§E10.4, ruta 23, paso 5);
+  - «sus dos `CHECK`» en la reversa (fuera del bloque SQL aprobado);
+  - una sola cita de las pruebas de DH-65 (c), VIVO-1JB-01, 06 a 09 y 13, en §E10.1 y aquí.
+- **El conteo sigue igual:** 20 y 16. `nombreDeLaZona` y `ofreceElAlcance` van en `lib.ts`, y sus casos en `lib-01j.test.ts` y `alcance-01j.test.tsx`, que ya estaban en "Se toca".
+
+### §E10.P. PARADA del programador de 01ja (2026-12-07)
+**Lo que pasó.** En el paso 9 de §E10.14 (la verificación), la selección del backend dio `Tests 1 failed | 3203 passed (3204)`:
+- **El rojo:** `backend/test/lecturas-fx-r2.ataque.test.ts`, el caso O-4 (título en la línea 976, lista exacta en las líneas 988 a 1012).
+- **La causa:** el caso junta en `backend/src` todo `.<modelo>.delete(` y `.<modelo>.deleteMany(` (línea 985: `texto.matchAll(/\.(\w+)\.(delete|deleteMany)\(/g)`) y lo compara con una lista exacta. 01ja agrega `tx.serieEnVivo.deleteMany({ where: { id: ancla.serieId, sesiones: { none: {} } } })` en `backend/src/adapters/db/series-en-vivo.ts` (línea 290). Es el paso 4 de la ruta 24 (§E10.4): cancelar «Esta y las siguientes» borra la serie cuando se queda sin sesiones.
+- **Por qué no estaba:** el inventario (7) de §E10.10 buscó mapas y listas por nombre. Este conjunto no tiene nombre: lo deriva una expresión regular del código. El inventario (1) lo leyó como lector de `src/` y supuso que no cambiaba, porque 01ja no borraba con SQL crudo. No vio que el borrado con Prisma de un modelo nuevo entra en la lista.
+- **El programador hizo bien en detenerse:** era una `*.ataque` en rojo que el plan no inventariaba.
+
+**El remedio: C-58** (una `*.ataque`, la aplica el tester; la arbitra el manager).
+- **Por qué C-58:**
+  - El borrado de la serie vacía es parte del diseño aprobado: §E10.4 (ruta 24, paso 4), §E10.8 y VIVO-1JA-20.
+  - Lo que O-4 protege sigue igual con el cambio:
+    - ningún `DELETE FROM` ni `TRUNCATE` crudo (`expect(crudos).toEqual([])`, sin tocar);
+    - nada borra `enlaces_registro` ni `usuarios`;
+    - cada modelo que se borra está en una lista revisada.
+  - `serieEnVivo` entra a esa lista con su motivo, como entraron `sesionEnVivo` (C-3), `invitacionDeSala` (C-7) y `grabacionDeClase` (C-35).
+- **La alternativa, descartada:** no borrar la serie que se queda sin sesiones.
+  - Dejaría filas de `series_en_vivo` sin sesiones para siempre. S-E10-8 acepta eso solo para «Solo esta», no para «Esta y las siguientes».
+  - Cambiaría §E10.4, §E10.8 y VIVO-1JA-20, que el humano aprobó. Sería una decisión del humano, y no hay motivo para pedirla: la prueba no protege nada que el borrado ponga en riesgo.
+- **No cambia la producción ni lo aprobado:** ni el SQL de PARADA-2 ni la migración ya aplicada.
+
+**C-58, ronda 0 bis de 01ja** (texto fijo; lo aplica el tester antes de que el programador repita la selección). Archivo: `backend/test/lecturas-fx-r2.ataque.test.ts`. Son tres cambios, cada uno sobre un ancla que aparece una sola vez en el archivo. **Si un ancla no aparece exactamente una vez, PARADA del tester.**
+1. **El comentario, encima del caso.**
+   - Ancla, línea 975, exacta: `  // enlaces_registro ni usuarios.` (cierra el comentario de FORO-01b, C-3, justo antes del `it`).
+   - Justo después de esa línea, y antes del `it(` de la línea 976, van estas cuatro, literales:
+     ```
+       // ENVIVO-01ja, C-58 (§E10.P; §E10.4, cancelar «Esta y las siguientes»): cuando una serie se queda
+       // sin sesiones, cancelarSiguientes (adapters/db/series-en-vivo.ts) borra su fila con
+       // serieEnVivo.deleteMany (sesiones: { none: {} }), con Prisma. Lo que protege no cambia: sigue sin
+       // DELETE FROM ni TRUNCATE crudos y nada borra enlaces_registro ni usuarios.
+     ```
+2. **El título.**
+   - Ancla, línea 976, el fragmento exacto: `participaciones de foro, sesiones en vivo, invitaciones de sala`.
+   - Título completo de hoy: `  it("O-4: en backend/src solo se borran clases, movimientos de inscripción, inscripciones, asignaciones de maestro, publicaciones, comentarios, temas, categorías, criterios de rúbrica, puntajes de rúbrica, dudas, participaciones de foro, sesiones en vivo, invitaciones de sala, referencias de grabaciones y vínculos entre clases; nada borra enlaces_registro ni usuarios", () => {`
+   - Título nuevo: `  it("O-4: en backend/src solo se borran clases, movimientos de inscripción, inscripciones, asignaciones de maestro, publicaciones, comentarios, temas, categorías, criterios de rúbrica, puntajes de rúbrica, dudas, participaciones de foro, series en vivo, sesiones en vivo, invitaciones de sala, referencias de grabaciones y vínculos entre clases; nada borra enlaces_registro ni usuarios", () => {`
+   - Solo cambia «sesiones en vivo» por «series en vivo, sesiones en vivo»; el resto queda igual, carácter por carácter.
+3. **La lista exacta.**
+   - Ancla, línea 1008, exacta: `      "puntajeRubrica",`.
+   - Justo después, y antes del comentario de ENVIVO-01b, C-3 (línea 1009), van estas dos, literales:
+     ```
+           // ENVIVO-01ja, C-58 (§E10.P): cancelar «Esta y las siguientes» borra la serie que se queda sin sesiones.
+           "serieEnVivo",
+     ```
+   - El orden es el de `.sort()`: `"puntajeRubrica"` < `"serieEnVivo"` < `"sesionEnVivo"` (la «r» antes que la «s»). Ninguna otra línea de la lista cambia.
+- **Queda en verde con el código ya escrito.** No hay rojo esperado. Si O-4 sigue en rojo después de C-58, PARADA del tester: el conjunto tiene algo más que `serieEnVivo`.
+- **El tester lo comprueba quitando la guarda** (regla de `AGENTS.md`, "Pruebas"): sobre una copia de `series-en-vivo.ts`, cambia `serieEnVivo.deleteMany` por `serieEnVivo.updateMany` en la línea 290, ve O-4 en rojo por la falta de `"serieEnVivo"`, y restaura con comparación byte a byte. `series-en-vivo.ts` está en "Se toca": se muta sin preguntar.
+- **Su reporte** trae las tres anclas con su número de línea, el `git diff -U0` del archivo y la corrida de O-4 en verde.
+
+**La revisión de las hermanas.** Toda prueba de `backend/`, `frontend/` o `shared/` que fija un conjunto exacto que 01ja o 01jb cambian. Ninguna búsqueda lee `.env` (`--glob '!**/.env' --glob '!**/.env.*'` en cada una).
+- **Los patrones, con los que se buscaron:**
+  - conjuntos derivados del código: `rg -n "matchAll\(/" backend/test backend/src frontend/src --glob '*.test.*' --glob '!**/.env' --glob '!**/.env.*'`;
+  - modelos de Prisma: `rg -n "\.(delete|deleteMany|create|createMany|update|updateMany)\(|serieEnVivo|series_en_vivo" backend/test backend/src --glob '*.test.*' --glob '!**/.env' --glob '!**/.env.*'`;
+  - catálogo de la base: `rg -n "pg_indexes|pg_constraint|information_schema|pg_tables|_prisma_migrations" backend/test --glob '!**/.env' --glob '!**/.env.*'`;
+  - archivos de un directorio y lectores: `rg -ln "readFileSync|readdirSync|readdir\(|readFile\(|import\.meta\.glob|printRoutes|\?raw" backend frontend/src shared --glob '*.test.*' --glob '!**/node_modules/**' --glob '!**/.env' --glob '!**/.env.*'`;
+  - exportaciones y códigos: `rg -n "Object\.keys\(|Object\.entries\(|CODIGOS_ENVIVO|MENSAJES_ENVIVO|\.shape\)|toHaveLength\(" backend/test backend/src frontend/src shared --glob '*.test.*' --glob '!**/.env' --glob '!**/.env.*'`;
+  - SQL y cola: `rg -n "queryRaw|FOR UPDATE|FOR NO KEY UPDATE|encolarVarios|cancelarVarios|\b(encolar|cancelar)\(" backend/test backend/src --glob '*.test.*' --glob '!**/.env' --glob '!**/.env.*'`;
+  - el frontend: `rg -n "TRADUCCION_DE_ERRORES|textosPorCampo|getAllByRole\(\"combobox\"\)|CODIGOS_CON_MENSAJE_DEL_SERVIDOR|CODIGOS_QUE_REDIRIGE_EL_CLIENTE" frontend/src --glob '*.test.*' --glob '!**/.env' --glob '!**/.env.*'`.
+- **Encontrada: una sola,** O-4 de `lecturas-fx-r2.ataque`, que va con C-58. La selección del backend ya corrió todos los lectores (`readFileSync`, `readdirSync`, `readdir(`, `readFile(`, `import.meta.glob` y `printRoutes`), y O-4 fue su único rojo.
+- **Revisadas que no cambian, backend** (una línea por cada una):
+  - `envivo-sesiones.integracion:206` y `envivo-salas.integracion:746`: su expresión `\b(encolar|cancelar)\(` no ve `encolarVarios(` ni `cancelarVarios(`, que es lo que usa `series-en-vivo.ts`.
+  - `envivo-01a-r1.ataque:55`: fija importaciones de otros archivos.
+  - `entregas-01b-r1.ataque:1036` y `hilo-01c-r1.ataque:756`: fijan las claves de otros esquemas.
+  - `foros-estatico:218`: lee solo `foros.ts`.
+  - `calificaciones-estatico:42` y `arquitectura-cuentas-r1:71`: leen dominios que 01ja no toca.
+  - Las del catálogo de la base, todas con nombres explícitos, así que la tabla, los `CHECK` y el índice nuevos no entran en ninguna:
+    - `migracion-envivo-01`, VIVO-1B01a y VIVO-1B01g;
+    - `envivo-cupo-01d2:427`: `IN` con una lista que no tiene `sesiones_en_vivo` ni `series_en_vivo`;
+    - `usuarios-admin-migracion`;
+    - los `migracion-*`, por `pg_indexes` y `pg_constraint` con su nombre.
+  - `movimientos-inscripcion`, PR-B16h: filtra las exportaciones por «movimiento».
+  - Las de `Object.keys(…shape)`: esquemas de entregas y de tareas.
+  - `CODIGOS_ENVIVO` y sus mensajes: ninguna prueba fija su conjunto, así que los tres códigos nuevos (`SERIE_MODIFICADA`, `SESION_SIN_SERIE`, `SESION_TERMINADA`) no rompen nada.
+  - `sesionEnVivoSchema` con `serie` opcional: ninguna prueba fija sus claves con `toEqual`.
+  - `printRoutes`: lo fija C-57, ya aplicado en la ronda 0.
+  - `$queryRaw` y `FOR UPDATE`: los cuentan `lecturas-fx-r1.ataque` (`adapters/db/*.ts` en su lista con cifra) y `lecturas-fx-r2.ataque`. Los dos corrieron en la selección; solo O-4 quedó en rojo.
+- **El frontend** (01ja toca `shared/`, y su selección del frontend todavía no corre):
+  - **`lib/errores-ch3-r2.ataque.test.ts`** lee `shared/src/*.ts` y `backend/src` (sin `*.test.ts`). Junta los prefijos «palabra: » de cada literal (`["'\`]([\p{L}\p{N}_.${}()-]+?):[ \t]`) y los compara con `INVENTARIO`.
+    - Lo revisé contra lo ya escrito. `shared/src/serie-en-vivo.ts` no tiene ninguno, y los cambios de `shared/src/envivo.ts` tampoco: solo siguen los de `sesionEnVivoId`, `salaId` y `grabacionId`, ya en `INVENTARIO`.
+    - `core/envivo/series.ts:84` arma `` `${campo}: ${resultado.mensaje}` ``, y `"${campo}"` ya está en `INVENTARIO`. `sesiones.ts`, `sesiones-en-vivo.ts`, `series-en-vivo.ts`, `handlers/envivo/sesiones.ts` y `adapters/db/index.ts` no tienen ninguno.
+    - **Se espera verde.** Si queda en rojo, PARADA del programador. Está en la selección del frontend de 01ja por `shared/src`.
+  - Las listas de códigos escritas a mano no incluyen `CODIGOS_ENVIVO`, así que no cambian:
+    - `CODIGOS_CON_MENSAJE_DEL_SERVIDOR` (clases, admin y tareas);
+    - `CODIGOS_QUE_REDIRIGE_EL_CLIENTE` (`apiClient-ch3-r1`);
+    - `TRADUCCION_DE_ERRORES_EN_VIVO` en `lib-01i`, VIVO-1I21 (c): 01jb no la cambia, porque la traducción de las series es un mapa aparte (§E10.7).
+  - `estatico-01g2-r1.ataque` importa `./estatico-01f.test.ts?raw`, pero solo comprueba que incluya `textosSueltosEnJsx(ruta, texto)`. La lista cerrada de 01jb no toca esa línea.
+- **01jb** (ninguna `*.ataque` cambia; se confirma el «ningún C-n»):
+  - **Faltaba una lectora en la selección:** `src/styles/tokens-r1.ataque.test.ts` importa `docs/DESIGN.md?raw`, y 01jb cambia §7.35.
+    - Lee §3 y §4 (Tokens a Materiales, Radios a Bordes, Escala hasta «## 5.») y que el documento contenga ciertos valores (`toContain`), nada de §7.35. Agregar texto no quita nada, así que se espera verde.
+    - El patrón de lectores (`import.meta.glob("/src/**`) no la reúne, porque lee con `?raw`. Se agregó a la selección de 01jb (§E10.10; *corregido por §E10.P*).
+  - **Las cuentas de conducta de `features/envivo` no cambian** con los valores por omisión «No se repite» y «Solo esta», y ya están en la selección:
+    - `en-vivo-01f`: `[disabled]` 0, `[data-material], [data-densidad]` 1 y los encabezados de nivel 4;
+    - `caminos-01f`: las cuentas de `PUT` y `DELETE`.
+  - **Los `combobox` sin nombre:** ninguna prueba del formulario de sesión los busca así. `vinculos-01i:971` usa `getAllByRole("combobox")`, pero en otra página.
+  - **Los demás lectores `?raw` de un solo archivo** (`fondo-r1`, `badge-03b-r1`, `clases-r4` y `tokens.test`) leen archivos que 01jb no toca.
+  - **No falta nada más** en el inventario del frontend de 01jb.
+
+**Lo que se actualizó en esta pasada** (cada cambio, marcado *corregido por §E10.P*):
+- la cabecera del plan;
+- "Se toca" de 01ja: el título (21 archivos) y el punto 21;
+- la lista de C-n (C-58, y «01jb: ningún C-n»);
+- los inventarios (1) y (7) de §E10.10;
+- la selección del frontend de 01jb, que suma `tokens-r1.ataque`;
+- el paso 9 de §E10.14, con la ronda 0 bis.
+- No se tocó el bloque SQL de PARADA-2 ni nada de §E-01d2 en adelante.
+
+**El conteo:** 01ja pasa de 20 a 21 archivos, porque suma la `*.ataque` de C-58. 01jb sigue en 16. El corte sigue valiendo: las dos partes quedan por debajo de 30.
+
+**La lección para `docs/ESTADO.md` §3** (propuesta; la escribe el orquestador, y `AGENTS.md` no cambia sin el humano):
+«ENVIVO-01ja (2026-12-07): el inventario (7) también busca los conjuntos que una prueba **deriva del código** con una expresión regular, no solo los mapas con nombre. Se buscan con `rg -n "matchAll\(/" backend/test backend/src frontend/src --glob '*.test.*'`, y cada expresión se coteja con lo nuevo del encargo; en particular, un modelo nuevo de Prisma con `.<modelo>.(delete|deleteMany|create|createMany|update|updateMany)(`. En el frontend se suman las importaciones `?raw` de un solo archivo o de `docs/`, que el patrón de `import.meta.glob` no reúne (por ejemplo, `tokens-r1.ataque` lee `DESIGN.md`). Motivo: la PARADA del programador de 01ja, por O-4 de `lecturas-fx-r2.ataque` (C-58).»
+
+### §E10.T. Corrección por T-54 (ronda 1 del tester de 01ja, 2026-12-07)
+**El hallazgo.** El reporte está en `reporte-tester.md`, «## ENVIVO-01ja · Ronda 1 (2026-12-07)», y las pruebas en `backend/test/series-01ja-r1.ataque.test.ts`, ATQ-1JA-17 (a) y (b). Las rutas 23 y 24 borraban una sesión de la serie que terminó sin abrirse y estaba dentro de la cola (`inicio >= ancla.inicio`). El plan se contradecía:
+- el paso 3 de §E10.4 definía las candidatas solo con `inicio` y `abierta_en`;
+- «Estados y casos límite» decía que una terminada «nunca se edita ni se cancela; en la cola se conserva y se cuenta».
+
+**Qué manda: la regla de «Estados y casos límite».** Se sigue de lo aprobado, sin pregunta para el humano:
+- **DH-66 (a), decidida por el humano el 2026-12-06** (§E10.1), dice: «Una clase en vivo que ya se abrió (o terminó) no se edita ni se cancela: es historia y puede tener grabación», y «se conservan tal cual y no se crea otra en su fecha; el aviso dice cuántas se conservaron».
+- **N-33** ya había nombrado el daño de borrar las pasadas sin abrir («no se volverían a crear»), aunque solo lo cerró para el ancla.
+- El paso 3 era el que se apartaba: una omisión del filtro, no otra decisión.
+
+**El remedio.** Las candidatas suman `termina_en >= ahora`, el mismo borde que `esDelMomento(…, "proximas", ahora)`. Todo lo demás sale solo:
+- **El conteo:** la terminada queda en «las que quedan», así que entra en `sesionesConservadas` (paso 9 de la ruta 23 y paso 2 de la ruta 24).
+- **Su fecha:** se ocupa en `planearCola` (paso 5), así que no se repite, aunque sea la del ancla.
+- **Su trabajo:** no está en `cancelar`.
+- **La serie:** no se borra mientras quede una, y su fecha cuenta para `hasta`.
+- **El índice:** la misma lectura, por (`serie_id`, `inicio`), con un filtro más sobre esas filas. No hay consulta nueva, ni N+1, ni índice nuevo.
+- **No cambia** el SQL de PARADA-2, el esquema, `shared/`, `core/` ni el handler.
+
+**Los hermanos y los estados vecinos** (del mismo mecanismo, el filtro de las candidatas):
+
+| Estado de una sesión de la cola | Antes de T-54 | Ahora | Lo fija |
+|---|---|---|---|
+| Cancelada | no existe la fila | no aplica | — |
+| Abierta (con `abierta_en`), o abierta en medio | conservada | sin cambio | VIVO-1JA-18, VIVO-1JA-22 (a), ATQ-1JA-01, 02 y 04 |
+| Cerrada (exige `abierta_en`) | conservada | sin cambio (`abierta_en IS NULL` ya la excluye) | — |
+| Terminada sin abrir (`termina_en < ahora`) | **borrada** | conservada, contada, sin repetir su fecha y sin cancelar su trabajo | VIVO-1JA-27 (a) y (b), ATQ-1JA-17 (a) y (b) |
+| Empezada sin abrir y sin terminar (el ancla u otra) | candidata | sin cambio: candidata; en la ruta 23 su fecha vuelve solo si la hora nueva es futura y el día no está ocupado | ATQ-1JA-05, VIVO-1JA-27 (d) |
+| En el borde, `termina_en = ahora` | candidata | candidata (`gte`) | ATQ-1JA-05 (c), VIVO-1JA-27 (c) |
+| Terminada sin abrir **anterior** al ancla | intacta, no contada; en la ruta 23 ocupa su fecha si es del mismo día | sin cambio | VIVO-1JA-18, VIVO-1JA-19 (N-33) |
+| El ancla terminada | `409 SESION_TERMINADA` | sin cambio | VIVO-1JA-19, ATQ-1JA-05 (d) |
+
+**Lo que cambió en el plan** (todo marcado *corregido por T-54*):
+- §E10.4, ruta 23: el paso 3 (el filtro, su motivo y por qué el `deleteMany` no lo repite), el paso 4 y el paso 9 (las conservadas y su fecha);
+- §E10.4, ruta 24: el paso 2;
+- §E10.4, «Estados y casos límite»: la terminada, el ancla que ya empezó y sus vecinas, y las anteriores al ancla;
+- §E10.4, «Volumen»: el índice;
+- §E10.9: RE-17, RE-23 y RE-24. El aviso y la confirmación dicen «ya se abrieron o ya terminaron», porque las conservadas ahora incluyen las terminadas (DH-66 (a): «el aviso dice cuántas se conservaron»);
+- §E10.7, `zonaDistintaDeLaDelNavegador`: compara los nombres resueltos (O-09);
+- §E10.11: VIVO-1JA-27 (nueva) y VIVO-1JB-13 (O-09);
+- §E10.12, punto 5: el texto del aviso;
+- §E10.13: R-63 y R-71 (nuevo, O-08);
+- §E10.14: el paso 11;
+- §E10.15: el README;
+- la cabecera.
+
+**Lo que no cambia:**
+- **"Se toca":** 01ja sigue en 21 archivos y 01jb en 16. `series-en-vivo.ts`, `envivo-series-01j.integracion.test.ts` y `adapters/README.md` ya estaban; los cambios de 01jb van en `data.ts`, `lib.ts`, `lib-01j.test.ts` y `alcance-01j.test.tsx`, que también ya estaban.
+- **La lista cerrada de esta corrección: vacía.** Por grep (el patrón del paso 11d, 9 archivos), ninguna prueba normal arma una sesión terminada sin abrir dentro de la cola (`inicio >= ancla.inicio` y `termina_en < ahora`) y afirma que se borra:
+  - VIVO-1JA-18 mueve una sesión **antes** del ancla;
+  - VIVO-1JA-19 (N-33) pone el **ancla** en el pasado, y el `409` sale antes de leer las candidatas;
+  - las demás programan en el futuro.
+  - Si una prueba normal queda en rojo, es PARADA del programador.
+- **Las `*.ataque`:** ninguna fija lo contrario, así que no hay C-n.
+  - ATQ-1JA-17 (a) y (b) pasan a verde sin tocarlas.
+  - ATQ-1JA-05 (c), el borde, sigue igual, porque `gte` lo conserva como candidata.
+  - El grep de `terminaEn` en las `*.ataque` de 01ja solo da la lectura de la línea 282 y el armado de ATQ-1JA-17 (duraciones 180 y 15).
+  - Si otra queda en rojo, PARADA, y la arbitra el manager.
+- **01jb:** sus pruebas aún no existen, así que RE-17, RE-23, RE-24 y O-09 no cambian ninguna prueba escrita.
+
+**O-08 y O-09 (para 01jb):**
+- **O-08** queda como riesgo vigilado, R-71 (§E10.13). Es la misma carrera con dos textos: `409 SESION_YA_INICIADA` en la ruta 24 y `400` en `hasta` en la ruta 23, que es lo que manda el paso 5. El plan de 01jb no cambia. Si se quisiera otro texto, el remedio sería del servidor y cambiaría ATQ-1JA-03 (un C-n).
+- **O-09** sí cambia el plan de 01jb, dentro de archivos que ya estaban en "Se toca": `zonaDistintaDeLaDelNavegador` compara las zonas resueltas por `Intl` en el navegador, no el texto guardado. Así, RE-30 no aparece con la misma zona escrita de otra forma. Sus casos están en VIVO-1JB-13 y en `lib-01j.test.ts`. El servidor sigue guardando la zona tal como llega: normalizarla cambiaría el contrato de 01ja y no hace falta.
 
 ## §E-01d2. Enmienda de arranque de 01d2 (2026-12-02): el cupo por grupo, la salida del aula y la clase terminada fuera de «Próximas»
 Rama `feat/envivo-02-grabaciones-y-recurrentes`. Base de "No se toca": **`cdb1bdf`** (01i).

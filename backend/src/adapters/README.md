@@ -915,3 +915,40 @@ gana `tipo` (`"tarea"` o `"foro"`); ninguna consulta cambia.
   en orden de `id`, sin esperar; no forman ciclo con nadie.
 - **Las grabaciones no cambian:** `leerSesionesParaSondeo` sigue leyendo por `abierta_en` en los
   últimos 30 días, cerradas o no.
+
+## Las series de clases en vivo en `db/series-en-vivo.ts` (ENVIVO-01ja, §E10)
+
+- **El modelo:** una serie es una fila de `series_en_vivo` (la clase, los días como mapa de bits con
+  el `CHECK series_en_vivo_dias`, la fecha de fin `hasta` como `DATE` local, la zona IANA `zona` con
+  que se programó, con `series_en_vivo_zona`, y su `version`). Cada fecha es una fila propia de
+  `sesiones_en_vivo` con `serie_id` (`ON DELETE SET NULL`), su `meeting_id`, su trabajo
+  `CLASE_POR_COMENZAR`, su entrada y su grabación. El `CHECK sesiones_en_vivo_serie_solo_en_clase`
+  impide que una sala tenga serie. La serie cae en cascada con su clase.
+- **Programar** (`programarSerie`): `bloquearClase`; `planearSerieNueva` de `core/` (título,
+  duración y fechas, en la zona del cuerpo); el `create` de la serie; **un** `createMany` con todas
+  las sesiones; y **un** `alGuardar` con todos los avisos, que el handler encola con **un**
+  `encolarVarios` y el `sql` de la transacción.
+- **Cambiar «esta y las siguientes»** (`editarSiguientes`): `bloquearClase`; el ancla dentro de la
+  clase, con su serie, decidida por `decidirOperacionDeCola` (404, `SESION_SIN_SERIE`,
+  `SESION_YA_INICIADA`, `SESION_TERMINADA` y `SERIE_MODIFICADA`, en ese orden); las candidatas (de la
+  serie, desde el inicio del ancla, sin abrir y sin terminar: `termina_en >= ahora`, el borde de
+  «Próximas») y **un** `deleteMany` por esos ids con `abierta_en IS NULL`; las que quedan de la
+  serie desde el inicio del día del ancla en su zona; un `planearCola` en la **zona guardada** de
+  la serie, con las fechas de las que quedan como ocupadas;
+  **un** `createMany`; el `updateMany` de la serie condicionado a la versión leída; y **un**
+  `alReprogramar` con los trabajos de las borradas y los avisos nuevos (un `cancelarVarios` y un
+  `encolarVarios`).
+- **Cancelar «esta y las siguientes»** (`cancelarSiguientes`): lo mismo sin crear; si no se borró
+  ninguna (el ancla se abrió en medio), `motivoSinFilasAfectadas` con el ancla releída; la última
+  sesión de la serie (`ORDER BY inicio DESC LIMIT 1`) da su nueva `hasta` en la zona de la serie, o
+  la serie se borra si no le queda ninguna; y **un** `alCancelar` (un `cancelarVarios`).
+- **Las abiertas y las terminadas sin abrir de la cola se conservan** (DH-66 (a); T-54) con su
+  trabajo, se cuentan como conservadas, y su fecha no se repite. Una que alguien abre mientras la
+  cola espera su fila no la borra el `deleteMany` (vuelve a evaluar `abierta_en IS NULL` sobre la
+  fila confirmada) y se cuenta como conservada.
+- **Número fijo de sentencias** por operación, sin importar cuántas sesiones toque, y ninguna
+  consulta dentro de un ciclo. Sin SQL propio ni `instantaneaUnica`. Las dos lecturas de la cola usan
+  `sesiones_en_vivo_serie_id_inicio_idx`.
+- **El orden de bloqueo:** la fila de la clase, después las sesiones y después la serie; el mismo del
+  borrado definitivo, sin ciclo. `db/sesiones-en-vivo.ts` exporta `nuevoMeetingId` y su
+  `SELECT_SESION` trae la serie de cada sesión (`vistaDeSesion` la agrega solo si la hay).

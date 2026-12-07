@@ -291,6 +291,15 @@ claseId }`. La firma del autor y `propio` vienen armadas del adaptador; ninguna 
     `exigirSesionAbierta` (sin preguntar al proveedor) y `decidirEntradaDeAsistente` (§E3.1). Responde
     `200 { url }` con `Cache-Control: no-store` y no encola nada. Ninguna respuesta lleva el
     `meetingID`, el id del trabajo, correos, estado de pago ni restricción.
+  - Las series (ENVIVO-01ja, §E10.6, rutas 22 a 24): programar una serie
+    (`POST …/series-en-vivo`, `201 { sesionesProgramadas }`), y cambiar y cancelar «esta y las
+    siguientes» (`PUT` y `DELETE …/sesiones-en-vivo/:sesionEnVivoId/siguientes`,
+    `200 { sesionesProgramadas, sesionesConservadas }` y
+    `200 { sesionesCanceladas, sesionesConservadas }`): maestro y admin (`propiedad`; cerradas en una archivada). La zona solo
+    llega al programar; cambiar y cancelar usan la guardada en la serie (el `DELETE` no lee la
+    consulta). Cada ruta encola y cancela con un solo `encolarVarios` y un solo `cancelarVarios`, en la
+    misma transacción que las sesiones. Las sesiones de la lista y de las rutas 2 y 3 suman `serie`
+    solo si son de una serie (el alumno, sin `version` ni `zona`).
 - `envivo/salas.ts` (prefijo `/api`, ENVIVO-01c, `salasEnVivoHandler`, registrado después de
   `sesionesEnVivoHandler`): las rutas 6 a 12 del `plan.md` de ENVIVO-01 (§D-3), con las mismas
   `OpcionesDeEnVivo` (proveedor, tope del cupo y URL de salida). El grupo de una sala es

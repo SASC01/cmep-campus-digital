@@ -611,7 +611,8 @@ describe("ataque: superficie de rutas", () => {
   // ENVIVO-01e, C-42 (§E-01e.1, rutas 19 a 21): se agregan exactamente las 4 entradas de los
   // vínculos: GET y HEAD de /api/admin/vinculos; PUT y DELETE de
   // /api/admin/clases/:claseId/vinculo. Ninguna crea cuentas ni cambia roles y ninguna es pública.
-  it("bajo /api solo existen las rutas de AUTH-01, AUTH-02a, AUTH-03a, AUTH-03b, AUTH-03c, CLASES-a, CLASES-b, CLASES-c, CLASES-d, CLASES-02a, TAREAS-01a, TAREAS-01b, ENTREGAS-01b, ENTREGAS-01c, CALIFICACIONES-01a, CALIFICACIONES-01b, CLASES-03a, CLASES-03b, CALIFICACIONES-02a, ADMIN-01a, ADMIN-01b, ADMIN-01e, FORO-01a, FORO-01b, ENVIVO-01b, ENVIVO-01c, ENVIVO-01d y ENVIVO-01e: ninguna crea admins; solo /admin/maestros, /admin/maestros/lote y /auth/registro-maestro crean maestros", () => {
+  // ENVIVO-01ja, C-57 (§E10.6, rutas 22 a 24): se agregan exactamente las 3 entradas de las series: POST de /api/clases/:claseId/series-en-vivo; PUT y DELETE de /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId/siguientes. Ninguna crea cuentas ni cambia roles y ninguna es pública.
+  it("bajo /api solo existen las rutas de AUTH-01, AUTH-02a, AUTH-03a, AUTH-03b, AUTH-03c, CLASES-a, CLASES-b, CLASES-c, CLASES-d, CLASES-02a, TAREAS-01a, TAREAS-01b, ENTREGAS-01b, ENTREGAS-01c, CALIFICACIONES-01a, CALIFICACIONES-01b, CLASES-03a, CLASES-03b, CALIFICACIONES-02a, ADMIN-01a, ADMIN-01b, ADMIN-01e, FORO-01a, FORO-01b, ENVIVO-01b, ENVIVO-01c, ENVIVO-01d, ENVIVO-01e y ENVIVO-01ja: ninguna crea admins; solo /admin/maestros, /admin/maestros/lote y /auth/registro-maestro crean maestros", () => {
     const arbol = obtenerApp().printRoutes({ commonPrefix: false })
     const rutas = new Set<string>()
     const noReconocidas: string[] = []
@@ -652,6 +653,7 @@ describe("ataque: superficie de rutas", () => {
       "DELETE /api/clases/:claseId/publicaciones/:publicacionId",
       "DELETE /api/clases/:claseId/publicaciones/:publicacionId/comentarios/:comentarioId",
       "DELETE /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId",
+      "DELETE /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId/siguientes",
       "DELETE /api/clases/:claseId/tareas/:tareaId",
       "DELETE /api/clases/:claseId/temas/:temaId",
       "GET /api/admin/clases",
@@ -797,6 +799,7 @@ describe("ataque: superficie de rutas", () => {
       "POST /api/clases/:claseId/grabaciones/:grabacionId/reproduccion",
       "POST /api/clases/:claseId/publicaciones",
       "POST /api/clases/:claseId/publicaciones/:publicacionId/comentarios",
+      "POST /api/clases/:claseId/series-en-vivo",
       "POST /api/clases/:claseId/sesiones-en-vivo",
       "POST /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId/entrada",
       "POST /api/clases/:claseId/tareas",
@@ -825,6 +828,7 @@ describe("ataque: superficie de rutas", () => {
       "PUT /api/clases/:claseId/publicaciones/:publicacionId/tema",
       "PUT /api/clases/:claseId/recursos/:recursoId",
       "PUT /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId",
+      "PUT /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId/siguientes",
       "PUT /api/clases/:claseId/tareas/:tareaId",
       "PUT /api/clases/:claseId/tareas/:tareaId/entregas/:alumnoId/calificacion",
       "PUT /api/clases/:claseId/temas/:temaId",

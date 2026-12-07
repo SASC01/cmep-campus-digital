@@ -291,6 +291,14 @@ export {
   type SesionParaEntrarDb,
 } from "./sesiones-en-vivo.js"
 export {
+  cancelarSiguientes,
+  editarSiguientes,
+  programarSerie,
+  type CambioDeSiguientes,
+  type ProgramacionDeSerie,
+  type ReprogramacionDeLaCola,
+} from "./series-en-vivo.js"
+export {
   borrarSala,
   buscarDatosDeInvitacion,
   crearSala,

@@ -16,6 +16,8 @@ import type { RelacionConClase } from "../clases/pertenencia.js"
 import { AppError } from "../errores.js"
 import type { TipoDeAula } from "./entrada.js"
 import type { EstadoDeLaSala } from "./proveedor.js"
+// series.ts también importa de este archivo; las dos solo se usan dentro de funciones.
+import { type FilaDeSerieParaVista, vistaDeLaSerie } from "./series.js"
 
 // ENVIVO-01b (§D-4, §E2.2; S-01 y S-03). Reglas puras de las clases en vivo de una clase. El
 // adaptador las aplica dentro de la transacción, con la fila de la clase bloqueada.
@@ -225,10 +227,13 @@ export interface FilaDeSesionParaVista {
   duracionMinutos: number
   abiertaEn: Date | null
   version: number
+  // ENVIVO-01ja (§E10.7): opcional, para que las llamadas de antes compilen igual.
+  serie?: FilaDeSerieParaVista | null
 }
 
 // Moderan (y gestionan) los maestros de la clase y el admin (DH-06 a). Una abierta ya no se edita ni
-// se cancela, pero se vuelve a iniciar. El alumno no recibe la versión.
+// se cancela, pero se vuelve a iniciar. El alumno no recibe la versión. La serie va solo si la sesión
+// es de una serie: sin ella, la llave no se escribe (ni con undefined ni con null).
 export const vistaDeSesion = (
   fila: FilaDeSesionParaVista,
   relacion: RelacionConClase,
@@ -239,6 +244,7 @@ export const vistaDeSesion = (
     inicio: fila.inicio.toISOString(),
     duracionMinutos: fila.duracionMinutos,
     abierta: fila.abiertaEn !== null,
+    ...(fila.serie ? { serie: vistaDeLaSerie(fila.serie, relacion) } : {}),
   }
   if (relacion === "estudiante") {
     return { ...base, puedeGestionar: false, puedeIniciar: false }

@@ -10376,3 +10376,1550 @@ Tester: r1 RESISTE.
 > 6. Pruebas completas del servidor, en verde: 365 archivos y 4531 casos. La pantalla no cambió.
 > 7. Tu comprobación de 01d2b son los puntos 4 y 5 de la lista de 01d2, para el PR final, con el worker encendido. Hay que quedarse unos minutos dentro del aula y esperar las revisiones.
 > 8. Sigue la Enmienda 10 (clases recurrentes).
+
+## Revisión de la Enmienda 10 — ENVIVO-01 (2026-12-06)
+# Revisión del Manager — Clases en vivo recurrentes (§E10, 01ja y 01jb) — plan
+Veredicto: CAMBIOS REQUERIDOS (regresa al arquitecto: M-09 a M-12)
+Verificación propia: lint, test y build no se corrieron (revisión de plan; el orquestador pidió no usar Docker ni correr suites). Lo que sí: el diff completo contra la copia, la lectura de §E10 (líneas 40 a 1114) contra el código de hoy (commit `c99bb14`) y búsquedas propias con `rg`, todas con `--glob '!**/.env' --glob '!**/.env.*'`.
+
+Archivos revisados:
+- plan: 8381 líneas, `e71fed3658316461b56e1e538924e35ab03ed8b710a01750f0d9987917a431f2`;
+- `docs/ESTADO.md`: 1304 líneas, `bc43f0a192d3ca1994dc7cbc8a12f8f5a6369caf7e766a72c7de4bced428df18`;
+- `revision.md` antes de esta sección: 10378 líneas, `5f222623…2e19`.
+
+### 1. El diff contra la copia
+`git diff --no-index -U0` contra `envivo01/plan-antes-e10.md` (7297 líneas) da solo tres bloques:
+- `@@ -2 +2,10`: el Estado nuevo. Dice qué pasó: «LISTO para 01ja y 01jb», el corte, PARADA-2, la lista cerrada, C-57, la comprobación y el orden. Conserva el Estado anterior como «Antes (01d2a y 01d2b, cerradas: `5f9a698` y `c99bb14`)».
+- `@@ -20,2 +29,2`: el carril suma «en 01d2b y en 01ja», y los requisitos suman el encargo del 2026-11-26.
+- `@@ -30,0 +40,1075`: §E10 completa, insertada.
+
+Las líneas 1115 a 8381 son idénticas, byte por byte, a las 31 a 7297 de la copia. No cambió nada aprobado: ni 01d2 ni lo anterior, ni el SQL de PARADA-1.
+
+Los ids son libres; lo comprobé yo:
+- `rg -n "1J[0-9A-Z]" backend frontend shared` (sin `node_modules`, `dist` ni el cliente generado) no da ninguna coincidencia;
+- DH-61 a DH-66, R-61 a R-69, C-57, RE-01 a RE-29, S-E10-n y PARADA-2 solo aparecen en §E10 y en la cabecera. Tampoco están en `ESTADO.md` ni en `aprobacion.md`, salvo la nota del orquestador de hoy.
+
+### Lo que está bien
+- **Cubre el requisito:**
+  - la frase del humano, literal;
+  - las cinco decisiones del 2026-11-30, que coinciden con `aprobacion.md:1376-1381`;
+  - quién programa, las salas que no se repiten, el tope de 6 meses con su aviso, una sesión por fecha y «Solo esta» o «Esta y las siguientes».
+- **No inventa funciones:** lo que no entra está escrito (festivos, convertir, avisos, calendario).
+- **Las seis DH se entienden solas** y traen su costo.
+- **El modelo es el correcto:** una sesión propia por fecha. Así no cambia nada de lo que ya lee `sesiones_en_vivo` (la entrada, el cierre de aulas, el sondeo, «Próximas», las grabaciones, las vinculadas y el borrado).
+- **La cadena de cada ruta nueva** es la de las rutas 2 a 4. Lo comprobé en `handlers/envivo/sesiones.ts:87`, `:121` y `:158`: `protegido({ roles: ["maestro", "admin"], pertenencia: "propiedad" })`, con la clase archivada cerrada por omisión. Ninguna verificación a mano en el handler.
+- **Las reglas 5 y 8, en lote:**
+  - cada operación abre **una** transacción;
+  - hace un `createMany`, un `insert` de pg-boss (`encolarVarios`) y un `cancel` (`cancelarVarios`);
+  - las dos funciones de la cola ya exigen el `sql` de la transacción (`adapters/queue/index.ts:85-130`).
+- **pg-boss 12.34 calcula igual con `insert` que con `send`:** la retención cuenta desde `start_after` y la política sale de la cola (`plans.js:2073-2080`). Un trabajo con aviso a 6 meses sigue vivo, como el de una sesión suelta.
+- **El orden de los candados no forma ciclos:** primero la clase, después las sesiones y después la serie.
+  - `bloquearClase` es un `UPDATE` de la fila de la clase y el borrado definitivo la toma `FOR UPDATE`: se esperan entre sí.
+  - La entrada no cambia `serie_id`, así que no toca la serie.
+  - Las carreras (a) a (c) de VIVO-1JA-22 describen bien la reevaluación de `abierta_en IS NULL` en el `DELETE`, en READ COMMITTED.
+- **Regla 4 (índices):**
+  - la cola (`serie_id = $1 AND inicio >= $2`) y la última sesión de la serie usan `(serie_id, inicio)`;
+  - la relación `serie` de la lista es **una** consulta por la PK, dentro de la instantánea única de `listarSesiones`;
+  - el `SET NULL` y la cascada tienen su índice;
+  - el borrado de una serie vacía (`sesiones: { none: {} }`) es un `NOT EXISTS` sobre el mismo índice.
+- **Compatible hacia atrás:**
+  - solo agrega: una columna nullable sin valor por omisión, una tabla vacía y restricciones que validan filas con `serie_id` nulo;
+  - el código de 01d2b funciona igual con la base nueva;
+  - la reversión es correcta: quita la llave foránea antes del `DROP TABLE`.
+- **Las anclas de C-57 y de la lista cerrada existen una sola vez:**
+  - en `sesiones-y-cadena.ataque.test.ts`: las líneas 613, 614, 654, 799 y 800 y 827, y el título «…ENVIVO-01d y ENVIVO-01e: »;
+  - en `clases-archivadas-matriz` (`:131`);
+  - en `estatico-01f` (`:35`, `:74` y la comparación con `sort()`).
+  - El orden que pide el plan es el de `sort`: «series» va antes que «sesiones»; «alcance» y «campos» van antes que «dialogo».
+- **Las cuentas que el plan dice que no cambian, no cambian:**
+  - V-06 sigue en 119 `enEspera=`: `formulario-sesion.tsx` tiene 2 y `fila-de-sesion.tsx`, 1;
+  - VIVO-1I21 (c) fija solo `TRADUCCION_DE_ERRORES_EN_VIVO`;
+  - `CODIGOS_ENVIVO` no aparece en ninguna prueba;
+  - no hay ningún `Record<CodigoEnVivo, …>` que rompa el `tsc` del frontend en 01ja;
+  - la cuenta de `instantaneaUnica: true` por archivo (`lecturas-fx-r1.ataque:805`) no cambia;
+  - `envivo-sesiones.integracion` llama a `programarSesion` sin depender de la forma del retorno;
+  - `vistaDeSesion` (`sesiones.test.ts:252-273`) sigue igual si `serie` se omite.
+- **El corte es por conteo y es creíble:** 20 y 16 archivos. Lo comprobé:
+  - `core/envivo` no tiene índice de exportaciones que tocar;
+  - el cliente de Prisma no se versiona (`.gitignore:9`);
+  - `npm run build -w shared` existe (`shared/package.json`, `tsc -p`).
+- **Los pasos van en orden:** la ronda 0 con C-57 antes del programador. Las pruebas siguen las lecciones de 01d2b: `ahora` fijo en `core/`, «hoy + 2 días» por HTTP y las consultas comprobadas por regla y con su control.
+- **La interfaz:**
+  - sin modal: el alcance va en línea, sobre §7.14;
+  - una sola acción principal;
+  - el estado se dice con texto, no con color;
+  - las tres claves de mutación nuevas no ocupan el lugar de un segmento fijo;
+  - la matriz de avisos y recargas trae las cuatro filas;
+  - los `VALIDACION` fuera de contrato traen (i) a (v);
+  - el texto de §7.35 documenta el patrón nuevo (los radios nativos, la línea del conteo, la etiqueta y el alcance).
+
+### Problemas que bloquean
+
+#### M-09 — Dos decisiones que cambian PARADA-2 quedaron fuera de las DH, y una se aparta de ESSENTIALS
+Dónde: §E10.2 S-E10-6; §E10.5 (`"hasta" DATE`); §E10.13 R-62 y «Desacuerdos con ESSENTIALS: ninguno».
+
+Por qué importa: el humano pidió «Tráeme lo que falte decidir antes de editar código». Es el mismo patrón de S-I2 en 01i: una suposición que decide el esquema.
+- **`hasta` como `DATE` es la primera columna de fecha sin hora del esquema.** `rg "@db\.Date" schema.prisma` no da nada hoy. ESSENTIALS dice «Fechas `timestamptz` en UTC; ISO 8601 en la API» (línea 72), y `AGENTS.md` pide confirmar antes de apartarse de una decisión de ESSENTIALS. El plan dice que no hay desacuerdo. Puede ser la mejor opción (una fecha de calendario no es un instante), pero es una excepción y el humano debe aceptarla.
+- **La zona no se guarda (S-E10-6):** cada operación usa la zona de quien la hace. `dias` y `hasta` se escribieron en la zona de quien programó, y el formulario de «Esta y las siguientes» toma la hora de `isoAFechaLocal(sesion.inicio)`, en la zona de quien edita. Si esa persona está en otra zona y la hora cruza la medianoche, los días se corren uno. Ejemplo: lunes a las 00:30 en Ciudad de México es domingo a las 22:30 en Tijuana. Guardar la zona es una columna de texto en una tabla nueva: no tiene costo de compatibilidad, y solo se puede hacer barato ahora, en PARADA-2.
+
+Qué se espera:
+- S-E10-6 pasa a una DH (DH-67), con (a), la zona en cada petición (la de hoy), y (b), la zona guardada en la serie, con su costo.
+- La excepción de `DATE` queda declarada como desacuerdo con ESSENTIALS, con la alternativa (`timestamptz`) y por qué no, y con el texto que se agregaría a ESSENTIALS al cierre (DH-52 (a)).
+- R-62 y §E10.13 dicen lo mismo que la DH.
+
+#### M-10 — El orden de PARADA-2 no deja comprobar que la base y `schema.prisma` coinciden
+Dónde: §E10.5 (líneas 220-223) y §E10.14, paso 3 (línea 1064).
+
+Por qué importa: el plan pide `--create-only` **antes** de cambiar `schema.prisma`, y cambia el esquema **después** de `migrate dev`.
+- En ese orden, Prisma no genera nada que comparar: el archivo será el SQL pegado a mano.
+- La frase «si Prisma propone otra migración después, PARADA» no se puede cumplir: cuando corre `migrate dev`, el esquema todavía no cambió.
+- Una diferencia entre el SQL literal y lo que Prisma deriva del modelo nuevo no saldría en ninguna prueba: los nombres, `TIMESTAMPTZ(3)`, el `DATE`, el `ON UPDATE CASCADE` o el orden de las sentencias. La encontraría el siguiente encargo que cree una migración, como un cambio que nadie pidió.
+- PARADA-1 (líneas 1757-1760) se hizo al revés: primero `schema.prisma`, después `--create-only`, y lo generado se comparó letra por letra con lo aprobado. Por eso el arquitecto no pudo verificar «el orden de salida de `--create-only`».
+
+Qué se espera:
+- El mismo orden de PARADA-1: el cambio de `schema.prisma`, `--create-only` (Prisma genera; el programador agrega los dos `CHECK` a mano), la comparación con el literal y PARADA.
+- Cualquier diferencia que no sea el orden de las sentencias se reporta; no se corrige por su cuenta.
+- Después de aplicar, una comprobación sin escribir archivos de que Prisma no ve ninguna diferencia entre la base y el modelo, con su resultado en el resumen. El comando lo elige el arquitecto. Si exige crear o borrar un archivo, primero va al humano.
+
+#### M-11 — La selección de 01jb deja fuera una prueba que lee los componentes nuevos, y el plan la nombra
+Dónde: §E10.10, la selección de 01jb (línea 766), frente al inventario (1) (línea 726).
+
+Por qué importa:
+- `frontend/src/lib/estado-por-id-estatico-ch6.test.ts:9` lee `import.meta.glob("/src/features/**/*.tsx")`, es decir, también `alcance-de-la-serie.tsx`, `campos-de-la-serie.tsx`, `formulario-sesion.tsx` y `fila-de-sesion.tsx`.
+- No la toma el patrón de los lectores (`"/src/\*\*`) ni el de las pantallas. Lo comprobé: 0 coincidencias en las dos listas.
+- El inventario (1) la nombra como una prueba que aplica en 01jb. Es el mismo caso de V-17 en 01g2: una prueba estática de otro encargo que solo se ve en la suite completa del cierre.
+- Los otros doce archivos con `import.meta.glob` que no usan `"/src/**` leen su propio módulo o archivos fijos de `features/clases` y `features/tareas`. No hay más casos.
+
+Qué se espera: la selección de 01jb incluye esa prueba, por nombre o porque el patrón de los lectores también acepta los globs de `"/src/features/**`. Si el patrón cambia, la cifra se vuelve a escribir.
+
+#### M-12 — Las frases de recuperación no traen el camino de «atrás y adelante»
+Dónde: §E10.11, «Frases de recuperación», puntos 1 a 5 (líneas 978-999).
+
+Por qué importa:
+- `AGENTS.md` pide un caso por cada camino que la interfaz permite, y nombra «atrás y adelante del historial».
+- §E10 no lo trae para RE-25 (programar y guardar la cola), RE-26, RE-20 ni T-39. `rg "historial|atrás"` en §E10 solo encuentra «hacia atrás» de la migración.
+- 01g2 sí lo tenía (línea 8283). En CALIFICACIONES-01d, las tres rondas del tester vinieron de caminos que el plan no había escrito.
+
+Qué se espera:
+- Para cada frase, el caso de salir de «Clases en vivo» y regresar con «atrás» (y volver con «adelante»), antes de que venza el `staleTime`.
+- En cada caso, la promesa se cumple como en (b): la lista se vuelve a pedir y el formulario o el texto ya no está, o lo que corresponda.
+- Si algún camino no puede cumplirla, el plan cambia el texto o el remedio.
+
+### Problemas que no bloquean (el arquitecto los corrige con M-09 a M-12)
+- **N-33. El ancla en «Anteriores», del lado del servidor.** S-E10-10 limita «Esta y las siguientes» a «Próximas» solo en la interfaz. Por la API, las rutas 23 y 24 aceptan un ancla ya terminada y sin abrir.
+  - En la 23 se borran también las pasadas sin abrir que siguen al ancla, y no se vuelven a crear.
+  - El plan debe decir qué hace el servidor: rechazarla (con qué código) o aceptarla. Si la acepta, dice por qué y lo prueba.
+- **N-34. `dias` con un elemento inválido da «dias.0: …», no «dias: …».** `validarCuerpo` une la ruta de zod con puntos (`handlers/validacion.ts:16`). Con `[0]`, `[8]` o `[1.5]`, el error es «dias.0: Elige al menos un día».
+  - VIVO-1JA-10 y VIVO-1JA-16 deben fijar el texto exacto de cada caso.
+  - En el cliente, (iii) lo trata como una ruta: el texto va al `MensajeError`, no bajo «Días».
+  - Es aceptable porque la interfaz nunca lo envía, pero debe quedar escrito. Si se quiere el error en `dias`, el esquema lo reporta en el arreglo.
+- **N-35. La zona en la consulta del `DELETE`.** «Etc/GMT+5» (VIVO-1JA-06 la acepta) lleva `+`. Fastify lee `+` como espacio si no viaja codificado, y eso da `400`.
+  - `rutaDeCancelarSiguientes` debe codificar la zona.
+  - Hace falta un caso por HTTP (VIVO-1JA-20) y uno del cliente (VIVO-1JB-05) con esa zona.
+- **N-36. VIVO-1JA-24 con el cambio de horario a menos de 2 días.** Si el próximo cambio de America/Tijuana cae hoy o mañana, `desde` = hoy + 2 queda después del cambio y las dos semanas no lo cruzan: la prueba fallaría unos días al año. Hay que buscar el cambio posterior a hoy + 3 días (lección del reloj de 01d2b).
+- **N-37. «Sin nodo `Sort`» en VIVO-1JA-11 depende de una elección del planificador.** Con `enable_seqscan = off`, el planificador todavía puede usar un `Bitmap` y ordenar. Dos opciones:
+  - apagar también `enable_bitmapscan` y `enable_sort` en esa transacción;
+  - quitar esa aserción y comprobar solo que se usa el índice que empieza por `(serie_id, inicio)`.
+- **N-38. El reloj del frontend.** La regla del reloj de §E10.11 solo habla de `core/`, `shared/` y la integración. VIVO-1JB-06 a 09 dependen de «hoy» y de `ahora`: «Fecha de inicio» toma hoy, la línea coincide con `expandirSerie` y el cuerpo exacto.
+  - Deben fijar `Date` (`vi.useFakeTimers({ toFake: ["Date"] })` y `useRealTimers` en el `finally`, como `conRelojEn` de 01d2b).
+  - La otra opción es calcular lo esperado con el mismo instante. Cerca de la medianoche se separan.
+- **N-39. Las cifras de la selección del backend.**
+  - Hoy, el grep de los lectores da **49**, no 48: entró `cierre-01d2b-r1.ataque`.
+  - La unión da 234 de 365 archivos de prueba (64 %), menos de dos tercios. La ronda de 01ja correría la selección, no la suite completa, y «Es lo esperado, como en 01d2» ya no es cierto.
+  - Manda la cifra del comando; el texto se corrige.
+- **N-40. 360 px, no 375.** El punto 7 de la comprobación dice «A 375 px», pero DESIGN y la revisión piden 360 px. El texto de §7.35 tampoco dice cómo se acomodan «Días», «Hora» y las fechas a 360 px; hay que agregarlo.
+- **N-41. ESSENTIALS al cierre (§E10.15).** Falta sumar en «Edición concurrente» `series_en_vivo.version`, con `409 SERIE_MODIFICADA`, y que cancelar «Esta y las siguientes» no lleva versión, como cancelar una. También falta el texto de la excepción de M-09.
+- **N-42. VIVO-1JA-22 (d) no dice cómo se arma.** La cadena rechaza programar en una clase archivada, y el borrado definitivo exige una archivada. El caso solo existe llamando al adaptador. El plan debe decirlo, junto con lo que pasa en cada orden:
+  - si el borrado toma la clase primero, `bloquearClase` lanza `sinAcceso()`;
+  - si la toma programar primero, el borrado ve las sesiones nuevas y cancela sus trabajos.
+
+### Detalles menores (una sola pasada)
+- VIVO-1JA-01: «un mapa con bits fuera de 1 a 127 no aparece» no dice qué devuelve `diasDeLaMascara(0)` ni `diasDeLaMascara(128)`. Debe decir el resultado o que no se prueba.
+- La base no asegura que una sesión y su serie sean de la misma clase. Solo lo asegura el adaptador. Una llave foránea compuesta `(serie_id, clase_id)` lo haría en la base; es opcional y no lo pido.
+- Tras «Esta y las siguientes», una fila de la cola que alguien abrió en medio sale en el acto y vuelve con la recarga (DH-66 (a)). La matriz debe decir que su regreso no mueve el foco.
+- La etiqueta «Se repite …» describe la serie de hoy. Las sesiones anteriores al ancla, o las cambiadas con «Solo esta», pueden no seguirla. Es aceptable, pero la comprobación humana debe saberlo.
+
+### Desacuerdos arbitrados
+Ninguno: es la revisión del plan.
+
+### Respuestas a lo que pidió el orquestador
+- **(2) ¿Son las (a) las mejores?**
+  - DH-61 (a), DH-62 (a), DH-64 (a) y DH-66 (a): sí.
+  - **DH-63:** la lectura literal de la decisión del humano («como máximo 6 meses después del inicio») es la (b). El plan lo ofrece. Su costo es menor del que parece: es una columna `DATE` en una tabla nueva, sin costo de compatibilidad (`desde`, o el inicio de la serie).
+  - **DH-65:** falta una opción mejor, la (c). Con datos válidos, el botón dice el número («Programar 24 clases en vivo») además de la línea. El número queda en el mismo clic que confirma, sin un paso ni un estado más, y sin otro `enEspera`. Está más cerca de «antes de confirmar» que la (a), y cuesta menos que la (b). Si el humano la prefiere, cambian los casos que ubican «Programar» en los modos que se repiten.
+  - Además falta la DH-67 de M-09.
+- **(3) El SQL con las (b):** todas siguen siendo cambios que solo agregan, sin costo de compatibilidad.
+  - DH-62 (b): una columna más en `sesiones_en_vivo`, `NOT NULL DEFAULT false`. En PostgreSQL 17 es solo de catálogo, sin reescribir la tabla. También cambia una condición de la cola y la ruta 3 de «Solo esta».
+  - DH-63 (b): `desde DATE NOT NULL` en `series_en_vivo`.
+  - DH-67 (b): `zona` de texto, `NOT NULL` y con su `CHECK` de longitud, en `series_en_vivo`.
+  - Ninguna toca índices. Recomiendo que el humano decida las DH **en la misma ronda, antes de aprobar el SQL**: el SQL que firma debe ser el de las opciones elegidas. Si elige solo (a) y acepta la excepción de `DATE`, el SQL de §E10.5 queda igual.
+- **(6) El orden:**
+  - la ronda 0 va antes del programador;
+  - PARADA-2 va antes del adaptador, con el orden de M-10;
+  - 01jb sale del commit de 01ja.
+
+### Documentos a actualizar
+- `plan.md` (el arquitecto): M-09 a M-12 y N-33 a N-42, con la copia previa para mi `git diff --no-index` completo.
+- Ningún documento protegido se cambia ahora. ESSENTIALS, ARCHITECTURE, PRD y `CLAUDE.md` van al cierre (DH-52 (a)), con lo de N-41. `docs/DESIGN.md` está en la lista "Se toca" de 01jb.
+
+### Para el humano (en este orden)
+1. **Las decisiones, en una sola ronda:**
+   - DH-61 a DH-66;
+   - la DH-67 nueva (la zona);
+   - aceptar o no la excepción de `DATE` (M-09);
+   - y, si lo quiere, la opción (c) de DH-65.
+2. **El plan corregido**, después de que yo revise el cambio.
+3. **El SQL de PARADA-2** que corresponda a lo elegido, aprobado por escrito. El programador lo genera con el orden de M-10 y se detiene a mostrarlo.
+4. **No hace falta autorizar ningún documento protegido** en esta enmienda.
+
+## Verificación de la corrección — Enmienda 10 (2026-12-06)
+# Revisión del Manager — Clases en vivo recurrentes (§E10), corrección de M-09 a M-12 y N-33 a N-42 — plan
+Veredicto: APROBADO (sin problemas que bloqueen; observaciones N-43 a N-47 para el programador y el tester)
+Verificación propia: lint, test y build no se corrieron (es una revisión de plan; el orquestador pidió no usar Docker ni correr suites).
+- **Lo que sí hice:**
+  - el diff completo contra la copia;
+  - la lectura de todo lo cambiado contra el código de `c99bb14`;
+  - `npx prisma --version` y `npx prisma migrate diff --help`, desde `backend/`, sin conectarme a la base;
+  - búsquedas propias con `--glob '!**/.env' --glob '!**/.env.*'`.
+- **Plan:** 8595 líneas, `05c2c2d840c24ae6ca63336cf1a905eba27f78829f4c0554a0d710011c200f09`.
+- **Copia:** `envivo01/plan-antes-e10-c1.md`, 8381 líneas, `e71fed36…31f2`.
+
+### 1. El diff contra la copia
+- `git diff --no-index -U0` da 119 bloques, el último en la línea 1282 del plan nuevo (`@@ -1114,0 +1282,47`, que es §E10.R).
+- Desde la línea 1329, el plan es idéntico byte por byte a la copia desde su línea 1115 (`cmp`). No cambió nada aprobado: ni 01d2 ni lo anterior, ni el SQL de PARADA-1.
+- La cabecera (líneas 2 a 12) dice lo que pasó: las ocho decisiones, la DH-68 nueva, lo que falta y el corte sin cambio.
+- No encontré cambios fuera de lo que declara §E10.R. Cada línea de §E10.R tiene su cambio donde dice:
+
+| Hallazgo | Dónde quedó (comprobado en el diff) |
+|---|---|
+| M-09 | DH-67 nueva y S-E10-6 remitida a ella (§E10.1 y §E10.2); la excepción de `DATE` con la alternativa y por qué no (§E10.13); R-62 reescrito; el texto para ESSENTIALS (§E10.15) |
+| M-10 | §E10.5, pasos 1 a 8, y §E10.14, paso 3: la línea base, `schema.prisma`, `--create-only`, los `CHECK` a mano, el cotejo, la PARADA y el mismo hash al final |
+| M-11 | Las dos selecciones del frontend con `"/src/(\*\*\|features/\*\*)`, y el inventario (1). Mi corrida del patrón da 38 lectores, entre ellos `lib/estado-por-id-estatico-ch6.test.ts`. Los globs de `"/src/features/tareas/**` no entran, y no leen `features/envivo` |
+| M-12 | Frases de recuperación, punto 7: (h1) y (h2) para RE-25 (al programar y al guardar), RE-26, RE-20 y T-39 |
+| N-33 | `409 SESION_TERMINADA` en las rutas 23 y 24 (S-E10-10, §E10.4, §E10.6, §E10.7, RE-31, VIVO-1JA-08 y 19, VIVO-1JB-16, la matriz y el inventario (6)) |
+| N-34 | Los textos exactos «dias: …», «dias.0: …» y «dias.1: …» en §E10.6, VIVO-1JA-10 y 16, y el caso (iii) |
+| N-35 | No aplica con DH-67 (b): el `DELETE` va sin consulta; «Etc/GMT+5» viaja en el JSON del `POST` |
+| N-36 | VIVO-1JA-24: el cambio desde hoy + 3 días, los 7 días y `hasta` = el cambio + 6 |
+| N-37 | VIVO-1JA-11, con los tres `enable_*` apagados y su control |
+| N-38 | `Date` fijo en VIVO-1JB-01, 06 a 09 y 13 |
+| N-39 | 49 lectoras; la unión, por debajo de dos tercios: la ronda corre la selección |
+| N-40 | 360 px en el punto 7, en `campos-de-la-serie.tsx` y en §7.35 |
+| N-41 | ESSENTIALS al cierre: la excepción, junto a la línea 72, y «Edición concurrente» |
+| N-42 | VIVO-1JA-22 (d1) y (d2), con los adaptadores |
+| Detalles | `diasDeLaMascara(0)` y `(128)` ⇒ `[]`; la llave foránea compuesta no entra (con su motivo); la fila conservada vuelve sin mover el foco (la matriz); la nota de la etiqueta en §E10.12 |
+
+### 2. Las ocho decisiones, en el plan
+- **Las marcas de §E10.1 coinciden, una por una, con lo que dijo el humano** en `aprobacion.md:2705-2725` (primera y segunda ronda): DH-61 (a), DH-62 (a), DH-63 (a), DH-64 (a), DH-65 (c), DH-66 (a), DH-67 (b) y la excepción de `DATE`.
+  - No hay una decisión de más ni de menos. Las alternativas descartadas siguen a la vista.
+  - DH-63 (a) trae la nota de que se aparta de la lectura literal, y R-70 la registra con su destino.
+- **DH-67 (b) es coherente en todo el plan:**
+  - el SQL y `schema.prisma` llevan `zona`;
+  - la ruta 22 la recibe y la guarda;
+  - la 23 la descarta (`editarSiguientesSchema` es `z.object`, sin `zona`);
+  - la 24 no lee la consulta, y `cancelarSiguientesConsultaSchema` y su tipo salen;
+  - `planearCola`, `instanteLocal(desde, "00:00", serie.zona)` y la nueva `hasta` usan la zona guardada;
+  - `vistaDeSesion` da `zona` solo a quien gestiona (VIVO-1JA-09, 15 y 25);
+  - en el cliente, `horaLocal` en `shared/` y `zonaDeLaSerie`, `valoresDeLaSerie` y `desdeDeLaCola` en `lib.ts`, `ConteoDeLaSerie` con fechas de calendario, el cuerpo sin `zona` y el `DELETE` sin consulta (VIVO-1JB-05);
+  - el caso de Ciudad de México y Tijuana a las 00:30 está en VIVO-1JA-02, 17 (con su mutación real) y 20, y en VIVO-1JB-01 y 13;
+  - el texto de ESSENTIALS y de ARCHITECTURE para el cierre.
+  - `rg` sobre las líneas 1 a 1328 no deja ninguna referencia vieja a `?zona=`, a `rutaDeCancelarSiguientes` ni a la consulta del `DELETE`, salvo las que dicen que ya no aplican.
+- **DH-65 (c) es coherente:**
+  - `textoDelBotonProgramar` en `lib.ts` saca sus textos de `TEXTOS_SERIES` (VIVO-1F27 (b): `lib.ts` sin frases), RE-32 está en `data.ts` y §7.35 lo documenta;
+  - las pruebas ubican el botón por su nombre exacto, sin `aria-label`, y con «No se repite» el botón sigue diciendo «Programar», así que las pruebas de hoy no cambian;
+  - V-06 sigue en 119 (el mismo botón, sin otro `enEspera=`);
+  - no aplica a «Esta y las siguientes», y el motivo está escrito (R-63);
+  - no suma archivos: 20 y 16 siguen siendo creíbles.
+- **Se mantienen:** la selección de 01ja (el patrón de caminos ya cubría las funciones nuevas), la lista cerrada, C-57 y los prefijos sin choques. RE-30 a RE-32 y DH-68 tampoco chocan con ids existentes.
+
+### 3. El SQL de PARADA-2 (§E10.5)
+**El bloque que el humano aprueba:**
+- las líneas **281 a 325** del plan, sin las cercas de las líneas 280 (`` ```sql ``) y 326;
+- 45 líneas, todas con LF y sin CR;
+- SHA-256 de esas líneas, cada una con su salto: **`2290b164c1987f3bfab5fa601ec06cd5356552988557b1dbec922be61390fec4`**.
+
+**Línea por línea:**
+- **El comentario de cabecera** dice «tres CHECK», como el bloque.
+- **`ADD COLUMN "serie_id" UUID`:** nullable y sin valor por omisión. En PostgreSQL 17 es solo de catálogo.
+- **`CREATE TABLE "series_en_vivo"`:**
+  - las columnas van en el orden de los campos del modelo, como las genera Prisma (`id`, `clase_id`, `dias`, `hasta`, `zona`, `version`, `creado_en`, `actualizado_en`);
+  - `zona TEXT NOT NULL` es lo que Prisma da para `String` sin `@db`;
+  - `DATE` es `@db.Date`;
+  - `TIMESTAMPTZ(3)` con `CURRENT_TIMESTAMP` es lo mismo que `sesiones_en_vivo` (`schema.prisma:628-629`).
+- **Los dos índices** sirven a las consultas del plan (regla 4):
+  - `(serie_id, inicio)` sirve a la cola, a «las que quedan», a la última de la serie (al revés), al `SET NULL` y al `NOT EXISTS` del borrado de una serie vacía;
+  - `clase_id` sirve a la cascada.
+  - La zona se lee con la serie del ancla, por la PK. La relación `serie` de la lista va por la PK, dentro de la instantánea única.
+  - Ninguna consulta nueva queda sin índice.
+- **Las dos llaves foráneas** son las que Prisma genera para `onDelete: SetNull` y `Cascade`, con `ON UPDATE CASCADE` por omisión.
+- **Los tres `CHECK`:**
+  - `dias BETWEEN 1 AND 127`;
+  - `char_length("zona") BETWEEN 1 AND 64`, el mismo tope que `zonaSchema`. Que sea una zona IANA válida lo comprueba la aplicación;
+  - `serie_id IS NULL OR clase_id IS NOT NULL`.
+  - Los tres validan las filas existentes en el acto, y todas cumplen (no hay series y `serie_id` es nulo en todas).
+- **Compatible hacia atrás:** el código de 01d2b no ve la columna ni la tabla. Revertir el código sin revertir la base deja `serie_id` sin usar y todo vuelve a la conducta de hoy.
+- **La reversa es correcta:** quita el `CHECK` y la llave foránea de `sesiones_en_vivo` antes del `DROP TABLE`, que se lleva sus dos `CHECK`, su índice y su llave foránea. El texto dice «su `CHECK`» en singular: es un detalle de redacción, en N-47.
+
+**Lo que el arquitecto no pudo comprobar, comprobado ahora:**
+- **Prisma instalado:** `npx prisma --version` da `prisma 7.10.0`, el mismo `@prisma/client` y el schema engine `0edf323e…`. Lee `prisma.config.ts`.
+- **Las dos opciones existen:** `npx prisma migrate diff --help` lista `--from-config-datasource` («Flag to use the datasource from the Prisma config file») y `--to-schema` («Path to a Prisma schema file»), además de `--script`.
+- **El comando es de solo lectura:** «prisma migrate diff is a read-only command that does not write to your datasource(s)». Además, la forma «de la base al modelo» no pide una base sombra (solo `--from-migrations` la pide).
+- **La comprobación final de M-10 se puede correr tal como está escrita:** las dos corridas usan el mismo comando, `sha256sum` está en Git Bash y `rg -c` sale con 1 cuando no hay coincidencias.
+  - `schema.prisma` no menciona hoy «zona», así que una coincidencia después solo puede venir de lo nuevo.
+  - Lo que no se puede saber sin la base es qué escribe hoy la línea base. Ver N-43.
+
+### 4. DH-68 y las decisiones escondidas
+- **¿Es una decisión del humano?** Es de interfaz y de bajo alcance. Ya la acota lo que el humano eligió en DH-67 (b): «toda edición calcula los días en esa zona» (`aprobacion.md:2710`).
+  - La (b) no está bien definida, y el plan lo dice: si las dos zonas cambian de horario en fechas distintas, no hay un solo juego de días y hora.
+  - En la práctica, la elección es entre (a) y (c). La (a) es la mejor: lo que se ve es lo que se guarda, y la fila sigue en la hora del navegador (RNF-07).
+  - Puede ir al humano como confirmación junto con la aprobación del plan, sin otra ronda.
+  - **Falta un matiz, no una opción:** RE-30 muestra el nombre IANA («America/Mexico_City»), que es un tecnicismo (DESIGN §9). Ver N-45.
+- **¿Cambia el SQL o el corte?** No. Las tres opciones usan la zona guardada. RE-30 vive en `data.ts`, `zonaDistintaDeLaDelNavegador` en `lib.ts` y la línea en `campos-de-la-serie.tsx`: archivos que ya estaban en "Se toca". Siguen 20 y 16.
+- **`409 SESION_TERMINADA`** no es una decisión escondida: es una de las dos salidas que ofrecí en N-33 (rechazar). Es coherente con S-E10-10, que el humano ya tenía a la vista.
+  - Su borde coincide con `esDelMomento` (`termina_en >= ahora`, VIVO-1JA-08).
+  - RE-31 dice qué pasó y qué hacer.
+  - El frontend lo trata como `SESION_NO_ENCONTRADA` (la fila sale y el foco va a la vecina) y está en `CODIGOS_QUE_RENUEVAN_LA_LISTA_DE_LA_SERIE`.
+- **Una zona que el navegador da y Node no reconoce** (R-64) es la única conducta que el plan no escribe:
+  - al programar, el servidor responde `400 VALIDACION` «zona: La zona horaria no es válida»;
+  - el formulario lo muestra en su `MensajeError`, sin una acción posible.
+  - Es un caso raro y no es para el humano, pero debe quedar escrito (N-44).
+
+### Problemas que bloquean
+Ninguno.
+
+### Problemas que no bloquean (para el programador y el tester; no hace falta otra vuelta del plan)
+- **N-43. La línea base de M-10 puede no estar limpia.** El plan supone que Prisma no compara los `CHECK`. Hoy hay 54 líneas con `CHECK` a mano en las migraciones (`rg -c CHECK prisma/migrations`).
+  - Si la línea base del paso 1 trae alguno (por ejemplo, un `DROP CONSTRAINT` de `archivos_tamano_positivo`), los tres nuevos también saldrían al final, el hash cambiaría y habría PARADA. Es una falsa alarma segura, pero cuesta una vuelta.
+  - El programador copia en su resumen las líneas de la línea base que mencionan `CONSTRAINT` o `INDEX`. Si aparecen `CHECK` existentes, el criterio final pasa a ser «la línea base más exactamente los tres nuevos», y el manager lo decide en la PARADA.
+- **N-44. La zona que Node no reconoce.** R-64 debe sumar el caso del `400` al programar. Lo mínimo: el `MensajeError` muestra el texto RE-27, y el resumen lo declara como riesgo conocido. Si el arquitecto o el humano quieren una acción («Revisa la zona horaria de tu equipo»), es un texto en `data.ts`.
+- **N-45. RE-30 con el nombre IANA.** «America/Mexico_City» es un identificador técnico. Hay dos salidas:
+  - usar el nombre que da `Intl.DateTimeFormat("es-MX", { timeZone, timeZoneName: "longGeneric" })`, con el IANA como respaldo si `Intl` no da nombre;
+  - dejar el IANA a propósito, y escribirlo así en §E10.9.
+  - Va con la confirmación de DH-68 (abajo).
+- **N-46. Sin `zona` o sin `version`, no hay alcance.** `serieDeLaSesionSchema` hace las dos opcionales, porque el alumno no las recibe. El plan debe decir que, si una fila de quien gestiona llega sin `serie.zona` o sin `serie.version`, «Esta y las siguientes» no se ofrece. Nunca se usa la zona del navegador por omisión (`CLAUDE.md`, «sin valores por defecto silenciosos»). Es un caso de VIVO-1JB-13.
+- **N-47. Detalles de redacción que no confunden la implementación:**
+  - el inventario (1), línea 802, todavía dice «dos `CHECK`» y no nombra `zona`;
+  - §E10.1 (DH-65) dice «VIVO-1JB-06 a 08» y §E10.R dice «01, 06, 07 y 13»: vale la nota de la línea 1045, que cubre 06 a 09 y 13;
+  - el paso 5 de la ruta 23 (línea 203) no repite que `fechasOcupadas` son fechas en `serie.zona`, aunque lo da el paso 1;
+  - la reversa dice «su `CHECK`» en singular.
+
+### Desacuerdos arbitrados
+Ninguno.
+
+### Documentos a actualizar
+- Nada nuevo ahora. ESSENTIALS, ARCHITECTURE, PRD y `CLAUDE.md` van al cierre (DH-52 (a)), con los textos de §E10.15, ya corregidos.
+- `docs/DESIGN.md` §7.35 está en la lista "Se toca" de 01jb.
+- Ningún documento protegido necesita autorización.
+
+### Para el humano (en un solo mensaje, carril sensible)
+1. **Confirmar DH-68 (a):** en «Esta y las siguientes», los días y la hora se ven en la zona de la serie, con una línea que lo dice solo si el navegador está en otra zona.
+   - Con ella, cómo se nombra la zona en esa línea (N-45): el nombre en español que da el navegador, o el identificador («America/Mexico_City»).
+   - No cambia el SQL ni el corte.
+2. **La aprobación explícita y por escrito del plan** (8595 líneas, `05c2c2d8…0f09`), con N-43 a N-47 como observaciones para el programador.
+3. **La aprobación explícita y por escrito del SQL literal de PARADA-2**, mostrado tal cual:
+   - son las líneas 281 a 325 del plan, 45 líneas, SHA-256 `2290b164c1987f3bfab5fa601ec06cd5356552988557b1dbec922be61390fec4`;
+   - el programador lo genera con el orden de §E10.5 (la línea base, el esquema, `--create-only`, los `CHECK` a mano, el cotejo y la PARADA). Ese paso usa la base local y necesita Docker autorizado ese día;
+   - se aplica solo en la base local y en la desechable de las pruebas, nunca contra producción.
+
+## Verificación de las marcas — Enmienda 10 (2026-12-06)
+# Revisión del Manager — Clases en vivo recurrentes (§E10), marcas de la aprobación y N-43 a N-47 — plan
+Veredicto: APROBADO para arrancar 01ja (primero la ronda 0 del tester con C-57; después el programador de backend con PARADA-2).
+Verificación propia: lint, test y build no se corrieron (revisión de plan; sin Docker ni suites, como pidió el orquestador).
+
+### 1. El diff contra la copia
+- **Los archivos:**
+  - copia: `envivo01/plan-antes-e10-marcas.md` (8595 líneas, `05c2c2d8…0f09`, la versión que el humano aprobó);
+  - plan: `plan.md` (8645 líneas, `3855a000a113dc2881d90264579fefd684f76e808da2ce8ebaa5208a5d0282ff`, 0 CR).
+- **Las cifras:** `git diff --no-index -U0` da 23 bloques; `--numstat` da 70 agregadas y 20 quitadas. Coinciden con el cotejo del orquestador.
+- **Lo que no cambió:**
+  - De la línea 1379 en adelante, el plan es idéntico byte a byte a la copia desde su línea 1329 (`cmp`).
+  - **El bloque SQL de PARADA-2** está en las líneas 289 a 333 (cercos en 288 y 334). Su SHA-256 sigue siendo `2290b164c1987f3bfab5fa601ec06cd5356552988557b1dbec922be61390fec4`: es el que el humano aprobó.
+- **Cada bloque, por origen:**
+  - **Marcas de la aprobación y de DH-68:** la cabecera (2 a 16), el estado de §E10 (48), «Aprobación por escrito» (67), la marca de DH-68 en §E10.1 (78) y el párrafo de DH-68 (120 y 121).
+  - **N-45:**
+    - RE-30 en §E10.1, en §E10.9 (625) y en la nota de los marcadores (704);
+    - `nombreDeLaZona` en §E10.7 (532 a 536);
+    - su caso en VIVO-1JB-01 (1049 a 1060);
+    - el caso del formulario con el nombre calculado (1097).
+  - **N-46:** `ofreceElAlcance` en §E10.7 (528) y en §E10.9 (636 a 639), y su caso (1093).
+  - **N-43:** los pasos 1 (267) y 8 (282 a 284) de M-10.
+  - **N-44:** R-64 (1229 a 1231).
+  - **N-47:**
+    - la cita única de las pruebas de DH-65 (108 y 1348);
+    - `fechasOcupadas` en `serie.zona` (207);
+    - «sus dos `CHECK`» en la reversa, fuera del bloque aprobado (383);
+    - «tres `CHECK`» en el inventario (1) (820).
+  - **§E10.R:** la línea de DH-68 (1359) y la «Segunda pasada» (1363 a 1378).
+- **No se tocaron:** el alcance, el contrato (las rutas, los códigos y los esquemas), «Se toca», «No se toca», la lista cerrada, C-57, la selección por ronda y el conteo (20 y 16).
+- **Pruebas requeridas:** solo suman las de N-45 (en VIVO-1JB-01, más el cambio de VIVO-1JB-13 para no fijar el nombre) y las de N-46 (VIVO-1JB-13).
+- **El origen de N-43, N-44 y N-46:** no estaban en la lista «Sigue» de `aprobacion.md:2752`, que solo nombraba DH-68, N-45, la aprobación y N-47.
+  - Son mis observaciones de la verificación anterior, dirigidas al programador y al tester.
+  - Ninguna toca lo que el humano aprobó:
+    - N-43 agrega un alto en la comprobación posterior a aplicar, no relaja la condición de PARADA-1;
+    - N-44 declara un riesgo sin texto nuevo;
+    - N-46 niega una opción cuando falta un dato, sin poner un valor por defecto.
+  - Las doy por buenas; no requieren una nueva aprobación.
+
+### 2. DH-68 (a) y el nombre de la zona
+- **DH-68:** «Decidida (a)», con las alternativas a la vista. Coincide con el literal «Los de la serie, con aviso (Recomendada)» (`aprobacion.md:2748`).
+- **El nombre de la zona:**
+  - RE-30 pinta `nombreDeLaZona(serie.zona)`: el nombre en español que da el navegador y, si no lo tiene, el IANA. Coincide con «Nombre en español (Recomendada)» (`aprobacion.md:2749`).
+  - El texto de RE-30 no cambió en la tabla; solo cambia lo que llena `{zona}`.
+- **`nombreDeLaZona` no puede lanzar:**
+  - El constructor y `formatToParts` están dentro de la regla «si `Intl` lanza, devuelve `zona`». Eso cubre una zona desconocida (la prueba con «Marte/Olimpo») y un navegador sin `longGeneric`, que lanza `RangeError`.
+  - Las demás salidas también devuelven `zona`: sin parte `timeZoneName`, vacía o solo espacios, o un desfase («GMT» o «UTC» al inicio).
+  - Una cadena vacía como `zona` no llega: la impiden el `CHECK` `char_length(zona)` entre 1 y 64 y `ofreceElAlcance` (N-46).
+- **Las pruebas no dependen del ICU:**
+  - Con `Intl` sustituido, comparan con salidas que ellas mismas dan.
+  - Con el `Intl` real, solo afirman propiedades: no vacío, y el IANA o algo que no es un desfase.
+  - El caso del formulario calcula el nombre con la misma función.
+  - Ningún caso compara con «hora del centro», que en el plan solo es un ejemplo de prosa (704).
+  - La mutación real (quitar la regla del desfase) hace fallar el caso «GMT-06:00».
+
+### 3. VIVO-1F27 (b) y los literales de `nombreDeLaZona`
+- **La regla** (`frontend/src/features/envivo/estatico-01f.test.ts:104-112`):
+  - busca en `lib.ts` y en `hooks.ts`, sin comentarios, una cadena entre comillas con dos palabras de dos o más letras separadas por espacio (`/(["'`])([^"'`\r\n]*\p{L}{2,} +\p{L}{2,}[^"'`\r\n]*)\1/gu`);
+  - ninguno de estos literales la cumple, porque cada uno es una sola palabra: «es-MX», «GMT», «UTC», «longGeneric», «timeZoneName».
+  - **La regla los acepta.**
+- **Un riesgo de forma, que se ve al correr:**
+  - La expresión también empareja el tramo que queda *entre* dos cadenas de la misma línea: de la comilla que cierra una a la que abre la siguiente.
+  - Con lo que el plan describe no pasa: entre «"es-MX"» y «"longGeneric"» queda `, { timeZone: zona, timeZoneName: `, sin letra, espacio y letra seguidos.
+  - Lo dispararía una línea donde el tramo entre dos cadenas tenga dos palabras separadas solo por espacio. Por ejemplo, en `parte.startsWith("GMT") || typeof otra === "string"`, el tramo entre las dos cadenas incluye «typeof otra».
+  - La prueba está en la selección de cada ronda de 01jb (las que leen todo `src/`), así que lo ve el programador en su ronda, no el cierre. **Va como N-48.**
+- **El resto de VIVO-1F27:**
+  - (a): `lib.ts` no declara tipos; `nombreDeLaZona` y `ofreceElAlcance` tampoco.
+  - (c): ningún patrón prohibido aplica.
+  - La precondición (`ESPERADOS`) pasa de 29 a 31 archivos en 01jb por la lista cerrada (`plan.md:791-793`). `nombreDeLaZona` y `ofreceElAlcance` no le suman archivos, porque viven en `lib.ts`.
+- **No hace falta inventariar nada más:**
+  - Busqué en las pruebas de `frontend/src` que leen el código (`import.meta.glob`) alguna regla sobre `Intl`, `DateTimeFormat`, `formatToParts`, «es-MX» o «GMT». No hay ninguna; `lib/format.ts` no tiene la exclusiva de `Intl`, y `features/envivo/lib.ts` ya usa `Intl.ListFormat`.
+  - Busqué pruebas que fijen el conjunto de exportaciones de `features/envivo/lib.ts` (`import * as`, `Object.keys`). No hay ninguna; el único `import * as` del módulo es de `@/lib/fecha-local`.
+
+### Problemas que bloquean
+Ninguno.
+
+### Problemas que no bloquean
+- **N-48 — La regla de frases de VIVO-1F27 (b) también lee entre dos cadenas de una misma línea.**
+  - **Dónde:** `frontend/src/features/envivo/estatico-01f.test.ts:107-109`, contra `nombreDeLaZona` y `ofreceElAlcance` en `features/envivo/lib.ts`.
+  - **Por qué importa:** si dos literales quedan en una línea con palabras separadas por espacio entre ellos, la prueba falla aunque no haya una frase.
+  - **Qué se espera:**
+    - el programador corre VIVO-1F27 en cada ronda de 01jb (ya está en la selección);
+    - si falla por esto, cambia la forma del código (una constante por literal, o un literal por línea), nunca la prueba, que es de otro encargo y de la lista cerrada;
+    - el resumen lo dice.
+- **N-49 — La sustitución de `Intl.DateTimeFormat` en VIVO-1JB-01, con Vitest 4.**
+  - **Dónde:** `plan.md:1050`, «con `Intl.DateTimeFormat` sustituido (`vi.spyOn`, restaurado en un `finally`)»; el frontend usa `vitest` `^4.1.11`.
+  - **Por qué importa:** `nombreDeLaZona` llama al constructor con `new`. En Vitest 4, una implementación de `vi.spyOn`/`mockImplementation` hecha con una flecha no se puede construir y lanza «is not a constructor». La función la atraparía y devolvería el IANA: el caso «hora del centro» fallaría, y el de «lanza» pasaría por la razón equivocada.
+  - **Qué se espera:**
+    - la implementación sustituta es una `function` o una `class`;
+    - o se reemplaza `Intl.DateTimeFormat` por asignación, con la original guardada y restaurada en el `finally`, como CAL2-B06 con `Intl.Segmenter` (`features/calificaciones/exportacion-02b.test.ts:477-499`);
+    - el caso «hora del centro» es el control de que la sustitución sí se construye.
+- **N-50 — Un mismo id en dos archivos.**
+  - **Dónde:** `plan.md:1093`, en VIVO-1JB-13 (`alcance-01j.test.tsx`), que pide además el caso de `ofreceElAlcance` «en `lib-01j.test.ts`»; la «Segunda pasada» (1371) lo cita como «su caso en VIVO-1JB-13».
+  - **Qué se espera:** en el resumen, VIVO-1JB-13 trae los dos archivos con el título exacto de cada caso: el de la vista y el de `ofreceElAlcance`. Lo mismo vale para VIVO-1JB-01 con `nombreDeLaZona`.
+
+### Detalles menores
+- La «Segunda pasada» (1369) sitúa los casos de `nombreDeLaZona` en «VIVO-1JB-01 y 13». Son VIVO-1JB-01 (la regla, `lib-01j.test.ts`) y el caso de la zona del formulario (1097), que también es de 01jb. Lo vale el título exacto del resumen (N-50).
+- En una zona `Etc/GMT±n`, el respaldo muestra el IANA con el signo invertido de la convención POSIX. Un navegador casi nunca reporta esas zonas como la suya; no requiere nada.
+
+### Desacuerdos arbitrados
+Ninguno.
+
+### Documentos a actualizar
+Ninguno en esta ronda. DH-52 (a) sigue igual: ESSENTIALS, ARCHITECTURE, PRD y `CLAUDE.md` se actualizan al cierre de ENVIVO, con la excepción de `DATE` y la zona guardada en la serie (§E10.13).
+
+### Para el humano
+Nada en esta ronda. Lo que queda es la confirmación de la migración cuando el programador la muestre en PARADA-2, como dice la condición de PARADA-1. Antes, el orquestador la coteja letra por letra contra el bloque de `plan.md:289-333` (`2290b164…0fec4`).
+
+### Desde el arranque
+- **Programador de 01ja:**
+  - con la base local y la autorización de Docker del día, guarda la línea base de M-10 con su hash y **sus líneas con `CONSTRAINT` o `INDEX`** (N-43);
+  - en PARADA-2 se detiene con la migración creada sin aplicar;
+  - si el hash final difiere solo por `CHECK` hechos a mano, se detiene otra vez con las dos salidas y lo decide el manager;
+  - la selección de cada ronda suma, por grep y con la cifra en el resumen, las pruebas que leen el código y las que ejercitan las rutas y funciones que cambian (patrones de §E10).
+- **Tester de 01ja (ronda 0 con C-57) y de 01jb:**
+  - ataca la zona que Node no reconoce (N-44: un solo mensaje, lo escrito se conserva, sin acción prometida);
+  - ataca una fila de serie sin `zona` o sin `version` para quien gestiona (N-46);
+  - ataca `nombreDeLaZona` con un `Intl` que lanza o que da un desfase, con la sustitución construible (N-49).
+
+## Verificación de la corrección del plan por la PARADA — ENVIVO-01ja (2026-12-07)
+# Revisión del Manager — §E10.P y C-58 (PARADA-3 del programador de 01ja) — plan
+Veredicto: APROBADO para la ronda 0 bis del tester (C-58). Después, 9b y 9c del programador.
+Verificación propia: no corrí suites, lint ni build (revisión de plan). Lo que sí corrí:
+- `git diff --no-index`, `cmp` y `sha256sum`;
+- `rg` y `grep` de solo lectura, siempre con `--glob '!**/.env' --glob '!**/.env.*'`;
+- un `node -e` de una línea para el orden de `.sort()`.
+Nada contra la base ni contra Docker.
+
+### 1. El diff contra la copia
+- **Los archivos:**
+  - copia: `envivo01/plan-antes-e10-p.md` (8645 líneas, `3855a000…82ff`, la versión aprobada);
+  - plan: `plan.md` (8763 líneas, `3a0f891bf8161972c83df7286050bc20775b173efe79380eb7b1b76dde170523`, 0 CR).
+- **Las cifras:** 12 bloques con `-U0`; `--numstat` da 130 agregadas y 12 quitadas. Coinciden con el cotejo del orquestador.
+- **Lo que no cambió:**
+  - El bloque SQL de PARADA-2 (289 a 333) conserva `2290b164c1987f3bfab5fa601ec06cd5356552988557b1dbec922be61390fec4`.
+  - Desde «## §E-01d2.» (1497 en el plan y 1379 en la copia), el resto es idéntico (`cmp`).
+- **Cada bloque, por origen:**
+  - la cabecera (9 a 11 y 14: «Pendiente del humano», el corte 21 y 16, y C-58 en la lista de C-n);
+  - §E10.10:
+    - el corte (721 y 722);
+    - el título y el punto 21 de "Se toca" (726 y 749);
+    - C-58 en la lista de C-n (816 y 817);
+    - el inventario (1) (831 y 832);
+    - el inventario (7) (864 y 865);
+    - la selección del frontend de 01jb, que suma `tokens-r1.ataque` (882 a 884);
+  - §E10.14, el paso 9 partido en 9a, 9b y 9c, y el paso 10 (1274 a 1278);
+  - §E10.P completo (1388 a 1496).
+- **No se tocaron:** el alcance, el contrato (rutas, códigos y esquemas), las decisiones DH-61 a DH-68, las pruebas requeridas, «No se toca», la lista cerrada ni C-57.
+- "Se toca" crece solo en la `*.ataque` de C-58.
+
+### 2. El remedio
+- **C-58 conserva lo que O-4 protege:**
+  - `expect(crudos).toEqual([])` (sin `DELETE FROM` ni `TRUNCATE` crudos) no se toca;
+  - la lista sigue siendo exacta en los dos sentidos (`toEqual` sobre un `Set` ordenado);
+  - `usuario` y `enlaceRegistro` siguen fuera.
+  - Lo único que entra es el borrado que el diseño aprobado pide (§E10.4, ruta 24, paso 4; §E10.8; VIVO-1JA-20), en un modelo que solo tiene datos de clase. Es la misma figura que C-3, C-7, C-35 y C-44.
+- **No hace falta decisión del humano.** La otra salida, no borrar la serie vacía, sí lo sería, porque cambia §E10.4, §E10.8 y VIVO-1JA-20 aprobados. El arquitecto la descarta con razón.
+- **La comprobación que propone (`deleteMany` → `updateMany` en `series-en-vivo.ts:290`) es otra cosa.** No quita una guarda:
+  - Demuestra que la entrada nueva está viva: sin el borrado real, `"serieEnVivo"` sobra y O-4 se pone en rojo. Es útil y la doy por buena: confirma que C-58 no deja una entrada muerta en la lista.
+  - Lo que O-4 vigila (un modelo que se borra y no está en la lista) ya quedó demostrado con una corrida real: el rojo de PARADA-3 del 2026-12-07 (`Tests 1 failed | 3203 passed`), con `serieEnVivo` sin listar.
+  - El reporte del tester las nombra así: la mutación es «la entrada de C-58 está viva», y la vigilancia de la guarda es la corrida de PARADA-3. N-51.
+
+### 3. C-58 contra el archivo real (`backend/test/lecturas-fx-r2.ataque.test.ts`, `91c8fd3b…7791`)
+- **Las anclas aparecen una vez cada una:**
+  - `  // enlaces_registro ni usuarios.` como línea completa (`grep -cx` = 1, línea 975). La línea 971 se parece, pero sigue con «, y cualquier…» y no coincide;
+  - el fragmento del título, solo en la línea 976 (`grep -c` = 1);
+  - `      "puntajeRubrica",` como línea completa (`grep -cx` = 1, línea 1008).
+- **El título:**
+  - el «Título completo de hoy» del plan es idéntico, byte a byte, a la línea 976;
+  - el «Título nuevo» es esa línea con «series en vivo, » insertado antes de «sesiones en vivo», y nada más (lo comprobé con una sustitución y una comparación exacta).
+- **El orden:** `["sesionEnVivo","serieEnVivo","puntajeRubrica","tema"].sort()` da `puntajeRubrica, serieEnVivo, sesionEnVivo, tema`, el lugar que dice C-58. El comentario va sobre su entrada, como los de C-4, C-7, C-35 y C-44.
+- **La sangría** (para que el tester no interprete; N-52): en el plan, cada bloque literal está dentro de un elemento de lista, con el cerco a 5 espacios. Al quitar esos 5, queda la sangría del archivo:
+  - el comentario del paso 1 va a **2 espacios**, como los de las líneas 958 a 975;
+  - las dos líneas del paso 3 van a **6 espacios**, como `"puntajeRubrica",`.
+- **El largo:** las líneas del comentario rondan los 100 caracteres y la del paso 3, unos 111. El archivo ya tiene 36 líneas de más de 100 bytes, y Prettier no reparte comentarios. `lint` no se queja por eso.
+- **Las únicas líneas que cambian:** el `git diff -U0` del reporte trae 1 línea cambiada (la 976) y 6 agregadas (4 y 2).
+
+### 4. Las hermanas, con mis propios grep
+**Backend.**
+- **La red de 9b ya es empírica.** Las 50 lectoras del código corrieron contra el código de 01ja ya escrito, y O-4 fue el único rojo. Mientras la producción de 01ja no cambie, no puede faltar ninguna lectora del backend.
+- **Los `matchAll(/` de las pruebas del backend:**
+  - los que fijan algo con `toEqual` leen archivos que 01ja no toca: `calificaciones-estatico:42`, `foros-estatico:127/133/187/218` y `hilo-01c-r1:742/756`;
+  - los de `entregas-01b-r1:1036` leen esquemas de otros archivos;
+  - el regex de `envivo-sesiones.integracion:206` y `envivo-salas.integracion:746` no ve `encolarVarios(`;
+  - O-4 es el único que se deriva de todo `src/` con el modelo en el patrón.
+- **Las del catálogo de la base** (`pg_indexes`, `pg_constraint`, `pg_tables`, `information_schema`, `to_regclass`, `_prisma_migrations`, `pg_class`): todas filtran por nombre explícito o por tablas que 01ja no toca (`usuarios`, `clases`, `puntajes_rubrica`, la lista de `envivo-cupo-01d2:427`). Ninguna arma la lista de los índices o las restricciones de `sesiones_en_vivo` y la compara entera.
+  - VIVO-1D2B-01 y VIVO-1B01g buscan por `indexname`.
+  - `usuarios-admin-migracion` cuenta en `_prisma_migrations` solo la de ADMIN.
+  - El índice nuevo `(serie_id, inicio)` no entra en ninguna.
+- **Las que leen documentos:** `envivo-01a-r2` lee el `README.md` de la raíz del repositorio, no los de `src/adapters` ni `src/handlers` que cambia 01ja, y corrió en verde en la selección.
+
+**Frontend, para 01ja (por `shared/` y por el backend).**
+- **Las pruebas del frontend que leen `shared/src` o `backend/src`:** solo `lib/errores-ch3-r2.ataque.test.ts`. Las otras cuatro que nombran el backend lo hacen en comentarios.
+- **Su expresión, aplicada por mí** (`rg -P` con la misma) a los nueve archivos de `shared/` y del backend que toca 01ja:
+  - en `shared/src`, solo `sesionEnVivoId:`, `salaId:` y `grabacionId:`, ya en `INVENTARIO`;
+  - en el backend, `${campo}:` de `series.ts:84` y el `cursor:` de siempre. Ninguno sigue con un nombre en camelCase pegado a dos puntos.
+  - Se espera verde. Entra a la selección de 9c por el patrón `shared/src`.
+- **`CODIGOS_ENVIVO` y los tipos:**
+  - `CODIGOS_ENVIVO` crece en tres códigos, y ninguna prueba ni ningún `satisfies Record<CodigoEnVivo, …>` fija su conjunto;
+  - `sesionEnVivoSchema` con `serie` opcional no rompe los dobles del frontend;
+  - `lint` y `build` del frontend dieron exit 0 (lo declaró el programador; yo lo corro en la verificación de su resumen).
+
+**Frontend, para 01jb.**
+- **La única que faltaba en la selección es `tokens-r1.ataque` (`DESIGN.md?raw`).** Ya está agregada.
+- **Los demás `?raw` de un solo archivo:**
+  - `tokens.css` (tres pruebas), `badge.tsx` y `bloque-destacado.tsx`: 01jb no los toca;
+  - `estatico-01g2-r1` lee `estatico-01f.test.ts`, y solo busca una línea que la lista cerrada no cambia.
+- **Los globs de varias líneas que el patrón de lectores no ve** (`llegada-01g2c:406`, `reproductor-01g2b:340` y `errores-ch3-r2:202`) leen archivos fijos de `features/clases`, o el backend: ninguno de 01jb.
+- **Hay pruebas que nombran archivos de `features/envivo` en conjuntos derivados de todo `src/`. Todas leen `/src/**`, así que están en la selección. Lo que cada una exige a 01jb:**
+  - **`services/apiClient-ch3-r1.ataque`:** la lista exacta de los archivos que **importan** `CODIGOS_QUE_REDIRIGE_EL_CLIENTE` incluye `features/envivo/lib.ts`.
+    - §E10.P la da por buena por otra razón («las listas de códigos no incluyen `CODIGOS_ENVIVO`»). Lo que fija en realidad es quién importa.
+    - En 01jb, solo `lib.ts` puede importarla: `avisoDeSerieFueraDeLaVista` y la traducción ya viven ahí. Los componentes nuevos no la importan. N-54.
+  - **`styles/clases-r1.ataque`, V-06:** ya inventariada en §E10.10 (119 `enEspera=` y la cuenta por archivo).
+  - **`traduccion-01g1` (VIVO-1G15 (c)):** los textos de la entrada solo en `components/en-vivo/data.ts`. Ningún texto de RE-01 a RE-32 repite uno de esos diez.
+  - **`clases/estatico-02c-r1:145`:** los que llaman a `perspectivaDeRuta(`. Los componentes nuevos no la llaman.
+  - **`tareas/entregas-01d-r1:916`:** la lista exacta de `_blank`. 01jb no abre ventanas.
+  - **`layout/estatico-r1`** (`fixed`, `animate-`) y las guardas `ch4-r1` y de doble clic: también están en la selección.
+- **Conclusión:** no se le escapa ninguna hermana que el plan deba inventariar como C-n. Lo de `apiClient-ch3-r1` es una precisión de la razón, no una prueba nueva que cambie.
+
+### 5. Las desviaciones que declaró el programador
+Arbitradas lo que se puede sin correr nada; lo demás queda para la verificación de su resumen.
+- **`series.ts` antes que su prueba (rojo con un esqueleto restaurado):**
+  - se acepta si el resumen trae la corrida en rojo con el esqueleto, el comando, la última línea y la restauración byte a byte;
+  - el orden de `CLAUDE.md` («`core/` con pruebas») busca que la prueba pueda fallar, y eso lo demuestra el rojo;
+  - si falta esa corrida, el resumen vuelve.
+- **`DIAS_MAXIMOS_DE_ANTICIPACION_DE_LA_SERIE`:**
+  - es una copia de `366` en `shared/src/serie-en-vivo.ts:11`, con el comentario del porqué; `series-01j.test.ts:320` afirma que es igual a `DIAS_MAXIMOS_DE_ANTICIPACION`;
+  - se acepta: los dos viven en `shared/`, el comentario explica el ciclo y la prueba amarra el valor;
+  - **la forma preferida, sin dato duplicado:** definir el valor una sola vez en `serie-en-vivo.ts` y que `envivo.ts`, que ya importa de ahí, lo reexporte con su nombre de hoy;
+  - no lo exijo ahora, para no cambiar producción en una ronda de verificación. Queda como detalle para la revisión final de 01ja.
+- **`esFechaDeCalendario`:** la exporta `shared/src/serie-en-vivo.ts:145` y la reexporta `index.ts:268`. Su desviación la arbitro con el resumen: qué nombre o qué lugar pedía el plan y por qué cambió.
+- **El ciclo `core/envivo/sesiones.ts` ↔ `series.ts`:**
+  - Los dos importan solo funciones y tipos.
+  - Las usan dentro de funciones: `sesiones.ts:247` llama a `vistaDeLaSerie` en `vistaDeSesion`, y el nivel superior de `series.ts` solo define `TEXTOS_DE_LA_SERIE` con literales. En ESM, un ciclo así no lee nada antes de tiempo.
+  - Lo acepto con una condición: ninguna de las dos usa en su nivel superior algo de la otra. El resumen lo dice.
+  - `envivo-01a-r1` (ATQ-VIVO-30, «core/envivo/ no importa nada de infraestructura ni de adapters/») permite las rutas relativas dentro de `core/` y corrió en verde.
+- **VIVO-1JA-22 (b) con anclas distintas:** queda para la verificación del resumen. Las anclas nuevas deben aparecer una sola vez, y el caso debe tener su mutación real.
+
+### Problemas que bloquean
+Ninguno.
+
+### Problemas que no bloquean
+- **N-51 — La mutación de C-58 se llama por lo que demuestra.**
+  - **Dónde:** §E10.P, «El tester lo comprueba quitando la guarda».
+  - **Qué se espera:** en el reporte, `deleteMany` → `updateMany` es «la entrada de C-58 está viva». La vigilancia de O-4 es la corrida real de PARADA-3 (`aprobacion.md`, «ENVIVO-01ja · PARADA del programador en el paso 9»), citada con su última línea.
+- **N-52 — La sangría de los literales de C-58.**
+  - **Qué se espera:** el comentario del paso 1 va a 2 espacios y las dos líneas del paso 3 a 6, sin la sangría de la lista del plan. El `git diff -U0` del reporte trae 1 línea cambiada y 6 agregadas.
+- **N-53 — 9b corre con el lanzador de Node.**
+  - **Dónde:** la selección del backend de §E10.10 con `npx vitest run …`, que en Windows choca con el límite de 8191 caracteres de `cmd`.
+  - **Qué se espera:** 9b y 9c usan `node ../node_modules/vitest/vitest.mjs run` con la misma selección, como ya hizo el programador. El resumen lo declara como desviación aceptada, con las cifras del `echo`.
+- **N-54 — `apiClient-ch3-r1` fija quién importa `CODIGOS_QUE_REDIRIGE_EL_CLIENTE`, no un conjunto de códigos.**
+  - **Qué se espera:** en 01jb, solo `features/envivo/lib.ts` la importa. Si un componente nuevo la necesitara, es un C-n, no un cambio de la prueba.
+
+### Detalles menores
+- §E10.P, «Revisadas que no cambian», dice que `apiClient-ch3-r1` no cambia porque «las listas de códigos no incluyen `CODIGOS_ENVIVO`». Para esa prueba, la razón es la de N-54.
+- `DIAS_MAXIMOS_DE_ANTICIPACION_DE_LA_SERIE`: la forma sin copia queda para la revisión final de 01ja (punto 5).
+
+### Desacuerdos arbitrados
+- **C-58 o no borrar la serie vacía:** C-58. El borrado es del diseño aprobado, y O-4 sigue protegiendo lo mismo.
+- **Las desviaciones del programador:** las del punto 5. Aceptadas con sus condiciones; dos quedan para la verificación del resumen.
+
+### Documentos a actualizar
+- `docs/ESTADO.md` §3, al cierre de 01ja: la lección de abajo.
+- `AGENTS.md`, inventario (7): solo con el humano (abajo).
+
+**La lección para `docs/ESTADO.md` §3** (texto para transcribir):
+> ENVIVO-01ja (2026-12-07), PARADA-3 del programador: O-4 de `lecturas-fx-r2.ataque` (C-58). Es la segunda PARADA de esta clase, tras CH3-B01 de ENVIVO-01g2.
+> El inventario (7) busca también los conjuntos exactos que una prueba **deriva del código**: una expresión regular sobre todo `src/` cuyo resultado se compara con una lista, como los modelos que se borran, quién importa una constante o quién usa `_blank`. No basta buscar por el nombre de los mapas.
+> Cómo se buscan:
+> - `rg -n "matchAll\(/|\.filter\(\(\[, (texto|codigo)\]\) =>|rutasCon\(" --glob '*.test.*'`;
+> - cada expresión se coteja con lo que el encargo agrega: un modelo nuevo de Prisma con `.delete(`/`.deleteMany(`, una importación nueva o un texto nuevo.
+> Se suman a la selección las pruebas que leen sin `import.meta.glob("/src/**`:
+> - las de `?raw` de un solo archivo o de `docs/`, como `tokens-r1.ataque`, que lee `DESIGN.md`;
+> - los globs de varias líneas;
+> - las del frontend que leen `shared/src` o `backend/src`, como `errores-ch3-r2.ataque`.
+> Las consultas al catálogo de la base (`pg_indexes`, `pg_constraint` o `information_schema`) se revisan por si arman la lista entera de una tabla que el encargo cambia.
+
+### Para el humano
+- **Nada que decidir para arrancar la ronda 0 bis.**
+- **Propuesta, sin urgencia:** es la segunda vez que una PARADA viene de un conjunto que una prueba deriva del código (CH3-B01 en 01g2 y O-4 en 01ja). Por la regla de `CLAUDE.md` («si el humano corrige dos veces lo mismo, propón agregar la regla»), propongo pasar la lección de arriba al inventario (7) de `AGENTS.md`. El orquestador se la pregunta al cerrar 01ja.
+
+## Verificación del resumen del programador — ENVIVO-01ja (2026-12-07)
+Veredicto: **ACEPTADO para la ronda 1 del tester.** Cada cifra del resumen coincide con mi corrida, y no falta ninguna viñeta de las pruebas requeridas.
+- **Resumen verificado:** `resumen-programador.md`, «## ENVIVO-01ja · Implementación (2026-12-07)», líneas 5929 a 6227 (6227 líneas, `a2ea8037…614d`).
+- **Plan:** 8763 líneas, `3a0f891b…0523`, igual al vigente.
+- **Cómo corrí:** el 2026-12-07, con Docker autorizado, «red de casa». Al empezar solo estaban los dos contenedores de `infra/`. Una corrida a la vez, y la otra copia no corre pruebas (respuesta del humano que trajo el orquestador). Sin `prisma migrate` y sin mutaciones propias.
+
+### Mis cifras junto a las del resumen
+| Qué | Resumen | Mi corrida |
+|---|---|---|
+| `shared` `npm run lint` | `All matched files use Prettier code style!` | lo mismo, exit 0 |
+| `shared` `npm run build` | `> tsc -p tsconfig.json` | lo mismo, exit 0 |
+| `backend` `npm run lint` | `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` | lo mismo, exit 0 |
+| `backend` `npm run build` | `> tsc -p tsconfig.json` | lo mismo, exit 0 |
+| `backend` `npx prisma validate` | `The schema at prisma\schema.prisma is valid 🚀` | lo mismo |
+| `frontend` `npm run lint` | `> tsc -b` | lo mismo, exit 0 |
+| `frontend` `npm run build` | `✓ built in 886ms` | `✓ built in 809ms`, exit 0 (solo cambia el tiempo) |
+| Selección del backend (§E10.10, línea 870; lanzador `node ../node_modules/vitest/vitest.mjs run`, N-53) | 50 · 221 · unión 238; `Test Files  245 passed (245)`, `Tests  3204 passed (3204)` | 50 · 221 · unión 238; `Test Files  245 passed (245)`, `Tests  3204 passed (3204)`, `salida=0`, 248,76 s |
+| PA-07 de esa corrida (`grep -a -c -w`) | `40P01` 0 · `deadlock detected` 0 · `23503` 0 · `P2028` 6 · `55P03` 0 | idénticas |
+| Selección del frontend (línea 878; el mismo lanzador) | 38 · 22 · unión 59; `Test Files  76 passed (76)`, `Tests  1696 passed (1696)` | 38 · 22 · unión 59; `Test Files  76 passed (76)`, `Tests  1696 passed (1696)`, `salida=0` |
+| `errores-ch3-r2.ataque` en la unión | 1 | 1 |
+| Casos VIVO-1JA (`vitest list` por archivo) | 34 · 6 · 30 · 13 · 3 = 86 | 34 · 6 · 30 · 13 · 3 = 86 |
+| Archivos de la suite del backend (`list --filesOnly`) | 370 | 370 |
+| Casos de `errores-ch3-r2.ataque` (`vitest list`) | 85 | 85 |
+| SHA-256 de los 19 archivos del programador | la lista del resumen | idénticos (`diff` de las dos listas, vacío) |
+| `lecturas-fx-r2.ataque` tras C-58 | — | `e4a69853…2e78`; `git diff -U0` contra `c99bb14`: 8 líneas (1 quitada, 1 cambiada y 6 agregadas) |
+
+**Lo de 238 contra 245 y 59 contra 76 no es un descuadre.**
+- Las dos órdenes del plan agregan directorios además de la unión.
+- **Backend:** `npx vitest run src/core/envivo $seleccion`. De los 9 archivos de prueba de `src/core/envivo`, 7 no están en la unión: `entrada-01d2`, `entrada`, `grabaciones`, `recursos-compartidos`, `salas`, `sesiones-01d2` y `vinculos`. Son 238 + 7 = 245.
+- **Frontend:** `npx vitest run src/features/envivo src/components/en-vivo $seleccion`. De los 27 archivos de prueba de esas dos carpetas, 17 no están en la unión. Son 59 + 17 = 76.
+- No es el filtro de Vitest por subcadena: las dos sumas salen exactas al reproducir la orden del plan.
+- El resumen no lo explica. Va como detalle: en 01jb, el resumen trae también esa suma.
+
+### "No se toca" y el árbol contra `c99bb14`
+- `git diff c99bb14 --name-only` y `git ls-files --others` sobre `backend`, `shared` y `frontend` dan 12 modificados y 9 nuevos. Son, uno por uno, los 21 de "Se toca" de 01ja (plan, 726 a 749).
+- Nada en `frontend/`. Fuera de los paquetes solo cambia `docs/trabajo/ENVIVO-01-clases-en-vivo/` (además de `docs/trabajo/DEPLOY-investigacion-vps.md`, sin seguimiento desde antes del encargo).
+- `migration.sql` sigue en `2290b164…fec4`.
+
+### Pruebas requeridas contra el resumen
+- Las 26 viñetas de VIVO-1JA-01 a 26 (plan, 904 a 1046) tienen su archivo y su título exacto en el resumen, y cada caso existe en `vitest list` (86).
+- Revisé en el código los detalles que los títulos no nombran:
+  - VIVO-1JA-04, con `fechasOcupadas` = {2026-12-09} ⇒ 5 (`series-01j.test.ts:240`);
+  - VIVO-1JA-06, `zonaSchema` rechaza 65 caracteres (`:357`);
+  - VIVO-1JA-10, «2026-02-30» da un solo error (`:530`);
+  - VIVO-1JA-16, `dias: [8]` ⇒ «dias.0: …» y la zona «Marte/Olimpo» y de 65 (`envivo-series-01j.integracion.test.ts:504`, `:529-530`).
+- VIVO-1JA-18 lleva un caso de más (el de J7). Se acepta: solo agrega.
+
+### Las declaraciones, arbitradas
+1. **`series.ts` antes que su prueba: aceptado.**
+   - La corrida en rojo con el esqueleto (`7 failed | 27 passed (34)`) está en el resumen, y los 27 que pasan son de `shared/`.
+   - Comprobé con `cmp` que `scratchpad/series.ts.copia` y `src/core/envivo/series.ts` son idénticos hoy.
+2. **La constante de 366 días duplicada: aceptada, con su vigilancia comprobada por lectura.**
+   - `series-01j.test.ts:320` afirma que `DIAS_MAXIMOS_DE_ANTICIPACION_DE_LA_SERIE` es igual a `DIAS_MAXIMOS_DE_ANTICIPACION`.
+   - El mismo caso calcula el borde con la de `envivo.ts` y compara el texto «366 días»: si una de las dos cambia sola, el caso falla por dos lados.
+   - Ninguna de las 18 mutaciones la ejercita (S3 cambia `>` por `>=`). La pido como mutación del tester en la ronda 1 (abajo).
+   - La forma sin copia queda para la revisión final, como ya estaba dicho.
+3. **`esFechaDeCalendario`: aceptada.**
+   - Existe porque zod 4 corre el `superRefine` aunque el campo ya falló. Sin ella, «2026-02-30» daría dos errores o un `RangeError`.
+   - S4 (`superRefine` sin retorno temprano) la vigila: `1 failed`, VIVO-1JA-10.
+   - Es un nombre público de `shared/` que 01jb puede usar para la validación local. No lo pido quitar del índice.
+4. **El ciclo `sesiones.ts` ↔ `series.ts`: aceptado.**
+   - `sesiones.ts:247` llama a `vistaDeLaSerie` dentro de `vistaDeSesion`.
+   - En el nivel superior de `series.ts` solo está `TEXTOS_DE_LA_SERIE`, con literales; lo demás son definiciones de funciones.
+   - El comentario de `sesiones.ts:19` dice el porqué. La condición se cumple.
+5. **Las dos anclas de VIVO-1JA-22 (b): aceptadas.**
+   - Con la misma ancla, el segundo cambio vería su ancla borrada y daría `404`. Con la tercera y la primera, las dos peticiones llevan la misma serie y la misma versión, que es lo que el plan quiere probar.
+   - Lo que el caso hace (`:996-1035`):
+     - se forman en orden detrás de la fila de la clase, retenida con `FOR UPDATE`, con `timeout: 30_000` y `esperarFormadas(pid, 1)` y después `(pid, 2)`;
+     - la primera da 200 y la segunda 409 `SERIE_MODIFICADA`;
+     - queda un solo juego de sesiones y la versión 1.
+6. **VIVO-1JA-22 (d1) con el borrado real: aceptado, mejor que el respaldo del plan.**
+   - `borrarClaseDefinitivamente` toma la clase con `FOR UPDATE` (`borrado-de-clase.ts:106`) antes del primer `archivo.findFirst` (`:110`). Pausarlo ahí es «después de tomar la clase».
+   - El caso afirma:
+     - el código `SIN_ACCESO_A_LA_CLASE`;
+     - `alGuardar` sin llamadas, de donde se sigue que no hay trabajos;
+     - 0 series y 0 sesiones.
+   - Lo que no afirma directo: el estado 403 (el adaptador lanza el `AppError`; el estado lo pone el envoltorio) ni la cuenta de trabajos en `pgboss.job`. Lo sumo a la ronda 1.
+7. **Las tres redundancias: aceptadas.** Cada una viene con su mecanismo, como pide `AGENTS.md`, "Pruebas":
+   - **La condición `version: ancla.version` del `updateMany` de la serie (`series-en-vivo.ts:241`).** `editarSiguientes` y `cancelarSiguientes` toman primero la clase (`bloquearClase`), y `decidirOperacionDeCola` compara la versión ya con el bloqueo. Ningún otro camino sube la versión sin la clase. Se queda como defensa.
+   - **`abiertaEn: null` en la lectura de las candidatas (`:183`).** El `deleteMany` (`:187`) la repite, y lo mata J2. Si se quitara de la lectura, una abierta de la cola seguiría en `quedan` y sus trabajos no se cancelarían.
+   - **`plan.programar.length === 0` en el handler (`handlers/envivo/sesiones.ts:236`).** `planearCola` lanza `400` en `hasta` antes de devolver una cola vacía.
+8. **J7 y su caso: aceptados, con los hermanos contrastados en el código.**
+   - El registro `scratchpad/mutaciones-01ja.txt` trae 18 mutaciones, todas «restaurado idéntico (byte a byte)», y J7 con `29 passed (29)`. `scratchpad/mut-J7-conservadas-de-todo-el-dia.txt` trae `1 failed | 29 passed (30)`, con el caso nuevo.
+   - Los hermanos coinciden con el código:
+     - `editarSiguientes` lee `quedan` desde `instanteLocal(desde, "00:00", zona)` (`:222`) y cuenta las conservadas con `inicio >= ancla.inicio`;
+     - `cancelarSiguientes` cuenta desde `ancla.inicio`;
+     - el `hasta` al cancelar sale de la última que queda.
+   - Los estados vecinos (el ancla abierta, una abierta en la cola, una que se abre en medio, la anterior el mismo día y la movida con «Solo esta») tienen cada uno su caso.
+
+### Para el tester, ronda 1
+Además de §E10.12 y de N-44:
+1. **El ancla que se abre en medio de un cambio de «Esta y las siguientes» (ruta 23).**
+   - Es el hermano de 22 (a) y 22 (c) en la otra ruta. `editarSiguientes` no tiene la guarda `borradas === 0` de cancelar.
+   - Según §E10.4, el ancla se conserva con su trabajo, su fecha no se repite y cuenta como conservada.
+   - Atacar que no quede duplicada ni con el trabajo cancelado.
+2. **Una cola en la que todas las candidatas ya están abiertas.** `cancelar: []` en `cancelarVarios` y, al cancelar, la razón de `motivoSinFilasAfectadas`.
+3. **El ancla que ya empezó y nadie abrió** (sigue en «Próximas», plan §E10.4): al cambiarla, su fecha solo vuelve si la hora nueva es futura; al cancelarla, sale.
+4. **`hasta` (`DATE`) con el proceso en otra zona.** Correr un archivo propio con `TZ=Pacific/Kiritimati` y otro con `TZ=America/Tijuana`, para ver que `hasta` va y vuelve como `AAAA-MM-DD` sin correrse un día (lo escribe `fechaParaLaBase` y lo lee la vista).
+5. **La hora que no existe o se repite, por HTTP** (VIVO-1JA-24 solo cruza el cambio a las 18:00): una serie a las 02:30 que cruza el cambio de America/New_York. Se espera la regla de VIVO-1JA-02: la más temprana, o la hora después del salto.
+6. **La serie más larga por HTTP:** los 7 días durante 6 meses (unas 184 sesiones). Se espera un solo `createMany`, un solo `encolarVarios` y la respuesta exacta. Al cancelar desde la primera, la serie se borra.
+7. **«Solo esta» (rutas 3 y 4) a la vez que la ruta 23 sobre la misma serie:** si la ruta 3 no toma la clase, una sesión movida en medio no debe quedar duplicada ni perder su trabajo.
+8. **Mutaciones que faltan:**
+   - en `shared/src/serie-en-vivo.ts`, `DIAS_MAXIMOS_DE_ANTICIPACION_DE_LA_SERIE = 366` → `365`: debe fallar VIVO-1JA-05 «el borde de 366 días»;
+   - en (d1), la cuenta de trabajos de la clase en `pgboss.job` y el 403 por HTTP, si se puede armar.
+
+### Detalles menores
+- El resumen no explica que la selección suma `src/core/envivo` (7 archivos) y, en el frontend, `src/features/envivo` y `src/components/en-vivo` (17). En 01jb, que traiga la suma.
+- Ryuk (`testcontainers-ryuk-…`) seguía arriba al terminar mi corrida. Lo dejo: no lo arranqué yo como proceso y se retira solo.
+
+## Verificación de la corrección del plan por T-54 — ENVIVO-01ja (2026-12-07)
+# Revisión del Manager — §E10.T (T-54 de la ronda 1 del tester) — plan
+Veredicto: **APROBADO para el programador** (paso 11 de §E10.14). Hay dos condiciones de ejecución (N-55 y N-56), que el orquestador le pasa sin tocar el plan.
+Verificación propia: no corrí suites, lint ni build (revisión de plan). Lo que sí hice:
+- `git diff --no-index`, `cmp` y `sha256sum`;
+- `rg` de solo lectura, siempre con los globs de `.env`;
+- un `node -e` de una línea para ver cómo llega un argumento desde Git Bash.
+Nada contra la base ni contra Docker.
+
+### 1. El diff contra la copia
+- **Los archivos:**
+  - copia: `envivo01/plan-antes-e10-t54.md` (8763 líneas, `3a0f891b…0523`);
+  - plan: `plan.md` (8873 líneas, `4f38c9651cf0c178251f96c78ab8cdedcb054ce3a86936eed381ded853d98481`, 0 CR).
+- **Las cifras:** 19 bloques con `-U0`, 125 agregadas y 15 quitadas. Coinciden con el cotejo del orquestador.
+- **Lo que no cambió:**
+  - el bloque SQL de PARADA-2 (293 a 337) conserva `2290b164…fec4`;
+  - desde «## §E-01d2.» (1607 en el plan y 1497 en la copia), el resto es idéntico (`cmp`).
+- **Cada bloque es una de las piezas que §E10.T dice:**
+  - la cabecera;
+  - §E10.4: la ruta 23 (pasos 3, 4 y 9), la ruta 24 (paso 2), «Estados y casos límite» y «Volumen»;
+  - §E10.7: `zonaDistintaDeLaDelNavegador` (O-09);
+  - §E10.9: RE-17, RE-23 y RE-24;
+  - §E10.11: VIVO-1JA-27 y VIVO-1JB-13;
+  - §E10.12: el punto 5;
+  - §E10.13: R-63 y R-71;
+  - §E10.14: el paso 11;
+  - §E10.15: el README;
+  - §E10.T, nuevo.
+- **No cambian:** las rutas, los códigos, los esquemas de `shared/`, «Se toca» (21 y 16), «No se toca», C-57 ni C-58, y ninguna de las decisiones DH-61 a DH-68.
+
+### 2. ¿Hace falta una decisión del humano? No
+- **El filtro se sigue de lo que el humano ya aprobó.**
+  - DH-66 de §E10.1 dice, en el plan aprobado (línea 112 de la copia): «Una clase en vivo que ya se abrió (o terminó) no se edita ni se cancela».
+  - La respuesta literal del humano (`aprobacion.md:2722`) dice «las clases ya abiertas…». El texto que él aprobó con el plan incluye «(o terminó)», y «Estados y casos límite» ya decía «terminada… se conserva y se cuenta».
+  - El paso 3 era el que se apartaba: faltaba el filtro, no había otra decisión.
+- **«No se crea otra en su fecha», aunque sea la del ancla** (paso 9 nuevo), es también letra de DH-66 (a).
+  - En el caso raro de T-54, el ancla en curso sale y su día no vuelve, porque lo ocupa la terminada.
+  - Se llega solo con «Solo esta», que deja en la serie una sesión que empieza después del ancla y termina antes que ella.
+- **RE-17, RE-23 y RE-24 caben en lo aprobado.**
+  - DH-66 (a) pide que «el aviso dice cuántas se conservaron». Con el filtro, las conservadas incluyen las terminadas, y el texto viejo («ya se había abierto») sería falso para ellas.
+  - El cambio solo agrega «o ya terminaron» o «o ya había terminado». No cambia el sentido, ni el botón, ni la acción.
+  - No se le pregunta antes. Va en el resumen de cierre de 01ja como dato: «tres textos de 01jb suman "o ya terminaron"».
+  - Si el humano prefiriera el texto corto, sería un ajuste de carril trivial en 01jb. Las pruebas de 01jb todavía no existen.
+
+### 3. El remedio contra el código de hoy (`backend/src/adapters/db/series-en-vivo.ts`)
+- **El borde `gte`** es el de `esDelMomento` (`core/envivo/sesiones.ts:198`: «próximas» es `terminaEn >= ahora` y sin `cerradaEn`).
+  - Una sin abrir no tiene `cerrada_en` (cerrar exige abrir), así que `abiertaEn: null` con `terminaEn: { gte: ahora }` es exactamente «sin abrir y en Próximas».
+  - `decidirOperacionDeCola` usa el mismo corte para el ancla. Así, el ancla nunca queda fuera de las candidatas por este filtro: si `termina_en < ahora`, ya salió `409 SESION_TERMINADA`.
+  - `termina_en` es `NOT NULL` (`schema.prisma:623`), así que el filtro no deja fuera filas con nulo.
+- **Por qué el `deleteMany` (`:186-188`) no repite el filtro:**
+  - `ahora` es fijo en la transacción;
+  - el único escritor de `termina_en` de una sesión de clase es la ruta 3 (`sesiones-en-vivo.ts:187`), y toma la clase (`bloquearClase`, `:169`) como las rutas 23 y 24;
+  - la entrada al aula no cambia `termina_en`.
+  - El argumento es correcto. El `abiertaEn: null` del `deleteMany` sigue cubriendo la que se abre en medio, que es la única carrera sin la clase.
+- **El conteo de las conservadas:**
+  - en `editarSiguientes`, `quedan` se lee después del borrado y cuenta `inicio >= ancla.inicio`;
+  - en `cancelarSiguientes`, `quedan` va desde `ancla.inicio`;
+  - la terminada no se borra, así que entra en las dos cuentas sin cambiar esas líneas.
+- **La fecha que no se repite:** `fechasOcupadas` sale de `quedan` desde el inicio del día del ancla (`:222`). La terminada lo ocupa sin cambiar nada.
+- **Los trabajos:** `trabajosDeLasBorradas` solo recorre candidatas, así que el de la terminada no se cancela.
+- **La serie vacía y `hasta`:** `ultima` (`findFirst` por `serieId` ordenado por `inicio desc`) ve la terminada. La serie no se borra y `hasta` toma su fecha local en la zona guardada. La guarda `borradas === 0` de cancelar sigue igual, porque el ancla en curso siempre es candidata.
+- **El índice:** la misma sentencia por (`serie_id`, `inicio`), con un filtro más sobre las filas. Sin consulta nueva ni N+1. VIVO-1JA-11 pide el plan de la lectura «`serie_id = $1 AND inicio >= $2`», y el filtro nuevo no lo cambia.
+
+### 4. Lista cerrada vacía, sin C-n, y los hermanos
+- **Pruebas normales:** busqué toda escritura de `terminaEn`/`termina_en` en los archivos de 01ja.
+  - `envivo-series-01j.integracion.test.ts:714` (VIVO-1JA-18) mueve una sesión **antes** del ancla;
+  - `:802` (VIVO-1JA-19, N-33) pone el **ancla** en el pasado, y el `409` sale antes de leer candidatas;
+  - `:134` y `:311` son lecturas.
+  - Ningún caso arma una terminada dentro de la cola y espera que se borre. **La lista cerrada vacía es cierta.**
+- **Las `*.ataque` de 01ja:**
+  - en `series-01ja-r1.ataque.test.ts`, `terminaEn` solo aparece en la lectura de `:282` y en el armado de ATQ-1JA-17;
+  - ATQ-1JA-05 (c) (el borde `termina_en = ahora`) sigue candidata con `gte`;
+  - `hasta-tz-01ja-r1.ataque.test.ts` programa en 2027 y 2028 y no toca `termina_en`.
+  - **«Sin C-n» es cierto.** Las que fijan el reloj (`conRelojEn`) lo ponen antes de las sesiones de la cola, salvo el ancla en curso de ATQ-1JA-05, que sigue siendo candidata. Si alguna queda en rojo en 11d, es PARADA y la arbitro.
+- **La tabla de hermanos y estados vecinos de §E10.T está completa** para el mecanismo (el filtro de las candidatas):
+  - cancelada, abierta, abierta en medio, cerrada, terminada sin abrir, empezada sin terminar, el borde, la anterior al ancla y el ancla terminada.
+  - Un vecino que la tabla no nombra y el tester puede atacar: la terminada que, por cruzar la medianoche local, cae **otro día** que el ancla. Por ejemplo, un ancla de 22:00 a 03:00 y una sesión movida de 00:30 a 00:45. Su fecha ocupada es la del día siguiente; la regla es la misma, pero no tiene caso.
+
+### 5. La selección del paso 11d y el frontend (11e)
+- **El patrón de 11d tal como está escrito da 4 archivos en Git Bash, no 9 (N-55).**
+  - El argumento empieza con `/` (`"/siguientes|editarSiguientes|…"`), y Git Bash lo convierte en ruta de Windows antes de pasárselo a `rg`.
+  - Lo comprobé con `node -e 'console.log(process.argv[1])' "/siguientes|editarSiguientes"`, que imprime `C:/Program Files/Git/siguientes|editarSiguientes`.
+  - Con `MSYS_NO_PATHCONV=1` delante, o con `[/]siguientes`, da los 9 que dice el plan.
+  - Es la misma familia que O-10 (el `TZ` que Git Bash no pasa).
+  - **No cambia la unión:** los cinco que faltan (`envivo-series-autorizacion-01j`, `hasta-tz-01ja-r1.ataque`, `clases-archivadas-matriz`, `sesiones-y-cadena.ataque` y `envivo-series-estatico-01j`) ya están en la selección de §E10.10, que hoy da 240 con los dos archivos del tester.
+  - El riesgo es otro: una cifra que no cuadra, o una selección más corta si alguien usa solo el patrón.
+- **11e: no correr el frontend completo es correcto, pero falta un archivo (N-56).**
+  - T-54 no toca `shared/` ni el frontend. Pero `frontend/src/lib/errores-ch3-r2.ataque.test.ts` lee `backend/src/{core,handlers,middleware,adapters}` (`DEL_BACKEND`), y `series-en-vivo.ts` cambia.
+  - El cambio previsto no agrega literales con «palabra: », así que se espera verde.
+  - Aun así es una prueba que lee el código cambiado ("Suites por ronda"). Correrla sola cuesta segundos.
+
+### 6. O-08 y O-09
+- **O-08 → R-71: suficiente.**
+  - Es una carrera de segundos, y lo que responde la ruta 23 es lo que manda el paso 5 (la fecha del ancla abierta queda ocupada).
+  - Cambiar el texto pediría un remedio del servidor y un C-n sobre ATQ-1JA-03. No vale la pena en el piloto.
+  - El plan de 01jb no cambia: un `400` en `hasta` es un `ErrorDeCampo`.
+- **O-09: suficiente, y en el lugar correcto (el cliente).**
+  - `zonaDistintaDeLaDelNavegador` compara los nombres que el propio navegador resuelve. Así, `america/mexico_city`, `Asia/Kathmandu`/`Katmandu` o `utc` no muestran RE-30 por diferencias de escritura.
+  - Si `Intl` lanza, compara el texto, y nunca lanza.
+  - El caso de VIVO-1JB-13 comprueba su precondición sin `return` temprano.
+  - No normalizar en el servidor es correcto: cambiaría el contrato de 01ja, y cada uso del servidor ya pasa por `Intl`.
+- **O-10 y O-11:** O-10 aplica también a 11d (N-55). O-11 deja la redundancia declarada de la versión como cubierta por ATQ-1JA-10 (c), y eso basta.
+
+### Problemas que bloquean
+Ninguno.
+
+### Problemas que no bloquean
+- **N-55 — El patrón de 11d, en Git Bash.**
+  - **Qué se espera:** el programador lo corre con `MSYS_NO_PATHCONV=1` delante, el mismo literal y nada más, y declara la desviación. El resumen trae las dos cifras: 4 sin la variable y 9 con ella.
+  - Si el arquitecto vuelve a tocar el plan, que cambie `"/siguientes|` por `"[/]siguientes|`, que no depende de la terminal.
+- **N-56 — 11e corre `src/lib/errores-ch3-r2.ataque.test.ts`, solo.**
+  - **Cómo:** desde `frontend/`, con `node ../node_modules/vitest/vitest.mjs run src/lib/errores-ch3-r2.ataque.test.ts`, después de 11d y nunca a la vez.
+  - **Qué se espera:** 85 casos en verde, con su última línea en el resumen.
+- **N-57 — El vecino de la medianoche.** La terminada que cae otro día local que el ancla no tiene caso. Va al tester (abajo), no al programador.
+
+### Detalles menores
+- El resumen de cierre de 01ja nombra al humano los tres textos de 01jb que suman «o ya terminaron» y R-71, como información, sin pregunta.
+
+### Para vigilar
+- **Programador, paso 11:**
+  - en `borrarCandidatas`, `terminaEn: { gte: ahora }` solo en el `findMany`, con `ahora` recibido como parámetro (`datos.ahora` en las dos llamadas), nunca con un `new Date()` dentro del adaptador;
+  - el `deleteMany` y las cuentas sin cambios;
+  - VIVO-1JA-27 (a) a (d) con sus dos mutaciones reales (sin el filtro mueren (a) y (b); con `gt`, muere (c)), con copia y `cmp`;
+  - ATQ-1JA-17 (a) y (b) en verde sin tocarlas;
+  - N-55 y N-56;
+  - en el resumen, cada fila de la tabla de hermanos de §E10.T con su caso y su resultado.
+- **Tester, ronda 2:**
+  - ATQ-1JA-17 en verde;
+  - el vecino de la medianoche (N-57);
+  - una terminada como la única sesión que queda tras cancelar (la serie no se borra y `hasta` es su fecha);
+  - la terminada y una abierta en la misma cola (las dos se cuentan, sin repetir fechas ni cancelar sus trabajos);
+  - `cancelarVarios` sin el trabajo de la terminada por HTTP, contado con su instrumento.
+
+## Verificación de la corrección de la ronda 1 — ENVIVO-01ja (2026-12-07)
+Veredicto: **ACEPTADO para la ronda 2 del tester.**
+Verificación propia: lint del backend `salida=0` · build del backend `salida=0` · selección 11d `Tests 1 failed | 3243 passed (3244)`; la única falla es VIVO-1D2B-03, una contaminación entre archivos que no viene de T-54 (ver N-58), y ese archivo solo da `Tests 3 passed (3)` · frontend N-56 `Tests 85 passed (85)`.
+
+Resumen verificado: `resumen-programador.md`, desde la línea 6229 (6370 líneas, SHA-256 `708617bd…28f4`). Plan: 8873 líneas, `4f38c965…1d98481`, sin cambios.
+
+Condiciones: Docker y la red de casa autorizados por el humano para hoy; la otra copia no corre pruebas. Corrí una suite a la vez, en este orden: la selección 11d; VIVO-1D2B-03 sola; el archivo del frontend; `vitest list`. Usé `node ../node_modules/vitest/vitest.mjs run` y `MSYS_NO_PATHCONV=1` en el patrón de 11d (N-55). No toqué ningún `.env` ni corrí `prisma migrate`, y no hice mutaciones propias.
+
+### Cifras: las mías junto a las del resumen
+| Qué | Resumen | Mi corrida | ¿Coincide? |
+|---|---|---|---|
+| `npm run lint` (backend) | `tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`, 0 | igual, `salida=0` | Sí |
+| `npm run build` (backend) | `tsc -p tsconfig.json`, 0 | igual, `salida=0` | Sí |
+| Las pruebas que leen el código, los caminos, 11d y la unión | 50 · 223 · 9 · 240 | 50 · 223 · 9 (4 sin `MSYS_NO_PATHCONV`) · 240 | Sí |
+| Archivos corridos (la unión más los 7 de `src/core/envivo`) | 247 | 247 | Sí |
+| Resultado de 11d | `Tests 3244 passed (3244)`, `salida=0` | `Test Files 1 failed \| 246 passed (247)`, `Tests 1 failed \| 3243 passed (3244)`, `salida=1` | **No**: es VIVO-1D2B-03, explicada en N-58 |
+| PA-07 | 0 · 0 · 0 · 6 · 0 | `40P01` 0 · `deadlock detected` 0 · `23503` 0 · `P2028` 6 (la línea base) · `55P03` 0 | Sí |
+| ATQ-1JA-17 (a) y (b) | en verde | en verde (la única falla de la corrida es la de 01d2b) | Sí |
+| Frontend, N-56 | `Tests 85 passed (85)` | `Tests 85 passed (85)`, `salida=0` | Sí |
+| VIVO-1JA en el archivo de integración y VIVO-1JA-27 | 35 y 5 | 35 y 5 (`vitest list`) | Sí |
+| VIVO-1JA en total | 91 = 34 + 6 + 35 + 13 + 3 | 91 en esos cinco archivos. `grep -c` da 93 en toda la lista porque 2 títulos de `series-01ja-r1.ataque` nombran un VIVO-1JA | Sí |
+| Archivos de la suite | 372 | 372 | Sí |
+| El árbol (`git status --short -- backend shared frontend`) | 23 | 23 | Sí |
+
+**Hashes que verifiqué:**
+- Los tres archivos cambiados coinciden con el resumen:
+  - `series-en-vivo.ts` `8f07e0bb…1c42`;
+  - `envivo-series-01j.integracion.test.ts` `8f33c6cc…3fc8`;
+  - `adapters/README.md` `c33b5e5d…4db6`.
+- Siguen iguales a los de la verificación anterior:
+  - las cuatro `*.ataque` de la lista (`series-01ja-r1` `e88e2119…`, `hasta-tz-01ja-r1` `8c3702d1…`, `lecturas-fx-r2` `e4a69853…` y `sesiones-y-cadena` `5b97eeb5…`);
+  - la migración, `2290b164…`.
+- El diff del adaptador contra la copia previa a T-54 (`scratchpad/series-en-vivo.ts.antes-t54`, `a656fce4…3d8b`) tiene solo:
+  - el parámetro `ahora`;
+  - `terminaEn: { gte: ahora }` en la línea 196;
+  - las dos llamadas con `ahora: datos.ahora` (233 y 292);
+  - cuatro comentarios.
+- El `deleteMany` (201) no cambió.
+- Revisé los logs del programador en el scratchpad (rojo, verde y las dos mutaciones). Dicen lo mismo que la tabla del resumen.
+
+### N-58 — La falla de VIVO-1D2B-03 en la selección: contaminación entre archivos, anterior a 01ja (no bloquea)
+**Qué falló:**
+- `test/envivo-listas-01d2.integracion.test.ts:246`: el `GET` de las salas del administrador dio `500 ERROR_INTERNO`.
+- El log trae el error: `comoRolDeInvitado` (`src/adapters/db/salas.ts:132`), «Una persona invitada a una sala no es alumno ni maestro.», en `instantaneaUnica` (`salas.ts:501`).
+
+**El origen probable:**
+- Dos pruebas de 01d2a crean en la base, con `crearSalaDePrueba`, una sala del administrador que lo invita a él mismo:
+  - `test/cupo-01d2a-r1.ataque.test.ts:344` (`usuarioIds: [repetida.id, maestra.id, adminId, restringido.id]`);
+  - `test/envivo-cupo-01d2.integracion.test.ts:285` (`usuarioIds: [directa, bajaDirecta, adminId]`).
+- Las dos estaban en la selección.
+- El administrador es uno solo para toda la corrida. Si su lista se pide mientras esa sala vive, la lista lee un dato que `validarInvitados` nunca deja escribir, y responde 500.
+- Es un dato imposible en producción. Viene de 01d2a (`5f9a698`), no de T-54: 01ja no toca `salas.ts` ni esas pruebas.
+
+**Por qué no bloquea:**
+- Corrida sola, después de la selección, da `Test Files 1 passed (1)`, `Tests 3 passed (3)`, `salida=0`.
+- El resumen del programador la trae en verde, en su propia corrida de la misma selección: depende del orden en que corren los archivos.
+
+**Qué se espera:** que no se pierda.
+- La anoto para la revisión final de 01ja y para `docs/ESTADO.md`.
+- Destino propuesto: un chore de pruebas que el humano asigne. Dos salidas posibles: que esas dos pruebas no dejen la sala a la vista del administrador mientras corre otro archivo, o que la lista de VIVO-1D2B-03 no lea salas ajenas a su escenario.
+- No es parte de 01ja, y no la devuelvo al programador.
+- Si vuelve a salir en la suite completa del cierre, la revisión final la nombra con este número. Ese mismo archivo, corrido solo, sirve de control.
+
+### Arbitraje 1 — VIVO-1JA-27 elige la zona por la hora de la corrida: aceptable
+**Las dos ramas prueban lo mismo:**
+- El filtro de T-54 es `termina_en >= ahora`, en instantes UTC. No depende de la zona.
+- La zona solo decide la fecha local de «hoy», y sirve para dos cosas:
+  - que el ancla y la terminada caigan en el mismo día, que es lo que (b) necesita para que la fecha ocupada sea la de la terminada;
+  - que el `hasta` de (a) sea una fecha que el caso pueda escribir.
+- En Ciudad de México y en Tokio, la serie, las posiciones, las sesiones movidas y lo esperado son los mismos.
+
+**No hay hora en que ninguna sirva:**
+- Ciudad de México (UTC−6, sin horario de verano desde 2022) cubre las 03:00 a 20:59 locales.
+- Fuera de esa ventana (21:00 a 02:59 en México), Tokio (UTC+9, sin horario de verano) marca de las 12:00 a las 17:59.
+- En las dos zonas, el inicio del ancla (ahora − 60 min) queda en la fecha de hoy, a las 02:00 o más tarde. Las 23:59 de (b) siguen en el futuro, con al menos 3 h de margen.
+- La hora se lee en `zonaDeDia()` y `ahora` se toma unas líneas después. Si entre las dos lecturas el reloj pasa de las 20:59 a las 21:00, la zona sigue siendo México, y el ancla (20:00) y las 23:59 siguen bien.
+- Dos precondiciones con su mensaje (`prepararConTerminada`) hacen fallar el caso con un texto claro, en lugar de pasar en falso, si algún día dejara de cumplirse.
+
+**No hace falta fijar el reloj como `conRelojEn` de 01d2b:**
+- Las rutas 23 y 24 toman `ahora` del reloj del handler, y el caso compara con `Date.now()` del mismo proceso.
+- (c), que es el que necesita un instante exacto, ya lo fija llamando al adaptador con `ahora`.
+- Un reloj fijo daría la misma cobertura. Lo dejo como ataque opcional del tester (punto 7 de la lista) y no como requisito.
+
+### Arbitraje 2 — (c) afirma lo que el plan pide
+- **El plan** (§E10.11, VIVO-1JA-27 (c)) pide el borde, con `ahora` fijo:
+  - `termina_en = ahora` es candidata y se borra;
+  - un milisegundo antes de `ahora`, se conserva.
+- **El caso:**
+  - Llama a `cancelarSiguientes` con `ahora` fijo y la terminada movida a `termina_en = ahora − antesMs`.
+  - `antesMs = 0` espera `{ sesionesCanceladas: 6, sesionesConservadas: 0 }`, la terminada borrada y su trabajo `cancelled`.
+  - `antesMs = 1` espera `{ 5, 1 }`, la terminada viva y su trabajo `created`.
+- **Las cifras que el programador corrigió antes de la corrida que cuenta son las correctas:**
+  - El ancla movida (ahora − 60) es la más temprana de las 6. Las otras 4 son de `lunesBase()`, el lunes que cae al menos 2 días después de hoy, a las 18:00, y la terminada es ancla + 30.
+  - Así que las 6 están en la cola.
+  - Las cifras anteriores eran del programador, no del plan; el plan no fija números para (c). El cambio no afloja lo que se afirma.
+- **Las dos mutaciones lo confirman** (en el log del programador, y lo revisé):
+  - sin el filtro, falla la fila «un milisegundo antes»;
+  - con `gt`, falla la fila «= ahora».
+- **(d) no tiene mutación propia.** El plan no la pide, y la sostiene el filtro que ya existía. Está bien así.
+
+### Hermanos y estados vecinos: contrastados con el código
+La tabla del resumen (las 8 filas de §E10.T) coincide con el código:
+- `:194` `inicio: { gte: inicio }`, `:195` `abiertaEn: null`, `:196` el filtro nuevo, `:201` el `deleteMany` sin cambio.
+- `:229`/`:288` las dos únicas llamadas, que pasan `ahora` en `:233`/`:292`.
+- `:238` las que quedan desde el inicio del día, `:273` las conservadas en la ruta 23, `:320` `quedan.length` en la 24.
+- Los casos citados existen, con su título: VIVO-1JA-18 (los dos), VIVO-1JA-19 (incluido N-33), VIVO-1JA-22, ATQ-1JA-01, 02, 04 y 05, y ATQ-1JA-17 (a) y (b).
+
+Los «otros caminos» también se sostienen:
+- El ancla y las candidatas se juzgan con el mismo `datos.ahora`.
+- `trabajosDeLasBorradas` solo ve las candidatas.
+- `ultima` no es nula con una terminada, así que la serie no se borra.
+- Las rutas 3 y 4 no usan `borrarCandidatas`.
+
+Una imprecisión, que no bloquea: la fila del borde cita ATQ-1JA-05 (c). Ese caso prueba el mismo borde (`termina_en = ahora`), pero en el **ancla** y no en una sesión de la cola. Para la cola, el único caso es VIVO-1JA-27 (c), y solo en la ruta 24 (punto 6 de la lista).
+
+### Lista para la ronda 2 del tester
+Las cinco del orquestador:
+1. ATQ-1JA-17 (a) y (b), en verde sin tocarlas (en mi corrida lo están).
+2. N-57: una terminada sin abrir que cruza la medianoche local. Empieza un día y termina otro: ¿qué fecha ocupa en la ruta 23, y qué `hasta` deja en la 24?
+3. La terminada como la única que queda después de cancelar desde el ancla. La serie no se borra, y `hasta` y `version` quedan bien.
+4. Una terminada sin abrir y una abierta en la misma cola. Las dos se conservan, se cuentan una vez cada una, y ninguna fecha se repite ni se pierde.
+5. `cancelarVarios` por HTTP: la lista que recibe no trae el trabajo de la terminada.
+
+Las que agrego:
+
+6. **El borde en la ruta 23.** VIVO-1JA-27 (c) fija el borde solo en `cancelarSiguientes`. Hay que probarlo en `editarSiguientes`, con `ahora` fijo, en las dos filas: `termina_en = ahora` y un milisegundo antes. Se mira qué sale, qué se cuenta, qué fecha vuelve a crearse y qué trabajos se cancelan.
+7. **(Opcional) VIVO-1JA-27 con el reloj fijo** (`conRelojEn`), cerca de los bordes de la ventana de `zonaDeDia()`: 20:59, 21:00 y 02:59 en Ciudad de México. Sirve para confirmar el arbitraje 1 sin depender de la hora real.
+8. **En la ruta 23, un `hasta` nuevo anterior a una conservada** (terminada o abierta) que queda después de él. ¿Qué `hasta` guarda la serie? ¿La conservada sigue a la vista? ¿Y una edición o cancelación siguiente desde el ancla nuevo? Este caso sale de juntar T-54 con N-57.
+9. **Un trabajo de la terminada que ya no está en `created`** (completado o fallido). Su trabajo no entra en `cancelar`, y nada falla al conservarla.
+
+N-58 no es para esta ronda.
+
+### Detalles menores
+- `series-en-vivo.ts:278`: el comentario nuevo de `cancelarSiguientes` pasa de 100 columnas, que es el ancho del archivo. Prettier no reacomoda comentarios y `lint` pasa. Se puede reacomodar en cualquier ronda que toque el archivo. No pide una ronda propia.
+- El resumen dice 91 casos VIVO-1JA en los cinco archivos. Es correcto. `grep -c` sobre toda la lista da 93 porque cuenta dos títulos de un ataque.
+
+## Revisión final — ENVIVO-01ja (2026-12-07)
+Veredicto: **CAMBIOS REQUERIDOS** (regresa al programador por M-13, una ronda corta y solo en una prueba).
+- Todo lo demás está listo para el commit:
+  - se hizo lo planeado, solo eso y todo eso;
+  - las suites completas de los dos paquetes están en verde;
+  - PA-07 está limpia;
+  - la migración es la aprobada;
+  - "No se toca" sale limpio.
+- **M-13:** VIVO-1JA-27 depende de la hora real, contra una regla del humano. La acepté por error en mi verificación anterior.
+- Las demás observaciones (O-12, O-13, N-58, la constante y los detalles) tienen destino y no bloquean. Dos son preguntas para el humano (sección 11).
+
+Verificación propia:
+- **Condiciones:** Docker y red autorizados por el humano solo para hoy («Sí: Docker encendido, red de casa»); la otra copia no corre pruebas; en Docker, solo `campus-dev-postgres-1` y `campus-dev-minio-1` antes de empezar.
+- **Orden:** una cosa a la vez:
+  - `shared/`;
+  - backend (lint, build, `prisma validate`, M-10 y la suite, de 02:36:34 a 02:41:16);
+  - frontend (lint, build y la suite, de 02:42:59 a 02:53:01).
+- **Lo que no hice:** no leí ningún `.env`; no corrí `prisma migrate` (el `migrate diff` solo lee); no hice `checkout`, `restore` ni `stash`; no hice mutaciones propias.
+
+### 1. Las corridas
+Cada línea es la última de la salida, con su comando y su código de salida.
+
+| Qué | Comando | Última línea | Salida |
+|---|---|---|---|
+| `shared/` lint | `npm run lint` (en `shared/`) | `All matched files use Prettier code style!` | 0 |
+| `shared/` build | `npm run build` (en `shared/`) | `> tsc -p tsconfig.json` | 0 |
+| Backend lint | `npm run lint` | `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` | 0 |
+| Backend build | `npm run build` | `> tsc -p tsconfig.json` | 0 |
+| `prisma validate` | `npx prisma validate` | `The schema at prisma\schema.prisma is valid 🚀` | 0 |
+| M-10 | `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script \| sha256sum` | `e69c9f21be2b53770b13ea52bf6c4f304a9fc86b41f1e932729ec2de45574341` (la salida es `-- This is an empty migration.`, 32 bytes) | 0 |
+| **Backend, suite completa** | `npm run test` | **`Test Files  374 passed (374)` · `Tests  4706 passed (4706)`**, `Duration  281.40s` | 0 |
+| Frontend lint | `npm run lint` | `> tsc -b` | 0 |
+| Frontend build | `npm run build` | `✓ built in 869ms` | 0 |
+| **Frontend, suite completa** | `npm run test` | **`Test Files  431 passed (431)` · `Tests  10085 passed (10085)`**, `Duration  601.83s` (02:42:59); los mismos 431 y 10085 del cierre de 01d2a (01d2b y 01ja no tocan el frontend) | 0 |
+
+- **M-10:** coincide con el valor esperado, `e69c9f21…4341`: es el hash de la línea base y el de la comprobación final del programador. Prisma no ve diferencias entre la base local y el modelo.
+- **El backend contra 01d2b:**
+  - archivos: 374 = los 365 del cierre de 01d2b + los 5 de prueba nuevos del programador + las 2 `*.ataque` de la ronda 1 + las 2 de la ronda 2 (mi `vitest list` de antes de la ronda 2 daba 372);
+  - casos: 4706 = 4531 + 175 (91 `VIVO-1JA`, 32 + 3 de la ronda 1, 13 de la ronda 2 y los 36 de la envoltura del reloj).
+  - VIVO-1D2B-03 (N-58) pasó en esta corrida: ninguna salida `500` de las salas.
+- **PA-07**, sobre la salida completa del backend (`grep -ac`):
+  - `40P01` 0 · `deadlock detected` 0 · `could not serialize` 0 · `too many clients` 0 · `"23503"` 0 · `55P03` 0 · `maxWait` 0 · `Unable to start a transaction` 0;
+  - `"Error no controlado"` 10 · `"code":"P2028"` 6 · respuestas `500`: 11.
+  - Los atribuí por proceso y `requestId`, buscando hacia atrás la línea con su `url`. Es el mismo inventario de 01d2a y 01d2b.
+  - **Los 6 `P2028`:**
+    - el **control positivo** de `servicio-ocupado`, presente con sus tres rutas: `POST /api/auth/cambiar-contrasena` (`tx.sesion.findFirst`), `POST /api/auth/refrescar` (`tx.sesion.updateMany`) y `POST /api/clases/:id/publicaciones/:id/comentarios` (`$queryRawUnsafe`);
+    - los dos de `cuentas-r3`: `POST /api/auth/login` (`tx.sesion.create`) y `POST /api/auth/restablecer` (`tx.tokenCuenta.updateMany`);
+    - el de ATQ-1E2-09: `POST /api/clases/:id/publicaciones` (`tx.claseVinculada.findMany`).
+  - **Los 10 «Error no controlado»:**
+    - 6 de `POST /api/auth/login` (los fallos simulados de la base);
+    - 3 `ZodError` del almacén (`POST …/archivos`, `POST …/archivos/:id/descarga` y `GET …/publicaciones`);
+    - 1 «boom» (`GET /api/prueba/error-comun`).
+  - **La undécima respuesta `500`** es el `DELETE …/foros/:id/participaciones/:id` de FORO-01.
+  - **Limpia.**
+- **`hasta-tz-01ja-r1.ataque`:**
+  - En la suite normal corre en la zona del equipo y pasa (3 casos). El archivo no fija `TZ`, así que **sus ramas con zona extrema no se ejercitan en `npm run test`**.
+  - Solo corren desde PowerShell, con `$env:TZ` y `$env:ATQ_TZ_ESPERADA` (O-10). Así lo hizo el tester en la ronda 1: 3 de 3 con `Pacific/Kiritimati` y con `America/Tijuana`.
+  - No lo repetí, porque Git Bash no pasa `TZ`.
+  - Es una prueba manual declarada, no una cobertura de la suite. Lo que la suite sí cubre de `hasta` está en `fechaDeCalendario` y sus pruebas de `core/` (R-68).
+- **La envoltura `reloj-vivo-1ja27-01ja-r2.ataque`:**
+  - vuelve a correr en la suite completa los 35 casos de `envivo-series-01j.integracion.test.ts` con el reloj fijo por omisión (las 21:00 de Ciudad de México del 2026-12-08);
+  - en mi corrida, los 36 pasan.
+
+### 2. El árbol, "No se toca" y la migración
+- **"Se toca":** contra `c99bb14`, `git status` da 12 modificados y 9 nuevos en los paquetes. Son exactamente los 21 de §E10.10.
+  - Además, las cuatro `*.ataque` nuevas del tester, con los SHA-256 del reporte: `series-01ja-r1` `e88e2119…`, `hasta-tz-01ja-r1` `8c3702d1…`, `series-01ja-r2` `21148c24…` y `reloj-vivo-1ja27-01ja-r2` `a4ce9bcb…`.
+  - Nada en `frontend/`. `docs/trabajo/DEPLOY-investigacion-vps.md` sigue ajeno.
+- **"No se toca":** `git diff --quiet c99bb14` sale limpio sobre:
+  - `infra`, `.claude`, `AGENTS.md`, `CLAUDE.md`, `docs/DESIGN.md`, ESSENTIALS, ARCHITECTURE, PRD, `docs/ESTADO.md` y `frontend`;
+  - en el backend: `middleware`, `adapters/auth`, `adapters/queue`, `core/eventos`, `workers`, `config`, `scripts` y `app.ts`;
+  - `adapters/db/borrado-de-clase.ts`, `salas.ts`, `proximas.ts` y `grabaciones.ts`;
+  - `handlers/envivo/salas.ts`, `grabaciones.ts` y `vinculos.ts`;
+  - la migración de 01d2b.
+- **Las `*.ataque` versionadas:** solo cambiaron las de C-57 y C-58, con los hashes que cotejó el orquestador (`5b97eeb5…` y `e4a69853…`).
+- **La lista cerrada** (`clases-archivadas-matriz`): el diff son exactamente las 5 líneas literales del plan (el comentario y las tres entradas de `POLITICAS`).
+- **La migración:**
+  - `20261207054903_envivo_01j_series/migration.sql`, SHA-256 `2290b164c1987f3bfab5fa601ec06cd5356552988557b1dbec922be61390fec4`, el del SQL aprobado por escrito;
+  - es la única después de la de 01d2b;
+  - se aplicó solo en la base local, con la confirmación del humano.
+  - **Compatible hacia atrás:** una tabla nueva, una columna nullable sin valor por omisión, índices y `CHECK` que validan las filas de hoy.
+  - **Se revierte** con la reversa de §E10.5, o sin tocar la base, quitando las rutas: las sesiones con `serie_id` siguen funcionando sueltas.
+
+### 3. Lo planeado contra el diff
+- **Lo que se hizo es §E10.3 para 01ja, sin nada de 01jb:**
+  - `shared/` (la expansión, los esquemas, los códigos y los tipos);
+  - la migración;
+  - `core/` (`planearSerieNueva`, `planearCola` y `decidirOperacionDeCola`, y `vistaDeSesion` con `serie`);
+  - el adaptador (las tres operaciones en una transacción cada una);
+  - el handler (las rutas 22 a 24);
+  - los README;
+  - las pruebas VIVO-1JA-01 a 27, todas presentes (`rg -o "VIVO-1JA-[0-9]+"` da del 01 al 27).
+- **Las correcciones del plan, aplicadas:**
+  - §E10.P: C-58, con O-4 en verde;
+  - §E10.T: el filtro `termina_en >= ahora`, solo en el `findMany`, y VIVO-1JA-27 con sus dos mutaciones.
+- **Pruebas requeridas:** las crucé caso por caso en mis dos verificaciones del resumen (implementación y corrección de T-54), y no cambiaron después.
+- **Nada fuera del plan:** ni rutas de hoy, ni salas, ni el worker, ni la interfaz.
+
+### 4. Problemas que bloquean
+#### M-13 — VIVO-1JA-27 depende de la hora real (y mi arbitraje de la verificación anterior no vio la regla)
+**Dónde:** `backend/test/envivo-series-01j.integracion.test.ts:1206-1363`, el `describe` de VIVO-1JA-27.
+- `zonaDeDia()` (`:1210-1213`) lee la hora real de Ciudad de México y elige esa zona o `Asia/Tokyo`.
+- (a), (b) y (d) arman el escenario con `Date.now()` (`:1232` y `:1351`) y lo mandan por HTTP, donde el handler toma `new Date()`.
+- (c) fija `ahora` para el adaptador, pero arma la serie, la zona y las sesiones con la hora real (`:1316-1317`).
+
+**Por qué importa:**
+- Hay una regla del humano (2026-10-07, T-20 de TAREAS-01e), escrita en `.claude/agents/tester.md:21`: «Toda prueba que compare fechas o textos relativos al tiempo fija el reloj; una prueba que depende de la hora real es hallazgo».
+- El plan también la tiene, en §E10.11, «el reloj, alineado»: las de integración «nunca prueban «hoy» por HTTP», y «hoy» con `ahora` fijo se prueba en `core/`.
+- VIVO-1JA-27 compara fechas locales de «hoy» por HTTP sin fijar el reloj. La propia especificación de §E10.T («el ancla empezó hace 60 minutos… del mismo día local») choca con esa regla del plan, y ni el arquitecto ni yo lo vimos al verificar §E10.T.
+- **Mi error:** en la verificación de la corrección de la ronda 1 (Arbitraje 1, líneas 11309 a 11327 de este archivo) la acepté sin citar la regla del humano.
+  - Sigue siendo cierto que hoy no se rompe a ninguna hora: el análisis de las ventanas y ATQ-1JA-25 del tester, en verde en seis instantes de borde.
+  - Pero un manager no puede dispensar una regla del humano. El tester la señaló en la ronda 2 y no abrió el hallazgo por mi arbitraje.
+  - Corrijo el arbitraje aquí y lo anoto como desviación mía en la medición.
+
+**Qué se espera** (una ronda corta del programador, sin cambio de producción, de plan ni de decisión):
+- Los cinco casos de VIVO-1JA-27 corren con `Date` fijo (`vi.useFakeTimers({ toFake: ["Date"] })` y `vi.setSystemTime`, como `conRelojEn` de 01d2b).
+  - El instante se elige lejos de la medianoche, en una sola zona fija: la rama por la hora y Tokio desaparecen.
+  - Lo esperado se calcula con ese mismo instante.
+  - El reloj vuelve a como estaba en un `finally`.
+- **ATQ-1JA-25 sigue en verde sin tocarla.**
+  - Esa envoltura del tester fija `Date` antes de importar el archivo y, después de los casos importados, afirma que el reloj sigue en su instante.
+  - Si VIVO-1JA-27 devuelve el reloj real (`vi.useRealTimers()`) dentro de la envoltura, ATQ-1JA-25 queda en rojo. Por eso el reloj tiene que volver a **su estado anterior**: si ya estaba fijo, al mismo instante.
+  - Si aun así ATQ-1JA-25 queda en rojo, es PARADA: lo arbitro yo y, si hace falta, va un C-59 del tester. El programador no la toca.
+- **Las dos mutaciones de 11b**, repetidas con copia, restauración y `cmp`:
+  - sin el filtro, mueren (a), (b) y la fila «un milisegundo antes» de (c);
+  - con `gt`, muere la fila «= ahora».
+- **La selección de cada ronda:** la de 11d (§E10.10 más el patrón de 11d con `MSYS_NO_PATHCONV=1`), más `test/reloj-vivo-1ja27-01ja-r2.ataque.test.ts`, con su última línea. El frontend no corre, porque no cambia `shared/`.
+- **El resumen** trae:
+  - el instante elegido;
+  - la prueba de que el resultado ya no depende de la hora: VIVO-1JA-27 corrida dos veces con `ATQ_RELOJ` en dos instantes distintos a través de la envoltura, más su corrida propia;
+  - los hermanos.
+- **Hermanos que el programador debe revisar y listar uno por uno:**
+  - todo otro caso de los archivos de 01ja que pruebe «hoy» por HTTP (`rg -n "zonaDeDia|horaLocal\(new Date|fechaLocal\(new Date" test`);
+  - los que solo suman «hoy + 2 días», que el plan aprueba, y por qué no se tocan.
+  - Mi grep da un solo archivo que prueba «hoy» por HTTP: `rg -n "zonaDeDia|horaLocal\(new Date|fechaLocal\(new Date" test src` solo encuentra VIVO-1JA-27 (`:1210-1349`) y las dos ayudas de «hoy + 2 días» (`envivo-series-01j.integracion.test.ts:85` y `envivo-series-autorizacion-01j.integracion.test.ts:50`), que el plan aprueba.
+
+### 5. Los arbitrajes pendientes
+**La constante de 366 días duplicada: se queda como está en 01ja, con destino escrito (no se devuelve).**
+- `shared/src/serie-en-vivo.ts:9-11` copia el `366` de `DIAS_MAXIMOS_DE_ANTICIPACION` (`shared/src/envivo.ts:14`). La copia existe porque `envivo.ts` importa `serie-en-vivo.ts`, y la importación al revés formaría un ciclo.
+- Está vigilada por los dos lados:
+  - VIVO-1JA-05 (`series-01j.test.ts:320`) afirma la igualdad y calcula el borde con la otra constante;
+  - la mutación M1 del tester (366 → 365) muere en el borde (`reporte-tester.md`, ronda 1).
+- **La forma sin copia** es definir la constante una sola vez en `serie-en-vivo.ts` y que `envivo.ts` la importe de ahí y la reexporte. Toca dos archivos de `shared/` y obliga a correr las dos suites, sin cambio de conducta.
+- No justifica una ronda propia, porque hoy no hay riesgo: si una cambia sola, VIVO-1JA-05 falla.
+- **Destino:** la limpieza final de ENVIVO (fila nueva de §3).
+
+**O-13, «Solo esta» sobre una terminada de la serie: no es defecto de 01ja. Es una conducta de 01b; la decide el humano, sin urgencia, con mi recomendación (a).**
+- **Lo que hay** (`core/envivo/sesiones.ts:132-155`): `decidirEdicion` y `decidirCancelacion` miran `abierta_en` y la versión, no `termina_en`.
+  - Desde 01b, la ruta 3 mueve al futuro una clase que terminó sin abrirse, porque exige un inicio nuevo futuro, no uno viejo.
+  - La ruta 4 la cancela.
+  - ATQ-1JA-26 lo deja escrito con una sesión de una serie.
+- **Cancelarla** es lo que manda S-E10-10: en «Anteriores» existe «Cancelar clase» de una que nunca se abrió, como hoy. No hay conflicto.
+- **Editarla** choca con la letra de DH-66 (a) («Una clase en vivo que ya se abrió (o terminó) no se edita ni se cancela»).
+  - Pero DH-66 se escribió para la cola («dentro de lo que se cambia o se cancela»), y su motivo («es historia y puede tener grabación») no vale para una clase que nadie abrió: no tiene grabación.
+  - La interfaz no ofrece «Editar» en «Anteriores». Hoy solo se llega por la API, o con el formulario de «Solo esta» abierto hasta después del fin.
+- **Por qué no es de 01ja:** 01ja no cambia las rutas 3 y 4 (§E10.3, «No entra: cambiar las rutas de hoy»), y su conducta es la de 01b, `601332e`.
+- La pregunta para el humano va abajo, con las opciones.
+
+**O-12, `hasta` anterior a una sesión conservada tras la ruta 23: el plan de 01jb no lo cubre. Se vigila en 01jb y se decide al cierre de ENVIVO.**
+- **Es lo que manda el paso 7 de §E10.4** («La serie toma los días y la fecha de fin nuevos»): no es defecto.
+- **La ruta 24 hace lo contrario:** lleva `hasta` a la fecha de la última que queda.
+- **Cuándo pasa:** necesita una sesión conservada después del `hasta` nuevo.
+  - Una terminada siempre es de hoy o, si cruza la medianoche (N-57), del día siguiente, y `hasta` ≥ la fecha del ancla. Así que en la práctica solo pasa con una abierta antes de su hora, o con la medianoche.
+  - ATQ-1JA-19 (c) muestra que, con la medianoche y sin fechas nuevas, la ruta responde `400`.
+- **Dónde se ve:** en 01jb, la etiqueta RE-19 («Se repite … hasta el {fecha}») saldría en una sesión posterior a esa fecha, y «Fecha de fin» de «Esta y las siguientes» propondría esa fecha (`valoresDeLaSerie`). El servidor la acepta, porque solo exige `hasta` ≥ la fecha del ancla.
+- **El plan de 01jb no lo menciona** (§E10.9, RE-19 y `valoresDeLaSerie`).
+- **Para el tester de 01jb:** la etiqueta y la fecha de fin propuesta con una serie en ese estado. Sin cambio del plan.
+- **El remedio**, si el humano o la comprobación lo ven: en la ruta 23, `hasta` = el mayor entre el nuevo y la fecha local de la última que queda. Es una línea en `editarSiguientes`, y ATQ-1JA-22 lo afirmaría distinto, así que sería un C-n.
+- **Destino:** fila en §3, «la limpieza final de ENVIVO, si 01jb o la comprobación lo ven».
+
+**N-58, el `500` de VIVO-1D2B-03: no se provoca por HTTP. Es del dominio dueño (ENVIVO, salas) y va antes del PR final, con prioridad alta. No bloquea el commit de 01ja.**
+- **Por qué solo se llega con datos escritos a mano:**
+  - **Alta:** VIVO-1C03b (`envivo-salas.integracion.test.ts:153`) exige `400` con el administrador invitado.
+  - **Edición:** `comprobarInvitados` (`adapters/db/salas.ts:185-203`) cuenta solo personas `activo` con `rol` en `estudiante`/`maestro`. La llaman el alta (`:280`) y la edición (`:356`), así que la edición rechaza al administrador igual. Pero ninguna prueba lo fija: el tester lo señaló y yo lo comprobé en el código.
+  - **Cambio de rol:** ningún adaptador cambia el `rol` de una cuenta (`rg "rol:" src/adapters/db` solo da lecturas, filtros y altas). Una invitada no puede volverse administradora después.
+  - **El dato imposible** lo escriben solo dos pruebas de 01d2a, directo en la base y sin la API: `cupo-01d2a-r1.ataque.test.ts:344` y `envivo-cupo-01d2.integracion.test.ts:285`.
+- **Con la regla del humano del 2026-10-02:** su criterio es el efecto sobre la persona y si se reproduce sin la intermitencia.
+  - Aquí ninguna persona lo puede provocar.
+  - Pero vuelve intermitente la suite de ENVIVO (un rojo PA-12 en el archivo que lista las salas del administrador).
+  - Y deja sin prueba la edición con el administrador.
+  - Por eso no lo mando a un chore de pruebas: es del dominio dueño, ENVIVO, con prioridad alta.
+- **Destino que propongo**, para que el humano decida: la limpieza final de ENVIVO, antes del PR final, en dos partes:
+  - **(1)** Una prueba de la edición (`PUT` de la sala) que invita al administrador y exige el `400` de VIVO-1C03b, sin escribir nada.
+  - **(2)** Que las dos pruebas de 01d2a dejen de mostrar su dato imposible a otros archivos. Por ejemplo, borrar su sala en el mismo caso, o crearla fuera de la ventana que listan las salas del administrador. La segunda es una `*.ataque`, así que sería un C-n del tester.
+- **En mi suite completa de hoy** (sección 1): VIVO-1D2B-03 queda dicho allí.
+
+**Detalles menores** (van a la limpieza final de ENVIVO; ninguno se corrige antes del commit, salvo que el programador lo haga en la ronda de M-13 sin otro cambio):
+- `backend/src/adapters/db/series-en-vivo.ts:278`: el comentario de `cancelarSiguientes` pasa de 100 columnas.
+- El resumen de la corrección de T-54 cita ATQ-1JA-05 (c) como caso del borde de la cola. Ese caso prueba el borde del **ancla**. El de la cola es VIVO-1JA-27 (c), y ATQ-1JA-21 lo cubre en la ruta 23.
+
+### 6. Definición de terminado (`AGENTS.md`), punto por punto
+- [x] **Cumple el requisito**, en lo que es de 01ja (§E10.3: el servidor, `shared/` y la migración):
+  - el encargo del humano del 2026-11-26 (series por días de la semana y hora, «semanales o diarias»);
+  - RF-40 (programar);
+  - las decisiones del 2026-11-30;
+  - DH-61 a DH-68 y la excepción de `DATE`, tal como se decidieron.
+  - Lo cubren:
+    - las tres rutas nuevas (22 a 24);
+    - la expansión en `shared/`, con las horas que no existen o se repiten;
+    - el tope de 6 meses y el de 366 días;
+    - una sesión por fecha, con su trabajo;
+    - «Esta y las siguientes» con las abiertas y las terminadas conservadas (DH-66 (a), T-54);
+    - la zona guardada (DH-67 (b));
+    - `serie` en la vista (sin `version` ni `zona` para el alumno).
+  - La interfaz es 01jb.
+  - **Queda abierto M-13, que es de una prueba, no del requisito.**
+- [x] **Capas y middleware:**
+  - `core/envivo/series.ts` importa solo `@campus/shared` y `core/`;
+  - el adaptador usa Prisma y `bloquearClase`;
+  - el handler es delgado: `protegido`, `validarCuerpo` o `validarParametros`, el adaptador y la cola con el `sql` de la transacción.
+  - Las tres rutas declaran `protegido({ roles: ["maestro", "admin"], pertenencia: "propiedad" })` (`handlers/envivo/sesiones.ts:196-197`, `:219-220` y `:245-246`), con la clase archivada cerrada por omisión. Ninguna verificación a mano.
+- [x] **`lint`, `build` y `test`:** en verde en `shared/`, en el backend y en el frontend (sección 1).
+- [x] **Pruebas de autorización de las tres rutas** (`envivo-series-autorizacion-01j.integracion.test.ts`, VIVO-1JA-25, 13 casos):
+  - sin token, `401`;
+  - estudiante, `403 ROL_NO_PERMITIDO`;
+  - restringido, `403 ACCESO_RESTRINGIDO`;
+  - cambio pendiente, `403 CAMBIO_DE_CONTRASENA_REQUERIDO`;
+  - maestro de otra clase, lo mismo que la ruta 2;
+  - ids mal formados, `400`;
+  - nada se escribe;
+  - clase archivada, `409 CLASE_ARCHIVADA` para el maestro y el administrador;
+  - el maestro y el administrador de la clase pueden, y la respuesta lleva solo sus conteos;
+  - **sin estado de pago:** la lista como alumno, recorrida a fondo, no trae `estadoPago`, `accesoRestringido`, `version`, `zona`, `meetingId` ni `trabajoId`.
+  - El ancla de otra clase o una sala da `404` (VIVO-1JA-19).
+  - En la matriz de las archivadas (lista cerrada) y en la lista exacta de rutas (C-57), las tres.
+- [x] **Migración:**
+  - incluida, la aprobada por escrito (PARADA-2);
+  - la única nueva;
+  - solo agrega: una tabla, una columna nullable, dos índices, dos llaves foráneas y tres `CHECK`;
+  - el código de 01d2b funciona con la base nueva;
+  - la reversa quita la llave antes de la tabla.
+  - M-10 da el hash de la línea base.
+- [x] **`infra/` y `.env.example`:** no cambian. No hay variables ni servicios nuevos.
+- [x] **Documentos:**
+  - los dos README de `backend/src`, con las rutas 22 a 24 y la sección de las series (corregida por T-54);
+  - ESSENTIALS, ARCHITECTURE, PRD y `CLAUDE.md` van al cierre de ENVIVO (DH-52 (a)), con los textos de §E10.15. Así lo decidió el humano; no se adelantan.
+
+**Reglas que no se rompen:**
+1. **Capas:** cumplidas (arriba). Las pruebas de arquitectura de la suite pasan.
+2. **Autorización:** la cadena completa en las tres rutas.
+3. **Estado de pago:** nunca sale (VIVO-1JA-25).
+4. **Consultas sanas:**
+   - cada operación hace un número fijo de sentencias: un `createMany`, un `deleteMany` por ids, un `findMany` acotado y un `updateMany`;
+   - la cola usa el índice (`serie_id`, `inicio`), comprobado por regla y con su control (VIVO-1JA-11);
+   - ninguna consulta va dentro de un ciclo;
+   - la lectura de la cola está acotada por la regla de los 366 días (R-65, aceptado).
+5. **Lo lento va por cola:** un `encolarVarios` y un `cancelarVarios` por operación, con el `sql` de la transacción.
+6. **Archivos:** no aplica.
+7. **UTC:** cada sesión, en `timestamptz` UTC. `hasta` es `DATE`, por la excepción aceptada por el humano, que se escribe en ESSENTIALS al cierre.
+8. **Trabajos diferidos:** cancelar y volver a crear la cola cancela y encola sus trabajos en la misma transacción. Las conservadas conservan el suyo (ATQ-1JA-19, 20 y 23).
+9. **Secretos:** ninguno.
+10. **Infraestructura y esquema:** el esquema cambia solo por la migración, aplicada solo en la base local con la confirmación del humano.
+11. **Proveedores:** ninguna prueba llamó al proveedor, y no hay dependencias nuevas (`Intl`, sin librería de zonas).
+12. **Avisos y correos:** sin cambio (S-E10-1).
+13. **Autenticación:** no aplica.
+
+- **Estilo de `CLAUDE.md`:**
+  - retornos tempranos;
+  - `AppError` tipados desde `core/`;
+  - sin `try/catch` en los handlers;
+  - sin valores por omisión silenciosos: la zona no tiene valor por omisión; `zona` y `version` se omiten para el alumno.
+- **No hay cambios en `frontend/`:** la lista de diseño no aplica.
+
+**Las `*.ataque`:**
+- Ninguna de las 360 versionadas cambió, salvo las dos de C-57 y C-58 (`sesiones-y-cadena` `5b97eeb5…` y `lecturas-fx-r2` `e4a69853…`). Las aplicó el tester y no cambiaron desde que las cotejó el orquestador.
+- Las cuatro nuevas de 01ja no las tocó el programador.
+- Con el commit quedan 364.
+
+### 7. Desacuerdos arbitrados
+- **VIVO-1JA-27 y la regla del reloj:** el tester la señaló y no la abrió por mi Arbitraje 1. Lo corrijo con M-13: manda la regla del humano.
+- **Ningún otro:** las desviaciones del programador se aceptaron en mis verificaciones del resumen:
+  - `series.ts` antes que su prueba;
+  - la constante;
+  - `esFechaDeCalendario`;
+  - el ciclo `sesiones.ts` ↔ `series.ts`;
+  - el lanzador `node …/vitest.mjs` (N-53);
+  - `MSYS_NO_PATHCONV=1` (N-55).
+
+### 8. Documentos a actualizar: lo que transcribe el orquestador en `docs/ESTADO.md`
+**Cuándo:** solo cuando M-13 esté corregido y yo lo dé por APROBADO. Si en esa verificación cambia alguna cifra (los casos de la suite, por ejemplo), la doy ahí como reemplazo de este texto.
+- Cada ancla aparece **una sola vez** en el archivo de hoy (1304 líneas, `bc43f0a1…df18`). Lo conté con `grep -o -F … | wc -l`.
+- Los textos van tal cual, sin las marcas `> `.
+- Donde dice «commit de 01ja», el orquestador pone el hash.
+
+**Línea 5:**
+- (a) Ancla: «01d2b (la clase en vivo terminada sale de «Próximas», con la migración `envivo_01d2_cerrada_en`) cerrada el 2026-12-06 con la revisión final del manager, APROBADO; siguen el commit de 01d2b y la Enmienda 10 (clases recurrentes); las comprobaciones humanas de 01g2c, de 01i y de 01d2 se hacen al preparar el PR final**». Reemplazo:
+> 01d2b (la clase en vivo terminada sale de «Próximas», con la migración `envivo_01d2_cerrada_en`) cerrada, commit `c99bb14`; Enmienda 10 (clases en vivo recurrentes) aprobada por escrito por el humano el 2026-12-06, partida por conteo en 01ja y 01jb; 01ja (las series en el servidor, con la migración `envivo_01j_series`) cerrada el 2026-12-07 con la revisión final del manager, tras la corrección de M-13; siguen el commit de 01ja y 01jb (la pantalla); las comprobaciones humanas de 01g2c, de 01i, de 01d2 y de 01jb se hacen al preparar el PR final**
+
+**§2, el párrafo de ENVIVO:**
+- (b) Ancla: «**Orden vigente:** 01d2b → Enmienda 10 (clases recurrentes) → adaptador del MP4 → cierre y PR final. **Sigue:** el commit de 01d2b y la Enmienda 10 (la enmienda de arranque, solo el plan).». Reemplazo:
+> 01d2b tiene commit: `c99bb14`. **Enmienda 10 (clases en vivo recurrentes), aprobada por escrito por el humano el 2026-12-06** (sección `§E10` del plan; el manager la devolvió una vez, M-09 a M-12; DH-61 (a), DH-62 (a), DH-63 (a), DH-64 (a), DH-65 (c), DH-66 (a), DH-67 (b), DH-68 (a) y la excepción de `DATE`; el SQL de PARADA-2, aprobado por escrito). Por conteo (unos 37 archivos) se parte en **01ja** (servidor, `shared/` y la migración; 21 archivos) y **01jb** (la pantalla y `docs/DESIGN.md` §7.35; 16). **01ja cerrada el 2026-12-07 con la revisión final del manager** (servidor y `shared/`: 21 archivos y 4 `*.ataque` nuevas, con la migración `20261207054903_envivo_01j_series`, idéntica byte a byte a la aprobada; PARADA-2 cumplida: creada con `--create-only`, cotejada por el orquestador y aplicada con «Sí, aplícala (Recomendada)» solo en la base de desarrollo local): tres rutas nuevas, para programar una serie (`POST …/series-en-vivo`: «Cada semana» con los días elegidos o «Cada día, de lunes a viernes», a una hora, hasta una fecha de fin de como máximo 6 meses; una sesión por fecha, cada una con su entrada, su aviso y su grabación) y para cambiar o cancelar «Esta y las siguientes» (`PUT` y `DELETE …/sesiones-en-vivo/:id/siguientes`), con las abiertas y las terminadas sin abrir conservadas y contadas (DH-66 (a), T-54), en la zona guardada de la serie (DH-67 (b)); la sesión de una serie trae `serie` en su respuesta. Recorrido: ronda 0 (C-57); PARADA-2, la planeada; una PARADA del programador (PARADA-3: O-4 de `lecturas-fx-r2.ataque`, un conjunto que una prueba deriva del código; corrección §E10.P y C-58 en una ronda 0 bis); r1 ROTO (T-54, media: «Esta y las siguientes» borraba una clase de la serie que ya había terminado sin abrirse; contradicción del plan, corregida en §E10.T sin decisión del humano); r2 RESISTE (O-12 y O-13); y la revisión final devuelta una vez (M-13: VIVO-1JA-27 dependía de la hora real, contra la regla del humano del 2026-10-07; el manager la había aceptado antes por error). Suites completas del manager: backend 374 archivos y 4706 casos, frontend 431 archivos y 10085 casos; `lint` y `build` de `shared/`, del backend y del frontend, y `prisma validate`, en verde; PA-07 limpia; 364 `*.ataque`. El frontend no cambió. Tres textos de 01jb (RE-17, RE-23 y RE-24) suman «o ya terminaron», por T-54; se le informó al humano. **Orden vigente:** 01ja → 01jb → adaptador del MP4 → cierre y PR final. **Sigue:** el commit de 01ja y 01jb (base: commit de 01ja).
+
+**§3, la fila del encargo de clases recurrentes** (su segunda columna; el texto completo de §E10.15 va al cerrar 01jb):
+- (c) Ancla: «El archivo de la investigación entra en el commit de la enmienda de arranque de 01d, no en el de esta |». Reemplazo:
+> El archivo de la investigación entra en el commit de la enmienda de arranque de 01d, no en el de esta. **01ja, hecho (2026-12-07, commit de 01ja):** el servidor de las series (`series_en_vivo` y `sesiones_en_vivo.serie_id`, PARADA-2) y sus tres rutas; falta 01jb, la pantalla |
+
+**§3, filas nuevas** (justo después de la fila que empieza con «| ENVIVO-01d2b (detalles menores de la revisión final):», una por línea):
+> | ENVIVO-01ja (R-61): una serie repetida si la red corta después de que el servidor la creó (no hay llave de idempotencia); se cancela entera con «Esta y las siguientes» desde la primera | El retiro de compatibilidad e higiene antes de DEPLOY, de baja prioridad | `plan.md`, §E10.13 |
+> | ENVIVO-01ja (R-62; DH-67 (b) y DH-68 (a)): la zona horaria guardada en la serie frente a la de quien la ve: en otra zona, la lista muestra cada sesión en la hora del navegador y la etiqueta «Se repite …» habla de los días de la serie | Si el colegio opera en más de una zona | `plan.md`, §E10.13 |
+> | ENVIVO-01ja (R-70; DH-63 (a)): una serie que se alarga al editarla puede pasar de 6 meses en total (cada cambio sigue limitado a 6 meses desde la clase que se edita y a 366 días desde hoy) | Si el humano quiere el tope total: la columna `desde` | `plan.md`, §E10.13 |
+> | ENVIVO-01ja (R-64): que la imagen de producción traiga ICU completo (la tabla de zonas de Node) | DEPLOY | `plan.md`, §E10.13 |
+> | ENVIVO-01ja (DH-64 (b)): las excepciones por festivo en una serie (hoy se cancela «Solo esta» en cada festivo) | Encargo futuro, si el humano las pide | `plan.md`, §E10.1 |
+> | ENVIVO-01ja (la excepción de `DATE`, aceptada por el humano el 2026-12-06): `series_en_vivo.hasta` es `DATE` (fecha de calendario, `AAAA-MM-DD`); ESSENTIALS dice hoy «Fechas `timestamptz` en UTC». El texto de la excepción, el de «Clases en vivo», el de «Edición concurrente» y la tabla nueva van a ESSENTIALS, y el modelo y el flujo a ARCHITECTURE, al PRD (RF-40 y §6) y a `CLAUDE.md` | El cierre de ENVIVO (DH-52 (a)) | `plan.md`, §E10.13 y §E10.15 |
+> | ENVIVO-01ja (O-08 del tester, R-71): si el ancla de «Esta y las siguientes» se abre en medio y no queda nada que crear, la ruta de cambiar responde `400` en «Fecha de fin» («No hay ninguna clase en esos días entre las dos fechas»), que no dice que el ancla se abrió (la de cancelar responde `409 SESION_YA_INICIADA`). Carrera de segundos; el remedio sería del servidor (`motivoSinFilasAfectadas` antes de planear) con un C-n sobre ATQ-1JA-03 | Se vigila en la comprobación humana de 01jb y en el piloto | `plan.md`, §E10.13; `reporte-tester.md`, "ENVIVO-01ja · Ronda 1" |
+> | ENVIVO-01ja (O-09 del tester): la zona se guarda tal como la manda el navegador, sin normalizar; la línea RE-30 compararía como texto | **Resuelto en el plan de 01jb:** `zonaDistintaDeLaDelNavegador` compara los nombres que resuelve `Intl` (VIVO-1JB-13) | `plan.md`, §E10.7 y §E10.T |
+> | ENVIVO-01ja (O-12 del tester): tras cambiar «Esta y las siguientes» con una fecha de fin anterior a una clase que se conserva (abierta antes de su hora o terminada tras la medianoche), la serie guarda esa fecha aunque la clase siga en ella (lo manda el paso 7 de §E10.4); cancelar la lleva a la última. En 01jb, «Se repite … hasta el {fecha}» y la fecha de fin propuesta saldrían antes de esa clase. Remedio, si se ve: en la ruta de cambiar, `hasta` = la mayor entre la nueva y la de la última que queda (una línea, con un C-n sobre ATQ-1JA-22) | El tester de 01jb lo ataca; se decide en la limpieza final de ENVIVO | `reporte-tester.md`, "ENVIVO-01ja · Ronda 2"; `revision.md`, "Revisión final — ENVIVO-01ja", sección 5 |
+> | ENVIVO-01ja (O-13 del tester, heredado de 01b): «Solo esta» no mira si la clase terminó: la ruta de editar mueve al futuro una clase que terminó sin abrirse y la de cancelar la cancela (cancelar es lo que pide S-E10-10). Editarla choca con la letra de DH-66 (a), escrita para la cola | La decide el humano (pregunta de la revisión final de 01ja); con (b), la limpieza final de ENVIVO | `reporte-tester.md`, "ENVIVO-01ja · Ronda 2"; `revision.md`, "Revisión final — ENVIVO-01ja", sección 5 |
+> | ENVIVO-01ja (N-58, prioridad alta, dominio ENVIVO): VIVO-1D2B-03 salió una vez en rojo (`500` al listar las salas del administrador, `comoRolDeInvitado`) porque dos pruebas de 01d2a (`cupo-01d2a-r1.ataque.test.ts:344` y `envivo-cupo-01d2.integracion.test.ts:285`) escriben directo en la base una sala que invita al administrador, un dato que la API rechaza; depende del orden de los archivos. No se provoca por HTTP: el alta lo rechaza (VIVO-1C03b) y la edición usa la misma validación, pero ninguna prueba la fija | Antes del PR final, en la limpieza de ENVIVO (la decide el humano): una prueba de la edición con el administrador invitado (`400`), y que esas dos pruebas no muestren su dato a otros archivos (en la `*.ataque`, con un C-n) | `revision.md`, "Verificación de la corrección de la ronda 1 — ENVIVO-01ja" (N-58) y "Revisión final — ENVIVO-01ja", sección 5 |
+> | ENVIVO-01ja (limpieza): `DIAS_MAXIMOS_DE_ANTICIPACION_DE_LA_SERIE` copia el `366` de `DIAS_MAXIMOS_DE_ANTICIPACION` para no formar un ciclo de importación (VIVO-1JA-05 vigila que sean iguales); la forma sin copia es definirlo una vez en `shared/src/serie-en-vivo.ts` y reexportarlo desde `envivo.ts`. Y el comentario de `backend/src/adapters/db/series-en-vivo.ts:278`, de más de 100 columnas | La limpieza final de ENVIVO | `revision.md`, "Revisión final — ENVIVO-01ja", sección 5 |
+> | Pruebas que derivan un conjunto del código (lección de ENVIVO-01ja, PARADA-3: O-4 de `lecturas-fx-r2.ataque`, C-58; la segunda de esta clase, tras CH3-B01 de 01g2): el inventario (7) busca también los conjuntos exactos que una prueba deriva del código con una expresión regular sobre todo `src/` (los modelos que se borran, quién importa una constante, quién usa `_blank`), con `rg -n "matchAll\(/|\.filter\(\(\[, (texto|codigo)\]\) =>|rutasCon\(" --glob '*.test.*'`, cotejando cada expresión con lo que el encargo agrega; y suma a la selección las pruebas que leen sin `import.meta.glob("/src/**`: las de `?raw` de un solo archivo o de `docs/` (como `tokens-r1.ataque`, que lee `DESIGN.md`), los globs de varias líneas y las del frontend que leen `shared/src` o `backend/src` (como `errores-ch3-r2.ataque`); las consultas al catálogo de la base (`pg_indexes`, `pg_constraint`, `information_schema`) se revisan por si arman la lista entera de una tabla que el encargo cambia | Los planes siguientes; propuesta de pasarlo a `AGENTS.md`, inventario (7), pendiente del humano | `revision.md`, "Verificación de la corrección del plan por la PARADA — ENVIVO-01ja" |
+> | Patrones que empiezan con `/` en Git Bash (lección de ENVIVO-01ja, N-55; la misma familia que O-10, el `TZ` que no llega a Node): Git Bash convierte en ruta de Windows un argumento que empieza con `/`, y `rg "/siguientes|…"` reunió 4 archivos en vez de 9. Los planes escriben `[/]siguientes` o anteponen `MSYS_NO_PATHCONV=1`; las corridas con `TZ` se hacen desde PowerShell | Los planes siguientes | `revision.md`, "Verificación de la corrección del plan por T-54 — ENVIVO-01ja" (N-55) |
+> | Una prueba que depende de la hora real (lección de ENVIVO-01ja, M-13): el plan pidió por HTTP un escenario de «hoy» (VIVO-1JA-27), contra su propia regla del reloj; el programador eligió la zona por la hora de la corrida y el manager lo aceptó sin citar la regla del humano del 2026-10-07 (`tester.md`). Un caso que necesita «hoy» o «ahora» por HTTP fija `Date` con `vi.useFakeTimers({ toFake: ["Date"] })` y lo devuelve a su estado anterior; el manager, al arbitrar una prueba con fechas, cita esa regla | Los planes y las revisiones siguientes | `revision.md`, "Revisión final — ENVIVO-01ja", M-13 |
+
+**§4, decisiones** (sub-viñeta nueva, después de la que empieza con «  - **01d2b (2026-12-06), por escrito:**»):
+>   - **Enmienda 10 y 01ja (2026-12-06 y 2026-12-07), por escrito:** en dos rondas, DH-62 (a), DH-63 (a), DH-67 (b) y la excepción de `DATE` («Sí, fecha sin hora (Recomendada)»), y después DH-61 (a), DH-64 (a), DH-65 (c) y DH-66 (a); con el plan corregido, DH-68 (a) («Los de la serie, con aviso (Recomendada)») con el nombre de la zona en español (N-45), «Apruebo el plan (Recomendada)» y, con el SQL a la vista (SHA-256 del bloque `2290b164…fec4`), «Apruebo el SQL (Recomendada)», con la condición de PARADA-1. En PARADA-2, con el cotejo byte a byte a la vista: «Sí, aplícala (Recomendada)»; `npx prisma migrate dev` solo en la base de desarrollo local. Docker y red: el 2026-12-06 («docker encedido y red de casa», al reanudar tras la interrupción por el límite de uso) y el 2026-12-07 («Sí: Docker encendido, red de casa»), cada uno solo para su día. Literales en `aprobacion.md`, «Enmienda 10 · …» y «ENVIVO-01ja · …».
+
+**§6, medición** (bloque nuevo, antes de la línea que empieza con «**Medición en ENVIVO-01d2b** («):
+> **Medición en ENVIVO-01ja** (datos del manager en `docs/trabajo/ENVIVO-01-clases-en-vivo/revision.md`, "Revisión final — ENVIVO-01ja (2026-12-07)"). `programador` en `opus`, esfuerzo `medium`.
+>
+> | Concepto | Valor |
+> |---|---|
+> | Rondas del tester | ronda 0 (C-57); ronda 0 bis (C-58, por la PARADA-3); r1 **ROTO** (T-54, media); r2 **RESISTE** (O-12 y O-13). Dos rondas de ataque, y la de M-13 si el tester la necesita |
+> | Rondas extra por hermanos o estados vecinos | **0**: T-54 fue una contradicción del plan, no un remedio sin extender |
+> | Resúmenes devueltos | 0 de 2 (la implementación y la corrección de T-54) |
+> | Revisión final devuelta | 1 (M-13) |
+> | PARADAS | La planeada, PARADA-2 (la migración, con su `--create-only`); una del programador fuera del plan, PARADA-3 (O-4 de `lecturas-fx-r2.ataque`); ninguna del tester |
+> | Correcciones del plan | La Enmienda 10 devuelta una vez por el manager (M-09 a M-12) y sus marcas; §E10.P (PARADA-3, C-58) y §E10.T (T-54). Plan final: 8873 líneas, `4f38c965…8481` |
+> | Decisiones llevadas al humano | DH-61 a DH-68 y la excepción de `DATE` (en dos rondas, todas en la recomendada salvo DH-65 (c), que sumó el manager, y DH-67 (b)); la aprobación del plan y del SQL; la confirmación de la migración; Docker y red de dos días. Al cierre: O-13, el destino de N-58 y la propuesta del inventario (7) para `AGENTS.md` |
+> | Reglas nuevas | ninguna (la propuesta del inventario (7), pendiente del humano) |
+> | Interrupciones | una, el 2026-12-06: el límite de uso de 5 horas durante la corrección de la Enmienda 10; nada quedó a medias |
+> | Desviaciones de proceso | **Mías:** el Arbitraje 1 de la verificación de la ronda 1 aceptó una prueba que depende de la hora real sin citar la regla del humano del 2026-10-07 (M-13); y, en la verificación del resumen, dije que no había arrancado el Ryuk de mi corrida (lo corregí en mi informe). **Del programador:** declaradas y aceptadas: `series.ts` antes que su prueba (con el rojo del esqueleto), la constante de 366 días, el lanzador `node …/vitest.mjs` (N-53) y `MSYS_NO_PATHCONV=1` (N-55). **Del tester:** no abrió VIVO-1JA-27 como hallazgo por mi arbitraje, y lo dejó escrito. **Del arquitecto:** §E10.T especificó VIVO-1JA-27 con «hoy» por HTTP, contra la regla del reloj del propio plan |
+> | Incidentes | ninguno |
+
+### 9. Archivos del commit de 01ja (después de M-13)
+- **Los 21 de "Se toca"** (§E10.10). Están en el árbol: 12 modificados y 9 nuevos.
+  - `shared/src/serie-en-vivo.ts`, `shared/src/envivo.ts` y `shared/src/index.ts`;
+  - `backend/prisma/schema.prisma` y `backend/prisma/migrations/20261207054903_envivo_01j_series/migration.sql`;
+  - en `backend/src/core/envivo/`: `series.ts` y `sesiones.ts`;
+  - en `backend/src/adapters/db/`: `series-en-vivo.ts`, `sesiones-en-vivo.ts` e `index.ts`;
+  - `backend/src/handlers/envivo/sesiones.ts`;
+  - `backend/src/adapters/README.md` y `backend/src/handlers/README.md`;
+  - `backend/src/core/envivo/series-01j.test.ts`;
+  - en `backend/test/`: `migracion-envivo-01j.integracion.test.ts`, `envivo-series-01j.integracion.test.ts`, `envivo-series-autorizacion-01j.integracion.test.ts`, `envivo-series-estatico-01j.test.ts`, `clases-archivadas-matriz.integracion.test.ts`, `sesiones-y-cadena.ataque.test.ts` (C-57) y `lecturas-fx-r2.ataque.test.ts` (C-58).
+- **Las cuatro `*.ataque` nuevas del tester**, en `backend/test/`: `series-01ja-r1.ataque.test.ts`, `hasta-tz-01ja-r1.ataque.test.ts`, `series-01ja-r2.ataque.test.ts` y `reloj-vivo-1ja27-01ja-r2.ataque.test.ts`.
+- **Los documentos del encargo**, en `docs/trabajo/ENVIVO-01-clases-en-vivo/`: `aprobacion.md`, `plan.md`, `reporte-tester.md`, `resumen-programador.md` y `revision.md`.
+- **`docs/ESTADO.md`.**
+- **Nunca** `docs/trabajo/DEPLOY-investigacion-vps.md`, ni ningún `.env`.
+- En total, 31 archivos.
+
+Mensaje propuesto:
+```
+feat(envivo): ENVIVO-01ja, clases en vivo recurrentes en el servidor
+
+Migración envivo_01j_series (PARADA-2): la tabla series_en_vivo (días como mapa de bits, hasta
+DATE, zona y versión) y sesiones_en_vivo.serie_id, con sus tres CHECK y su índice; solo agrega.
+POST /clases/:claseId/series-en-vivo programa una serie por días de la semana y hora, hasta 6
+meses: una sesión por fecha, con su aviso, en una transacción con un solo createMany y un solo
+encolarVarios. PUT y DELETE …/sesiones-en-vivo/:id/siguientes cambian o cancelan «esta y las
+siguientes» en la zona guardada de la serie (DH-67 b); las abiertas y las terminadas sin abrir se
+conservan y se cuentan (DH-66 a, T-54), y sus trabajos se cancelan y se encolan en la misma
+transacción. La expansión de fechas vive en shared/ (Intl, sin dependencias).
+Tester: r1 ROTO (T-54), r2 RESISTE.
+```
+
+### 10. Resumen para el humano (máximo 15 líneas)
+> **ENVIVO-01ja, el servidor de las clases recurrentes: casi lista. El manager pide una corrección pequeña antes del commit (M-13).**
+> 1. Ya se puede, por el servidor, programar una clase en vivo que se repite: cada semana en los días elegidos o de lunes a viernes, a una hora, hasta 6 meses. Cada fecha es una clase propia, con su entrada, su aviso y su grabación.
+> 2. «Esta y las siguientes» cambia o cancela desde una fecha en adelante. Las clases que ya se abrieron o ya terminaron se conservan y se cuentan.
+> 3. La pantalla llega en 01jb. Por un hallazgo del tester, tres textos de 01jb dirán «ya se abrieron o ya terminaron» en vez de solo «ya se abrieron». Si prefieres el texto corto, es un ajuste trivial.
+> 4. La migración que aprobaste se aplicó tal cual, solo en tu base local.
+> 5. Pruebas completas en verde: servidor, 374 archivos y 4706 casos; pantalla, 431 archivos y 10085 casos.
+> 6. M-13: una prueba depende de la hora real, y tu regla del 2026-10-07 lo prohíbe. Yo la había aceptado por error. Se corrige fijando el reloj, sin tocar el producto.
+> 7. Hay dos preguntas para ti abajo, ninguna urgente: si una clase que terminó sin abrirse se puede reprogramar con «Solo esta», y el destino de una prueba que a veces falla en «En vivo» del administrador. Además, una propuesta para `AGENTS.md`.
+> 8. Sigue: la corrección de M-13, el commit de 01ja y después 01jb.
+
+### 11. Para el humano
+Ninguna de estas preguntas bloquea M-13 ni el commit de 01ja. Cada una se entiende sola.
+
+**P-1. Una clase en vivo que terminó sin que nadie la abriera: ¿se puede reprogramar con «Solo esta»?**
+- **Hoy, desde ENVIVO-01b:**
+  - «Editar» (solo esta) puede mover a una fecha futura una clase en vivo cuya hora ya pasó sin que nadie la abriera;
+  - «Cancelar clase» la puede cancelar.
+- **En la pantalla**, «Anteriores» solo ofrece «Cancelar clase». A editar solo se llega si el formulario quedó abierto desde antes de que la clase terminara.
+- **Por qué se pregunta:** tu decisión DH-66 dice que «una clase en vivo que ya se abrió (o terminó) no se edita ni se cancela: es historia y puede tener grabación». Se escribió para «Esta y las siguientes», donde ya se cumple. Una clase que nadie abrió no tiene grabación.
+- **(a) Recomendada: se queda como está.** Una clase que terminó sin abrirse se puede reprogramar o cancelar una por una; DH-66 vale para «Esta y las siguientes».
+  - Motivo: reprogramar una clase que no se pudo dar es lo que el maestro quiere.
+  - Sin cambios de código. Se anota en el plan como aclaración de DH-66.
+- **(b) El servidor la rechaza:** editar una clase que ya terminó da «La clase en vivo ya terminó», como «Esta y las siguientes». Cancelarla sigue permitido.
+  - Costo: un cambio pequeño en el servidor, con sus pruebas, en la limpieza final de ENVIVO. La pantalla ya tiene ese texto para «Esta y las siguientes».
+
+**P-2. Una prueba de «En vivo» del administrador que falló una vez: ¿cuándo se arregla?**
+- **Qué pasó:** en una corrida, la prueba que lista las salas del administrador falló con un error `500`. Dos pruebas de otra subentrega (01d2a) escriben directo en la base de pruebas una sala que invita al administrador. La plataforma nunca permite eso: por la API se rechaza. Cuando esas pruebas corren a la vez que la lista, la lista falla.
+- **Ninguna persona puede provocarlo.**
+  - El alta de una sala rechaza al administrador como invitado, y está probado.
+  - La edición usa la misma validación, pero no tiene su prueba.
+- **Por tu regla del 2026-10-02**, no lo mando a un chore de pruebas: es de ENVIVO, con prioridad alta.
+- **(a) Recomendada: en la limpieza final de ENVIVO, antes del PR final.** Una prueba de la edición con el administrador invitado, y que esas dos pruebas dejen de afectar a otras. Una de ellas es del tester, así que lleva su corrección.
+- **(b) Ahora, antes del commit de 01ja:** retrasa 01ja y toca pruebas de otra subentrega que 01ja tiene en "No se toca".
+
+**P-3 (propuesta, sin urgencia). Llevar una lección a `AGENTS.md`.**
+- Es la segunda vez que el programador tiene que detenerse porque una prueba arma una lista a partir del código (en 01g2 y en 01ja) y el plan no la había buscado.
+- Por la regla de `CLAUDE.md` («si el humano corrige dos veces lo mismo, propón agregar la regla»), propongo sumar al inventario (7) de `AGENTS.md`, "Reglas del equipo", el texto de la fila «Pruebas que derivan un conjunto del código» de la sección 8.
+- **(a) Sí, autorizo el cambio de `AGENTS.md`** con ese texto (el orquestador anota su SHA-256 en `aprobacion.md`).
+- **(b) No; se queda como lección en `docs/ESTADO.md`.**
+
+**Para tu información, sin pregunta:** por T-54, tres textos de 01jb (RE-17, RE-23 y RE-24) dicen «ya se abrieron o ya terminaron» en lugar de «ya se abrieron». Si prefieres el texto corto, es un ajuste trivial en 01jb.
+
+### 12. Lo que no pude verificar
+- Las ramas con zona de `hasta-tz-01ja-r1.ataque` (`Pacific/Kiritimati` y `America/Tijuana`) no corren en la suite normal.
+  - El archivo no fija la zona del proceso. En `npm run test` corre en la zona del equipo y pasa, pero no ejercita esos extremos.
+  - Las corridas con `TZ` las hizo el tester desde PowerShell (O-10). Yo no las repetí, porque Git Bash no pasa `TZ` a Node.
+- El proveedor real: ninguna prueba lo llama, y 01ja no lo usa.
+- `origin/main`: no hice `git fetch`.
+
+## Verificación de M-13 y veredicto final — ENVIVO-01ja (2026-12-07)
+Veredicto: **APROBADO.** M-13 quedó corregido, y nada bloquea el commit de 01ja.
+- Las observaciones (O-12, O-13, N-58, la constante, los detalles y la nota nueva de `esperarFormadas`) tienen destino.
+- P-1 a P-3 de la sección 11 de la revisión final siguen para el humano. Ninguna bloquea.
+
+**Lo que verifiqué:**
+- Resumen: «## ENVIVO-01ja · Corrección de la revisión final (2026-12-07)», desde la línea 6372 (6465 líneas, `c2a4f2ac…8577`).
+- Archivo cambiado: `backend/test/envivo-series-01j.integracion.test.ts`, `8e6143e50315b081a3a0b5cee94dab32647030edd166d1232adb3d8380e102e2`.
+- Condiciones: Docker y red del día; en Docker, solo los dos contenedores de `infra/`.
+- **Orden:** una corrida a la vez:
+  - lint y build;
+  - el archivo solo;
+  - la envoltura del tester en dos instantes;
+  - dos mutaciones del archivo de prueba;
+  - la suite completa del backend.
+
+### 1. Las corridas
+| Qué | Comando (desde `backend/`) | Última línea | Salida | Resumen |
+|---|---|---|---|---|
+| lint | `npm run lint` | `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` | 0 | igual |
+| build | `npm run build` | `> tsc -p tsconfig.json` | 0 | igual |
+| El archivo solo | `node ../node_modules/vitest/vitest.mjs run test/envivo-series-01j.integracion.test.ts` | `Tests  35 passed (35)` | 0 | 35 |
+| La envoltura, `ATQ_RELOJ` por omisión (las 21:00 de Ciudad de México) | `… run test/reloj-vivo-1ja27-01ja-r2.ataque.test.ts` | `Tests  36 passed (36)` | 0 | 36 |
+| La envoltura a las 20:59 de Ciudad de México | `ATQ_RELOJ=2026-12-09T02:59:00.000Z …` (la misma) | `Tests  36 passed (36)` | 0 | (el programador usó 02:59 y el cambio de año) |
+| **Suite completa del backend** | `npm run test` | **`Test Files  374 passed (374)` · `Tests  4706 passed (4706)`**, `Duration  280.59s` (03:07:59) | 0 | — |
+
+**La selección de 11d no la repetí.** La reemplaza la suite completa, que la contiene: las 249 que corrió el programador son un subconjunto de las 374. Sus cifras (50 · 224 · 10 · 241, más 7 y la envoltura, 249) son coherentes con las mías de la ronda anterior: los caminos y 11d suman `series-01ja-r2`, y la envoltura se suma aparte porque ningún patrón la reúne.
+
+### 2. ¿Se repite la suite completa del cierre? Sí, y su cifra es la que manda
+- **Por qué:** mi corrida de 4706 casos fue sobre el árbol anterior a M-13, y después cambió un archivo de prueba. Esa prueba la importa además la envoltura del tester.
+  - La suite completa es la verificación de cierre de la subentrega (`AGENTS.md`, "Suites por ronda"). Tiene que ser la del árbol que va al commit.
+  - Cuesta unos 5 minutos, y Docker está autorizado hoy.
+  - Con la selección bastaría para la conducta del archivo, pero no para PA-07 y la intermitencia de N-58 sobre el árbol final.
+- **El resultado:** `Test Files  374 passed (374)` · `Tests  4706 passed (4706)`, las mismas cifras que antes de M-13. El archivo cambió por dentro, pero conserva sus 35 casos.
+- **PA-07**, sobre esta salida:
+  - `40P01` 0 · `deadlock detected` 0 · `could not serialize` 0 · `too many clients` 0 · `"23503"` 0 · `55P03` 0 · `maxWait` 0 · `Unable to start a transaction` 0;
+  - `"Error no controlado"` 10 · `"code":"P2028"` 6 · respuestas `500`: 11.
+  - Los atribuí por proceso y `requestId`. Es el mismo inventario de la revisión final:
+    - **los 6 `P2028`**, con el control positivo presente: `cambiar-contrasena`, `refrescar` y `…/comentarios`; los dos de `cuentas-r3`, `login` y `restablecer`; y `POST …/publicaciones` de ATQ-1E2-09;
+    - **los 10 «Error no controlado»:** 6 de `login`, 3 del almacén y el «boom»;
+    - **la undécima respuesta `500`:** el `DELETE …/participaciones/…` de FORO-01.
+  - **Limpia.** VIVO-1D2B-03 pasó; ningún `500` de las salas.
+
+### 3. `conRelojFijo` y la hora real
+**Ningún caso de VIVO-1JA-27 lee ya la hora real.**
+- En el bloque (`:1206` al final), `Date.now()` y `new Date()` solo aparecen en dos lugares:
+  - `:1217` `const anterior = Date.now()`: guarda el estado anterior, antes de fijar el reloj;
+  - `:1221`, la precondición, que corre ya con el reloj fijo.
+- `zonaDeDia`, Tokio y `horaLocal(new Date()` no están.
+- **Todo sale de `INSTANTE`** (`2027-02-10T18:00:00.000Z`, miércoles a las 12:00 de Ciudad de México) **y de `HOY`:**
+  - el escenario de (a), (b) y (d);
+  - el `ahora` de (c);
+  - el `hasta` de (a);
+  - las fechas nuevas de (b).
+- Los cinco casos corren dentro de `conRelojFijo`, también la serie y el escenario (`escenario()` y `programarSeisYLeer`). Por HTTP, el handler toma `new Date()` con el reloj ya fijo.
+
+**La vuelta del reloj, camino por camino** (`:1215-1225`):
+- **El caso pasa o falla:** la precondición y el trabajo están dentro del `try`, y el `finally` restaura.
+  - Sin reloj fijo previo: `vi.useRealTimers()`.
+  - Con reloj fijo previo (la envoltura): `vi.setSystemTime(anterior)`, sin soltar el reloj falso.
+- **Lo comprobé con dos mutaciones del archivo de prueba** ("Se toca"; con copia, un ancla única, restauración y `cmp`; al final, el archivo vuelve a `8e6143e5…`):
+  - **(d) roto a propósito** (`sesionesCanceladas: 6` → `7`, `:1374`). La envoltura da `Tests  1 failed | 35 passed (36)`: falla solo (d), y ATQ-1JA-25 sigue en verde. El reloj volvió aunque el caso falló.
+  - **La vuelta quitada** (`vi.setSystemTime(anterior)` → `vi.setSystemTime(INSTANTE)`). La envoltura da `Tests  1 failed | 35 passed (36)`, y el rojo es ATQ-1JA-25. Así, la vuelta al estado anterior está vigilada por la envoltura del tester.
+- **Dos huecos menores, que no bloquean:**
+  - `vi.useFakeTimers` y `vi.setSystemTime(INSTANTE)` van antes del `try`. Si lanzaran, el reloj no volvería; con argumentos fijos y válidos, no lanzan.
+  - La rama sin reloj previo (`vi.useRealTimers()`) no la vigila ninguna prueba: VIVO-1JA-27 es el último `describe` del archivo, y los casos que siguen dentro de la envoltura corren con el reloj de la envoltura. Queda comprobada por lectura.
+
+### 4. Las cifras del resumen contra las mías
+- El archivo solo (35), la envoltura (36), lint y build coinciden.
+- Las dos mutaciones del adaptador (3 rojos sin el filtro y 1 con `gt`) no las repetí: el adaptador no cambió (`8f07e0bb…1c42`). Lo que cambió es cómo se arma el escenario, y su corrida sola en verde con el reloj fijo lo cubre.
+- Los conteos (35 y 5 de VIVO-1JA-27, 1 de ATQ-1JA-25) coinciden con mi `vitest list` de la ronda anterior. Los títulos no cambiaron.
+- **Los hermanos:** la tabla del programador coincide con mi grep de la revisión final.
+  - Solo VIVO-1JA-27 probaba «hoy» por HTTP.
+  - Los demás usan «hoy + 2 días» o más, o `new Date()` sin comparar fechas locales: VIVO-1JA-16, 19, 13, 14, 22, 18 y 20, y las ayudas `hoyMas` y `lunesBase`.
+
+### 5. El error de proceso del programador y la nota de `esperarFormadas`
+- **`npx vitest list` tres veces mientras corría su selección:** se queda registrado como desviación de proceso del programador, en la medición de 01ja (reemplazo abajo).
+  - No cambia ninguna cifra que valga: la del cierre es mi suite completa, corrida sola.
+  - Su selección salió en verde, con PA-07 en la línea base.
+  - Lo que importa es que no vuelva a pasar: el `globalSetup` de Testcontainers también corre con `vitest list`.
+- **`esperarFormadas` con `Date` congelado** (`envivo-series-01j.integracion.test.ts:246-247`): dentro de la envoltura del tester, el plazo de 10 s se mide con `Date.now()`, que no avanza.
+  - Si una retención nunca se formara, el caso esperaría hasta el `timeout` de Vitest, en vez de fallar con su mensaje. Solo pasa dentro de la envoltura, y no cambia ningún resultado.
+  - El remedio es medir el plazo con `performance.now()`, como ya hace `series-01ja-r2.ataque`.
+  - **Destino:** la limpieza final de ENVIVO, en la misma fila que la constante y el comentario (reemplazo abajo).
+
+### 6. El bloque para `docs/ESTADO.md` (sección 8 de la revisión final): vale, con tres reemplazos
+**Las cifras no cambian:** la suite completa repetida da los mismos 374 archivos y 4706 casos del backend, y el frontend no corrió (no cambió). Las anclas de `ESTADO.md` siguen siendo únicas: el archivo no cambió (`bc43f0a1…df18`).
+- El orquestador transcribe la sección 8 de «## Revisión final — ENVIVO-01ja (2026-12-07)» tal cual.
+- Antes, aplica sobre ese texto estos tres reemplazos. Cada ancla aparece una sola vez en `revision.md`.
+
+- (m1) En la medición de §6, fila «Rondas del tester». Ancla: «Dos rondas de ataque, y la de M-13 si el tester la necesita |». Reemplazo:
+> Dos rondas de ataque; la corrección de M-13 (solo una prueba) la verificó el manager con dos mutaciones, sin ronda del tester |
+- (m2) En la misma medición, fila «Desviaciones de proceso». Ancla: «`MSYS_NO_PATHCONV=1` (N-55). **Del tester:**». Reemplazo:
+> `MSYS_NO_PATHCONV=1` (N-55); y, en la corrección de M-13, `npx vitest list` tres veces mientras corría su selección (puede levantar el `globalSetup` de Testcontainers; lo declaró él, y la cifra que vale es la suite completa del manager, corrida sola). **Del tester:**
+- (m3) En §3, la fila «ENVIVO-01ja (limpieza)». Ancla: «Y el comentario de `backend/src/adapters/db/series-en-vivo.ts:278`, de más de 100 columnas |». Reemplazo:
+> Y el comentario de `backend/src/adapters/db/series-en-vivo.ts:278`, de más de 100 columnas. Y el plazo de 10 s de `esperarFormadas` (`backend/test/envivo-series-01j.integracion.test.ts:246-247`), que con `Date` congelado (dentro de la envoltura ATQ-1JA-25) no vence: medirlo con `performance.now()`, como `series-01ja-r2.ataque` |
+
+**Lo que no cambia:**
+- la línea 5, (a): ya dice «cerrada el 2026-12-07 con la revisión final del manager, tras la corrección de M-13»;
+- §2, (b), con sus cifras y con «la revisión final devuelta una vez (M-13 …)»;
+- (c);
+- las demás filas de §3;
+- §4.
+
+### 7. La lista del commit (sección 9): vale tal cual
+- Son 31 archivos: los 21 de "Se toca", las cuatro `*.ataque` nuevas, los cinco documentos del encargo y `docs/ESTADO.md`. Nunca `docs/trabajo/DEPLOY-investigacion-vps.md`.
+- M-13 solo cambió un archivo que ya estaba en la lista.
+- `git status --short --untracked-files=all` da hoy 31 entradas: las 30 de la lista (falta `docs/ESTADO.md`, que el orquestador escribe al cerrar) y el archivo ajeno de DEPLOY.
+- El mensaje del commit no cambia.
+
+### 8. El resumen para el humano (sección 10): reemplazo completo
+- (m4) Ancla: la línea «> **ENVIVO-01ja, el servidor de las clases recurrentes: casi lista. El manager pide una corrección pequeña antes del commit (M-13).**» y las 8 líneas numeradas que la siguen. Reemplazo:
+> **ENVIVO-01ja, el servidor de las clases recurrentes: cerrada (manager: APROBADO).**
+> 1. Ya se puede, por el servidor, programar una clase en vivo que se repite: cada semana en los días elegidos o de lunes a viernes, a una hora, hasta 6 meses. Cada fecha es una clase propia, con su entrada, su aviso y su grabación.
+> 2. «Esta y las siguientes» cambia o cancela desde una fecha en adelante. Las clases que ya se abrieron o ya terminaron se conservan y se cuentan.
+> 3. La pantalla llega en 01jb. Por un hallazgo del tester, tres textos de 01jb dirán «ya se abrieron o ya terminaron» en vez de solo «ya se abrieron». Si prefieres el texto corto, es un ajuste trivial.
+> 4. La migración que aprobaste se aplicó tal cual, solo en tu base local.
+> 5. Pruebas completas en verde: servidor, 374 archivos y 4706 casos; pantalla, 431 archivos y 10085 casos.
+> 6. En la revisión final devolví una prueba que dependía de la hora real, contra tu regla del 2026-10-07. Yo la había aceptado antes por error. Ya fija el reloj; el producto no cambió.
+> 7. Hay dos preguntas para ti, ninguna urgente: si una clase que terminó sin abrirse se puede reprogramar con «Solo esta», y cuándo se arregla una prueba que a veces falla en «En vivo» del administrador. Además, una propuesta para `AGENTS.md`.
+> 8. Sigue: el commit de 01ja y después 01jb.
+
+### Problemas que bloquean
+Ninguno.
+
+### Problemas que no bloquean
+- Los dos huecos menores de `conRelojFijo` (sección 3). Se quedan como están.
+- `esperarFormadas` con `Date` congelado (sección 5), a la limpieza final de ENVIVO.
+
+### Para el humano
+Las mismas P-1 a P-3 de la sección 11 de la revisión final, sin cambio.

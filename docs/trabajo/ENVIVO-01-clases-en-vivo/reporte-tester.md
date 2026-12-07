@@ -5022,3 +5022,413 @@ Archivo: `backend/test/cierre-01d2b-r1.ataque.test.ts` (nuevo, 16 casos).
 - Sin cambios: el plan, `7ed6bc13…d1ba`, y la migración, `149d3c1f…591a`. Los seis archivos de producción mutados están con su hash de antes de las mutaciones (`sha256sum -c`: OK).
 
 **Conteo de `*.ataque`:** 359 versionadas más 1 mía sin versionar (`cierre-01d2b-r1`): 360 en el árbol.
+
+## ENVIVO-01ja · Ronda 0 (2026-12-06)
+**Qué hice:** apliqué C-57 y nada más. Base: `c99bb14`. Plan: `3855a000…82ff` (8645 líneas); C-57 está en las líneas 807 a 816. Lo apliqué línea por línea, con copia previa del archivo. Cada ancla apareció exactamente una vez y los números de línea del plan corresponden al archivo: 613 (comentario), 614 (título), 654 (`DELETE`), 799 y 800 (`POST`) y 827 (`PUT`). No hubo PARADA.
+
+**Lo aplicado** en `backend/test/sesiones-y-cadena.ataque.test.ts`:
+- el comentario literal de C-57, debajo de la línea 613;
+- en el título, «… ENVIVO-01d y ENVIVO-01e: …» pasa a «… ENVIVO-01d, ENVIVO-01e y ENVIVO-01ja: …»;
+- `"DELETE /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId/siguientes",`, debajo del `DELETE` de la sesión;
+- `"POST /api/clases/:claseId/series-en-vivo",`, delante de `"POST /api/clases/:claseId/sesiones-en-vivo",`;
+- `"PUT /api/clases/:claseId/sesiones-en-vivo/:sesionEnVivoId/siguientes",`, debajo del `PUT` de la sesión.
+
+**SHA-256 del archivo:**
+- antes: `c9ee109b14e67a9574fba326636e313241878820f199af021db27adf550d1260`;
+- después: `5b97eeb5337f25e1bd49251b957c4f9e756591b0268d0338a95ce4c830fbbda2`.
+
+**`git diff --stat`:** `backend/test/sesiones-y-cadena.ataque.test.ts | 6 +++++-` · `1 file changed, 5 insertions(+), 1 deletion(-)`. La línea quitada es el título viejo.
+
+**Corridas (desde `backend/`), una a la vez:**
+- **`npm run lint`:** termina con 0; la última línea es `tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`.
+- **`npx vitest run test/sesiones-y-cadena.ataque.test.ts`** (23:38:50): `Tests  1 failed | 34 passed (35)` · `Test Files  1 failed (1)`.
+
+**El rojo es el esperado.** Solo falla el caso de la lista exacta de rutas («bajo /api solo existen las rutas de … ENVIVO-01ja …»), con `expected [ …(191) ] to deeply equal [ …(194) ]`. La diferencia son exactamente las tres entradas que la aplicación todavía no registra:
+- `DELETE …/sesiones-en-vivo/:sesionEnVivoId/siguientes`;
+- `POST …/series-en-vivo`;
+- `PUT …/sesiones-en-vivo/:sesionEnVivoId/siguientes`.
+
+Los otros 34 casos del archivo siguen en verde. No toqué ninguna otra prueba ni código de producción.
+
+## ENVIVO-01ja · Ronda 0 bis (2026-12-07)
+**Resultado:** apliqué C-58 y nada más. O-4 queda en verde con el código ya escrito, sin PARADA.
+
+**Base.** Plan `3a0f891b…0170523` (8763 líneas): §E10.P, líneas 1388 a 1496, y la viñeta de C-58 de §E10.10 (línea 816). Antes de tocar el archivo guardé una copia; cada ancla apareció exactamente una vez y el texto coincidió con el del plan.
+
+**Lo aplicado** en `backend/test/lecturas-fx-r2.ataque.test.ts`:
+1. **Línea 975** (`  // enlaces_registro ni usuarios.`): debajo, el comentario literal de cuatro líneas, con sangría de 2 espacios, antes del `it(`.
+2. **Línea 976, el título:** «sesiones en vivo» pasa a «series en vivo, sesiones en vivo». Lo comparé contra el título completo del plan, carácter por carácter.
+3. **Línea 1008** (`      "puntajeRubrica",`): debajo, el comentario de una línea y `"serieEnVivo",`, con sangría de 6 espacios.
+
+**SHA-256 del archivo:**
+- antes: `91c8fd3bee9363c4f6804717209a09ef247867ea99f8e212251a22e4c1ff7791`;
+- después: `e4a69853ecb02b53e91cef06f10d1ce9d6ba5565fcb99b2cccf1245db1092e78`.
+
+**`git diff --stat`:** `backend/test/lecturas-fx-r2.ataque.test.ts | 8 +++++++-` · `1 file changed, 7 insertions(+), 1 deletion(-)`. Es lo esperado: 1 línea cambiada (el título) y 6 agregadas. Los hunks de `git diff -U0` son `@@ -976 +976,5 @@` (el comentario y el título) y `@@ -1008,0 +1013,2 @@` (el comentario y `"serieEnVivo"`).
+
+**La comprobación** (N-51):
+- **Que O-4 vigila un modelo nuevo:** lo demostró el rojo real de la PARADA del programador (§E10.P: `Tests 1 failed | 3203 passed (3204)`, O-4, por `tx.serieEnVivo.deleteMany(…)` de `series-en-vivo.ts:290`). No lo repetí.
+- **Que la entrada nueva está viva:** en `backend/src/adapters/db/series-en-vivo.ts` ("Se toca") hice una mutación, con copia previa.
+  - Cambié `serieEnVivo.deleteMany` por `serieEnVivo.updateMany`, en su única aparición (la línea 290).
+  - `npx vitest run test/lecturas-fx-r2.ataque.test.ts -t "O-4"` dio `Tests  1 failed | 2 passed | 16 skipped (19)`. O-4 quedó en rojo, y la única diferencia es `-   "serieEnVivo",`: sobra en la lista esperada.
+  - Restauré desde la copia; `cmp` dio idéntico byte a byte. El SHA-256 del archivo fue `a656fce497a4601c6846c6b4e95290bb9ff2fa3146612e8777ab3f4a0bd43d8b` antes y después.
+  - No corrí `lint` con la mutación puesta.
+
+**Corridas** (desde `backend/`, una a la vez, después de la restauración):
+- `npx vitest run test/lecturas-fx-r2.ataque.test.ts`: `Test Files  1 passed (1)` · `Tests  19 passed (19)`.
+- `npm run lint`: termina con 0; la última línea es `tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`.
+
+No toqué otro código de producción ni otra prueba.
+
+## ENVIVO-01ja · Ronda 1 (2026-12-07)
+# Reporte del Tester — Series de clases en vivo (servidor) — Ronda 1
+Veredicto: **ROTO** (1 hallazgo, media)
+Verificación propia: lint termina con 0 · selección del módulo, lectores y mis archivos: `Tests  2 failed | 1186 passed (1188)`, los 2 rojos son T-54
+
+**Base.** Plan `3a0f891b…0170523` (§E10.1 a §E10.12 y §E10.P). Resumen del programador desde la línea 5929, con sus 18 mutaciones y sus 3 redundancias declaradas, que no repetí. Verificación del manager, `revision.md` 11004 a 11111, con sus ocho puntos. Base de código `c99bb14` más el árbol del encargo. Docker con los dos contenedores de `infra/` y nada más; la otra copia de trabajo no corrió pruebas.
+
+**Archivos nuevos** (solo pruebas; no toqué producción, ni pruebas normales, ni otras `*.ataque`):
+
+| Archivo | Casos | Líneas | SHA-256 |
+|---|---|---|---|
+| `backend/test/series-01ja-r1.ataque.test.ts` | 32 (ATQ-1JA-01 a 17) | 1625 | `e88e2119a6f0dec46ed3260283c9c51d6ce30aa9d74e70cd7f664c92f1c8b1bf` |
+| `backend/test/hasta-tz-01ja-r1.ataque.test.ts` | 3 (ATQ-1JA-18) | 210 | `8c3702d196669ca921ffb0e36ff923ecb94308021cfe3197c222aae1300e8084` |
+
+**Cómo fijan el reloj.** Por HTTP, `conRelojEn` (solo `Date`, con los tokens firmados dentro de la misma ventana). Directo al adaptador, con su `ahora` explícito. Las fechas son de 2027 y 2028, en clases propias de cada caso. Las esperas por bloqueos se miden con `performance.now`, porque `Date` está fijo.
+
+**Instrumentos del archivo principal.** Envuelve dos módulos con `vi.mock`, sin cambiar lo que hacen:
+- **`adapters/queue`:** cuenta las llamadas a `encolarVarios`, `cancelarVarios`, `encolar` y `cancelar`, y cuántos trabajos lleva cada una;
+- **`enTransaccion`:** anota cada llamada a un modelo dentro de la transacción (`sesionEnVivo.createMany`, …) y cada `$query…`. Así se cuentan las sentencias de una operación sin depender de su tamaño.
+
+**Reglas de higiene.**
+- Toda retención es `FOR UPDATE` en una transacción con `timeout: 30_000` explícito (ninguna `LOCK TABLE`).
+- La formación se comprueba con `formadasDetrasDe`.
+- Nadie llama al proveedor.
+
+## Hallazgos
+### T-54 — Una clase en vivo terminada sin abrir dentro de la cola se borra (rutas 23 y 24)
+Severidad: media
+Prueba: `backend/test/series-01ja-r1.ataque.test.ts`
+- «ATQ-1JA-17 (a): ruta 24 desde el ancla en curso: la tercera, terminada sin abrir, se conserva y se cuenta ({ 4, 1 })»;
+- «ATQ-1JA-17 (b): ruta 23 desde el ancla en curso, a las 12:00: la tercera, terminada sin abrir, se conserva, se cuenta y su fecha no se repite».
+
+**Cómo se llega, todo por la API.** La serie base es lunes, miércoles y viernes a las 10:00 de Ciudad de México, del 1 al 12 de febrero de 2027. Con «Solo esta» (ruta 3):
+- el ancla, del miércoles 3, pasa a durar 180 minutos (10:00 a 13:00);
+- la tercera, del viernes 5, se mueve al mismo miércoles, de 10:30 a 10:45.
+
+A las 11:00 del miércoles:
+- el ancla sigue en «Próximas»: empezó, nadie la abrió y `termina_en` ≥ ahora;
+- la tercera ya terminó sin abrirse y está en «Anteriores». Como `inicio` ≥ el del ancla, está dentro de la cola.
+
+**Esperado.** Plan §E10.4, «Estados y casos límite» (línea 234): «Abierta, cerrada […] o terminada: nunca se edita ni se cancela; en la cola se conserva y se cuenta (DH-66 (a))».
+- En (a), la tercera sigue y la respuesta es `{ sesionesCanceladas: 4, sesionesConservadas: 1 }`.
+- En (b), la tercera sigue, ocupa su fecha (el 3) y la respuesta es `{ sesionesProgramadas: 4, sesionesConservadas: 1 }`.
+
+**Obtenido.** La tercera se borra, con su trabajo en la cancelación.
+- En (a) solo queda la primera: `expected [ Array(1) ] to include '<id de la tercera>'`. Se cancelaron 5.
+- En (b) quedan la primera y 5 nuevas: `expected [ …(6) ] to include …`. El 3 se vuelve a crear a las 12:00.
+
+**Mecanismo.**
+- `borrarCandidatas` (`backend/src/adapters/db/series-en-vivo.ts:182-188`) filtra las candidatas solo por `inicio >= ancla.inicio` y `abiertaEn: null`. No mira `termina_en` contra `ahora`.
+- Es exactamente el paso 3 de §E10.4 (línea 203). Ahí el plan se contradice: la línea 203 frente a la 234.
+- N-33 ya había nombrado el daño, «borraría también las pasadas sin abrir que la siguen, y no se volverían a crear», pero solo lo cerró para el ancla (`SESION_TERMINADA`), no para las demás de la cola.
+
+**Alcance.** Solo se llega con «Solo esta», que deja en la misma serie una sesión que empieza después del ancla y termina antes que ella. Todas las sesiones de una serie recién creada tienen la misma duración, así que no pasa sin ese paso. Lo que se pierde es una fila de «Anteriores»; sin abrir, no tiene grabaciones.
+
+**Requisito o regla violada:** plan §E10.4 «Estados y casos límite» (DH-66 (a)) y la razón de N-33. Como el plan se contradice, el remedio (filtrar las terminadas en las candidatas y contarlas como conservadas, o cambiar el texto del plan) lo decide el arquitecto con el manager.
+
+## Atacado sin hallazgos
+**Los ocho puntos del manager:**
+1. **El ancla abierta en medio de la ruta 23** (ATQ-1JA-01 y 02).
+   - **Directo al adaptador:** el gancho la abre justo después de `leerAncla`.
+   - **Por HTTP:** la retención la abre mientras el `deleteMany` la espera.
+   - **En los dos:**
+     - `200 { sesionesProgramadas: 3, sesionesConservadas: 1 }`;
+     - el ancla sigue con su `abierta_en` y su trabajo `created`, y su trabajo no está en `cancelar`;
+     - su fecha no se repite y la versión sube a 1;
+     - por HTTP, un `cancelarVarios` de 3 y un `encolarVarios` de 3;
+     - ningún trabajo vivo queda sin sesión.
+   - **Con una serie de una sola sesión** (ATQ-1JA-03): la ruta 23 da `400 VALIDACION` «hasta: No hay ninguna clase en esos días entre las dos fechas» y nada cambia. Es lo que dice el paso 5 de §E10.4 (O-08).
+2. **Una cola con todas las candidatas ya abiertas** (ATQ-1JA-04).
+   - **Ruta 23** (a), con el ancla abierta en medio y la fecha de fin una semana después: `{ 3, 4 }`. `cancelar` llega vacío y `cancelarVarios([])` no falla. Ningún trabajo de las abiertas se cancela.
+   - **Ruta 24** (b), en el mismo estado: `409 SESION_YA_INICIADA` por `motivoSinFilasAfectadas` con el ancla releída. `alCancelar` no se llama y nada cambia.
+   - **Ruta 24** (c), con el ancla abierta en medio y la cola sin abrir: `{ 3, 1 }`. `hasta` pasa a la fecha del ancla.
+3. **El ancla que ya empezó y nadie abrió** (ATQ-1JA-05; el ancla va de 10:00 a 11:00).
+   - **A las 10:30, con la hora nueva 10:00** (ya pasó): su fecha no vuelve, `{ 4, 0 }`, y los 5 trabajos se cancelan.
+   - **Con la hora nueva 11:00:** vuelve, `{ 5, 0 }`.
+   - **En el borde, con ahora = `termina_en` y la hora nueva = ahora:** sigue en «Próximas» y vuelve con inicio = ahora.
+   - **Un milisegundo después:** `409 SESION_TERMINADA` en las rutas 23 y 24, y nada cambia.
+   - **Al cancelar:** sale con la cola, `{ 5, 0 }`, `hasta` = 2027-02-01 y la versión sube.
+4. **`hasta` con el proceso en `TZ=Pacific/Kiritimati` y `TZ=America/Tijuana`** (ATQ-1JA-18).
+   - Coinciden el texto de la DATE en la base, la DATE leída por Prisma y la vista del maestro y del alumno, en:
+     - programar;
+     - la cola;
+     - cancelar desde la tercera;
+     - el fin de año (2027-12-31 y 2028-01-01);
+     - el 29 de febrero de 2028.
+   - Lo vigilan dos mutaciones complementarias (abajo, M3 y M4). La de vuelta solo muere en Tijuana y la de ida solo en Kiritimati.
+5. **La hora que no existe o se repite, por HTTP en Nueva York** (ATQ-1JA-06).
+   - El 2027-03-14 a las 02:30 queda en 07:30 UTC, es decir, 03:30 EDT, la hora de después del salto.
+   - El 2027-11-07 a la 01:30 queda en 05:30 UTC, la más temprana.
+   - Cada trabajo queda a inicio − 15 min.
+   - La cola desde la primera, a las 02:15, deja la del 14 a las 03:15 EDT.
+6. **La serie más larga por HTTP** (ATQ-1JA-07): los 7 días del 2027-07-01 al 2028-01-01, que son 185 sesiones.
+   - **Programar:** `201 { sesionesProgramadas: 185 }` exacto, un `createMany` y un `encolarVarios` de 185.
+   - **La cola desde la primera:** `{ 185, 0 }`, un `deleteMany`, un `createMany`, un `cancelarVarios` de 185 y un `encolarVarios` de 185.
+   - **Cancelar desde la primera:** `{ 185, 0 }`, un `cancelarVarios` de 185, y la serie se borra.
+   - Ningún `encolar` ni `cancelar` suelto.
+   - **Sin N+1:** la secuencia de sentencias de cada operación es idéntica con 2 sesiones y con 185.
+7. **«Solo esta» a la vez que la ruta 23** (ATQ-1JA-08). Las dos peticiones quedan formadas en orden detrás de la fila de la clase.
+   - **La cola primero y después mover la quinta:** 200 y `404 SESION_NO_ENCONTRADA`.
+   - **Cancelar el ancla primero:** 204 y después 404. La serie sigue en la versión 0.
+   - **Mover la quinta primero** (con un trabajo nuevo): 200 y 200. Los dos trabajos de la quinta quedan `cancelled` y la versión pasa a 1.
+   - **La cola primero y después cancelar la primera:** 200 y 204.
+   - En los cuatro casos, ningún trabajo vivo queda sin sesión.
+8. **Las mutaciones.**
+   - **366 → 365** (M1), y además el borde solo (M2): mueren por el borde de VIVO-1JA-05 (abajo).
+   - **VIVO-1JA-22 (d1) por HTTP** (ATQ-1JA-09):
+     - la clase pasa la cadena estando activa, porque el archivado en la transacción retenedora aún no se confirmó;
+     - el borrado definitivo se forma primero y la ruta 22 después;
+     - al soltar: `403 SIN_ACCESO_A_LA_CLASE`;
+     - ningún `serieEnVivo.create`, `sesionEnVivo.createMany` ni `encolarVarios`;
+     - no queda la clase, ni una serie, ni una sesión.
+
+**Además:**
+- **Regla 8, un fallo a la mitad** (ATQ-1JA-10):
+  - `alReprogramar` cancela y encola de verdad y después lanza: todo vuelve, y los trabajos nuevos no existen;
+  - `alCancelar` cancela y después lanza: todo vuelve;
+  - un escritor fuera de la clase cambia la versión después del `createMany`: `409 SERIE_MODIFICADA` por el `updateMany` condicionado, sin `alReprogramar` y sin cambios (O-11).
+- **N-44, las zonas** (ATQ-1JA-11).
+  - **Responden `400` «zona: La zona horaria no es válida» y nada se escribe:**
+    - ` `, ` America/Mexico_City`, `America/Mexico_City `, `../`, `../../etc/passwd`;
+    - la zona con un carácter nulo, `Etc/Unknown`, `Factory`, `Z`;
+    - 64 «a», y una de 68 caracteres;
+    - `123`, `null`, una lista y un objeto.
+  - **Responden `201`, guardadas tal cual y a las 12:00 locales:**
+    - `UTC`, `utc`, `GMT`, `america/mexico_city`, `US/Eastern`, `EST5EDT`;
+    - `+05:30`, `-03:00`, `+14:00`, `-00:00`, `Etc/GMT+5`, `Etc/GMT-14`;
+    - `Pacific/Kiritimati`, `Asia/Kathmandu`, `Australia/Lord_Howe`, `America/Santiago`, `Asia/Beirut`, `Europe/Kiev`.
+  - Ningún `500`.
+- **Zonas que cambian a medianoche o por 30 minutos** (ATQ-1JA-12):
+  - Santiago, 00:00 del 2027-09-05 (no existe): 01:00;
+  - Santiago, 23:30 del 2027-04-03 (se repite): la más temprana, 02:30 UTC;
+  - Lord Howe, 02:15 del 2027-10-03: 02:45;
+  - Beirut, 00:30 del 2027-03-28: 01:30.
+  - Siempre una sesión por fecha y en orden.
+- **`hasta` al cancelar es la fecha en la zona de la serie, no la de UTC** (ATQ-1JA-13). Lo probé en Kiritimati a las 02:00 y en Tijuana a las 23:30, en la base y en la vista.
+- **El cuerpo** (ATQ-1JA-14).
+  - **Las llaves de más se ignoran:** `claseId` de otra clase, `creadoPor`, `serieId`, `id`, `version`, `sesionesProgramadas` y `mascara`. La serie queda en la clase de la ruta, con su propio id, en la versión 0 y con el maestro como autor.
+  - **Responden `400` con su campo, nunca `500`, y nada se escribe:**
+    - 19 cuerpos malos de la ruta 22;
+    - los cuerpos `null`, `[]`, un texto y un número;
+    - 8 de la ruta 23, incluida `version` negativa, decimal, de texto, nula o ausente.
+  - **00:00 y 23:59 se aceptan.**
+  - **Un título con un carácter nulo, de control o bidireccional:** las rutas 22 y 2 deciden igual, y ninguna da `500`.
+- **IDOR** (ATQ-1JA-15). El ancla de esta clase, pedida por el maestro de otra clase o por el admin con la ruta de esa otra clase, da `404 SESION_NO_ENCONTRADA` en las rutas 23 y 24, y nada cambia.
+- **La respuesta de «Solo esta» sobre una sesión de una serie** (ATQ-1JA-16) pasa `sesionEnVivoRespuestaSchema`, con la serie, su zona y su versión.
+
+**Mutaciones** (solo en "Se toca"; copia previa, un ancla que aparece una vez, restauración desde la copia y `cmp`). Las de `shared/src` se compilan (`npm run build`) antes y después, y el `dist` quedó idéntico: los 51 archivos, por SHA-256. Script: `scratchpad/ja-r1/mut-ja.sh`; salidas: `scratchpad/ja-r1/mut/<id>.txt`.
+
+| Id | Archivo y cambio | Corrida | La mata |
+|---|---|---|---|
+| M1 | `serie-en-vivo.ts`: `DIAS_MAXIMOS_DE_ANTICIPACION_DE_LA_SERIE = 366` → `365` | `series-01j.test.ts`: `1 failed \| 33 passed (34)` | VIVO-1JA-05 «el borde de 366 días», en el borde mismo (`:314`, `expected { tipo: 'error' … } to match { tipo: 'ok' }`), antes que la igualdad de las dos constantes |
+| M2 | `serie-en-vivo.ts`: el límite con `365 * MS_POR_DIA` (la constante sigue en 366) | `series-01j.test.ts` y `envivo-series-01j`: `1 failed \| 63 passed (64)` | lo mismo, en `:314` |
+| M3 | `series.ts`: `fechaDeCalendario` con los métodos locales | `hasta-tz` con TZ=America/Tijuana: `2 failed \| 1 passed (3)`; con TZ=Pacific/Kiritimati: `3 passed (3)` | ATQ-1JA-18 (a) y (b), solo en Tijuana: `expected [ '2027-01-30' ] to deeply equal [ '2027-01-31' ]` |
+| M4 | `series.ts`: `fechaParaLaBase` con la medianoche local (sin `Z`) | `hasta-tz` con TZ=Pacific/Kiritimati: `2 failed \| 1 passed (3)`; con TZ=America/Tijuana: `3 passed (3)` | ATQ-1JA-18 (a) y (b), solo en Kiritimati |
+| M5 | `series-en-vivo.ts`: `hasta` al cancelar con la fecha UTC de la última | mi archivo: `3 failed \| 29 passed (32)` | ATQ-1JA-13 (más los dos rojos de T-54) |
+| M6 | `series-en-vivo.ts`: sin `if (count === 0) throw errorSerieModificada()` | mi archivo: `3 failed \| 29 passed (32)` | ATQ-1JA-10 (c) |
+| M7 | `series-en-vivo.ts`: el `updateMany` de la serie sin `version: ancla.version` (la redundancia declarada) | mi archivo con `-t "ATQ-1JA-10"`: `1 failed \| 2 passed \| 29 skipped (32)` | ATQ-1JA-10 (c) |
+| M8 | handler, ruta 22: un `encolarVarios` por trabajo | mi archivo: `3 failed \| 29 passed (32)` | ATQ-1JA-07 |
+| M9 | `series-en-vivo.ts`, `programarSerie`: un `create` por fila en lugar del `createMany` | mi archivo: `3 failed \| 29 passed (32)` | ATQ-1JA-07 |
+
+**Las restauraciones.** Las 11 corridas quedaron restauradas idénticas (`cmp`). Los SHA-256 de producción son los mismos antes y después:
+- `shared/src/serie-en-vivo.ts`: `9cfdb867…288c`;
+- `backend/src/core/envivo/series.ts`: `88a3edcf…4019`;
+- `backend/src/adapters/db/series-en-vivo.ts`: `a656fce4…3d8b`;
+- `backend/src/handlers/envivo/sesiones.ts`: `a01b7f62…afde`.
+
+**Una corrida de M3 y M4 desde Git Bash no sirvió** (O-10). La primera vez corrí M3 y M4 con `TZ=… npx vitest` desde Git Bash. Git Bash no le pasa `TZ` a Node en Windows, así que esas corridas fueron en la zona del equipo y no valen. Por eso la precondición de ATQ-1JA-18 exige ahora `ATQ_TZ_ESPERADA`.
+- Las corridas que valen son desde PowerShell (`scratchpad/ja-r1/vitest-tz.sh`).
+- Su control negativo es `TZ=America/Tijuana` con `ATQ_TZ_ESPERADA=Pacific/Kiritimati`: la precondición falla, con «esperada Pacific/Kiritimati, TZ=America/Tijuana, proceso America/Tijuana».
+
+## Observaciones
+- **O-08 (para 01jb).** La misma carrera, el ancla de una serie de una sola sesión abierta en medio, da textos distintos según la ruta (ATQ-1JA-03):
+  - la ruta 24 dice `409 SESION_YA_INICIADA`;
+  - la ruta 23 dice `400` «hasta: No hay ninguna clase en esos días entre las dos fechas», porque la fecha del ancla queda ocupada y no hay nada que crear.
+
+  Es lo que manda el paso 5 de §E10.4, así que no es hallazgo. Pero la persona leerá en «Fecha de fin» un texto que no explica lo que pasó. Lo dejo para el inventario de mensajes de 01jb.
+- **O-09 (para 01jb, RE-30).** La zona se guarda tal como llega, sin normalizar.
+  - Se aceptan `utc`, `america/mexico_city`, `US/Eastern`, `EST5EDT`, `-00:00` y `SystemV/AST4`, y Node las resuelve a otro nombre.
+  - Node resuelve `Asia/Kathmandu` a `Asia/Katmandu`, y otros navegadores no hacen lo mismo.
+  - Si 01jb compara `serie.zona` con la zona del navegador como texto, RE-30 puede aparecer con la misma zona escrita de otra forma.
+  - En el servidor no hay daño: cada uso pasa por `Intl` con el nombre guardado.
+- **O-10.** Desde Git Bash, `TZ=… comando` no le llega a Node en Windows (`process.env.TZ` queda `undefined`). Una corrida «con zona» desde ahí pasa en la zona del equipo sin avisar.
+  - Mi archivo lo detecta con `ATQ_TZ_ESPERADA`.
+  - En la suite, ATQ-1JA-18 corre en la zona del equipo (−6). Ahí detecta una vuelta con métodos locales (M3), pero no una ida con la medianoche local (M4). M4 solo muere con el proceso en una zona positiva, y ninguna prueba del programador la vería.
+- **O-11.** La redundancia declarada de `version: ancla.version` (y de su `throw`) sigue siendo cierta en producción, porque ningún escritor cambia la versión sin tomar la clase. Pero ya no es invisible: ATQ-1JA-10 (c), con un escritor fuera de la clase, mata M6 y M7.
+
+## No atacado y por qué
+- **Archivar la clase entre la cadena y la transacción** (R-66): es heredado y aceptado en el plan. El borrado definitivo en ese hueco sí lo ataqué (ATQ-1JA-09).
+- **Una zona guardada que `Intl` deje de reconocer** (el `500` de R-62): es un riesgo aceptado, y solo se llega escribiendo en la base a mano.
+- **La serie repetida tras una respuesta perdida** (R-61): aceptada, sin llave de idempotencia.
+- **La interfaz** (01jb), el worker que procesa `CLASE_POR_COMENZAR` y el proveedor: fuera de 01ja, o sin cambios. Ningún navegador.
+- **La paginación de la ruta 1:** solo suma la llave `serie`. Con 185 sesiones, la vista de la serie la cubren VIVO-1JA-15 y 25; no repetí la paginación.
+
+## Corridas
+Todas desde `backend/`, una a la vez, después de restaurar la última mutación.
+
+- **Mi archivo principal, la primera vez:** `npx vitest run test/series-01ja-r1.ataque.test.ts` dio `Tests  30 passed (30)`. Todavía no tenía ATQ-1JA-17.
+  - Con ATQ-1JA-17 (`-t "ATQ-1JA-17"`): `Tests  2 failed | 30 skipped (32)`. Son los dos rojos de T-54.
+- **El archivo de zonas:** `npx vitest run test/hasta-tz-01ja-r1.ataque.test.ts`, desde PowerShell con `$env:TZ` y `$env:ATQ_TZ_ESPERADA`.
+  - Con `Pacific/Kiritimati`: `Tests  3 passed (3)`.
+  - Con `America/Tijuana`: `Tests  3 passed (3)`.
+- **La selección.**
+  - **Comando:** `node ../node_modules/vitest/vitest.mjs run <82 archivos>`.
+  - **Qué reúne:**
+    - `test/envivo*.test.ts` y `src/core/envivo/*.test.ts`: 36 archivos;
+    - `test/migracion-envivo-01j.integracion.test.ts`;
+    - mis 2 archivos;
+    - los lectores del código.
+  - **Los lectores:** el grep `rg -l --glob '!**/.env' --glob '!**/.env.*' "readFileSync|readdirSync|readdir\(|readFile\(|import\.meta\.glob|printRoutes" src test` dio 50 archivos `.test.ts`. La lista no salió vacía. Entre ellos están `sesiones-y-cadena.ataque` (C-57), `lecturas-fx-r2.ataque` (C-58), `clases-archivadas-matriz` y `higiene-de-pruebas`.
+  - **Los 82:** la unión, con las rutas normalizadas. `rg` en Windows da rutas con `\`.
+  - **Resultado:** `Test Files  1 failed | 81 passed (82)` · `Tests  2 failed | 1186 passed (1188)` · `Duration  84.62s`. Los únicos rojos son ATQ-1JA-17 (a) y (b), por T-54. Ningún archivo del programador ni de otro encargo quedó en rojo.
+- **`npm run lint`:** termina con 0; la última línea es `tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`.
+
+**PA-07, sobre la salida completa de la selección** (`scratchpad/ja-r1/seleccion-salida.txt`, contada con `grep -ac`):
+
+| Término | Cuenta |
+|---|---|
+| `40P01` | 0 |
+| `deadlock detected` | 0 |
+| `could not serialize` | 0 |
+| `too many clients` | 0 |
+| `"Error no controlado"` | 0 |
+| `"code":"P2028"` | 0 |
+
+No hay nada que atribuir por ruta. El control positivo y el inventario se cotejan en la corrida completa, que es del manager.
+
+**Pendiente para el programador:** T-54.
+
+## ENVIVO-01ja · Ronda 2 (2026-12-07)
+# Reporte del Tester — Series de clases en vivo (servidor) — Ronda 2
+Veredicto: **RESISTE** (0 hallazgos)
+Verificación propia: lint termina con 0 · selección del módulo, los lectores, las pruebas de las rutas 23 y 24 y mis archivos: `Test Files  84 passed (84)` · `Tests  1241 passed (1241)`
+
+**Base.**
+- Plan `4f38c965…d98481` (8873 líneas; §E10.T en la línea 1544).
+- Corrección de T-54: `borrarCandidatas` con `terminaEn: { gte: ahora }` solo en su `findMany` (`backend/src/adapters/db/series-en-vivo.ts`, `8f07e0bb…1c42`, igual al principio y al final de la ronda).
+- VIVO-1JA-27 (a) a (d) del programador; resumen desde la línea 6229; verificación del manager, `revision.md` 11246 a 11380.
+- Docker con los dos contenedores de `infra/` y nada más. La otra copia no corrió pruebas. Nadie llamó al proveedor.
+
+**Archivos nuevos** (solo pruebas; no toqué producción, ni pruebas normales, ni otras `*.ataque`; los de la ronda 1 siguen con el mismo SHA-256, `e88e2119…b1bf` y `8c3702d1…8084`):
+
+| Archivo | Casos | Líneas | SHA-256 |
+|---|---|---|---|
+| `backend/test/series-01ja-r2.ataque.test.ts` | 13 (ATQ-1JA-19 a 24 y 26) | 894 | `21148c24fa1b7342df2f44440676fd311bc24f13e3f835b5c313748c813b4d39` |
+| `backend/test/reloj-vivo-1ja27-01ja-r2.ataque.test.ts` | 1 propio (ATQ-1JA-25) más los 35 del archivo del programador, importados con el reloj fijo | 19 | `a4ce9bcb53edcf15976d2cbd793591a15ff62b0e3409fe83a95fc06ab64afd9a` |
+
+Los ayudantes del primero son los de la ronda 1, más el registro de los ids de cada `cancelarVarios`. Escribí archivos nuevos en lugar de sumar a los de la ronda 1. El segundo fija el reloj de `Date` (`ATQ_RELOJ`, por omisión las 21:00 de Ciudad de México del 2026-12-08) antes de importar `envivo-series-01j.integracion.test.ts`, sin cambiarlo.
+
+## Hallazgos
+Ninguno.
+
+## Atacado sin hallazgos
+1. **ATQ-1JA-17 (a) y (b), sin tocarlos:** `series-01ja-r1.ataque.test.ts` da `Tests  32 passed (32)`. `hasta-tz-01ja-r1.ataque.test.ts`, desde PowerShell, da `3 passed (3)` con `Pacific/Kiritimati` y con `America/Tijuana`.
+2. **N-57, la terminada en otro día local que el ancla** (ATQ-1JA-19, todo por HTTP con el reloj fijo). Serie de los 7 días a las 23:00 de Ciudad de México, del 1 al 4 de febrero de 2027. Con «Solo esta», el ancla (la del 1) dura 300 minutos, hasta las 04:00 del 2, y la segunda pasa al 2, de 00:30 a 00:45. A la 01:00 del 2:
+   - **(b) ruta 23 a las 23:00:** `{ sesionesProgramadas: 2, sesionesConservadas: 1 }`. La terminada ocupa **su** fecha local (el 2, no la del ancla) y no se repite. El 1 a las 23:00 ya pasó y no vuelve. Se crean el 3 y el 4. Las fechas quedan `[02-02, 02-03, 02-04]` y `hasta` = 2027-02-04.
+   - **(c) ruta 23 con `hasta` = la fecha del ancla:** `400` «hasta: No hay ninguna clase en esos días entre las dos fechas», y nada cambia (sesiones, serie y trabajos). La terminada está después de `hasta`, pero no se toca.
+3. **La terminada como única que queda** (ATQ-1JA-19 (a), ruta 24 por HTTP): `{ sesionesCanceladas: 3, sesionesConservadas: 1 }`. Solo queda la terminada. La serie no se borra: versión 1 y `hasta` = `2027-02-02` (su fecha local, leída como `hasta::text`). En «Anteriores» del maestro, la sesión trae `serie.hasta` = `2027-02-02`.
+4. **Una terminada y una abierta en la misma cola** (ATQ-1JA-20). La serie base, con el ancla del 3 de 16:00 a 19:00 UTC, la tercera movida al 3 de 16:30 a 16:45, la del 10 abierta, y ahora a las 17:00 UTC.
+   - **Ruta 24:** `{ 3, 2 }`. `alCancelar` recibe exactamente el ancla, el 8 y el 12. Quedan la primera, la terminada y la abierta, sus dos trabajos siguen `created`, y `hasta` = 2027-02-10.
+   - **Ruta 23 a las 12:00:** `{ 3, 2 }`. Se cancelan los mismos tres. Las fechas quedan `[01, 03, 05, 08, 10, 12]`, sin repetir el 3 ni el 10.
+5. **`cancelarVarios` por HTTP sin el trabajo de la terminada** (ATQ-1JA-19 (a) y (b)). Se capturaron los ids de la única llamada a `cancelarVarios` de la petición. Es exactamente la lista de los trabajos de las demás, sin el de la terminada, que sigue `created`.
+6. **El borde `termina_en = ahora` en la ruta 23** (ATQ-1JA-21, con `ahora` fijo).
+   - **Con ahora = 16:45:00.000 UTC**, el fin de la tercera: es candidata y sale con su trabajo `cancelled`; su fecha vuelve a las 11:00: `{ 5, 0 }`.
+   - **Un milisegundo después:** se conserva, se cuenta y ocupa el 3: `{ 4, 1 }`. Su trabajo no se cancela.
+7. **VIVO-1JA-27 con el reloj fijo** (ATQ-1JA-25). Los 5 casos de VIVO-1JA-27, más mi aserción del reloj, dan `Tests  6 passed | 30 skipped (36)` en cada uno de estos instantes:
+   - `2026-12-09T02:59Z`: 20:59 de Ciudad de México, el último minuto con la zona de México;
+   - `03:00Z`: 21:00, cuando pasa a Tokio;
+   - `08:59Z`: 02:59;
+   - `09:00Z`: 03:00, cuando vuelve a México;
+   - `2026-12-31T23:30Z` y `2027-01-01T05:59Z`: el cambio de año.
+
+   El archivo completo, con el reloj fijo por omisión, da `Tests  36 passed (36)`. Comando: `ATQ_RELOJ=<instante> node ../node_modules/vitest/vitest.mjs run test/reloj-vivo-1ja27-01ja-r2.ataque.test.ts -t "VIVO-1JA-27|ATQ-1JA-25"`. Comprobé que la variable le llega a Node desde Git Bash; solo `TZ` no llega (O-10).
+
+   VIVO-1JA-27 sigue leyendo la hora real (`Date.now()` y `zonaDeDia`), y la regla del 2026-10-07 lo cuenta como hallazgo. No lo abro de nuevo porque el Arbitraje 1 del manager lo aceptó, y porque en estos seis instantes no se rompe.
+8. **Un `hasta` nuevo anterior a una conservada** (ATQ-1JA-22). Con la del 10 abierta:
+   - **La cola desde el 3, con `hasta` = 2027-02-05:** `{ 2, 1 }`. Las fechas quedan `[01, 03, 05, 10]`. La serie guarda **`hasta` = 2027-02-05** aunque la abierta del 10 sigue en ella (versión 1). Es lo que manda el paso 7 de §E10.4: «La serie toma los días y la fecha de fin nuevos». Ver O-12.
+   - **Cancelar desde la nueva del 3:** `{ 2, 1 }`, y `hasta` vuelve a `2027-02-10`, la fecha de la última (versión 2).
+   - **Otra cola desde la primera con versión 2:** `{ 5, 1 }`. Las fechas vuelven a las 6 de la serie base sin repetir el 10, y la abierta conserva su trabajo `created`.
+   - **La variante de la medianoche** es el punto 2 (c): con `hasta` anterior a la terminada y sin fechas nuevas, `400` sin cambios.
+9. **La terminada con su trabajo ya completado o fallido** (ATQ-1JA-23; el estado se pone por SQL en `pgboss.job`).
+   - **Ruta 24, con el trabajo de la terminada `completed` y el del ancla `failed`:** `{ 4, 1 }`. `cancelarVarios` lleva el del ancla sin fallar y no lleva el de la terminada. Los dos conservan su estado y los otros tres quedan `cancelled`.
+   - **Ruta 23, al revés:** `{ 4, 1 }`. Los dos conservan su estado, y los 4 trabajos nuevos nacen `created`.
+
+**Además:**
+- **El filtro sin repetir en el `deleteMany` y la ruta 3** (ATQ-1JA-24).
+  - **(a) Las dos rutas a la vez, por HTTP:** «Solo esta» sobre la cuarta (la deja 30 minutos más tarde y de 15) y la cola desde la tercera, formadas en ese orden detrás de la fila de la clase: 200 y 200, con `{ 4, 0 }`. La cuarta movida sale. Ningún trabajo vivo queda sin sesión.
+  - **(b) Lo que el comentario del adaptador da por hecho:** un escritor fuera de la clase, solo posible por SQL, vuelve terminada a la cuarta entre el `findMany` y el `deleteMany` (gancho después del `findMany`). La cuarta se borra igual, `{ 4, 0 }`. No es hallazgo: el único escritor de `termina_en` por la API es la ruta 3, bajo la misma fila de la clase, y exige un `inicio` futuro, así que nunca vuelve terminada a una candidata. La prueba deja escrita esa dependencia, como O-11 dejó la de la versión.
+- **ATQ-1JA-26 (documenta O-13):** a las 17:00, «Solo esta» mueve al futuro la terminada de la serie (`200`) y cancela otra terminada (`204`). La versión de la serie no cambia.
+
+**Mutaciones** (solo en "Se toca": copia previa, un ancla que aparece una vez, restauración desde la copia y `cmp`). Script: `scratchpad/ja-r1/mut-ja.sh`; salidas: `scratchpad/ja-r1/mut/R2-M*.txt`.
+
+| Id | Cambio en `series-en-vivo.ts` | Corrida de `series-01ja-r2` | La matan |
+|---|---|---|---|
+| R2-M1 | sin `terminaEn: { gte: ahora },` | `7 failed \| 5 passed (12)` | ATQ-1JA-19 (a) y (b), 20 (a) y (b), 21 (b), 23 (a) y (b) |
+| R2-M2 | `gte` → `gt` | `1 failed \| 11 passed (12)` | ATQ-1JA-21 (a), el borde |
+
+Las dos corridas quedaron restauradas idénticas. El SHA-256 del adaptador es `8f07e0bb…1c42` antes y después. Los SHA-256 de `series.ts` (`88a3edcf…4019`), el handler (`a01b7f62…afde`) y `shared/src/serie-en-vivo.ts` (`9cfdb867…288c`) no cambiaron.
+
+## Observaciones
+- **O-12 (para 01jb y el arquitecto).** Tras la ruta 23 con un `hasta` anterior a una sesión que se conserva (abierta o terminada), la serie guarda el `hasta` nuevo aunque esa sesión siga en ella. En ATQ-1JA-22, `hasta` = 2027-02-05 con una abierta el 10.
+  - Es lo que manda el paso 7 de §E10.4, así que no es hallazgo.
+  - La ruta 24 hace lo contrario: lleva `hasta` a la fecha de la última sesión. Después de cancelar, `hasta` vuelve a 2027-02-10.
+  - Daño posible en 01jb: la etiqueta «Se repite … hasta el 5 de febrero» saldría en la sesión del 10. Y el formulario de «Esta y las siguientes» propondría como fecha de fin una anterior a una sesión que sigue.
+- **O-13 (heredado, fuera de 01ja).** «Solo esta» no mira `termina_en`: `decidirEdicion` y `decidirCancelacion` (`core/envivo/sesiones.ts:132-155`) solo miran `abierta_en` y la versión. ATQ-1JA-26 lo muestra con una terminada de la serie: la ruta 3 la mueve al futuro (200) y la ruta 4 la cancela (204).
+  - Cancelarla es lo que dice S-E10-10 («Cancelar clase» de una que nunca se abrió, en «Anteriores»).
+  - Editarla choca con la letra de DH-66 (a) («una clase que ya terminó no se edita»). Pero esa regla se escribió para la cola, y la ruta 3 es de ENVIVO-01b. Lo dejo para que el arquitecto decida si DH-66 (a) alcanza a «Solo esta».
+
+## N-58 (solo lectura; no lo corregí ni toqué esas pruebas)
+- **Alta (POST de la sala):** la prueba es «VIVO-1C03b: una clase archivada o inexistente, una persona inactiva o el admin ⇒ 400 …», en `backend/test/envivo-salas.integracion.test.ts:153`. Su caso `{ usuarioIds: [e.adminId] }` (línea 159) exige `400 VALIDACION` con «Hay una clase o una persona que ya no se puede invitar.» y que no se escriba nada.
+- **Edición (PUT de la sala):** **ninguna prueba** invita al admin al editar. `rg "usuarioIds: \[[^\]]*admin" backend/test` solo da VIVO-1C03b y dos salas creadas directo en la base, sin la API (`envivo-cupo-01d2.integracion.test.ts:285` y `cupo-01d2a-r1.ataque.test.ts:344`).
+  - El camino es el mismo que en el alta: `comprobarInvitados` (`backend/src/adapters/db/salas.ts:185`, con `rol: { in: ["estudiante", "maestro"] }` en la línea 200), llamada en el alta (`:280`) y en la edición (`:356`).
+  - Que la edición pasa por esa validación lo prueba ATQ-VIVO-C04 (`backend/test/envivo-01c-r1.ataque.test.ts:304`), con una clase archivada que da `400`, no con el admin.
+  - Por el código, el `500` no se provoca por HTTP en la edición, pero ninguna prueba lo fija.
+- **VIVO-1D2B-03** (`test/envivo-listas-01d2.integracion.test.ts`) entró en mi selección y quedó en verde: el archivo pasó entre los 84. No hizo falta el control de correr el archivo solo.
+
+## No atacado y por qué
+- **La interfaz (01jb), el worker y el proveedor:** fuera de 01ja. Ningún navegador.
+- **El `deleteMany` con el filtro repetido como mutación:** no la corrí. Repetirlo no cambia nada observable mientras el único escritor de `termina_en` tome la clase. ATQ-1JA-24 (b) deja escrita la dependencia.
+- **R-61, R-62 y R-66:** riesgos aceptados en el plan, como en la ronda 1.
+
+## Corridas
+Todas desde `backend/`, una a la vez.
+- **`node ../node_modules/vitest/vitest.mjs run test/series-01ja-r2.ataque.test.ts`:** la primera vez, `Tests  12 passed (12)`. Al final, con ATQ-1JA-26, `Test Files  1 passed (1)` · `Tests  13 passed (13)` · `Duration  12.08s`.
+- **Los archivos de la ronda 1:** `series-01ja-r1` da `Tests  32 passed (32)`. `hasta-tz-01ja-r1`, desde PowerShell (`scratchpad/ja-r1/vitest-tz.sh`), da `3 passed (3)` con `Pacific/Kiritimati` y con `America/Tijuana`.
+- **La envoltura del reloj:** las seis corridas del punto 7 y la completa, arriba.
+- **La selección.**
+  - **Comando:** `node ../node_modules/vitest/vitest.mjs run <84 archivos>`, con la lista en `scratchpad/ja-r2/seleccion.txt` y la salida en `scratchpad/ja-r2/seleccion-salida.txt`.
+  - **Qué reúne:**
+    - `test/envivo*.test.ts` y `src/core/envivo/*.test.ts`: 36 archivos;
+    - `test/migracion-envivo-01j.integracion.test.ts`;
+    - mis 4 archivos de 01ja;
+    - **los lectores del código**, buscados en esta corrida: `rg -l --glob '!**/.env' --glob '!**/.env.*' "readFileSync|readdirSync|readdir\(|readFile\(|import\.meta\.glob|printRoutes" src test`, filtrado a `.test.ts`. Dio 50; la lista no salió vacía;
+    - **las pruebas de las rutas 23 y 24 y de sus funciones:** `rg -l "editarSiguientes|cancelarSiguientes|/siguientes|urlSiguientes" src test`. Dio 10, todos ya dentro de las listas anteriores.
+  - Unión con rutas normalizadas (de `\` a `/`): 84 archivos.
+  - **Resultado:** `Test Files  84 passed (84)` · `Tests  1241 passed (1241)` · `Duration  88.55s`. Corrió antes de que sumara ATQ-1JA-26, que corrí después en su archivo.
+- **`npm run lint`:** termina con 0, también después de ATQ-1JA-26. La última línea es `tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`.
+
+**PA-07, sobre la salida completa de la selección** (contada con `grep -ac`):
+
+| Término | Cuenta |
+|---|---|
+| `40P01` | 0 |
+| `deadlock detected` | 0 |
+| `could not serialize` | 0 |
+| `too many clients` | 0 |
+| `"Error no controlado"` | 0 |
+| `"code":"P2028"` | 0 |
+
+No hay nada que atribuir por ruta. El control positivo y el inventario se cotejan en la corrida completa, que es del manager.
+
+**Para la corrida completa del manager:** la envoltura del reloj vuelve a correr los 35 casos de `envivo-series-01j.integracion.test.ts` con el reloj fijo, y la suite completa crece en 36 casos. Con el reloj por omisión pasan los 36.

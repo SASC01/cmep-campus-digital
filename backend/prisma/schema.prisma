@@ -222,6 +222,7 @@ model Clase {
   tareas             Tarea[]
   dudas              Duda[]
   sesionesEnVivo     SesionEnVivo[]
+  seriesEnVivo       SerieEnVivo[]
   invitacionesDeSala InvitacionDeSala[]
   grabaciones        GrabacionDeClase[]
   vinculo            ClaseVinculada?         @relation("ClaseQueRecibe")
@@ -611,7 +612,7 @@ enum EstadoGrabacion {
 // autor de una publicación (R-11). cerrada_en la pone el cierre de aulas del worker cuando el proveedor
 // ya no conoce el aula de una sesión abierta, y la borra la entrada de un moderador (ENVIVO-01d2b). A
 // mano en la migración: el CHECK sesiones_en_vivo_cerrada_tras_abrir y el índice parcial
-// sesiones_en_vivo_abiertas_sin_cerrar_idx.
+// sesiones_en_vivo_abiertas_sin_cerrar_idx. serie_id agrupa las sesiones de una serie (ENVIVO-01ja).
 model SesionEnVivo {
   id              String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   claseId         String?            @map("clase_id") @db.Uuid
@@ -624,6 +625,7 @@ model SesionEnVivo {
   abiertaEn       DateTime?          @map("abierta_en") @db.Timestamptz(3)
   cerradaEn       DateTime?          @map("cerrada_en") @db.Timestamptz(3)
   trabajoId       String?            @map("trabajo_id")
+  serieId         String?            @map("serie_id") @db.Uuid
   version         Int                @default(0)
   creadoEn        DateTime           @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn   DateTime           @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
@@ -631,12 +633,36 @@ model SesionEnVivo {
   autor           Usuario            @relation("SesionesEnVivoCreadas", fields: [creadoPor], references: [id], onDelete: Restrict)
   invitaciones    InvitacionDeSala[]
   grabaciones     Grabacion[]
+  serie           SerieEnVivo?       @relation(fields: [serieId], references: [id], onDelete: SetNull)
 
   // Pasadas de una clase (inicio DESC, id DESC) y la fila del cursor.
   @@index([claseId, inicio(sort: Desc), id(sort: Desc)])
   // Próximas de una clase (termina_en >= ahora, §E2.2) y «Próximas» de 01c.
   @@index([claseId, terminaEn])
+  // La cola de una serie («Esta y las siguientes»).
+  @@index([serieId, inicio])
   @@map("sesiones_en_vivo")
+}
+
+// ENVIVO-01ja (§E10): una serie de clases en vivo de una clase. dias es un mapa de bits (lunes = 1 …
+// domingo = 64); hasta, la fecha de fin local e incluida (DATE: excepción aceptada a «Fechas
+// timestamptz en UTC»); zona, la zona horaria IANA con que se programó, en la que se leen dias y hasta.
+// El título, la hora y la duración viven en cada sesión. A mano en la migración: los CHECK
+// series_en_vivo_dias, series_en_vivo_zona y sesiones_en_vivo_serie_solo_en_clase.
+model SerieEnVivo {
+  id            String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  claseId       String         @map("clase_id") @db.Uuid
+  dias          Int
+  hasta         DateTime       @db.Date
+  zona          String
+  version       Int            @default(0)
+  creadoEn      DateTime       @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime       @default(now()) @updatedAt @map("actualizado_en") @db.Timestamptz(3)
+  clase         Clase          @relation(fields: [claseId], references: [id], onDelete: Cascade)
+  sesiones      SesionEnVivo[]
+
+  @@index([claseId])
+  @@map("series_en_vivo")
 }
 
 // ENVIVO-01b (§D-2, §E2.1; 01c la usa). Invitados de una sala del administrador: una clase completa

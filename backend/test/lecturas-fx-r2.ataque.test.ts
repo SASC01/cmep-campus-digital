@@ -973,7 +973,11 @@ describe("ataque FIX-CLASES r2: las lecturas con cursor que quedan fuera (O-4 y 
   // participación o una réplica con participacionForo.deleteMany; las réplicas de una principal caen
   // en cascada. Lo que protege no cambia: sigue sin DELETE FROM ni TRUNCATE crudos y nada borra
   // enlaces_registro ni usuarios.
-  it("O-4: en backend/src solo se borran clases, movimientos de inscripción, inscripciones, asignaciones de maestro, publicaciones, comentarios, temas, categorías, criterios de rúbrica, puntajes de rúbrica, dudas, participaciones de foro, sesiones en vivo, invitaciones de sala, referencias de grabaciones y vínculos entre clases; nada borra enlaces_registro ni usuarios", () => {
+  // ENVIVO-01ja, C-58 (§E10.P; §E10.4, cancelar «Esta y las siguientes»): cuando una serie se queda
+  // sin sesiones, cancelarSiguientes (adapters/db/series-en-vivo.ts) borra su fila con
+  // serieEnVivo.deleteMany (sesiones: { none: {} }), con Prisma. Lo que protege no cambia: sigue sin
+  // DELETE FROM ni TRUNCATE crudos y nada borra enlaces_registro ni usuarios.
+  it("O-4: en backend/src solo se borran clases, movimientos de inscripción, inscripciones, asignaciones de maestro, publicaciones, comentarios, temas, categorías, criterios de rúbrica, puntajes de rúbrica, dudas, participaciones de foro, series en vivo, sesiones en vivo, invitaciones de sala, referencias de grabaciones y vínculos entre clases; nada borra enlaces_registro ni usuarios", () => {
     const raiz = join(import.meta.dirname, "..", "src")
     const borrados = new Set<string>()
     const crudos: string[] = []
@@ -1006,6 +1010,8 @@ describe("ataque FIX-CLASES r2: las lecturas con cursor que quedan fuera (O-4 y 
       "participacionForo",
       "publicacion",
       "puntajeRubrica",
+      // ENVIVO-01ja, C-58 (§E10.P): cancelar «Esta y las siguientes» borra la serie que se queda sin sesiones.
+      "serieEnVivo",
       // ENVIVO-01b, C-3 (§D-4): cancelar una clase en vivo borra su fila con Prisma.
       "sesionEnVivo",
       "tema",

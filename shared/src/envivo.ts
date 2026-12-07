@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { textoDeUnaLineaSchema } from "./clases.js"
+import { errorDeLasFechas, esFechaDeCalendario, esZonaValida } from "./serie-en-vivo.js"
 
 // ENVIVO-01b (§D-3, rutas 1 a 5; S-01 y S-03). Las clases en vivo de una clase: programar, editar,
 // cancelar, listar y entrar al aula. Ninguna respuesta lleva el meetingID, el id del trabajo de la
@@ -80,6 +81,18 @@ export const editarSesionSchema = z.object({
     .min(0, MENSAJE_VERSION_SESION),
 })
 
+// ENVIVO-01ja (§E10.6): la serie de una sesión, solo si la sesión es de una serie. version y zona solo
+// van a quien gestiona; el alumno recibe la serie sin ellas, para la etiqueta «Se repite».
+const LONGITUD_MAXIMA_ZONA = 64
+
+export const serieDeLaSesionSchema = z.strictObject({
+  id: z.uuid(),
+  dias: z.array(z.number().int().min(1).max(7)).min(1).max(7),
+  hasta: z.iso.date(),
+  zona: z.string().min(1).max(LONGITUD_MAXIMA_ZONA).optional(),
+  version: z.number().int().min(0).optional(),
+})
+
 // version solo va a quien gestiona (maestros de la clase y admin); el alumno recibe puedeGestionar y
 // puedeIniciar en false. Los decide el servidor (core/envivo/sesiones.ts); la interfaz solo los lee.
 export const sesionEnVivoSchema = z.strictObject({
@@ -91,6 +104,7 @@ export const sesionEnVivoSchema = z.strictObject({
   puedeGestionar: z.boolean(),
   puedeIniciar: z.boolean(),
   version: z.number().int().min(0).optional(),
+  serie: serieDeLaSesionSchema.optional(),
 })
 
 export const sesionEnVivoRespuestaSchema = z.strictObject({ sesion: sesionEnVivoSchema })
@@ -361,6 +375,87 @@ export const listaDeVinculosRespuestaSchema = z.strictObject({
   siguienteCursor: z.uuid().nullable(),
 })
 
+// ENVIVO-01ja (§E10.6, rutas 22 a 24; DH-67 (b)). Las series de clases en vivo: programar una serie y
+// cambiar o cancelar «esta y las siguientes». La zona solo viaja al programar y se guarda en la serie.
+// Mensajes sin prefijo: validarCuerpo arma «campo: mensaje» con la ruta de zod unida con puntos.
+export const MENSAJE_DIAS_SERIE = "Elige al menos un día"
+export const MENSAJE_HORA_SERIE = "Elige la hora"
+export const MENSAJE_DESDE_SERIE = "Elige la fecha de inicio"
+export const MENSAJE_HASTA_SERIE = "Elige la fecha de fin"
+export const MENSAJE_ZONA_SERIE = "La zona horaria no es válida"
+const MENSAJE_VERSION_SERIE = "La versión de la serie no es válida"
+
+// Del 1 (lunes) al 7 (domingo), de 1 a 7 días y sin repetidos.
+export const diasDeLaSerieSchema = z
+  .array(
+    z
+      .number({ error: MENSAJE_DIAS_SERIE })
+      .int(MENSAJE_DIAS_SERIE)
+      .min(1, MENSAJE_DIAS_SERIE)
+      .max(7, MENSAJE_DIAS_SERIE),
+    { error: MENSAJE_DIAS_SERIE },
+  )
+  .min(1, MENSAJE_DIAS_SERIE)
+  .max(7, MENSAJE_DIAS_SERIE)
+  .refine((dias) => new Set(dias).size === dias.length, MENSAJE_DIAS_SERIE)
+
+export const horaDeLaSerieSchema = z
+  .string({ error: MENSAJE_HORA_SERIE })
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, MENSAJE_HORA_SERIE)
+
+export const zonaSchema = z
+  .string({ error: MENSAJE_ZONA_SERIE })
+  .max(LONGITUD_MAXIMA_ZONA, MENSAJE_ZONA_SERIE)
+  .refine(esZonaValida, MENSAJE_ZONA_SERIE)
+
+const versionDeLaSerieSchema = z
+  .number({ error: MENSAJE_VERSION_SERIE })
+  .int(MENSAJE_VERSION_SERIE)
+  .min(0, MENSAJE_VERSION_SERIE)
+
+export const programarSerieSchema = z
+  .object({
+    titulo: tituloDeSesionSchema,
+    duracionMinutos: duracionDeSesionSchema.default(DURACION_POR_OMISION_MINUTOS),
+    dias: diasDeLaSerieSchema,
+    hora: horaDeLaSerieSchema,
+    desde: z.iso.date({ error: MENSAJE_DESDE_SERIE }),
+    hasta: z.iso.date({ error: MENSAJE_HASTA_SERIE }),
+    zona: zonaSchema,
+  })
+  .superRefine((serie, contexto) => {
+    // zod 4 corre el superRefine aunque haya errores de campo: con una fecha inválida, nada más.
+    if (!esFechaDeCalendario(serie.desde) || !esFechaDeCalendario(serie.hasta)) return
+    const error = errorDeLasFechas(serie.desde, serie.hasta, "nueva")
+    if (!error) return
+    contexto.addIssue({ code: "custom", path: [error.campo], message: error.mensaje })
+  })
+
+// Sin desde (es la fecha del ancla; la regla de hasta la aplica core/) y sin zona (la de la serie):
+// z.object descarta las llaves que no declara.
+export const editarSiguientesSchema = z.object({
+  titulo: tituloDeSesionSchema,
+  duracionMinutos: duracionDeSesionSchema,
+  dias: diasDeLaSerieSchema,
+  hora: horaDeLaSerieSchema,
+  hasta: z.iso.date({ error: MENSAJE_HASTA_SERIE }),
+  version: versionDeLaSerieSchema,
+})
+
+export const serieProgramadaRespuestaSchema = z.strictObject({
+  sesionesProgramadas: z.number().int().min(1),
+})
+
+export const siguientesEditadasRespuestaSchema = z.strictObject({
+  sesionesProgramadas: z.number().int().min(1),
+  sesionesConservadas: z.number().int().min(0),
+})
+
+export const siguientesCanceladasRespuestaSchema = z.strictObject({
+  sesionesCanceladas: z.number().int().min(1),
+  sesionesConservadas: z.number().int().min(0),
+})
+
 export const CODIGOS_ENVIVO = {
   ENVIVO_NO_DISPONIBLE: "ENVIVO_NO_DISPONIBLE",
   CLASE_EN_VIVO_NO_INICIADA: "CLASE_EN_VIVO_NO_INICIADA",
@@ -376,6 +471,9 @@ export const CODIGOS_ENVIVO = {
   VINCULO_NO_ENCONTRADO: "VINCULO_NO_ENCONTRADO",
   CLASE_DE_ORIGEN_NO_ENCONTRADA: "CLASE_DE_ORIGEN_NO_ENCONTRADA",
   CLASE_DE_ORIGEN_ARCHIVADA: "CLASE_DE_ORIGEN_ARCHIVADA",
+  SERIE_MODIFICADA: "SERIE_MODIFICADA",
+  SESION_SIN_SERIE: "SESION_SIN_SERIE",
+  SESION_TERMINADA: "SESION_TERMINADA",
 } as const
 
 export type CodigoEnVivo = (typeof CODIGOS_ENVIVO)[keyof typeof CODIGOS_ENVIVO]
@@ -423,3 +521,9 @@ export type ClaseDelVinculo = z.infer<typeof claseDelVinculoSchema>
 export type Vinculo = z.infer<typeof vinculoSchema>
 export type VinculoRespuesta = z.infer<typeof vinculoRespuestaSchema>
 export type ListaDeVinculosRespuesta = z.infer<typeof listaDeVinculosRespuestaSchema>
+export type ProgramarSerie = z.infer<typeof programarSerieSchema>
+export type EditarSiguientes = z.infer<typeof editarSiguientesSchema>
+export type SerieDeLaSesion = z.infer<typeof serieDeLaSesionSchema>
+export type SerieProgramadaRespuesta = z.infer<typeof serieProgramadaRespuestaSchema>
+export type SiguientesEditadasRespuesta = z.infer<typeof siguientesEditadasRespuestaSchema>
+export type SiguientesCanceladasRespuesta = z.infer<typeof siguientesCanceladasRespuestaSchema>

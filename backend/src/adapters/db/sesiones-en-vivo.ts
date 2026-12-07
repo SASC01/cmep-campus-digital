@@ -36,6 +36,8 @@ export interface SesionEnVivoDb {
   duracionMinutos: number
   abiertaEn: Date | null
   version: number
+  // ENVIVO-01ja (§E10.7): la serie de la sesión, o null si es suelta.
+  serie: { id: string; dias: number; hasta: Date; zona: string; version: number } | null
 }
 
 const SELECT_SESION = {
@@ -45,11 +47,13 @@ const SELECT_SESION = {
   duracionMinutos: true,
   abiertaEn: true,
   version: true,
+  serie: { select: { id: true, dias: true, hasta: true, zona: true, version: true } },
 } as const
 
 // S-05: 128 bits aleatorios en base64url (22 caracteres, sin comas ni separadores). Nunca se deriva
-// del id de la fila ni de la clase, y nunca sale en una respuesta.
-const nuevoMeetingId = (): string => randomBytes(16).toString("base64url")
+// del id de la fila ni de la clase, y nunca sale en una respuesta. ENVIVO-01ja: se exporta para las
+// sesiones de una serie (series-en-vivo.ts).
+export const nuevoMeetingId = (): string => randomBytes(16).toString("base64url")
 
 // El aviso diferido de una sesión: su id de trabajo y cuándo corre.
 export interface AvisoDeSesion {

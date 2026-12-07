@@ -129,6 +129,11 @@ const POLITICAS: Readonly<Record<string, Politica>> = {
   [`PUT ${C}/sesiones-en-vivo/:sesionEnVivoId`]: "cerrada",
   [`DELETE ${C}/sesiones-en-vivo/:sesionEnVivoId`]: "cerrada",
   [`POST ${C}/sesiones-en-vivo/:sesionEnVivoId/entrada`]: "cerrada",
+  // ENVIVO-01ja (§E10.6, rutas 22 a 24; lista cerrada): programar una serie y cambiar o cancelar
+  // «esta y las siguientes» quedan cerradas en una archivada.
+  [`POST ${C}/series-en-vivo`]: "cerrada",
+  [`PUT ${C}/sesiones-en-vivo/:sesionEnVivoId/siguientes`]: "cerrada",
+  [`DELETE ${C}/sesiones-en-vivo/:sesionEnVivoId/siguientes`]: "cerrada",
   // ENVIVO-01d (§E-01d.6, N-04; lista cerrada): la lista de grabaciones de una clase (GET y su HEAD,
   // que deriva la TABLA) y su reproducción se leen en una archivada.
   [`GET ${C}/grabaciones`]: "lectura",

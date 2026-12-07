@@ -10,7 +10,12 @@ import { opcionesDeAlmacen } from "./config/almacen.js"
 import { opcionesDeAuth } from "./config/auth.js"
 import { opcionesDeCola } from "./config/cola.js"
 import type { Env } from "./config/env.js"
-import { CUPO_POR_SALA_POR_OMISION, opcionesDeEnVivo } from "./config/envivo.js"
+import {
+  avisoDeSalidaDelAula,
+  CUPO_POR_SALA_POR_OMISION,
+  opcionesDeEnVivo,
+  urlDeSalidaDelAula,
+} from "./config/envivo.js"
 import { opcionesDeLogger } from "./config/logger.js"
 import type { Almacen } from "./core/archivos/almacen.js"
 import { adminHandler } from "./handlers/admin.js"
@@ -46,12 +51,14 @@ const almacenDeLaConfiguracion = (env: Env): Almacen | null => {
 }
 
 // ENVIVO-01b (§E3.1): sin la cuenta del proveedor (BBB_*), el proveedor responde 503 en cada operación
-// y el cupo es el de omisión, que no llega a importar.
+// y el tope del cupo es el de omisión, que no llega a importar. ENVIVO-01d2a (DH-58 a): la URL de
+// salida del aula sale de URL_PUBLICA_FRONTEND (null sin ella: no se manda logoutURL).
 const envivoDeLaConfiguracion = (env: Env): OpcionesDeEnVivo => {
   const opciones = opcionesDeEnVivo(env)
   return {
     proveedor: crearProveedorDeAula(opciones),
     cupoPorSala: opciones?.cupoPorSala ?? CUPO_POR_SALA_POR_OMISION,
+    urlDeSalida: urlDeSalidaDelAula(env),
   }
 }
 
@@ -103,6 +110,12 @@ export const construirApp = async ({
   // registrar cualquier handler. La API no supervisa ni programa (N-03: si la base no responde,
   // start() falla y construirApp lanza; la API no arranca).
   await iniciarCola({ ...opcionesDeCola(env, "api"), log: app.log })
+
+  // ENVIVO-01d2a (M-06): fuera de production, con la cuenta del proveedor y sin URL_PUBLICA_FRONTEND,
+  // la API arranca sin logoutURL y lo dice una vez, sin la URL ni datos de la cuenta. En production
+  // no se llega aquí: env.ts no deja arrancar sin la URL.
+  const avisoDeSalida = avisoDeSalidaDelAula(env)
+  if (avisoDeSalida !== null) app.log.warn({ evento: "salida_del_aula_desactivada" }, avisoDeSalida)
 
   await app.register(manejoDeErrores)
   // Sin secret: la cookie de refresco no se firma; su valor solo se compara por hash en la base.

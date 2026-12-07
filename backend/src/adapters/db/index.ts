@@ -278,6 +278,7 @@ export {
 } from "./foros.js"
 export {
   cancelarSesion,
+  contarGrupoDeLaClase,
   editarSesion,
   leerSesionParaEntrar,
   listarSesiones,
@@ -302,7 +303,7 @@ export {
   type ListaDeSalasDb,
   type SalaParaEntrarDb,
 } from "./salas.js"
-export { listarProximas, type ProximaDb } from "./proximas.js"
+export { contarGrupoDeLaSala, listarProximas, type ProximaDb } from "./proximas.js"
 export {
   borrarGrabacion,
   encolarCopiasDePendientes,

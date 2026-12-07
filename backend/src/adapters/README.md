@@ -17,6 +17,15 @@ solo se acepta como número. `index.ts` (`crearProveedorDeAula`) devuelve, sin l
 (`opcionesDeEnVivo` de `config/envivo.ts` da `null`), un proveedor que responde 503
 `ENVIVO_NO_DISPONIBLE` en toda operación (DH-18 a).
 
+- **ENVIVO-01d2a (DH-30 a, DH-60 a y DH-58 a):** `abrirSala` recibe el cupo del grupo más 3 lugares
+  para reentradas, con el tope (`cupoDeLaSesion`; el adaptador sigue sumando los 3 lugares de los moderadores en `maxParticipants`) y, opcional,
+  `urlDeSalida`: si llega, `create` lleva `logoutURL` al final de sus parámetros, codificado como
+  los demás y dentro de la firma; sin ella, la consulta es la de antes, byte por byte. Uno solo por
+  aula, el mismo para todos (el /inicio del frontend). La base sale de `URL_PUBLICA_FRONTEND`, que
+  valida una sola regla para la API y el worker (`problemaDeUrlPublicaFrontend` y `usaHttps` de
+  `config/env.ts`; §E-01d2.T): sin consulta, fragmento, credenciales ni blancos, así que la
+  `logoutURL` nunca lleva un usuario ni una clave.
+
 - **Firma:** `${base}/api/${llamada}?${consulta}&checksum=${hash(llamada + consulta + secreto)}`,
   con el algoritmo de `BBB_CHECKSUM`. La consulta se firma tal como se envía: los valores se
   codifican también con `!'()*`, que `encodeURIComponent` deja pasar y que `fetch` o el navegador
@@ -826,6 +835,10 @@ gana `tipo` (`"tarea"` o `"foro"`); ninguna consulta cambia.
   ese momento pasó) con su id en `trabajo_id`. Editar el inicio lo cancela y encola otro con un id
   nuevo; editar solo el título o la duración no lo toca. Cancelar borra la fila con `deleteMany` y
   cancela el trabajo vigente. Una sesión abierta no se edita ni se cancela (`409 SESION_YA_INICIADA`).
+- **El grupo de una clase (ENVIVO-01d2a, DH-57 a):** `contarGrupoDeLaClase` es un `inscripcion.count`
+  con `usuario: { activo: true }` (los alumnos inscritos con cuenta activa, también los restringidos),
+  por la llave de `inscripciones` y la de `usuarios`; sin SQL propio. El handler lo pide al abrir el
+  aula y al decidir a cada asistente.
 - **La entrada:** `leerSesionParaEntrar` (lectura simple dentro de la clase) y, después de que el
   proveedor abrió el aula, `marcarSesionAbierta` (un `updateMany` de `abierta_en`; `false` si la sesión
   ya no existe, y el handler responde `404` sin firmar, N-09).
@@ -865,3 +878,9 @@ gana `tipo` (`"tarea"` o `"foro"`); ninguna consulta cambia.
   `UNION ALL`: las sesiones de las clases activas de la persona (inscrita o maestra) y las salas que la
   invitan (directo o por una de esas clases), con `termina_en >= ahora AND inicio <= ahora + 7 días`,
   ordenadas por inicio e id, con `LIMIT`.
+- **El grupo de una sala (ENVIVO-01d2a, DH-57 a):** `contarGrupoDeLaSala` es una sola sentencia
+  `$queryRaw` parametrizada (`sentenciaParaContarGrupoDeLaSala`, exportada para su `EXPLAIN`): las
+  personas distintas (`UNION`) con cuenta activa que no son administración, entre las invitadas una
+  por una, los alumnos de las clases activas invitadas y sus maestros. Llega a `invitaciones_de_sala`
+  por un índice que empieza por `sesion_id` y a las demás tablas por su llave, sin consulta por fila
+  (VIVO-1D2A-05, §E-01d2.P).

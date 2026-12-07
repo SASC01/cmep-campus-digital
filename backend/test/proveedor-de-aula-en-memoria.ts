@@ -23,8 +23,13 @@ export type OperacionDelAula = keyof ProveedorDeAula
 // 0 y 0). Las pruebas que necesitan gente dentro editan `salas`.
 export type ModoDeApertura = "con-alguien-dentro" | "sin-nadie-dentro"
 
+// ENVIVO-01d2a (DH-58 a): abrirSala registra urlDeSalida solo cuando llega; sin ella, los datos son
+// los mismos de antes.
 export type LlamadaAlAula =
-  | { operacion: "abrirSala"; datos: { meetingId: string; nombre: string; cupo: number } }
+  | {
+      operacion: "abrirSala"
+      datos: { meetingId: string; nombre: string; cupo: number; urlDeSalida?: string }
+    }
   | {
       operacion: "enlaceDeEntrada"
       datos: {

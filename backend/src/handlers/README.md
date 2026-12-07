@@ -267,9 +267,15 @@ claseId }`. La firma del autor y `propio` vienen armadas del adaptador; ninguna 
   `foro`) y sin él la respuesta es la de antes (DH-09 a). La exportación nunca lo lleva.
 - `envivo/sesiones.ts` (prefijo `/api`, ENVIVO-01b, `sesionesEnVivoHandler`, registrado después de
   `forosHandler`): las rutas 1 a 5 del `plan.md` de ENVIVO-01 (§D-3), con el parámetro
-  `:sesionEnVivoId` (N-23). Recibe de `construirApp` el proveedor del aula y el cupo
-  (`envivo: { proveedor, cupoPorSala }`; sin él, `crearProveedorDeAula(opcionesDeEnVivo(env))` y
-  `CUPO_POR_SALA_POR_OMISION`, §E3.1).
+  `:sesionEnVivoId` (N-23). Recibe de `construirApp` el proveedor del aula, el tope del cupo y,
+  opcional, la URL de salida (`envivo: { proveedor, cupoPorSala, urlDeSalida? }`; sin él,
+  `crearProveedorDeAula(opcionesDeEnVivo(env))`, `CUPO_POR_SALA_POR_OMISION` y
+  `urlDeSalidaDelAula(env)`, §E3.1 y §E-01d2.1). Desde ENVIVO-01d2a (DH-30 a), `cupoPorSala` es el
+  tope: el cupo de cada aula es su grupo (`contarGrupoDeLaClase`) más 3 lugares para reentradas (DH-60
+  a, T-53), con ese tope (`cupoDeLaSesion`), contado al abrir y en cada entrada de un asistente. `urlDeSalida` (DH-58 a, el /inicio del
+  frontend) viaja a `abrirSala` solo si está configurada (`conUrlDeSalida`); fuera de production,
+  con `BBB_URL` y sin `URL_PUBLICA_FRONTEND`, `construirApp` lo avisa una vez con un `warn`
+  (`salida_del_aula_desactivada`).
   - Listar (`GET /clases/:claseId/sesiones-en-vivo?momento=proximas|pasadas&cursor=&cursorInicio=&limite=`):
     estudiante, maestro y admin (`inscripcion`, `enClaseArchivada: "lectura"`). Cursor con posición,
     como ADMIN-01. `vistaDeSesion` (`core/envivo/sesiones.ts`) decide `puedeGestionar`, `puedeIniciar`
@@ -287,7 +293,9 @@ claseId }`. La firma del autor y `propio` vienen armadas del adaptador; ninguna 
     `meetingID`, el id del trabajo, correos, estado de pago ni restricción.
 - `envivo/salas.ts` (prefijo `/api`, ENVIVO-01c, `salasEnVivoHandler`, registrado después de
   `sesionesEnVivoHandler`): las rutas 6 a 12 del `plan.md` de ENVIVO-01 (§D-3), con las mismas
-  `OpcionesDeEnVivo` (proveedor y cupo).
+  `OpcionesDeEnVivo` (proveedor, tope del cupo y URL de salida). El grupo de una sala es
+  `contarGrupoDeLaSala` (las invitadas, los alumnos y los maestros de las clases activas invitadas,
+  sin la administración y sin contar dos veces a nadie), con el mismo tope.
   - Salas del admin (`GET` y `POST /admin/salas`; `GET`, `PUT` y `DELETE /admin/salas/:salaId`): solo
     el admin; las de `:salaId`, con `pertenencia: "invitacion"` (`requireInvitacion`). La lista lleva
     `momento` y el cursor con posición, como la de una clase. Crear, editar y borrar encolan o cancelan

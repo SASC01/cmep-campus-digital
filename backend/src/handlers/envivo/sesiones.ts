@@ -13,6 +13,7 @@ import type { FastifyPluginAsync } from "fastify"
 
 import {
   cancelarSesion,
+  contarGrupoDeLaClase,
   editarSesion,
   leerSesionParaEntrar,
   listarSesiones,
@@ -21,6 +22,8 @@ import {
 } from "../../adapters/db/index.js"
 import { cancelar, encolar } from "../../adapters/queue/index.js"
 import {
+  conUrlDeSalida,
+  cupoDeLaSesion,
   decidirEntradaDeAsistente,
   exigirSesionAbierta,
   nombreEnElAula,
@@ -34,8 +37,13 @@ import { validarCuerpo, validarParametros } from "../validacion.js"
 
 export interface OpcionesDeEnVivo {
   proveedor: ProveedorDeAula
-  // Alumnos e invitados por sala (DH-04); el margen de los moderadores lo suma el adaptador.
+  // El tope del cupo (ENVIVO_CUPO_POR_SALA). Desde ENVIVO-01d2a (DH-30 a) el cupo de cada aula es el
+  // tamaño de su grupo con este tope (cupoDeLaSesion); el margen de los moderadores lo suma el
+  // adaptador.
   cupoPorSala: number
+  // ENVIVO-01d2a (DH-58 a): a dónde vuelve quien sale del aula (el /inicio del frontend). Opcional:
+  // sin ella, abrirSala no la recibe y el proveedor deja a la persona en su página.
+  urlDeSalida?: string | null
 }
 
 // Rutas 1 a 5 de ENVIVO-01b (§D-3). Ningún handler verifica rol, propiedad ni inscripción a mano: todo
@@ -44,7 +52,7 @@ export interface OpcionesDeEnVivo {
 // que la sesión: este handler solo pasa `sql` a encolar o cancelar. La entrada no encola nada.
 export const sesionesEnVivoHandler: FastifyPluginAsync<OpcionesDeEnVivo> = async (
   app,
-  { proveedor, cupoPorSala },
+  { proveedor, cupoPorSala, urlDeSalida },
 ) => {
   app.get(
     "/clases/:claseId/sesiones-en-vivo",
@@ -175,10 +183,13 @@ export const sesionesEnVivoHandler: FastifyPluginAsync<OpcionesDeEnVivo> = async
       const rol = rolEnElAula(relacion)
       let createTime: string
       if (rol === "moderador") {
+        // El grupo se cuenta al abrir (el proveedor fija el límite al crear el aula; R-53).
+        const grupo = await contarGrupoDeLaClase(claseId)
         const apertura = await proveedor.abrirSala({
           meetingId: sesion.meetingId,
           nombre: sesion.titulo,
-          cupo: cupoPorSala,
+          cupo: cupoDeLaSesion(grupo, cupoPorSala),
+          ...conUrlDeSalida(urlDeSalida),
         })
         const marcada = await marcarSesionAbierta({ claseId, sesionEnVivoId, ahora: new Date() })
         if (!marcada) throw errorSesionNoEncontrada()
@@ -186,11 +197,13 @@ export const sesionesEnVivoHandler: FastifyPluginAsync<OpcionesDeEnVivo> = async
       } else {
         // Sin abierta_en, 409 sin preguntar al proveedor.
         exigirSesionAbierta(sesion.abiertaEn, "clase")
+        // Se vuelve a contar: una inscripción posterior a la apertura cuenta en esta decisión.
+        const grupo = await contarGrupoDeLaClase(claseId)
         const estado = await proveedor.estadoDeLaSala(sesion.meetingId)
         createTime = decidirEntradaDeAsistente({
           abiertaEn: sesion.abiertaEn,
           estado,
-          cupo: cupoPorSala,
+          cupo: cupoDeLaSesion(grupo, cupoPorSala),
           tipo: "clase",
         }).createTime
       }

@@ -4507,3 +4507,434 @@ Todos los casos están en `frontend/src/features/envivo/admin-01i-r2.ataque.test
   - `2e0cfc53e53fdb5570c7b89e6b4738e1e72ecdd086eb68c9965b29d9f9b7b68e`  `frontend/src/features/envivo/admin-01i-r1.ataque.test.tsx` (sin cambios)
   - `4c93b7dc2c67c8741bcb39c4e483c39aa0adcb739a0465ec6cf5f37a044929f1`  `frontend/src/styles/clases-r1.ataque.test.ts` (sin cambios)
 - **Producción y pruebas ajenas:** no toqué ningún archivo de producción, salvo las dos mutaciones restauradas e idénticas. Tampoco ninguna prueba normal ni `*.ataque` ajena. Sin commit.
+
+## ENVIVO-01d2a · Ronda 0 (2026-12-02)
+Veredicto de la ronda 0: **C-52, C-53 y C-54 aplicados, sin PARADA.** El único rojo es el esperado: C-52 (ATQ-VIVO-B05b), hasta que el programador implemente el cupo.
+
+**Base.** Plan §E-01d2.4, «C-n» (líneas 409 a 421), y §E-01d2.1 (el cupo de DH-30 (a) con DH-57 (a), y `URL_PUBLICA_FRONTEND` exigida en production con `BBB_URL`, M-06). Base de "No se toca": `cdb1bdf`. Los tres archivos eran idénticos a `cdb1bdf` antes de tocarlos (`git diff --quiet`). Cada ancla aparecía una sola vez. Hice una copia previa de cada archivo en el directorio temporal de la sesión y comparé con `diff` contra ella.
+
+**Condiciones.** Docker, con la autorización del humano de hoy («Sí: Docker, red de casa, nada más corre»). Corrí una cosa a la vez, entre las 16:55 y las 17:08. Antes de correr, solo estaban encendidos los contenedores de `infra/` (PostgreSQL y MinIO de desarrollo), y no los toqué. No leí ningún `.env*` y nada llamó al proveedor. Las salidas quedaron solo en el directorio temporal de la sesión.
+
+### C-52 · `backend/test/envivo-01b-r1.ataque.test.ts` (ATQ-VIVO-B05b)
+- **Cómo leí el texto del plan.** «Sembrar 3 alumnos inscritos (grupo 3, tope 50)»: `crearEscenarioDeEnVivo` ya inscribe a dos alumnos activos, la alumna y el alumno restringido, que también cuenta por DH-57 (a). Para que el grupo sea 3, el caso siembra **un** alumno más.
+  - Una precondición lo comprueba: un `inscripcion.count` con `usuario: { activo: true }`, el mismo filtro de §E-01d2.1, debe dar 3.
+  - Sembrar tres alumnos más daría un grupo de 5 y contradiría el «(grupo 3)» del plan.
+- **Asistentes** = participantes − moderadores (`decidirEntradaDeAsistente`). Los tres casos quedan así:
+  - `[4, 2, 200]`: 2 asistentes dentro, entra.
+  - `[5, 2, 409]`: 3 dentro, `409 SALA_LLENA`.
+  - `[2, 5, 200]`: más moderadores que participantes, entra.
+- El título reemplaza el tramo «49 asistentes entran, 50 ⇒ 409 SALA_LLENA» por el del plan. El comentario del plan va encima del `it`, partido en dos líneas de menos de 100 columnas, con el texto sin cambios.
+
+```diff
+8,9c8,9
+< import { borrarUsuariosDePrueba } from "./ayudas-auth.js"
+< import { borrarMovimientosYClasesDePrueba } from "./ayudas-clases.js"
+---
+> import { borrarUsuariosDePrueba, crearUsuarioDePrueba } from "./ayudas-auth.js"
+> import { borrarMovimientosYClasesDePrueba, inscribirDePrueba } from "./ayudas-clases.js"
+470,471c470,483
+<   it("ATQ-VIVO-B05b: el borde del cupo con moderadores dentro: 49 asistentes entran, 50 ⇒ 409 SALA_LLENA; con más moderadores que participantes, entra", async () => {
+<     const e = await escenario()
+---
+>   // ENVIVO-01d2a ronda 0 (C-52, §E-01d2.4; DH-30 a): el cupo es el tamaño del grupo con
+>   // ENVIVO_CUPO_POR_SALA como tope. Sigue protegiendo el borde del cupo con moderadores dentro.
+>   it("ATQ-VIVO-B05b: el borde del cupo con moderadores dentro: 2 asistentes entran, 3 ⇒ 409 SALA_LLENA (el cupo es el grupo); con más moderadores que participantes, entra", async () => {
+>     const e = await escenario()
+>     // El escenario inscribe a la alumna y al alumno restringido (los dos activos; DH-57 (a)); un
+>     // tercer alumno inscrito deja el grupo en 3, con el tope de 50.
+>     const tercero = await crearUsuarioDePrueba(idsUsuarios, { nombre: "Tercer Alumno En Vivo" })
+>     await inscribirDePrueba(e.claseId, tercero.id)
+>     expect(
+>       await obtenerDb().inscripcion.count({
+>         where: { claseId: e.claseId, usuario: { activo: true } },
+>       }),
+>       "Precondición: el grupo de la clase es 3",
+>     ).toBe(3)
+493,494c505,506
+<       [51, 2, 200],
+<       [52, 2, 409],
+---
+>       [4, 2, 200],
+>       [5, 2, 409],
+```
+
+### C-53 · `backend/src/config/envivo-01a-r1.ataque.test.ts`
+```diff
+13a14,16
+> // ENVIVO-01d2a ronda 0 (C-53, §E-01d2.4; M-06): en production con BBB_URL, la API exige
+> // URL_PUBLICA_FRONTEND con https. Sigue protegiendo lo mismo: las formas de BBB_URL en production y
+> // que ningún mensaje repita un valor.
+19a23
+>   URL_PUBLICA_FRONTEND: "https://campus.ejemplo-de-prueba.mx",
+```
+
+### C-54 · `backend/src/config/envivo-01a-r2.ataque.test.ts`
+El plan da su comentario como «// ENVIVO-01d2a ronda 0 (C-54, §E-01d2.4; M-06): … ». Completé el «…» con el mismo texto de C-53, porque el plan dice «el mismo cambio».
+```diff
+13a14,16
+> // ENVIVO-01d2a ronda 0 (C-54, §E-01d2.4; M-06): en production con BBB_URL, la API exige
+> // URL_PUBLICA_FRONTEND con https. Sigue protegiendo lo mismo: las formas de BBB_URL en production y
+> // que ningún mensaje repita un valor.
+19a23
+>   URL_PUBLICA_FRONTEND: "https://campus.ejemplo-de-prueba.mx",
+```
+
+### `sha256sum`
+| Archivo | Antes (= `cdb1bdf`) | Después |
+|---|---|---|
+| `backend/test/envivo-01b-r1.ataque.test.ts` | `57b663df1864113295754c32898e196a595421082465b1488ecc01733d91dd11` | `d8ed0cb92a54b8b7ef6098f84ede9ee270fb41006ba477d27df0973628d52590` |
+| `backend/src/config/envivo-01a-r1.ataque.test.ts` | `e07655eb311069bbda697c7ab99a1d1f7d521c7133e3c307168af61b63631931` | `7bb9ac328dab38b4c62906b41fa17306ce50adf6ac3d664c5e359606416e85ac` |
+| `backend/src/config/envivo-01a-r2.ataque.test.ts` | `f74850f2b4db0af8d78757250a61a0385c169f3c859a444db9958a161a99980d` | `9694c1dcabf8af8447091a44e9b4f4bf0b6eea2588a6f016b5447c4aea35f001` |
+
+### Corridas (desde `backend/`, en el mismo shell de la herramienta Bash)
+- **`npm run lint`:** termina con 0. Prettier da «All matched files use Prettier code style!», y la última línea es `tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`.
+- **`npm run test` (la suite completa):** `Test Files  1 failed | 351 passed (352)` y `Tests  1 failed | 4428 passed (4429)`, en 452.00 s (empezó a las 16:59:26).
+  - Cuadra con el cierre de 01e2 (352 archivos y 4429 casos): los C-n no agregan archivos ni casos, solo cambian casos que ya existían.
+- **El único rojo es el esperado (C-52):** `test/envivo-01b-r1.ataque.test.ts > ATQ-VIVO-B05: la entrada con fallas del proveedor y el cupo > ATQ-VIVO-B05b: el borde del cupo con moderadores dentro: 2 asistentes entran, 3 ⇒ 409 SALA_LLENA (el cupo es el grupo); con más moderadores que participantes, entra`.
+  - Falla con `5/2: … expected 200 to be 409`: con el código de hoy el cupo sigue en 50, así que el tercer asistente entra.
+  - La precondición del grupo en 3 pasó, y también el caso `[4, 2, 200]`.
+- **C-53 y C-54 en verde:** `envivo-01a-r1.ataque` y `envivo-01a-r2.ataque` están entre los 351 archivos que pasan, con ATQ-VIVO-20, 21 y 60 en production. Lo esperado, porque el esquema de hoy ignora la variable.
+- **PA-07 sobre esa salida,** con `grep -a -c -F`:
+  - `40P01` 0, `deadlock detected` 0, `could not serialize` 0, `too many clients` 0;
+  - `"23503"` 0 (y `23503` 0).
+  - **`"Error no controlado"` 10, todos del inventario conocido** (los mismos 10 de ADMIN-01, todos provocados a propósito por las pruebas):
+    - 5 «fallo simulado de la base en la búsqueda» y 1 «fallo simulado de la base al crear la sesión», de `intentos-r2.ataque` (`handlers/auth/index.ts:125` y `:134`);
+    - 1 «boom», de `salud.integracion`;
+    - 3 `ZodError` «La URL del almacén debe ser http o https», de los ataques a la URL del almacén.
+  - **`"code":"P2028"` 6, todos de nivel `warn` («Error controlado del servidor») y todos permitidos.** Los atribuí por proceso y `requestId`:
+    - **control positivo, presente:** los tres deterministas de `servicio-ocupado`, que son `POST /api/auth/cambiar-contrasena` (`req-1`, `tx.sesion.findFirst()`), `POST /api/auth/refrescar` (`req-3`, `tx.sesion.updateMany()`) y `POST /api/clases/:claseId/publicaciones/:publicacionId/comentarios` (`req-5`);
+    - los dos de `cuentas-r3.ataque`: `POST /api/auth/login` (`req-1m`, `tx.sesion.create()`) y `POST /api/auth/restablecer` (`req-20`, `tx.tokenCuenta.updateMany()`);
+    - el de ATQ-1E2-09: `POST /api/clases/:claseId/publicaciones` (`req-1`, `tx.claseVinculada.findMany()`), que la prueba provoca a propósito (R-33).
+    - Ninguno es de `maxWait`.
+
+### Conteo de `*.ataque`
+Ninguno nuevo en esta ronda: los C-n cambian tres que ya existían.
+
+### Hallazgos
+Ninguno: la ronda 0 solo aplica los C-n.
+
+## ENVIVO-01d2a · Ronda 1 (2026-12-06)
+Veredicto: **ROTO.** Hay cuatro hallazgos, T-50 a T-53: uno de severidad media en la configuración (T-50), dos bajos en la configuración (T-51 y T-52) y uno medio en el cupo (T-53).
+
+**Base.** Leí el plan, §E-01d2 (líneas 31 a 949), solo en lo que toca a 01d2a, con §E-01d2.R y §E-01d2.P. También el resumen del programador (línea 5378) y la verificación del manager (`revision.md`, líneas 9389 a 9509), con sus ocho puntos de ataque, y el código de producción contra `cdb1bdf`. Mis tres C-n de la ronda 0 siguen sin cambios: `d8ed0cb9…`, `7bb9ac32…` y `9694c1dc…`.
+
+**Condiciones.** Docker, con la autorización del humano de hoy («docker encedido y red de casa»). Corrí una cosa a la vez, entre las 18:30 y las 19:00, y no toqué los contenedores de `infra/`. No leí ningún `.env*`, ninguna prueba llamó al proveedor (el doble en memoria o un `fetch` falso) y no usé ningún navegador. Las pruebas solo llevan dominios de ejemplo (`*.ejemplo-de-prueba.mx`, `*.prueba`). Las salidas quedaron solo en el directorio temporal de la sesión.
+
+### Hallazgos
+#### T-50 — `validarEnv` lanza `TypeError: Invalid URL` con una `URL_PUBLICA_FRONTEND` que no se puede leer, en production con `BBB_URL`, y el error lleva el valor
+Severidad: **media.** La API no arranca con su mensaje «Configuración inválida…»: muere con una excepción sin capturar. Node imprime el error con sus propiedades, entre ellas `input`, que es el valor de la variable. Si el valor lleva credenciales, salen al log del arranque. Pasa solo en production con `BBB_URL`, la configuración del despliegue.
+
+Prueba: `backend/src/config/salida-01d2a-r1.ataque.test.ts`, «ATQ-1D2A-01: en development, en production sin cuenta y en production con BBB_URL, ninguna forma rota hace lanzar a validarEnv y ningún mensaje repite el valor».
+
+Esperado / Obtenido:
+- **Esperado:** `validarEnv` devuelve `{ ok: false, errores }`, con «URL_PUBLICA_FRONTEND: …» y sin el valor, como en development y en production sin cuenta (los mismos valores ahí no lanzan).
+- **Obtenido:** en production con `BBB_URL`, seis de diez valores lanzan.
+  - Cinco, con el valor dentro del error: `no es una url …`, `//host`, `https://[host`, `https://host .x` y `host.x` sin esquema.
+  - Uno, sin el valor: `https://`.
+- **La causa:** el `superRefine` nuevo de `env.ts` hace `new URL(env.URL_PUBLICA_FRONTEND)` aunque `z.url` del campo ya falló. Zod 4 corre los refinamientos del objeto tras un error de formato del campo, porque ese error no aborta.
+
+Requisito o regla violada: §E-01d2.1 (N-03, M-06: «sin la variable … o sin `https://` … los dos, sin el valor») y AGENTS.md, regla 13 (nada sensible en logs); el comentario de `env.ts:167` («Los mensajes no llevan valores»).
+
+#### T-51 — La API y el worker no validan `URL_PUBLICA_FRONTEND` con las mismas reglas (R-57)
+Severidad: **baja.** En production con `BBB_URL`, la API acepta `HTTPS://CAMPUS.EJEMPLO-DE-PRUEBA.MX` y ` https://campus.ejemplo-de-prueba.mx` (con un espacio delante). El worker (`config/correo.ts`, `startsWith("https://")`) rechaza los dos. Con un mismo archivo de entorno, la API arranca y el worker no, o al revés, según dónde esté la variable.
+
+Prueba: `backend/src/config/salida-01d2a-r1.ataque.test.ts`, «ATQ-1D2A-02: en production, cada valor que la API acepta con BBB_URL lo acepta también el worker, y al revés».
+
+Esperado / Obtenido:
+- **Esperado:** las dos aceptan o rechazan lo mismo.
+- **Obtenido:** dos diferencias, las dos con la API que acepta y el worker que rechaza. `http://` y `https:campus…` dan lo mismo en las dos.
+
+Requisito o regla violada: R-57 (§E-01d2.1 y la fila de `ESTADO.md`: «con las mismas reglas») y el comentario de `env.ts:166`.
+
+#### T-52 — Las credenciales de `URL_PUBLICA_FRONTEND` viajan al proveedor dentro de `logoutURL`
+Severidad: **baja.** Es un valor que solo escribe el humano. `validarEnv` acepta `https://usuario:clave@campus.ejemplo-de-prueba.mx` en production con `BBB_URL`, y `urlDeSalidaDelAula` conserva el usuario y la clave (`new URL("/inicio", base)`). `create` los firma y los manda al proveedor, y el proveedor los entregaría al navegador de cada participante al salir.
+- Para `BBB_URL`, la misma forma se rechaza (T-03 de 01a: `MENSAJE_FORMA_URL_BBB`, «sin consulta, fragmento, usuario ni espacios»).
+
+Prueba: `backend/src/config/salida-01d2a-r1.ataque.test.ts`, «ATQ-1D2A-03: con https://usuario:clave@host en production con BBB_URL, o validarEnv la rechaza sin repetir el valor, o la logoutURL que firma create no lleva ni el usuario ni la clave». Usa `crearProveedorBbb` con un `fetch` falso.
+
+Esperado / Obtenido:
+- **Esperado:** o se rechaza sin el valor, o la `logoutURL` sale sin credenciales.
+- **Obtenido:** `logoutURL` = `https://usuario-centinela1d2a:clave-centinela1d2a@campus.ejemplo-de-prueba.mx/inicio`.
+
+Requisito o regla violada: AGENTS.md, regla 9 (secretos) y el criterio de T-03 de 01a para una URL que el adaptador manda al proveedor. Punto 3 del manager.
+
+#### T-53 — Con el grupo completo dentro, un alumno del grupo que vuelve a entrar recibe «La clase en vivo está llena»
+Severidad: **media.** El cupo de nuestra decisión es exactamente el grupo, sin ningún margen para los asistentes. Si el proveedor ya cuenta a una persona (porque volvió a pulsar «Entrar» desde otra pestaña u otro dispositivo, o porque su conexión anterior sigue contada tras cortarse), `decidirEntradaDeAsistente` la rechaza con `409 SALA_LLENA` en cuanto el grupo entero está dentro.
+- En una clase de 1 alumno pasa siempre que ese alumno vuelva a entrar. En una de 20, en cuanto los 20 están dentro.
+- El límite del proveedor (grupo + 3) la dejaría pasar: lo que la rechaza es nuestra compuerta.
+- Antes de 01d2a, el cupo fijo de 50 lo hacía raro.
+- R-53 inventaría solo la inscripción tardía, no la reentrada.
+
+Prueba: `backend/test/cupo-01d2a-r1.ataque.test.ts`, «ATQ-1D2A-07: en una clase de un solo alumno, el alumno que ya está en el aula (el proveedor lo cuenta) y vuelve a pedir la entrada, por otra pestaña, otro dispositivo o tras perder la conexión, recibe su enlace y no 409 SALA_LLENA».
+
+Esperado / Obtenido:
+- **Esperado:** el alumno recibe su enlace.
+- **Obtenido:** `409 SALA_LLENA`, «La clase en vivo está llena. Avisa a tu maestro.», con el grupo en 1 y un asistente contado.
+
+Requisito o regla violada: DH-30 (a) y DH-57 (a): «el aula se abre con un lugar por cada alumno del grupo»; el texto dice «llena» cuando nadie de fuera del grupo ocupa un lugar. La conducta real del proveedor ante la reentrada (si cuenta dos veces al mismo `userID` y por cuánto tiempo) **no está verificada**: no se llama al proveedor. El doble solo modela conteos. El remedio es una decisión, no de esta ronda.
+
+### Atacado sin hallazgos
+| Caso | Qué ataca (punto del manager) | Resultado |
+|---|---|---|
+| ATQ-1D2A-04a | 8: la entrada a una clase con el restringido, un alumno ajeno, un maestro ajeno, un maestro con el cambio pendiente, la sesión de otra clase por la ruta propia, la sesión sin abrir, la clase archivada (alumno y maestro) y sin token. Cuenta las llamadas a `contarGrupoDeLaClase` con un `vi.mock` que envuelve el barril de `adapters/db` sin cambiar su conducta. | Todos dan ≥ 400 sin contar el grupo y sin llamar al doble, sin palabras prohibidas y sin «cupo» ni «grupo» en el cuerpo. El control positivo (el inscrito sobre la abierta) cuenta una vez. |
+| ATQ-1D2A-04b | 8: la entrada a una sala con un no invitado, el invitado restringido, el alumno de una clase invitada que se archivó y el maestro invitado con el cambio pendiente. | Ninguno cuenta el grupo ni llama al doble. El control positivo cuenta una vez. |
+| ATQ-1D2A-05a | 1: una clase sin alumnos y una sala sin invitados. | Las dos abren con `cupo: 1`. |
+| ATQ-1D2A-05b | 1: entre la apertura y la entrada, una baja y una reactivación; el restringido. | Grupo 3, 2 dentro: entra. Con la baja, grupo 2: `409 SALA_LLENA`. Con la reactivación, entra. El restringido da 403. Una sola apertura. |
+| ATQ-1D2A-05c | 1: en una sala, una alumna por invitación directa y por dos clases; la maestra de dos clases que también es invitada directa; la administración invitada; un maestro dado de baja; una clase invitada archivada; el restringido invitado. | `cupo: 3` (la alumna, la maestra y el restringido). |
+| ATQ-1D2A-05d | 1: una clase invitada que se archiva con el aula de la sala abierta. | En la entrada siguiente deja de contar (de 3 a 2): con 2 dentro, `409 SALA_LLENA`. Su alumno recibe ≥ 403, no 409. |
+| ATQ-1D2A-06 | 2: con un lugar libre, dos alumnos piden la entrada a la vez. | **Se describe, no es hallazgo (DH-04):** los dos reciben 200. La decisión no reserva el lugar; el límite lo pone el proveedor (grupo + 3). |
+| ATQ-1D2A-08 | 5: el aviso, capturando los descriptores 1 y 2 al construir la app y en tres peticiones. | Con `BBB_URL` ficticia y sin la URL sale una sola línea `salida_del_aula_desactivada`, de nivel 40, con el texto fijo, sin el host ni el secreto ficticios. Con la URL no sale, y sin `BBB_URL` tampoco. |
+| ATQ-1D2A-09 | 6: `/inicio` en `StrictMode`. | Hay un solo `/refrescar` y un solo `/me`, y el maestro termina en `/maestro`. |
+| ATQ-1D2A-10a y 10b | 6: la red caída en el refresco; `/me` en 503 con un texto del servidor. | Termina en `/login`, y ni «Failed to fetch» ni el texto del servidor aparecen. |
+| ATQ-1D2A-11a y 11b | 6: `/inicio/algo`; el admin con atrás y adelante. | `/inicio/algo` cae en el comodín (`/login`) sin pedir `/me`. El admin llega a `/admin`; atrás va a la página anterior y adelante a `/admin`, nunca a `/inicio`. |
+
+**Punto 7 (VIVO-1D2A-05), con mutaciones** en `adapters/db/proximas.ts` (está en "Se toca"). Cada una fue con copia previa y un ancla única, restaurada desde la copia con `cmp` idéntico. Corrí `npx vitest run test/envivo-cupo-01d2.integracion.test.ts -t "VIVO-1D2A-05"`.
+- **M1, el control A en la primera rama** (`v.sesion_id::text = ${salaId}`): **rojo**, con «invitaciones_de_sala sin sesion_id» y «invitaciones_de_sala conversión».
+- **M2, el control B** (`i.clase_id::text = v.clase_id::text`): **rojo**, con «inscripciones conversión» y «inscripciones sin la unión por la llave».
+- **M3, forma legítima** (`v.clase_id = i.clase_id`, los lados al revés): **verde**.
+- **M4, forma legítima** (`v.clase_id = m.clase_id` en `maestros_de_clase`): **verde**.
+- `proximas.ts` quedó en `c72af35f1038ba1fad35cfa7fdc9d6c660005a8865065af046fe7e3a880c0474`, igual que antes.
+
+**Lo que no repetí, porque el programador ya lo cubre en verde:**
+- el tope (60 con tope 50 en VIVO-1D2A-02, y 2 en la unitaria VIVO-1D2A-01);
+- la inscripción posterior a la apertura (VIVO-1D2A-04);
+- `logoutURL` con consulta, fragmento y caracteres que se codifican, dentro de la firma, y la consulta sin la variable igual byte por byte (VIVO-1D2A-06);
+- `http://`, `javascript:` y `data:` (VIVO-1D2A-07).
+
+### No atacado y por qué
+- **01d2b** (la migración y el cierre de aulas): no está programada.
+- **Si el proveedor redirige solo o muestra un botón al terminar, y las dos pestañas:** necesitan el proveedor y un navegador. Son la comprobación humana del PR (§E-01d2.5).
+- **Si el proveedor cuenta dos veces al mismo `userID` (T-53):** no está verificado, porque no se llama al proveedor.
+- **IDN y puertos en `URL_PUBLICA_FRONTEND`:** `new URL` los normaliza (punycode) y los conserva. No los ataqué más allá de leer el código: no hay una regla del plan sobre ellos.
+
+### Verificación propia
+**Backend (desde `backend/`)**
+- **`npm run lint`:** termina con 0, después de pasar Prettier solo sobre mis dos archivos nuevos. La última línea es `tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`.
+- **`npm run test` (la suite completa):** `Test Files  2 failed | 356 passed (358)` y `Tests  4 failed | 4454 passed (4458)`, en 267.83 s (empezó a las 18:43:02).
+  - Son los 356 archivos y 4446 casos del manager, más mis dos archivos del backend (3 y 9 casos).
+  - Los 4 rojos son mis hallazgos: ATQ-1D2A-01, 02 y 03 (T-50, T-51 y T-52) y ATQ-1D2A-07 (T-53). Ningún otro rojo.
+- **PA-07 sobre esa salida,** con `grep -a -c -F`:
+  - `40P01` 0, `deadlock detected` 0, `could not serialize` 0, `too many clients` 0, `"23503"` 0 y `maxWait` 0.
+  - **`"Error no controlado"` 10, los del inventario:** 5 «fallo simulado de la base en la búsqueda», 1 «fallo simulado de la base al crear la sesión», 1 «boom» y 3 `ZodError` de la URL del almacén.
+  - **`"code":"P2028"` 6, todos de nivel 40.** Control positivo presente: los tres de `servicio-ocupado`, que son `POST /api/auth/cambiar-contrasena` (`req-1`), `POST /api/auth/refrescar` (`req-3`) y `POST …/publicaciones/:id/comentarios` (`req-5`). Los otros tres:
+    - los dos de `cuentas-r3`: `POST /api/auth/login` (`req-1m`) y `POST /api/auth/restablecer` (`req-20`);
+    - el de ATQ-1E2-09: `POST /api/clases/:id/publicaciones` (`req-1`, `tx.claseVinculada.findMany()`).
+  - `salida_del_aula_desactivada` 0 en la salida: la única línea que se escribe la captura en memoria ATQ-1D2A-08, que la cuenta.
+
+**Frontend (desde `frontend/`)**
+- **`npm run lint`:** termina con 0; la última línea es `> tsc -b`.
+- **La selección literal de la línea 485 del plan,** con `npx vitest run` cambiado por `node ../node_modules/vitest/vitest.mjs run`.
+  - Imprime «pruebas que leen todo src/: 37; pruebas de las rutas que cambian: 206; unión: 237». Sube una frente al «205; 236» del manager: mi archivo nuevo menciona `"/login"`.
+  - Resultado: `Test Files  247 passed (247)` y `Tests  6593 passed (6593)`, en 459.84 s. Son los 246 archivos y 6588 casos del manager, más mi archivo (5 casos).
+
+**`sha256sum`**
+- `backend/src/config/salida-01d2a-r1.ataque.test.ts` (nuevo, 3 casos): `1ee518d428d3937bb04c7e25ccb9d668900aa7660f20dc6b5eb65d9c2cbac509`
+- `backend/test/cupo-01d2a-r1.ataque.test.ts` (nuevo, 9 casos): `5c96b5fbe7545db4604bad291bf47b1b1099a2b461728d45e3d1fe3252d2dd5b`
+- `frontend/src/app/inicio-01d2a-r1.ataque.test.tsx` (nuevo, 5 casos): `c05beb065bfef76585ef910c4d9efe3d9dee5abb3b8d2dfec8a9f6411b2ede07`
+- Los de C-52 a C-54 no cambiaron: `d8ed0cb92a54b8b7ef6098f84ede9ee270fb41006ba477d27df0973628d52590`, `7bb9ac328dab38b4c62906b41fa17306ce50adf6ac3d664c5e359606416e85ac` y `9694c1dcabf8af8447091a44e9b4f4bf0b6eea2588a6f016b5447c4aea35f001`.
+
+**Conteo de `*.ataque`:** 354 versionadas (`git ls-files`) más mis 3 nuevas sin versionar: 357 en el árbol.
+
+## ENVIVO-01d2a · Ronda 1 bis (2026-12-06)
+Resultado: **C-55 y C-56 aplicados, sin PARADA.** En la suite quedan en rojo exactamente los 10 casos que el plan prevé para después de esta ronda (§E-01d2.T, punto 4, «El rojo esperado»), y ninguno más.
+
+**Base.** Plan `7ed6bc13…d1ba`, §E-01d2.T, punto 4: «Cómo se leen» y el texto de C-55 y C-56. Las decisiones del humano son de hoy: DH-60 (a) y la autorización de `config/correo.ts`.
+
+**Cómo apliqué los cambios.** Antes de tocar nada hice una copia de cada archivo en el directorio temporal de la sesión. Un programa aplicó cada cambio por bloque, con la definición del plan: desde la línea del `it(` hasta la anterior al `it(` siguiente, o hasta el `})` del `describe`. El programa se detiene si un ancla o una línea «antes» no aparece exactamente una vez dentro de su bloque. El ancla del comentario de C-52 la buscó una sola vez en todo el archivo. Ninguna se detuvo. Por último comparé con `diff` contra las copias: solo cambiaron las líneas de los C-n. No toqué `salida-01d2a-r1.ataque.test.ts` ni ningún otro archivo.
+
+**Condiciones.** Docker, con la autorización del humano de hoy («docker encedido y red de casa»). Corrí una cosa a la vez, entre las 19:15 y las 19:23, y no toqué los contenedores de `infra/`. No leí ningún `.env*`, nada llamó al proveedor y no hice commit.
+
+### C-55 · `backend/test/envivo-01b-r1.ataque.test.ts` (ATQ-VIVO-B05b)
+```diff
+
+469a470,471
+>   // ENVIVO-01d2a ronda 1 bis (C-55, §E-01d2.T; DH-60 a): el cupo es el grupo más 3 lugares
+>   // para reentradas, con el tope. Con el grupo de 3, el cupo es 6: 5 asistentes entran, 6 no.
+472c474
+<   it("ATQ-VIVO-B05b: el borde del cupo con moderadores dentro: 2 asistentes entran, 3 ⇒ 409 SALA_LLENA (el cupo es el grupo); con más moderadores que participantes, entra", async () => {
+---
+>   it("ATQ-VIVO-B05b: el borde del cupo con moderadores dentro: 5 asistentes entran, 6 ⇒ 409 SALA_LLENA (el cupo es el grupo más 3); con más moderadores que participantes, entra", async () => {
+505,506c507,508
+<       [4, 2, 200],
+<       [5, 2, 409],
+---
+>       [7, 2, 200],
+>       [8, 2, 409],
+```
+
+### C-56 · `backend/test/cupo-01d2a-r1.ataque.test.ts` (ATQ-1D2A-05a, 05b, 05c, 05d, 06 y 07)
+```diff
+276c276,277
+<   it("ATQ-1D2A-05a: una clase sin alumnos abre con cupo 1, y una sala sin invitados, también", async () => {
+---
+>   // ENVIVO-01d2a ronda 1 bis (C-56, §E-01d2.T; DH-60 a): sin alumnos, el cupo es 0 + 3 = 3.
+>   it("ATQ-1D2A-05a: una clase sin alumnos abre con cupo 3 (el margen de DH-60 a), y una sala sin invitados, también", async () => {
+287,288c288,289
+<       [sesion.meetingId, 1],
+<       [sala.meetingId, 1],
+---
+>       [sesion.meetingId, 3],
+>       [sala.meetingId, 3],
+291a293
+>   // ENVIVO-01d2a ronda 1 bis (C-56, §E-01d2.T; DH-60 a): grupo 3, cupo 6; tras la baja, 2 y 5.
+302c304
+<     expect(aperturas(d).map((l) => l.datos.cupo)).toEqual([3])
+---
+>     expect(aperturas(d).map((l) => l.datos.cupo)).toEqual([6])
+304,305c306,307
+<     // Dos asistentes dentro (el grupo es 3): A entra.
+<     conAsistentes(d, sesion.meetingId, 2)
+---
+>     // Cinco asistentes dentro (el grupo es 3 y el cupo 6): A entra.
+>     conAsistentes(d, sesion.meetingId, 5)
+307c309
+<     // B se da de baja: el grupo es 2 y con dos dentro, A ya no entra.
+---
+>     // B se da de baja: el grupo es 2 y el cupo 5; con cinco dentro, A ya no entra.
+312c314
+<     // Reactivada, el grupo vuelve a 3.
+---
+>     // Reactivada, el grupo vuelve a 3 y el cupo a 6: con cinco dentro, A entra.
+320a323
+>   // ENVIVO-01d2a ronda 1 bis (C-56, §E-01d2.T; DH-60 a): el grupo es 3 y el cupo, 3 + 3 = 6.
+345,346c348,349
+<     // El grupo: la repetida, la maestra y el restringido.
+<     expect(aperturas(d).map((l) => l.datos.cupo)).toEqual([3])
+---
+>     // El grupo: la repetida, la maestra y el restringido (3), más 3 lugares: cupo 6.
+>     expect(aperturas(d).map((l) => l.datos.cupo)).toEqual([6])
+348a352
+>   // ENVIVO-01d2a ronda 1 bis (C-56, §E-01d2.T; DH-60 a): grupo 3, cupo 6; tras archivar Y, 2 y 5.
+361,362c365,366
+<     // El grupo: deX, deY y el maestro de las dos clases.
+<     expect(aperturas(d).map((l) => l.datos.cupo)).toEqual([3])
+---
+>     // El grupo: deX, deY y el maestro de las dos clases (3); el cupo, 6.
+>     expect(aperturas(d).map((l) => l.datos.cupo)).toEqual([6])
+364,365c368,370
+<     // Ahora el grupo es 2 (deX y el maestro, que sigue en X); con 2 asistentes dentro, deX no entra.
+<     conAsistentes(d, sala.meetingId, 2)
+---
+>     // Ahora el grupo es 2 (deX y el maestro, que sigue en X) y el cupo 5; con 5 asistentes
+>     // dentro, deX no entra.
+>     conAsistentes(d, sala.meetingId, 5)
+376c381,382
+<   it("ATQ-1D2A-06: con un lugar libre, dos alumnos que piden la entrada a la vez reciben los dos su enlace: la decisión no reserva el lugar y el límite lo pone el proveedor (grupo + 3)", async () => {
+---
+>   // ENVIVO-01d2a ronda 1 bis (C-56, §E-01d2.T; DH-60 a): grupo 3, cupo 6; con 5 dentro, un lugar.
+>   it("ATQ-1D2A-06: con un lugar libre, dos alumnos que piden la entrada a la vez reciben los dos su enlace: la decisión no reserva el lugar y el límite lo pone el proveedor (el cupo más 3)", async () => {
+386c392
+<     conAsistentes(d, sesion.meetingId, 2)
+---
+>     conAsistentes(d, sesion.meetingId, 5)
+392c398
+<     expect(aperturas(d).map((l) => l.datos.cupo)).toEqual([3])
+---
+>     expect(aperturas(d).map((l) => l.datos.cupo)).toEqual([6])
+396a403
+>   // ENVIVO-01d2a ronda 1 bis (C-56, §E-01d2.T; DH-60 a): grupo 1, cupo 4; el borde del margen.
+405c412
+<     expect(aperturas(d).map((l) => l.datos.cupo)).toEqual([1])
+---
+>     expect(aperturas(d).map((l) => l.datos.cupo)).toEqual([4])
+412a420,424
+>     // El borde del margen: con cuatro sesiones suyas contadas, la siguiente petición ya no entra.
+>     conAsistentes(d, sesion.meetingId, 4)
+>     const llena = await entrar(clase.id, sesion.id, unico.token)
+>     expect(llena.statusCode, llena.body).toBe(409)
+>     expect(codigoDe(llena)).toBe("SALA_LLENA")
+```
+
+### `sha256sum`
+| Archivo | Antes | Después |
+|---|---|---|
+| `backend/test/envivo-01b-r1.ataque.test.ts` | `d8ed0cb92a54b8b7ef6098f84ede9ee270fb41006ba477d27df0973628d52590` | `87204107c99302d3199d22dc774b2e7934686184b6934bc9337d90eaa9cd1c78` |
+| `backend/test/cupo-01d2a-r1.ataque.test.ts` | `5c96b5fbe7545db4604bad291bf47b1b1099a2b461728d45e3d1fe3252d2dd5b` | `fa1ee3855e19398b001253f6fbe7cb2e58a089c294f31b86d61a2d8e05ff6a56` |
+
+`salida-01d2a-r1.ataque.test.ts` sigue en `1ee518d428d3937bb04c7e25ccb9d668900aa7660f20dc6b5eb65d9c2cbac509`.
+
+### Corridas (desde `backend/`)
+- **`npm run lint`:** termina con 0; la última línea es `tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`.
+- **`npm run test` (la suite completa):** `Test Files  3 failed | 355 passed (358)` y `Tests  10 failed | 4448 passed (4458)`, en 261.96 s (empezó a las 19:17:38).
+  - Son las mismas cifras de la ronda 1, 358 archivos y 4458 casos, porque los C-n no suman casos.
+- **Los 10 rojos, todos los esperados, cada uno con su causa:**
+  1. `ATQ-1D2A-01: en development, en production sin cuenta y en production con BBB_URL, ninguna forma rota hace lanzar a validarEnv y ningún mensaje repite el valor` (T-50)
+  2. `ATQ-1D2A-02: en production, cada valor que la API acepta con BBB_URL lo acepta también el worker, y al revés` (T-51)
+  3. `ATQ-1D2A-03: con https://usuario:clave@host en production con BBB_URL, o validarEnv la rechaza sin repetir el valor, o la logoutURL que firma create no lleva ni el usuario ni la clave` (T-52)
+  4. `ATQ-VIVO-B05b: el borde del cupo con moderadores dentro: 5 asistentes entran, 6 ⇒ 409 SALA_LLENA (el cupo es el grupo más 3); con más moderadores que participantes, entra`: `7/2: … expected 409 to be 200`
+  5. `ATQ-1D2A-05a: una clase sin alumnos abre con cupo 3 (el margen de DH-60 a), y una sala sin invitados, también`: los cupos son `[…, 1]` y se esperaba 3
+  6. `ATQ-1D2A-05b: entre la apertura y la entrada, una baja achica el grupo y una reactivación lo devuelve; el restringido cuenta aunque no entre`: `[3]` en vez de `[6]`
+  7. `ATQ-1D2A-05c: en una sala, la misma alumna por invitación directa y por dos clases cuenta una vez; …`: `[3]` en vez de `[6]`
+  8. `ATQ-1D2A-05d: una clase invitada que se archiva con el aula de la sala abierta deja de contar en la entrada siguiente, y su alumno ya no entra`: `[3]` en vez de `[6]`
+  9. `ATQ-1D2A-06: con un lugar libre, dos alumnos que piden la entrada a la vez reciben los dos su enlace: la decisión no reserva el lugar y el límite lo pone el proveedor (el cupo más 3)`: `[409, 409]` en vez de `[200, 200]`
+  10. `ATQ-1D2A-07: en una clase de un solo alumno, el alumno que ya está en el aula (el proveedor lo cuenta) y vuelve a pedir la entrada, …`: `[1]` en vez de `[4]`
+- **PA-07 sobre esa salida,** con `grep -a -c -F`:
+  - `40P01` 0, `deadlock detected` 0, `could not serialize` 0, `too many clients` 0, `"23503"` 0 y `maxWait` 0.
+  - **«Error no controlado» 10, los del inventario:** 5 y 1 «fallo simulado de la base», 1 «boom» y 3 `ZodError`.
+  - **`P2028` 6, todos de nivel 40 y los mismos de la ronda 1:**
+    - el control positivo: `tx.sesion.findFirst()`, `tx.sesion.updateMany()` y `prisma.$queryRawUnsafe()` de `servicio-ocupado`;
+    - `tx.sesion.create()` y `tx.tokenCuenta.updateMany()` de `cuentas-r3`;
+    - `tx.claseVinculada.findMany()` de ATQ-1E2-09.
+
+**Conteo de `*.ataque`:** sin cambios, 354 versionadas y 357 en el árbol.
+
+## ENVIVO-01d2a · Ronda 2 (2026-12-06)
+Veredicto: **RESISTE**, sin hallazgos nuevos. T-50 a T-53 quedan cerrados: ATQ-1D2A-01 a 03 y 07, ATQ-VIVO-B05b y ATQ-1D2A-05a a 06 están en verde con el código de hoy. Dejo cuatro observaciones (O-01 a O-04) para el manager, ninguna con prueba en rojo.
+
+**Base.** Leí la corrección del programador (`resumen-programador.md`, línea 5604), la verificación del manager (`revision.md`, líneas 9674 a 9765) con sus cuatro puntos, y el diff de `config/env.ts`, `config/correo.ts` y `core/envivo/entrada.ts` contra `cdb1bdf`. Mis tres `*.ataque` de antes siguen sin cambios: `87204107…1c78`, `fa1ee385…6a56` y `1ee518d4…c509`.
+
+**Condiciones.** Docker, con la autorización del humano de hoy («docker encedido y red de casa»). Corrí una cosa a la vez, entre las 19:45 y las 19:56, y no toqué los contenedores de `infra/`. No leí ningún `.env*`, nada llamó al proveedor y no usé ningún navegador. Las pruebas solo llevan dominios de ejemplo.
+
+### Casos nuevos
+| Caso | Qué ataca (punto del manager) | Resultado |
+|---|---|---|
+| ATQ-1D2A-12 | 1: 21 valores, con la arroba sin credenciales (`https://@host`, `/a@b`), `%40` (en la ruta y en el host), U+00A0, U+2003, U+3000, U+200B (en el host y en la ruta), U+FEFF, la barra invertida (al final y en medio), un puerto fuera de rango y uno válido, IDN, una ruta de 8000 caracteres, U+0001, U+202E, `https:///host`, `HTTPS://` y una ruta con barra final. Cada uno en production con `BBB_URL` y en development, contra la API (`validarEnv`) y el worker (`validarEnvCorreo`). | Nada lanza. La API y el worker dan los mismos errores de la URL. Cada error es uno de los tres textos de la regla y ninguno repite el valor. |
+| ATQ-1D2A-13 | 2: la variable ausente, vacía, de blancos, en `http` y en `https`, en development y en production con `BBB_URL`, con los mensajes exactos. | Las dos aceptan y rechazan lo mismo. Los textos solo difieren donde se espera: la API dice «obligatoria en production con BBB_URL» y el worker, «obligatoria en production». Con la variable ausente, el worker dice «en production debe empezar con https://» (O-03). |
+| ATQ-1D2A-14 | El hermano de T-50: una `BBB_URL` ilegible en production (cinco formas), sola o con una URL pública buena o rota. | Nada lanza, todo da inválida y ningún mensaje lleva el valor. |
+| ATQ-1D2A-15 | 4: la `logoutURL` de cada valor que la API acepta en production con `BBB_URL`. | Siempre es `https`, a `/inicio`, sin `@`, `?`, `#` ni blancos, y con el host en ASCII (IDN en punycode). |
+| ATQ-1D2A-16 | 3: la reentrada en una sala con una sola invitada. | La sala abre con `cupo: 4`. La invitada vuelve a entrar con 1 y con 3 sesiones suyas contadas; con 4, `409 SALA_LLENA`. |
+| ATQ-1D2A-17 | 3: el tope en 2 (el mínimo de la configuración) por encima del margen, con una app con `cupoPorSala: 2` y una clase de 5 alumnos. | Abre con `cupo: 2`, no 8. Con 1 dentro entra; con 2, 409. |
+| ATQ-1D2A-18 | 3: más de 3 moderadores dentro a la vez (5), en una clase de 2 alumnos (`cupo: 5`). | La decisión resta a los moderadores: con 4 asistentes entra y con 5, 409 (O-04). |
+
+**Mutaciones,** con copia previa, ancla única y `cmp` idéntico al restaurar. `config/correo.ts` y `config/env.ts` están en "Se toca" (la del worker, con la autorización de hoy). Los archivos quedaron en `5a22a7b8…1def` y `b5c75d1c…5ce0`, los mismos de antes.
+- **M1:** `correo.ts`, `!usaHttps(…)` → `!….startsWith("https://")`. **Rojo** en ATQ-1D2A-12 (la paridad con `HTTPS://`).
+- **M2:** `env.ts`, la guarda nueva de `BBB_URL` (`problemaDeUrlBbb(...) !== null`) → `env.BBB_URL === ""`. **Rojo** en ATQ-1D2A-14 (lanza).
+- **M3:** `env.ts`, la guarda de T-50 en el refinamiento del objeto → `env.URL_PUBLICA_FRONTEND === ""`. **Rojo** en ATQ-1D2A-12.
+
+**Sin regresión (punto 4).** La suite completa corre mis pruebas de la ronda 1 y de la 1 bis, y todas están en verde:
+- la autorización antes de contar (04a y 04b);
+- el aviso de arranque (08);
+- los bordes con el margen (05a a 05d, 06 y 07);
+- ATQ-1D2A-03, por su rama «se rechaza sin repetir el valor».
+
+La consulta de `create` sin la URL, igual byte por byte, la cubre VIVO-1D2A-06 en la misma corrida. El frontend de producción no cambió y no escribí nada nuevo ahí: no repetí su selección.
+
+### Observaciones (no son hallazgos)
+Las primeras tres son datos que solo escribe el humano en un archivo de configuración. Por la regla de `AGENTS.md` («Trabajo visual»: no justifican más de una ronda del tester por casos extremos), van como observación.
+- **O-01. La regla juzga el valor leído con `new URL`, pero el worker pega el texto crudo en los enlaces de los correos** (`construirUrlRecuperar` y `construirEnlaceDeCuenta`, con `sinBarraFinal`). La regla acepta valores cuyo texto crudo difiere del leído, y con ellos el enlace del correo sale roto:
+  - `https://host\`: el enlace queda `https://host\/recuperar`, que el navegador lee como `//recuperar`, y la ruta no existe;
+  - un U+200B o un U+202E en la ruta (invisibles; U+202E además invierte el texto que se ve);
+  - U+0001 pegado al host;
+  - `https:///host`.
+  - La `logoutURL` no se afecta: sale de `new URL("/inicio", base)` (ATQ-1D2A-15).
+- **O-02. La regla rechaza cualquier `@`,** también en la ruta (`https://host/a@b`), que no es un usuario. `%40` pasa, en la ruta y fuera del host. Para la raíz del sitio no se pierde nada legítimo.
+- **O-03. En production, con la variable ausente, el worker toma su valor de desarrollo** (`http://127.0.0.1:5173`) y dice «en production debe empezar con https://», no «obligatoria». Pasa desde antes de 01d2a: rechaza igual, con un texto menos claro.
+- **O-04. Más de 3 moderadores a la vez:** nuestra decisión no los limita; el límite del proveedor (`cupo + 3`, contando a los moderadores) sí. Con 5 moderadores, el proveedor rechazaría al último asistente con su propia pantalla. No está verificado, porque no se llama al proveedor. Es de la familia de R-53 y R-60.
+
+### Verificación propia (desde `backend/`)
+- **`npm run lint`:** termina con 0; la última línea es `tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`. La primera corrida falló por un error mío: el editor escribió los caracteres invisibles literales en mi archivo y `no-irregular-whitespace` los rechazó. Los cambié por escapes `\uXXXX`, con el mismo valor, antes de la corrida que cuenta.
+- **`npm run test` (la suite completa):** `Test Files  360 passed (360)` y `Tests  4472 passed (4472)`, en 264.16 s (empezó a las 19:50:57). Son los 358 archivos y 4465 casos del manager, más mis dos archivos de la ronda 2 (4 y 3 casos).
+- **PA-07 sobre esa salida,** con `grep -a -c -F`:
+  - `40P01` 0, `deadlock detected` 0, `could not serialize` 0, `too many clients` 0, `"23503"` 0 y `maxWait` 0.
+  - **«Error no controlado» 10, los del inventario:** 5 y 1 «fallo simulado de la base», 1 «boom» y 3 `ZodError`.
+  - **`P2028` 6, todos de nivel 40:**
+    - el control positivo de `servicio-ocupado`: `tx.sesion.findFirst()`, `tx.sesion.updateMany()` y `prisma.$queryRawUnsafe()`;
+    - `tx.sesion.create()` y `tx.tokenCuenta.updateMany()` de `cuentas-r3`;
+    - `tx.claseVinculada.findMany()` de ATQ-1E2-09.
+
+**`sha256sum`**
+- `backend/src/config/salida-01d2a-r2.ataque.test.ts` (nuevo, 4 casos): `67bc072f7ee9c2a84708f74f0259d51bbfe5eb2dca0598ec9439937e857c2f0f`
+- `backend/test/cupo-01d2a-r2.ataque.test.ts` (nuevo, 3 casos): `05fec97cd22005b3922a2a084733158653470cad725237131b0944b30f381d6a`
+- Sin cambios: `salida-01d2a-r1` `1ee518d4…c509`, `cupo-01d2a-r1` `fa1ee385…6a56`, `envivo-01b-r1` `87204107…1c78` e `inicio-01d2a-r1` `c05beb06…de07`.
+
+**Conteo de `*.ataque`:** 354 versionadas más 5 mías sin versionar (`salida-01d2a-r1` y `r2`, `cupo-01d2a-r1` y `r2`, `inicio-01d2a-r1`): 359 en el árbol.

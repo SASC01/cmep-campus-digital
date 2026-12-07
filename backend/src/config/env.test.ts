@@ -389,6 +389,7 @@ describe("validarEnv: clases en vivo (VIVO-1A01)", () => {
       NODE_ENV: "production",
       BBB_URL: urlBbb,
       BBB_SECRET: secretoBbb,
+      URL_PUBLICA_FRONTEND: "https://campus.ejemplo-de-prueba.mx",
     })
     expect(enProduction.BBB_URL).toBe(urlBbb)
   })
@@ -427,6 +428,7 @@ describe("validarEnv: clases en vivo (VIVO-1A01)", () => {
       NODE_ENV: "production",
       BBB_URL: urlHttp,
       BBB_SECRET: secretoBbb,
+      URL_PUBLICA_FRONTEND: "https://campus.ejemplo-de-prueba.mx",
     })
     expect(errores).toEqual(["BBB_URL: en production debe empezar con https://"])
     expect(errores.join("\n")).not.toContain(CENTINELA)

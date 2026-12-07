@@ -11,12 +11,16 @@ const minimo = {
   DATABASE_URL: "postgresql://usuario:clave@127.0.0.1:5433/base",
   JWT_SECRET: "secreto-de-prueba-con-mas-de-treinta-y-dos-caracteres-atq",
 }
+// ENVIVO-01d2a ronda 0 (C-53, §E-01d2.4; M-06): en production con BBB_URL, la API exige
+// URL_PUBLICA_FRONTEND con https. Sigue protegiendo lo mismo: las formas de BBB_URL en production y
+// que ningún mensaje repita un valor.
 const produccion = {
   ...minimo,
   NODE_ENV: "production",
   STORAGE_ENDPOINT: "https://almacen.ejemplo-de-prueba.mx",
   STORAGE_ACCESS_KEY: "llave-de-acceso-de-prueba",
   STORAGE_SECRET_KEY: "secreto-del-almacen-de-prueba",
+  URL_PUBLICA_FRONTEND: "https://campus.ejemplo-de-prueba.mx",
 }
 const SECRETO = `secreto-${CENTINELA}`
 const URL_BUENA = `https://${CENTINELA}.prueba/bigbluebutton/`

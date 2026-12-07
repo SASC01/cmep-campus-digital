@@ -5,8 +5,8 @@ import type { FastifyInstance, LightMyRequestResponse } from "fastify"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import { obtenerDb } from "../src/adapters/db/cliente.js"
-import { borrarUsuariosDePrueba } from "./ayudas-auth.js"
-import { borrarMovimientosYClasesDePrueba } from "./ayudas-clases.js"
+import { borrarUsuariosDePrueba, crearUsuarioDePrueba } from "./ayudas-auth.js"
+import { borrarMovimientosYClasesDePrueba, inscribirDePrueba } from "./ayudas-clases.js"
 import { formadasDetrasDe } from "./ayudas-concurrencia.js"
 import {
   codigoDe,
@@ -467,8 +467,22 @@ describe("ATQ-VIVO-B05: la entrada con fallas del proveedor y el cupo", () => {
     }
   })
 
-  it("ATQ-VIVO-B05b: el borde del cupo con moderadores dentro: 49 asistentes entran, 50 ⇒ 409 SALA_LLENA; con más moderadores que participantes, entra", async () => {
+  // ENVIVO-01d2a ronda 1 bis (C-55, §E-01d2.T; DH-60 a): el cupo es el grupo más 3 lugares
+  // para reentradas, con el tope. Con el grupo de 3, el cupo es 6: 5 asistentes entran, 6 no.
+  // ENVIVO-01d2a ronda 0 (C-52, §E-01d2.4; DH-30 a): el cupo es el tamaño del grupo con
+  // ENVIVO_CUPO_POR_SALA como tope. Sigue protegiendo el borde del cupo con moderadores dentro.
+  it("ATQ-VIVO-B05b: el borde del cupo con moderadores dentro: 5 asistentes entran, 6 ⇒ 409 SALA_LLENA (el cupo es el grupo más 3); con más moderadores que participantes, entra", async () => {
     const e = await escenario()
+    // El escenario inscribe a la alumna y al alumno restringido (los dos activos; DH-57 (a)); un
+    // tercer alumno inscrito deja el grupo en 3, con el tope de 50.
+    const tercero = await crearUsuarioDePrueba(idsUsuarios, { nombre: "Tercer Alumno En Vivo" })
+    await inscribirDePrueba(e.claseId, tercero.id)
+    expect(
+      await obtenerDb().inscripcion.count({
+        where: { claseId: e.claseId, usuario: { activo: true } },
+      }),
+      "Precondición: el grupo de la clase es 3",
+    ).toBe(3)
     const sesion = await programar(e)
     const abrir = await pedir({
       method: "POST",
@@ -490,8 +504,8 @@ describe("ATQ-VIVO-B05: la entrada con fallas del proveedor y el cupo", () => {
     const entrarAlumno = () =>
       pedir({ method: "POST", url: urlEntrada(e.claseId, sesion.id), token: e.tokenAlumno })
     const casos: Array<[number, number, number]> = [
-      [51, 2, 200],
-      [52, 2, 409],
+      [7, 2, 200],
+      [8, 2, 409],
       [2, 5, 200],
     ]
     for (const [participantes, moderadores, esperado] of casos) {

@@ -5374,3 +5374,381 @@ Cada una con copia previa, un ancla que aparece una sola vez, restauración desd
     2e0cfc53e53fdb5570c7b89e6b4738e1e72ecdd086eb68c9965b29d9f9b7b68e *frontend/src/features/envivo/admin-01i-r1.ataque.test.tsx (sin cambio, del tester)
 
 **Estado: TERMINADO.** No dejé procesos en segundo plano.
+
+## ENVIVO-01d2a · Implementación (2026-12-02)
+
+```
+Plan: docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md (SHA-256 9d5196c5aae09cab63047d82532cec2b88748c2017a5585061fd133d3b13faaf; §E-01d2 en lo de 01d2a, §E-01d2.R y §E-01d2.P)
+Pasos completados: los de §E-01d2.5, paso 2, para el programador, en su orden (las pruebas en rojo primero)
+```
+
+### La PARADA y su resolución
+- **PARADA (2026-12-02):** VIVO-1D2A-05 exigía que `invitaciones_de_sala` se leyera por `invitaciones_de_sala_sesion_id_idx`.
+  - PostgreSQL 17, con `SET LOCAL enable_seqscan = off` y sin `ANALYZE`, eligió en tres corridas los dos índices únicos parciales que también empiezan por `sesion_id` (`invitaciones_de_sala_usuario_unico` y `invitaciones_de_sala_clase_unica`).
+  - También leyó `clases` por `clases_activas_idx`, sin condición y bajo un `Materialize`.
+- **Resolución: §E-01d2.P.** La sentencia de producción (`sentenciaParaContarGrupoDeLaSala`, `adapters/db/proximas.ts`) no cambia. Solo se reescribió el caso:
+  - **la transacción:** sigue revertida, con solo `SET LOCAL enable_seqscan = off` y sin `ANALYZE`;
+  - **los índices:** `pg_indexes` se lee en la misma transacción;
+  - **la comprobación:** la función local `fallasDelPlan(plan, indices)`, con las seis reglas, y `toEqual([])` sobre la sentencia del código;
+  - **los controles A y B;**
+  - **el título nuevo del plan.**
+- **La salida, con la sentencia de producción y los dos controles** (capturada de una copia temporal del caso que escribía las fallas en el scratchpad; la copia se borró después):
+  ```
+  produccion: []
+  controlA (v.sesion_id::text = $1 en las tres ramas): ["invitaciones_de_sala sin sesion_id", "invitaciones_de_sala conversión"]
+  controlB (JOIN inscripciones i ON i.clase_id::text = v.clase_id::text): ["inscripciones conversión", "inscripciones sin la unión por la llave"]
+  ```
+  Coincide con la tabla de §E-01d2.P: el control A contiene «invitaciones_de_sala sin sesion_id» y el control B, «inscripciones conversión».
+- **No hubo que ampliar ninguna expresión:** el plan de hoy da `[]` con las reglas tal como están escritas.
+
+### Lo que cambió
+- **`core/envivo/entrada.ts`:**
+  - `cupoDeLaSesion(grupo, tope) = max(1, min(grupo, tope))`;
+  - `conUrlDeSalida(url)`, la función pura que agrega la llave `urlDeSalida` solo si hay URL.
+- **`core/envivo/proveedor.ts`:** `abrirSala` suma `urlDeSalida?`.
+- **`adapters/live/bbb.ts`:** `logoutURL` va al final de `create`, solo si llega.
+- **`adapters/db/sesiones-en-vivo.ts`:** `contarGrupoDeLaClase`.
+- **`adapters/db/proximas.ts`:** `sentenciaParaContarGrupoDeLaSala` y `contarGrupoDeLaSala`.
+- **`adapters/db/index.ts`:** exporta los dos conteos.
+- **`handlers/envivo/sesiones.ts` y `salas.ts`:** cuentan el grupo al abrir y en cada entrada de un asistente. Pasan `urlDeSalida` solo si está configurada.
+- **`config/env.ts`:** `URL_PUBLICA_FRONTEND` opcional, `http` o `https`. En production con `BBB_URL` es obligatoria y con `https://` (M-06, conducta (i)).
+- **`config/envivo.ts`:** `urlDeSalidaDelAula` y `avisoDeSalidaDelAula`, aparte de `opcionesDeEnVivo`.
+- **`app.ts`:** pasa la URL y escribe un `warn` con `{ evento: "salida_del_aula_desactivada" }`.
+- **`backend/.env.example`:** solo el comentario de la línea 40, con el texto literal del plan.
+- **El doble:** registra `urlDeSalida` solo si llega.
+- **Los dos README.**
+- **Frontend:** `app/ir-al-inicio.tsx` y la ruta `/inicio` en `app/router.tsx`.
+
+### La consulta del grupo, tal como quedó
+- **De una clase** (`contarGrupoDeLaClase`): `inscripcion.count({ where: { claseId, usuario: { activo: true } } })`. Es una sola consulta de Prisma por la llave `inscripciones (clase_id, usuario_id)` y la de `usuarios`. Sin SQL propio y sin consulta por fila.
+- **De una sala** (`contarGrupoDeLaSala`): una sola sentencia parametrizada, el SQL literal de §E-01d2.1.
+  - Junta tres ramas con `UNION`, que quita los repetidos sobre todo el conjunto: las invitadas, los alumnos de las clases activas invitadas y sus maestros.
+  - Después hace `JOIN usuarios` con `activo AND rol <> 'admin'`.
+  - No cuenta dos veces a nadie: lo prueban VIVO-1D2A-03 y la mutación con las dos uniones en `UNION ALL`.
+  - Su plan lo fija VIVO-1D2A-05.
+- **El conteo se hace en cada entrada:** al abrir el aula (el moderador) y al decidir a cada asistente (VIVO-1D2A-04).
+
+### Lista cerrada: las líneas exactas que cambié (`git diff -U0 cdb1bdf`)
+- **`backend/test/envivo-entrada.integracion.test.ts`:**
+  - `:83`, el título de VIVO-1B11: «… y el cupo 50, marca …» pasa a «… y el cupo del grupo (2: la alumna y el restringido, ENVIVO-01d2a), marca …».
+  - `:100`: `cupo: 50` pasa a `cupo: 2`.
+  - `:209` (VIVO-1B12, llena): `participantes: 51` pasa a `participantes: 3`.
+  - `:220` (VIVO-1B12, con lugar): `participantes: 50` pasa a `participantes: 2`.
+  - `:337` y `:360` no cambiaron: son llamadas directas al doble con su propio cupo.
+- **`backend/test/envivo-salas.integracion.test.ts`:**
+  - `:412`, el título de VIVO-1C06a: «(cupo 50)» pasa a «(cupo del grupo: 3, la invitada directa, la alumna y la maestra de la clase invitada; ENVIVO-01d2a)».
+  - `:433`: `cupo: 50` pasa a `cupo: 3`.
+  - `:496` (VIVO-1C06c): `participantes: 51` pasa a `participantes: 2`.
+- **`backend/src/config/env.test.ts`:** después de `:391` y de `:429`, se agrega en cada lugar `URL_PUBLICA_FRONTEND: "https://campus.ejemplo-de-prueba.mx",`.
+- Ninguna otra aserción cambió.
+- Las tres `*.ataque` de la ronda 0 (C-52, C-53 y C-54) no las toqué.
+
+### El rojo de C-52 y el verde
+- **Antes:** la cifra del rojo no es mía. Es la del orquestador, antes de que yo implementara: `Tests  1 failed | 4428 passed (4429)`, y el único rojo era ATQ-VIVO-B05b. No volví a correr ese rojo por separado.
+- **Rojo de las pruebas nuevas, antes del código:**
+  - unitarias: `Tests  8 failed | 2 passed (10)`;
+  - integración: `TypeError: urlDeSalidaDelAula is not a function`, con `Tests  6 skipped (6)`;
+  - frontend: `Tests  8 failed | 2 passed (10)`.
+- **Después:** ATQ-VIVO-B05b pasa sin cambios en la suite completa. La mutación «cupo fijo» la vuelve a poner en rojo (ver «Mutaciones»).
+
+### Verificación (Git Bash, una corrida a la vez; Docker autorizado hoy, en la red de casa)
+- **Backend:**
+  - `npm run lint`, salida 0. Última línea: `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`.
+  - `npm run build`, salida 0. Última línea: `> tsc -p tsconfig.json`.
+- **La suite completa del backend** (`npm run test`), salida 0: `Test Files  356 passed (356)` · `Tests  4446 passed (4446)` (`Duration  478.48s`). **Ningún otro rojo.**
+  - Corrí la suite completa porque la selección del backend reúne el 69 % de la suite (§E-01d2.5).
+  - No corrí el comando de la selección del backend aparte: la suite completa la contiene.
+- **PA-07** sobre la salida de la suite, con `grep -a -c -w`:
+  - `40P01`: 0. `23503`: 0.
+  - `P2028`: 6. Son avisos `level 40` de las pruebas que provocan el tiempo agotado de una transacción y su `503` (de `sesion`, `tokenCuenta`, `claseVinculada` y `$queryRawUnsafe`). Ninguno viene de las clases en vivo.
+  - Hay 10 líneas `level 50`: «fallo simulado de la base…» (6), «boom» (1) y los 3 `ZodError` deliberados de la URL del almacén. Son las 11 respuestas 500, todas provocadas por las pruebas.
+  - `salida_del_aula_desactivada`: 0. Es lo esperado: `test/setup.ts` quita `BBB_URL`.
+- **Frontend:**
+  - `npm run lint`, salida 0. Última línea: `> tsc -b`.
+  - `npm run build`, salida 0. Última línea: `✓ built in 1.22s`.
+- **La selección literal del frontend** (plan, línea 485), ejecutada desde `frontend/` con `.`:
+  - Imprime `pruebas que leen todo src/: 37; pruebas de las rutas que cambian: 205; unión: 236`.
+  - Resultado: `Test Files  246 passed (246)` · `Tests  6588 passed (6588)` (`Duration  616.53s`).
+  - **205 en lugar de 204:** el grep `"/inicio` suma la prueba nueva `src/app/inicio-01d2.test.tsx`.
+  - **La ejecución:** con `npx vitest run`, la línea de 236 archivos supera el límite de `cmd.exe` («La línea de comandos es demasiado larga», salida 1, sin correr pruebas). La corrí con el mismo comando, cambiando solo `npx vitest run` por `node ../node_modules/vitest/vitest.mjs run`. La selección y las cifras no cambian.
+
+### Pruebas requeridas: archivo y título exacto
+Los conteos salen de `npx vitest list` sobre los cuatro archivos nuevos del backend (17 casos `VIVO-1D2A`, con `grep -a -c "VIVO-1D2A"`) y de `npx vitest list src/app/inicio-01d2.test.tsx` en el frontend (10).
+- **VIVO-1D2A-01** (`backend/src/core/envivo/entrada-01d2.test.ts`):
+  - «VIVO-1D2A-01: un grupo de 0 da 1; de 12 con tope 27, 12; de 40 con tope 27, 27; igual al tope, el tope»
+  - «VIVO-1D2A-01: un grupo de 1 da 1, y el tope más chico que admite la configuración (2) se respeta»
+- **VIVO-1D2A-02** (`backend/test/envivo-cupo-01d2.integracion.test.ts`):
+  - «VIVO-1D2A-02: con 3 alumnos activos, 1 dado de baja y 1 restringido, el maestro abre el aula con cupo 4; con 2 o 3 asistentes dentro un alumno entra; con 4, 409 SALA_LLENA con el texto de la clase»
+  - «VIVO-1D2A-02: con un grupo de 60 y el tope de 50, el cupo es 50»
+- **VIVO-1D2A-03** (mismo archivo): «VIVO-1D2A-03: cuenta una vez a la invitada directa que es alumna de una clase invitada, a los maestros de la clase invitada y no a la administración, a los alumnos de una clase invitada archivada ni a las cuentas dadas de baja; el doble recibe ese cupo y la entrada del invitado decide con él»
+- **VIVO-1D2A-04** (mismo archivo): «VIVO-1D2A-04: un alumno que se inscribe después de abrir el aula cuenta en la decisión de su entrada, y abrirSala no se vuelve a llamar por él»
+- **VIVO-1D2A-05** (mismo archivo): «VIVO-1D2A-05: con enable_seqscan apagado, la sentencia de contarGrupoDeLaSala lee invitaciones_de_sala por un índice que empieza por sesion_id y une clases, inscripciones, maestros_de_clase y usuarios por su llave sin conversión, sin Seq Scan y con cualquier método de unión; la forma con sesion_id::text y la unión de inscripciones con ::text no pasan la misma comprobación»
+- **VIVO-1D2A-06** (`backend/src/adapters/live/bbb-01d2.test.ts`):
+  - «VIVO-1D2A-06: con urlDeSalida, create lleva logoutURL al final, codificado como los demás valores y dentro de la firma»
+  - «VIVO-1D2A-06: sin urlDeSalida, la consulta de create es la de antes, byte por byte, sin logoutURL»
+- **VIVO-1D2A-07** (`backend/src/config/envivo-01d2.test.ts`):
+  - «VIVO-1D2A-07: urlDeSalidaDelAula da la raíz /inicio de URL_PUBLICA_FRONTEND, también con barra final o con una ruta; sin la variable fuera de production, null»
+  - «VIVO-1D2A-07: en production con BBB_URL, una URL http:// falla con «en production debe empezar con https://», sin el valor»
+  - «VIVO-1D2A-07: en production con BBB_URL y sin la variable (ausente o vacía), validarEnv falla con «obligatoria en production con BBB_URL»; sin BBB_URL pasa; con https pasa»
+  - «VIVO-1D2A-07: fuera de production con BBB_URL y sin la variable, validarEnv pasa, urlDeSalidaDelAula da null y avisoDeSalidaDelAula da su texto, sin la URL ni datos de la cuenta; con la variable, o sin BBB_URL, el aviso es null»
+  - «VIVO-1D2A-07: opcionesDeEnVivo da el mismo objeto de antes, con o sin URL_PUBLICA_FRONTEND»
+  - «VIVO-1D2A-07: javascript: y data: fallan siempre, en cualquier entorno, sin el valor»
+- **VIVO-1D2A-08:**
+  - en `backend/test/envivo-cupo-01d2.integracion.test.ts`: «VIVO-1D2A-08: con la URL configurada, la entrada de un moderador la pasa a abrirSala en una clase y en una sala; sin configurarla, no la pasa»;
+  - en `backend/src/core/envivo/entrada-01d2.test.ts`: «VIVO-1D2A-08: con la URL configurada da { urlDeSalida }; con null o sin ella, un objeto sin la llave».
+- **VIVO-1D2A-09** (`frontend/src/app/inicio-01d2.test.tsx`, con `rutas` de `app/router` y `Providers` de `app/providers.tsx`):
+  - «VIVO-1D2A-09: sin token en memoria, el refresco silencioso recupera la sesión y el estudiante termina en /estudiante» (y su par con el maestro en /maestro y con el admin en /admin)
+  - «VIVO-1D2A-09: con un token vencido en memoria, el primer /me responde 401, el refresco silencioso responde bien y la persona termina en su inicio»
+  - «VIVO-1D2A-09: el alumno restringido termina en /acceso-restringido»
+  - «VIVO-1D2A-09: con el cambio de contraseña pendiente, termina en /cambiar-contrasena»
+  - «VIVO-1D2A-09: sin sesión (el refresco falla), termina en /login sin pedir /me»
+  - «VIVO-1D2A-09: con /me en error (500), termina en /login»
+  - «VIVO-1D2A-09: la navegación es con replace: atrás no vuelve a /inicio»
+  - «VIVO-1D2A-09: mientras carga /me, muestra Cargando y se queda en /inicio»
+- **Ninguna respuesta lleva el cupo:** `sinElCupo`, en VIVO-1D2A-02 y 03, mira las llaves del cuerpo (`["url"]`) y los parámetros de la URL.
+
+### Matriz de avisos y recargas de `/inicio` (`IrAlInicio`)
+`/inicio` no tiene controles ni textos propios. Su única consulta es `/me` (`useMe`, con `retry: false`).
+
+| Estado | Qué pide | Qué ve la persona | A dónde va (`replace`) | Avisos |
+|---|---|---|---|---|
+| Sin sesión (sin token y la cookie vencida: `/refrescar` 401) | `/refrescar`; no pide `/me` | `Cargando…` | `/login` | ninguno |
+| Con sesión por refresco silencioso (la pestaña del aula sin token) | `/refrescar`, después `/me` 200 | `Cargando…` | `rutaTrasLogin(me)`: `/estudiante`, `/maestro` o `/admin` | ninguno |
+| Con un token vencido en memoria | `/me` 401, `/refrescar` y otra vez `/me` 200 (`apiClient`) | `Cargando…` | su inicio | ninguno |
+| Alumno restringido (`/me` 200 con `accesoRestringido`) | `/me` | `Cargando…` | `/acceso-restringido` | ninguno |
+| Cambio de contraseña obligatorio (`/me` 403 `CAMBIO_DE_CONTRASENA_REQUERIDO`) | `/me` | `Cargando…` | `/cambiar-contrasena` (`apiClient` también redirige con `irA`; las dos navegaciones van al mismo lugar) | ninguno |
+| `/me` en error (500, red) | `/me` | `Cargando…` | `/login` | ninguno; la persona inicia sesión otra vez |
+
+- **Foco:** no hay controles que pierdan el foco. Cada destino pone el suyo.
+- **Con la vista desmontada:** la consulta `["me"]` queda en la caché, y la guarda del destino la reutiliza.
+- **En vuelo a la vez:** `restaurarSesion` memoiza un solo `/refrescar` por carga (VIVO-1D2A-09 cuenta 1).
+
+### Mutaciones
+Cada una con copia previa, un ancla única, restauración desde la copia y `cmp`. Todas sobre archivos de "Se toca", y todas quedaron idénticas.
+- Para el backend usé `mutar.sh`; para el frontend, `mutar-fe.sh`, el mismo guion con `cd frontend`.
+- Los controles A y B de VIVO-1D2A-05 sustituyen a la mutación de la sentencia (§E-01d2.P).
+
+| Mutación | Archivo | Resultado | Lo detecta |
+|---|---|---|---|
+| El cupo fijo de antes (`tope`) | `core/envivo/entrada.ts` | `Tests  6 failed \| 25 passed (31)` | ATQ-VIVO-B05b; VIVO-1D2A-01 (2 casos), 02, 03 y 04 |
+| Sin el mínimo 1 | ídem | `Tests  1 failed \| 2 passed (3)` | VIVO-1D2A-01 (grupo 0) |
+| Clase sin `usuario: { activo: true }` | `adapters/db/sesiones-en-vivo.ts` | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-02 |
+| Sala sin `u.activo` | `adapters/db/proximas.ts` | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-03 |
+| Sala sin `u.rol <> 'admin'` | ídem | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-03 |
+| Solo la primera `UNION` pasa a `UNION ALL` | ídem | `Tests  6 passed (6)`: no reprueba | — (ver la nota de abajo) |
+| Las dos `UNION` pasan a `UNION ALL` | ídem | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-03 |
+| Sin `c.archivada_en IS NULL` en la rama de los alumnos | ídem | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-03 |
+| Sin los maestros (`AND false` en su unión) | ídem | `Tests  2 failed \| 4 passed (6)` | VIVO-1D2A-03 y 05 |
+| La entrada del asistente sin volver a contar (`grupo = 0`) | `handlers/envivo/sesiones.ts` | `Tests  2 failed \| 4 passed (6)` | VIVO-1D2A-02 y 04 |
+| La clase no pasa la URL | ídem | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-08 |
+| La sala no pasa la URL | `handlers/envivo/salas.ts` | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-08 |
+| `conUrlDeSalida` siempre con la llave | `core/envivo/entrada.ts` | `Tests  2 failed \| 7 passed (9)` | VIVO-1D2A-08 (los dos) |
+| `logoutURL` siempre | `adapters/live/bbb.ts` | `Tests  4 failed \| 83 passed (87)` | VIVO-1D2A-06 «sin»; VIVO-1A03 y 1A32 de `bbb.test.ts` |
+| Production con `BBB_URL` sin la URL pasa | `config/env.ts` | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-07 (obligatoria) |
+| Sin la comprobación de `https` | ídem | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-07 (http://) |
+| Cualquier protocolo (`/^.*$/`) | ídem | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-07 (javascript: y data:) |
+| `urlDeSalidaDelAula` dentro de `opcionesDeEnVivo` | `config/envivo.ts` | `Tests  3 failed \| 6 passed (9)` | VIVO-1A02 (`config/envivo.test.ts`, 2) y VIVO-1D2A-07 |
+| El aviso siempre | ídem | `Tests  2 failed \| 4 passed (6)` | VIVO-1D2A-07 |
+| La URL sin la raíz (`${url}/inicio`) | ídem | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-07 (barra final y ruta) |
+| Sin `replace` | `frontend/src/app/ir-al-inicio.tsx` | `Tests  1 failed \| 9 passed (10)` | VIVO-1D2A-09 (replace) |
+| Sin la rama del cambio de contraseña | ídem | `Tests  1 failed \| 9 passed (10)` | VIVO-1D2A-09 (cambio) |
+| Sin `Cargando` (`if (false)`) | ídem | `Tests  10 failed (10)` | VIVO-1D2A-09 (todos) |
+| El error a otra ruta | ídem | `Tests  2 failed \| 8 passed (10)` | VIVO-1D2A-09 (sin sesión, y `/me` en 500) |
+| Sin la ruta `/inicio` | `frontend/src/app/router.tsx` | `Tests  8 failed \| 2 passed (10)` | VIVO-1D2A-09. Los 2 de `/login` no dependen de la ruta; los vigila la mutación anterior |
+
+- **Nota sobre `UNION ALL`:** cambiar solo la primera unión no cambia la conducta. `(A UNION ALL B) UNION C` quita los repetidos de todo el conjunto, así que esa mutación no es una guarda. La guarda real es que haya al menos una `UNION`, y la vigila la mutación de las dos.
+
+### `sha256sum` de mis 25 archivos
+```
+cbec69d1dadd54a685f41a8b5f2f76abdb58d02cdcffa05d0709ab6515d8bda7  backend/src/core/envivo/entrada.ts
+70dc0ad4cc96d042b8dbc472cbf77b920ce489e2f77349e13acd3c74dd080d06  backend/src/core/envivo/proveedor.ts
+23fcb2dc25c4dfd57d45d0d3b7fd11548aaed5531498eab48f3a10c250600875  backend/src/adapters/live/bbb.ts
+2f48facc1a27a499f0961f19da0530f8eb84f41c12fa36a587cf66d14f9f39ea  backend/src/adapters/db/sesiones-en-vivo.ts
+c72af35f1038ba1fad35cfa7fdc9d6c660005a8865065af046fe7e3a880c0474  backend/src/adapters/db/proximas.ts
+116b25f969ffb447181d93e4d99d70ce94e07e0fd4756c71683843b78b3b488b  backend/src/adapters/db/index.ts
+4d3142850309374809838e6f69b50ff3ba9b047f90487aee60d191183622f2f4  backend/src/handlers/envivo/sesiones.ts
+024c9f46d4cbe3af4cd7521ace26b13cb25f92818dc7567c67aaf8f3004bd81a  backend/src/handlers/envivo/salas.ts
+cec59523899c1b6568367f31f6e284209f1fd09ed0e0a6a842987dd040b48ba4  backend/src/config/env.ts
+7ff2244303190cebdbdfb1a3664dc660ff5773367a4987cf42eaca66eaf82790  backend/src/config/envivo.ts
+f596a86ce295cc42ca5bc529127da32acea854ce08886ea532dc92e5191d7975  backend/src/app.ts
+e659ab0e77049836e91cd9074e010ba2f4b80708fb266ba6693c81806bc22a78  backend/.env.example
+0614e26302f4703f7987bb03018bbf6f6593beb62100d4e2003d53272e6d43ce  backend/test/proveedor-de-aula-en-memoria.ts
+671a119c3a67c75a3981c55a293a96be82b54d505b7eadaacb4b46200f4f78d7  backend/src/adapters/README.md
+5dca80090c2d3a947963a81685561968291e7b4e4fb917b4ddbabb86149a7d91  backend/src/handlers/README.md
+7a2c98cb8498adbcedaad07f8677bf8b8c0e29b2c018e22625fab73e19bb94b9  frontend/src/app/router.tsx
+39ff2a11329ac80b81e6beb170c71525c07ead53697ef89f7608ef27f0edc9c4  frontend/src/app/ir-al-inicio.tsx
+4072352f162565f9b1ca541fa108b526c3ac034ff002f052db4c091a097ecf3c  backend/src/core/envivo/entrada-01d2.test.ts
+aa06635b2b72b69efe532a389668671969950fc83f284fcaf299f423f49ecabc  backend/src/adapters/live/bbb-01d2.test.ts
+d7af9c3e3b4ca75adf91295a6431f06336a121b63379bfd01178681691ad7770  backend/src/config/envivo-01d2.test.ts
+ce0f536c729af59bd5d31b271ea7cb2cedc2d5dfa89dc942fcd07f4b493f2bab  backend/test/envivo-cupo-01d2.integracion.test.ts
+26cc9f54f26a8c3194e75337c3094f6fdcc6c60cbea6844b3422390a28a67083  frontend/src/app/inicio-01d2.test.tsx
+7216e2d4a5e4319d37bfdf237567086b886f9dc65d7f8b6da33016c6b700217e  backend/test/envivo-entrada.integracion.test.ts
+57b143f8ba0deb08cfa28e1fc0200b579b6906ed48315c7c58a9770b713f4a41  backend/test/envivo-salas.integracion.test.ts
+4dadb7deb6ffdada63d4858d0350bccd45cd906ed0badfc372d601e3ce40886c  backend/src/config/env.test.ts
+```
+
+### Desviaciones
+1. **Los controles de VIVO-1D2A-05 van como SQL etiquetado de `tx.$queryRaw`, no con `Prisma.sql`.**
+   - Importar `Prisma` desde `adapters/db/generated/client.js` en una prueba de `test/` lo prohíbe ESLint (`no-restricted-imports`, regla 1): `npm run lint` lo rechazó.
+   - Quedaron escritas literal, con la misma forma de VIVO-1E15 (c). El texto SQL de cada control es el de §E-01d2.1 con un solo cambio.
+2. **`conUrlDeSalida` vive en `core/envivo/entrada.ts`, no en el handler**, para no exportar una función desde el archivo de un plugin. Lleva su prueba: VIVO-1D2A-08 en `entrada-01d2.test.ts`.
+3. **La selección del frontend se ejecutó con `node …/vitest.mjs`** en lugar de `npx`, por el límite de `cmd.exe`. El comando y la selección no cambiaron.
+4. **VIVO-1D2A-09, el token vencido:** sin token en memoria, `consultaMe` pide primero `/refrescar` y no `/me`. Cubro los dos caminos: «sin token» y «con un token vencido», que es el de «el primer /me responde 401».
+5. **`prettier --write`** solo sobre mis archivos de `backend/` y `frontend/`. Incluí `src/adapters/README.md`, que el `lint` rechazaba por formato. El diff de los dos README son solo mis párrafos: 28 líneas agregadas y 4 cambiadas.
+6. **Una copia temporal** `test/tmp-salida-1d2a05.integracion.test.ts`, solo para escribir la salida de los controles en el scratchpad, que borré enseguida. No queda ningún archivo fuera de "Se toca".
+
+### Pendiente o fuera de alcance
+- **R-53** (el cupo que fija `create`) y **R-54** (qué hace el proveedor con `logoutURL`) quedan para la comprobación humana del PR final.
+- **El `warn` de `app.ts`** no tiene prueba propia, porque el plan no la pide. Lo cubren `avisoDeSalidaDelAula` (VIVO-1D2A-07) y la lectura del código.
+
+## ENVIVO-01d2a · Corrección de T-50 a T-53 (2026-12-06)
+
+```
+Plan: docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md (SHA-256 7ed6bc13ae8616bf3f6dbe95704dd1285e99ab47ac33c45e1093a3dd42b0d1ba; manda §E-01d2.T)
+Decisiones: DH-60 (a), 3 lugares de más para alumnos; config/correo.ts autorizado por escrito (solo la validación de URL_PUBLICA_FRONTEND)
+Hallazgos: T-50, T-51, T-52 y T-53, corregidos en una sola vuelta
+```
+
+### El rojo esperado al empezar
+- **Rojo esperado:** según el plan (§E-01d2.T, punto 4) y la cifra del orquestador, `Tests  10 failed | 4448 passed (4458)`. Los 10 casos:
+  - ATQ-1D2A-01, 02 y 03 (`src/config/salida-01d2a-r1.ataque.test.ts`);
+  - ATQ-VIVO-B05b (`test/envivo-01b-r1.ataque.test.ts`, C-55);
+  - ATQ-1D2A-05a, 05b, 05c, 05d, 06 y 07 (`test/cupo-01d2a-r1.ataque.test.ts`, C-56).
+- **Comprobado antes del código, sin correr la suite completa.** Corrí las pruebas que tocaba, las tres `*.ataque` y mis pruebas nuevas, ya escritas en rojo:
+  - comando: `npx vitest run test/envivo-cupo-01d2.integracion.test.ts test/envivo-entrada.integracion.test.ts test/envivo-salas.integracion.test.ts test/envivo-01b-r1.ataque.test.ts test/cupo-01d2a-r1.ataque.test.ts src/config/salida-01d2a-r1.ataque.test.ts src/config/envivo-01d2.test.ts src/core/envivo/entrada-01d2.test.ts`;
+  - resultado: `Tests  25 failed | 71 passed (96)`.
+- **Los 25 rojos de esa corrida:**
+  - los 10 de las `*.ataque`, exactamente los esperados;
+  - y los 15 míos, a propósito:
+    - VIVO-1D2A-01 (2 casos);
+    - VIVO-1D2A-02, 03 y 04;
+    - VIVO-1D2A-10 (2), 11 (2), 12 y 13;
+    - VIVO-1D2A-14;
+    - y los tres casos de la lista cerrada con la regla nueva: VIVO-1B11, VIVO-1B12 «llena/con lugar» y VIVO-1C06a.
+- **Las `*.ataque` no las toqué:**
+  - `envivo-01b-r1` `87204107…1c78`
+  - `cupo-01d2a-r1` `fa1ee385…6a56`
+  - `salida-01d2a-r1` `1ee518d4…c509`
+
+### El cambio, por hallazgo
+- **T-50, validarEnv lanzaba:** en `config/env.ts`, el campo `URL_PUBLICA_FRONTEND` deja `z.url` y pasa a `z.string().superRefine(problemaDeUrlPublicaFrontend)`. El refinamiento del objeto ya no agrega nada si el campo falló, ni llama a `new URL` sin esa guarda; solo usa `usaHttps`.
+  - **El hermano, `BBB_URL`:** su refinamiento de production lleva `if (problemaDeUrlBbb(env.BBB_URL) !== null) return` antes de `new URL`.
+- **T-51, reglas distintas en la API y el worker:**
+  - `config/env.ts` exporta `problemaDeUrlPublicaFrontend(valor)` y `usaHttps(valor)`, dos funciones puras que nunca lanzan.
+  - `config/correo.ts` las importa:
+    - el campo pasa los blancos a `""` (ausente) y valida con la regla única;
+    - `validarProduccion` cambia `startsWith("https://")` por `!usaHttps(…)`, con el mismo mensaje.
+  - **Lo que acepta la regla:** el esquema en mayúsculas.
+  - **Lo que rechaza la regla:** los blancos, la consulta, el fragmento y las credenciales, con «debe ser la dirección del sitio, sin consulta, fragmento, usuario ni espacios».
+  - **Ningún mensaje lleva el valor.**
+- **T-52, credenciales en la logoutURL:** la misma regla rechaza `@`, `username` y `password`. Así `urlDeSalidaDelAula` no puede llevar credenciales, y los enlaces de los correos del worker tampoco. `config/envivo.ts` no cambia.
+- **T-53, la reentrada con todo el grupo dentro, con DH-60 (a):**
+  - `core/envivo/entrada.ts` cambia `cupoDeLaSesion` a `min(grupo + MARGEN_DE_ASISTENTES, tope)`, con `MARGEN_DE_ASISTENTES = 3`.
+  - No cambian el adaptador (sigue sumando sus 3 moderadores), `decidirEntradaDeAsistente` ni los handlers.
+- **README:** `adapters/README.md` (el cupo con margen y la regla única de la URL) y `handlers/README.md` (el cupo con margen).
+
+### Hermanos y estados vecinos
+**Las URL de `config/` contra los tres defectos:**
+
+| Variable | ¿Lanzaba en un refinamiento? | ¿Acepta credenciales? | ¿Se valida distinto en dos procesos? | Qué se hizo |
+|---|---|---|---|---|
+| `URL_PUBLICA_FRONTEND` (API, `env.ts`) | sí (T-50) | sí (T-52) | sí (T-51) | regla única; el refinamiento del objeto sale sin agregar nada si el campo falló, y nunca llama a `new URL` sin la guarda |
+| `URL_PUBLICA_FRONTEND` (worker, `correo.ts`) | no (`startsWith`) | sí | sí | la misma regla única; los blancos cuentan como vacía; `usaHttps` en production |
+| `BBB_URL` | sí, en production con un valor que no se lee | no (T-03 de 01a) | no: un solo `cargarEnv` | la guarda `problemaDeUrlBbb(…) !== null ⇒ return` antes de `new URL` (VIVO-1D2A-11, segundo caso, con su mutación) |
+| `STORAGE_ENDPOINT` | no: su refinamiento solo mira si las tres variables están | sí, pero solo va al cliente del almacén | no | nada (§E-01d2.T, punto 2) |
+| `DATABASE_URL` | no | sí, es su forma normal | no | nada |
+
+**El cupo, en cada lugar donde se decide o se manda:**
+
+| Lugar | Qué cambia con DH-60 (a) | Lo fija |
+|---|---|---|
+| Abrir el aula de una clase (moderador) | `abrirSala` recibe `min(grupo + 3, tope)` | VIVO-1D2A-02 (cupo 7), VIVO-1B11 (5), VIVO-1D2A-14 (4) y ATQ-1D2A-05a |
+| Abrir el aula de una sala (administración) | lo mismo, con el grupo de la sala | VIVO-1D2A-03 (6), VIVO-1C06a (6) y ATQ-1D2A-05c |
+| Cada entrada de un asistente (clase y sala) | decide con el mismo cupo, contado otra vez: la primera entrada, la reentrada y el borde del margen | VIVO-1D2A-02 (5 y 6 entran, 7 no), VIVO-1D2A-03, VIVO-1D2A-04, VIVO-1D2A-14 (reentrada con 1, borde con 4), ATQ-VIVO-B05b, ATQ-1D2A-05b, 05d, 06 y 07 |
+| La entrada de un moderador | no la decide el cupo: entra siempre | VIVO-1B12 «con la sala llena, el moderador entra igual» y VIVO-1C06c «el admin entra igual», en verde |
+| El tope (`ENVIVO_CUPO_POR_SALA`) | sigue mandando: grupo 60 con tope 50 da 50; `(24, 27) = 27`; `(3, 2) = 2` | VIVO-1D2A-01 y VIVO-1D2A-02 |
+| `maxParticipants` del adaptador | no cambia: `cupo + 3` moderadores | `bbb*.test.ts` sin cambios, en verde |
+
+### Pruebas: archivo y título exacto
+- **VIVO-1D2A-10** (`backend/src/config/envivo-01d2.test.ts`):
+  - «VIVO-1D2A-10: problemaDeUrlPublicaFrontend acepta https, con barra o ruta, http local y el esquema en mayúsculas; da el mensaje de la URL o el de la forma a las demás, sin lanzar y sin repetir el valor»
+  - «VIVO-1D2A-10: usaHttps es verdadera con https:// y HTTPS://, y falsa con http:// y con un valor que no se lee, sin lanzar»
+- **VIVO-1D2A-11** (mismo archivo):
+  - «VIVO-1D2A-11: con cada valor roto de URL_PUBLICA_FRONTEND, en development, development con BBB_URL, production sin cuenta y production con BBB_URL, validarEnv devuelve un solo error de la variable, sin el valor y sin lanzar»
+  - «VIVO-1D2A-11: con BBB_URL que no se lee («texto» o «https://») en production, validarEnv devuelve el error de BBB_URL sin lanzar»
+- **VIVO-1D2A-12** (mismo archivo): «VIVO-1D2A-12: para cada valor, más vacío y de solo blancos, en production y en development, la API y el worker aceptan o rechazan lo mismo, con el mismo mensaje cuando el motivo es la forma o el esquema»
+- **VIVO-1D2A-13** (mismo archivo): «VIVO-1D2A-13: https://usuario:clave@host se rechaza en la API (cuatro entornos) y en el worker, con el mensaje de la forma y sin el usuario ni la clave; con un valor válido, urlDeSalidaDelAula no trae @»
+- **VIVO-1D2A-14** (`backend/test/envivo-cupo-01d2.integracion.test.ts`): «VIVO-1D2A-14: en una clase de un alumno, con él ya contado dentro, vuelve a pedir la entrada y recibe su enlace; con 4 asistentes contados (él con cuatro sesiones), la siguiente petición recibe 409 SALA_LLENA; el doble recibió cupo 4 al abrir»
+- **Cambiadas con DH-60 (a)** (son mías; no necesitan lista cerrada):
+  - «VIVO-1D2A-01: con tope 27, un grupo de 0 da 3; de 12, 15; de 24, 27; de 40, 27 (el grupo más 3 lugares, con el tope; DH-60 a)»
+  - «VIVO-1D2A-01: con tope 50, un grupo de 1 da 4; y el tope más chico que admite la configuración (2) se respeta: (3, 2) da 2»
+  - «VIVO-1D2A-02: con 3 alumnos activos, 1 dado de baja y 1 restringido, el maestro abre el aula con cupo 7 (el grupo de 4 más 3 lugares; DH-60 a); con 5 o 6 asistentes dentro un alumno entra; con 7, 409 SALA_LLENA con el texto de la clase»
+  - «VIVO-1D2A-03: … el doble recibe ese cupo (el grupo de 3 más 3 lugares; DH-60 a) y la entrada del invitado decide con él»: 5 dentro entra, 6 no
+  - VIVO-1D2A-04: el título no cambia; la apertura da 4 y hay 4 asistentes dentro
+  - VIVO-1D2A-08: no cambia
+- **Conteo:** `npx vitest list src/config/envivo-01d2.test.ts src/core/envivo/entrada-01d2.test.ts test/envivo-cupo-01d2.integracion.test.ts`, contado con `grep -a -c "VIVO-1D2A"`, da **22**:
+  - 15 de antes;
+  - 6 nuevos: VIVO-1D2A-10 (2), 11 (2), 12 y 13;
+  - y VIVO-1D2A-14.
+
+### Lista cerrada: las mismas líneas inventariadas, con `min(grupo + 3, CUPO_DE_PRUEBA)`
+Comparadas contra `cdb1bdf` con `git diff -U0`:
+- **`backend/test/envivo-entrada.integracion.test.ts`:**
+  - `:83`, título de VIVO-1B11: «… y el cupo del grupo más 3 (5: la alumna, el restringido y los 3 lugares de DH-60 a; ENVIVO-01d2a), marca …».
+  - `:100`: `cupo: 5`.
+  - `:209` (VIVO-1B12, llena): `participantes: 6` (5 asistentes con cupo 5).
+  - `:220` (con lugar): `participantes: 5` (4 asistentes).
+- **`backend/test/envivo-salas.integracion.test.ts`:**
+  - `:412`, título de VIVO-1C06a: «… (cupo del grupo más 3: 6, la invitada directa, la alumna, la maestra de la clase invitada y los 3 lugares de DH-60 a; ENVIVO-01d2a) …».
+  - `:433`: `cupo: 6`.
+  - `:496` (VIVO-1C06c, grupo 1, cupo 4): `participantes: 5` (4 asistentes, llena).
+- `config/env.test.ts` no cambió en esta corrección; solo conserva lo de M-06.
+- `config/correo.test.ts`, `config/correo.ataque.test.ts` y `test/arranque-r1.ataque.test.ts` no cambiaron y siguen en verde.
+
+### Mutaciones
+Cada una con copia previa, un ancla única, restauración desde la copia y `cmp`, todas sobre "Se toca", y todas quedaron idénticas.
+
+| Mutación | Archivo | Resultado | Lo detecta |
+|---|---|---|---|
+| Sin el margen (`Math.min(grupo, tope)`) | `core/envivo/entrada.ts` | `Tests  12 failed \| 7 passed (19)` | VIVO-1D2A-01 (2), 02, 03, 04 y 14; ATQ-1D2A-05a, 05b, 05c, 05d, 06 y 07 |
+| Sin `URL.canParse` | `config/env.ts` | `Tests  3 failed \| 9 passed (12)` | VIVO-1D2A-10 (`https://` lanza), 11 y 12 |
+| Sin el `@` y sin `username`/`password`, juntos | ídem | `Tests  4 failed \| 11 passed (15)` | VIVO-1D2A-10, 11 y 13; ATQ-1D2A-03 |
+| Sin el `@` solo | ídem | `Tests  12 passed (12)` | — (ver nota) |
+| Sin `username`/`password` solo | ídem | `Tests  12 passed (12)` | — (ver nota) |
+| Sin `/^https?:\/\//iu` | ídem | `Tests  3 failed \| 9 passed (12)` | VIVO-1D2A-07 (javascript:), 10 (`https:/host`) y 11 |
+| Sin el blanco en la expresión | ídem | `Tests  2 failed \| 10 passed (12)` | VIVO-1D2A-10 (blanco al final) y 11 |
+| Sin la guarda del refinamiento de la URL | ídem | `Tests  2 failed \| 13 passed (15)` | VIVO-1D2A-11 y 12 |
+| Sin la guarda de `BBB_URL` | ídem | `Tests  1 failed \| 11 passed (12)` | VIVO-1D2A-11 (BBB_URL que no se lee) |
+| El worker con `startsWith("https://")` | `config/correo.ts` | `Tests  2 failed \| 13 passed (15)` | VIVO-1D2A-12 y ATQ-1D2A-02 |
+| El worker sin la regla única (solo «empieza con http») | ídem | `Tests  3 failed \| 12 passed (15)` | VIVO-1D2A-12 y 13; ATQ-1D2A-02 |
+
+- **Nota sobre el `@` y `username`:** cada una de las dos comprobaciones sola cubre a la otra. Con `@` en el texto, la URL trae `username`, y al revés. Por eso el plan pide quitarlas juntas («sin el @ y sin username»), y esa mutación sí reprueba. Las dos sueltas quedan como redundancia declarada.
+- **La mutación combinada usó dos líneas de ancla.** Las saqué con un guion del scratchpad (`anclas-t52.js`) para que las barras invertidas no se pierdan en el shell.
+
+### Verificación (Git Bash, una corrida a la vez; Docker autorizado hoy, en la red de casa)
+- **lint**, `cd backend && npm run lint`, salida 0. Última línea: `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`.
+- **build**, `cd backend && npm run build`, salida 0. Última línea: `> tsc -p tsconfig.json`.
+- **La suite completa del backend, una sola vez**, `cd backend && npm run test`, salida 0: `Test Files  358 passed (358)` · `Tests  4465 passed (4465)` (`Duration  262.44s`). **Ningún otro rojo:** los 10 rojos esperados pasaron a verde sin tocarlos.
+- **PA-07** sobre la salida, con `grep -a -c -w`:
+  - `40P01`: 0. `23503`: 0.
+  - `P2028`: 6. Son avisos de las pruebas que provocan el tiempo agotado, los mismos de la corrida de la implementación.
+  - Hay 10 líneas `level 50`: «fallo simulado de la base…» (6), «boom» (1) y los 3 `ZodError` deliberados de la URL del almacén. Son las 11 respuestas 500, todas provocadas por las pruebas.
+- **Frontend:** no lo toqué en esta corrección.
+
+### `sha256sum` de lo que cambió
+```
+94c37bcaa7494769eb4335a6761f8fc087e0a29a8f44245db6e60048af28fb9b  backend/src/core/envivo/entrada.ts
+b5c75d1c062b169729d43490ac647129c6cc0adf9d32872aa39ddc687afb5ce0  backend/src/config/env.ts
+5a22a7b8308bc280ace8441cbc23677c6c2a3fd736c191ef8ddae2ad0dcc1def  backend/src/config/correo.ts
+3a6ddf3fbee0fdc14fc6b275c0ab5372abe54341924b8fdae66647765b44eb97  backend/src/adapters/README.md
+aa18f69586c63b520568e0395bb07ca638f9690cbd1f40527acd95ac6227a0a1  backend/src/handlers/README.md
+2f77a6068147768ca48577f725c88038665b88764f5379632501b89b4eec3938  backend/src/core/envivo/entrada-01d2.test.ts
+a10243fe98ab7ffb0c4eca72ad9b34291bdfe28bc3eb3a68eb45a51fd23f33a2  backend/src/config/envivo-01d2.test.ts
+35d1d5f51198269ab70ad00f2976bca20060c2dfcce5a39593814441caab9617  backend/test/envivo-cupo-01d2.integracion.test.ts
+44ac40b8c611225561032e4c423c11f136d4bd047c88163b9c35030f56efc529  backend/test/envivo-entrada.integracion.test.ts
+7e299221193f71fc6486ea67dccf9f1d7a19b5ccc763736571c0564d8ea21814  backend/test/envivo-salas.integracion.test.ts
+```
+
+### Desviaciones
+- **Las mutaciones sueltas del `@` y de `username` no reprueban**, por la redundancia de la nota de arriba. Corrí además la combinada que pide el plan, y esa sí reprueba.
+- Nada más. Ningún archivo fuera de "Se toca" (29), y no toqué el frontend.

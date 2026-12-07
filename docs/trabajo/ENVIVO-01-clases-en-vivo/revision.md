@@ -8828,3 +8828,1190 @@ Tester: r1 ROTO (T-49), r2 RESISTE.
   - Va a la comprobación humana (5 (c)).
 - **Las tres pruebas del backend que recorren `frontend/src`:** sin Docker, solo comprobé sus patrones.
 - **`origin/main`:** no hice `git fetch`.
+
+## Revisión de la enmienda de arranque de 01d2 — ENVIVO-01 (2026-12-02)
+Veredicto: **CAMBIOS REQUERIDOS (M-01).**
+- 01d2a está bien: el cupo y `/inicio` cuadran con el código, y las listas, C-52 y los pasos son coherentes.
+- La migración de 01d2b es correcta y **recomiendo aprobarla tal cual**.
+- Lo que bloquea es una regla del cierre: puede mandar a «Anteriores» una clase antes de que empiece.
+- No corrí suites, Vitest ni Docker. Sí corrí los dos comandos de selección sin Vitest.
+
+**El plan:** 6702 líneas, SHA-256 `f4ecc010…807e`.
+- Frente a la copia previa (`beb6b4c8…ee30`) hay **540 inserciones y 3 eliminaciones en 8 hunks**:
+  - la línea de Estado;
+  - §E-01d2 (líneas 22 a 547);
+  - las notas en §E-01d.5, §E-01d.8, §E9.3, §D-4 y §D-5.
+- Nada más cambia.
+
+**El árbol:** HEAD es `cdb1bdf`, y solo cambian `plan.md` y `aprobacion.md`.
+
+### Lo que comprobé contra el código de `cdb1bdf`
+- **La migración (PARADA-1):**
+  - **El SQL es correcto para `sesiones_en_vivo` de `schema.prisma`:**
+    - las fechas son `Timestamptz(3)`;
+    - `abierta_en` y `termina_en` existen;
+    - los nombres siguen la convención de la migración de 01b: `sesiones_en_vivo_<regla>` para los `CHECK` (`sesiones_en_vivo_duracion` y `sesiones_en_vivo_termina_en`) y `…_idx` para los índices parciales (`sesiones_en_vivo_salas_idx` y `sesiones_en_vivo_abiertas_idx`).
+  - **El `CHECK` no rompe ninguna escritura:** `abierta_en` solo se escribe con la hora de la entrada de un moderador (`marcarSesionAbierta` y `marcarSalaAbierta`) y nunca vuelve a `NULL`. Los `abiertaEn: null` del código son filtros de editar y cancelar, no escrituras.
+  - **El índice sirve a las candidatas** tal como el plan las escribe: su condición y su orden (`termina_en`, `id`).
+  - **Las listas y «Próximas» siguen por sus índices de hoy:** filtran por `clase_id` o por los parciales de las salas, y leen `cerrada_en` en la fila.
+  - **Solo agrega.** Es compatible hacia atrás y se revierte con las tres sentencias del plan. `prisma validate` y `prisma generate` están en los pasos.
+  - **La versión de PostgreSQL no es la que dice el plan:** es 17.11 (`infra/docker-compose.yml:5`, y Testcontainers lee esa misma imagen). La afirmación de fondo vale igual (N-01).
+- **El cupo (DH-30 y DH-57):**
+  - `cupoDeLaSesion = max(1, min(grupo, tope))`, con el tope en `ENVIVO_CUPO_POR_SALA`;
+  - el grupo de una clase con `inscripcion.count` por llave;
+  - el de una sala en una sola sentencia con `UNION`, que no cuenta dos veces a nadie y deja fuera a la administración;
+  - quien no cabe lee los textos de DH-04.
+  - Sin N+1.
+- **`/inicio` (DH-58):**
+  - `/` lleva siempre a `/login` (`app/router.tsx:66`), así que hace falta la ruta neutral;
+  - `useMe`, `rutaTrasLogin` y `requiereCambioDeContrasena` existen en `features/auth`;
+  - `IrAlInicio` sigue el patrón de `RequireCambioDeContrasena`: el cambio de contraseña pendiente va a su pantalla, el alumno restringido a la suya por `rutaTrasLogin`, y sin sesión el refresco silencioso o el login;
+  - `URL_PUBLICA_FRONTEND` ya está en `backend/.env.example:41`;
+  - el adaptador no manda hoy `logoutURL`, y sumarlo solo cuando llega no cambia las cadenas que fijan las pruebas de `create`.
+- **El cierre:**
+  - `estadoDeLaSala` distingue `notFound` (`messageKey`) de un error, que es un `503`. Una falla nunca se lee como «terminó».
+  - `SKIP LOCKED` no deja una sesión sin cerrar para siempre: la corrida siguiente la vuelve a mirar.
+  - No hay ciclos contra la tabla de §E-01e.3 y §E-01e2.T: una sola sentencia, sin esperar, sobre filas de `sesiones_en_vivo`, y el `FOR NO KEY UPDATE` no choca con el `FOR KEY SHARE` del registro.
+  - No toca fechas ni trabajos (regla 8). El sondeo de grabaciones no cambia.
+- **C-52:** ronda 0, antes del programador, con el rojo esperado declarado en el resumen. Los pasos no se contradicen.
+- **Las selecciones (comandos literales, sin Vitest):**
+  - **backend:** «48; 225; unión: 242» de **352** archivos (69 %). Es casi toda la suite, y la ronda corre la suite completa del backend, como el plan ya prevé;
+  - **frontend:** «37; 204; unión: 235» de **429** (55 %), más `src/app`: se corre la selección.
+
+### Problemas que bloquean
+#### M-01 — El cierre puede mandar a «Anteriores» una clase antes de su hora, y con DH-55 (a) ya no se puede iniciar desde la pantalla
+**Dónde:** §E-01d2.2, «Las candidatas» (`abierta_en < corte` y `termina_en >= ahora`) y «Las carreras»; DH-55.
+
+**Por qué importa:**
+- La entrada de un moderador no tiene una ventana de tiempo: «Iniciar» se puede pulsar en cualquier momento antes de `termina_en` (`core/envivo/sesiones.ts:187-194`; ninguna regla de `entrada.ts` lo limita).
+- Si el maestro abre el aula antes de la hora (para probarla, o por error, incluso un día antes) y sale, el proveedor la cierra cuando queda vacía. Las notas de 01f dicen que lo hace en unos minutos.
+- En la corrida siguiente, el cierre la ve como `notFound` y la marca cerrada. La clase sale de «Próximas» **antes de empezar**, para los alumnos y para el maestro, que ya no ve «Iniciar» en «Anteriores» (DH-20, DH-55 (a)).
+- La clase programada se pierde, y el maestro tiene que crear otra con «Iniciar ahora».
+- DH-55 solo pone el ejemplo de la caída a media clase, así que el humano decidiría sin ver este caso, que es más fácil que ocurra.
+
+**Qué se espera:**
+- Que el cierre no marque una clase cuya hora de inicio todavía no llega. Por ejemplo, las candidatas exigen además `inicio <= corte`. No cambia el SQL de la migración: `inicio` se lee en la fila, y el índice sigue sirviendo.
+- O que el arquitecto proponga otra regla con su porqué.
+- Que se repasen los estados vecinos:
+  - abierta antes de la hora y cerrada por el proveedor antes de empezar;
+  - abierta antes y con alumnos que entran a la hora;
+  - la caída a media clase.
+- Un caso para cada uno, con su mutación.
+- Que DH-55 sume el ejemplo «el maestro probó el aula antes de la hora», para que el humano decida con los dos casos.
+
+### Problemas que no bloquean (para la misma vuelta)
+- **N-01 — PostgreSQL 17.11, no 16:** §E-01d2.3 debe decir la versión real. Agregar una columna que admite `NULL` y no tiene valor por omisión sigue siendo solo un cambio de catálogo.
+- **N-02 — La señal del cierre debe ser `notFound`, no `createTime === null`.**
+  - El adaptador también devuelve `createTime: null` para un aula conocida que no corre y no trae `createTime` (`adapters/live/bbb.ts:384-400`; su comentario: «createTime puede faltar solo en una sala cerrada»).
+  - Que el plan diga cuál de las dos formas cuenta como «terminó». Si cuentan las dos, que lo diga y que haya un caso de cada una. Si solo cuenta `notFound`, el puerto necesita distinguirlo, por ejemplo con un campo `existe`.
+- **N-03 — `URL_PUBLICA_FRONTEND` en la API, en producción.**
+  - El plan la deja opcional y `null` «fuera de production». Debe decir qué pasa en producción sin ella: ¿no arranca la API? ¿o arranca sin `logoutURL`?
+  - Lleva un caso en `env.test.ts`.
+  - No rompe a nadie hoy: `backend/.env.example` ya la trae, y el worker ya la exige en producción.
+- **N-04 — S-D2: «Tu maestro todavía no inicia esta clase en vivo.»** es engañoso para una clase que ya terminó, si alguien tiene la página vieja. Es raro: al recargar, la clase está en «Anteriores», sin «Entrar». Que vaya en lo que el orquestador le dice al humano, como dato.
+
+### Lo que se lleva al humano (después de M-01)
+- **PARADA-1, en llano:** «Agrega a las clases en vivo una columna con la hora en que la plataforma vio que el aula ya terminó, una regla que impide marcar terminada una clase que nunca se abrió, y un índice para encontrar rápido las aulas abiertas. Es segura: solo agrega, no reescribe la tabla ni cambia las filas que ya existen (quedan vacías y todo se ve igual que hoy), y se puede deshacer con otra migración.» **Recomiendo aprobarla tal cual.**
+- **DH-55 a DH-58,** con el ejemplo nuevo de DH-55 que pide M-01.
+- **Las comprobaciones** de 01d2 se suman a la lista del PR final.
+
+## Verificación de la corrección — enmienda de arranque de 01d2 (2026-12-02)
+Veredicto: **CAMBIOS REQUERIDOS (M-02 y M-03).**
+- M-01 queda cerrado en lo que pedía: una clase ya no sale de «Próximas» antes de su hora.
+- Pero la regla elegida deja sin resolver el caso real que motivó DH-29 (M-02).
+- Y N-03, tal como quedó, pone en rojo pruebas que el plan no inventarió (M-03).
+- N-01, N-02 y N-04 están bien.
+- **El SQL de la migración no cambió, y sigo recomendando aprobarla tal cual.**
+- No corrí suites, Vitest ni Docker.
+
+**El plan:** 6765 líneas, SHA-256 `c2c6fbc8…`.
+- Frente a la copia previa (`f4ecc010…807e`, 6702 líneas) hay **77 inserciones y 14 eliminaciones**, todas en la línea de Estado o dentro de §E-01d2 (líneas 24 a 610).
+- Desde §E-01i hasta el final, el texto es idéntico (`035c4598…2a83`).
+- **El bloque del SQL** (antes 218 a 233, ahora 246 a 261) da el mismo SHA-256 en las dos versiones (`a02a8f29…d533`): no cambió.
+
+### 1. La regla `abierta_en >= inicio` (M-01): cierra lo que pedí, pero deja el caso real como hoy
+- **`abierta_en` es la última entrada de un moderador.** El plan lo dice bien: el handler llama a `marcarSesionAbierta` en **cada** entrada de un moderador (`handlers/envivo/sesiones.ts:177-184`, y `salas.ts:171` igual), y el `updateMany` escribe `abiertaEn: ahora` sin condición.
+- **Lo que cierra:** un aula abierta antes de la hora (una prueba, o por error un día antes) ya no saca a la clase de «Próximas». Los estados (a), (d), (e) y (f) de VIVO-1D2B-10 están bien razonados.
+- **Lo que no cierra, y es el caso que importa:** el maestro que abre **unos minutos antes**, como hace casi todo maestro, da su clase y termina.
+  - Ejemplo: abre a las 17:55 una clase de 18:00 a 19:00 y termina para todos a las 18:30.
+  - `abierta_en` queda en 17:55, antes de `inicio`. El aula nunca es candidata, y la clase sigue en «Próximas» con «Iniciar» hasta las 19:00.
+  - **Es exactamente B8** de la comprobación humana del 2026-11-26, lo que DH-29 (a) quería quitar.
+  - Los alumnos no entran después de las 18:00 en el ejemplo (ya están dentro), y el maestro tampoco vuelve a entrar, así que nada cambia `abierta_en`.
+  - El plan lo llama «el precio» y lo presenta como un caso menor («quien abre unos minutos antes y se queda hasta el final sale a su hora de fin, como hoy»). Con la práctica normal de abrir antes, **la regla deja sin resolver la mayoría de los casos de B8**.
+
+### 2. N-02, las dos formas de «terminada»: se aceptan
+- El adaptador da `createTime: null` sin `notFound` solo con `running` falso y sin `createTime` (`adapters/live/bbb.ts:384-406`), y su comentario de 01b dice que eso pasa «solo en una sala cerrada».
+- Un aula recién creada sin nadie dentro trae `createTime` (lo exige la entrada de los alumnos, §E3.1).
+- Además, las candidatas exigen `abierta_en < corte`: el aula se abrió al menos un minuto antes. Y con la regla de §1, se abrió a la hora de la clase o después.
+- El riesgo de cerrar un aula recién abierta es bajo, y una entrada de un moderador la vuelve a abrir.
+- **Lo acepto.** Queda un supuesto sin comprobar con el proveedor: que una sala que no corre y no trae `createTime` es una sala terminada. Va a la comprobación del PR final (punto 4 de la comprobación de 01d2b).
+
+### 3. Los estados vecinos y el índice
+- VIVO-1D2B-10 tiene los seis estados, con tres mutaciones que tumban (a), (c) y (e).
+- El índice parcial sigue sirviendo: da las filas por su condición y su orden, y `abierta_en >= inicio` y `abierta_en < corte` se leen en cada fila.
+
+### 4. N-03 y sus pruebas
+- La prueba nueva `config/envivo-01d2.test.ts` sí está en "Se toca" (número 20). 01d2a sigue en 25.
+- **Pero el cambio rompe pruebas que ya existen** (M-03).
+
+### Problemas que bloquean
+#### M-02 — La regla del cierre no resuelve B8 en su forma más común: es una decisión del humano
+**Dónde:** §E-01d2.2, «Las candidatas», «`abierta_en >= inicio`» y «El precio»; §E-01d2.6.
+
+**Por qué importa:**
+- DH-29 (a) se decidió para que una clase terminada saliera de «Próximas» (B8).
+- Con la regla nueva, la clase solo sale antes de su fin si el maestro entra a la hora o después. El que abre unos minutos antes (lo normal) sigue viendo B8.
+- La regla protege bien el caso de la prueba anticipada, pero el humano debe saber que el costo es dejar casi como hoy el caso que pidió resolver. El plan lo presenta como un detalle.
+
+**Qué se espera:** el arquitecto lo presenta como una decisión del humano, con el ejemplo de las 17:55 y lo que ve la persona en cada opción. Opciones que veo:
+- **(a)** la regla de hoy (`abierta_en >= inicio`), diciendo con claridad que B8 queda como hoy cuando el maestro abre antes.
+- **(b)** una señal de que la clase **sí se dio** después de su hora, sin migración nueva. Por ejemplo, la entrada de un asistente (o de cualquiera) a la hora de la clase o después actualiza `abierta_en`, o un dato de solo esa entrada. Así, la clase abierta a las 17:55 con alumnos que entran a las 18:00 se vuelve candidata, y la prueba de las 17:30 sin nadie después no.
+  - Costo: una escritura más en la entrada de un asistente, que hoy solo lee.
+  - El arquitecto dice su carrera con el cierre y con editar o cancelar (no aplica: ya está abierta) y su prueba con mutación.
+- **(c)** que el sondeo guarde que vio el aula corriendo después del inicio. Pide otra columna: cambia la migración y la PARADA.
+- **(d)** una tolerancia, con su riesgo escrito.
+
+El plan queda escrito con la que el arquitecto recomiende, y los estados vecinos de VIVO-1D2B-10 se ajustan a esa opción.
+
+#### M-03 — Exigir `URL_PUBLICA_FRONTEND` en production con `BBB_URL` pone en rojo pruebas que no están en la lista cerrada ni tienen C-n
+**Dónde:** §E-01d2.1 (N-03) y §E-01d2.4 (lista cerrada, C-n, inventario (7)).
+
+**Por qué importa:** varias pruebas que ya existen llaman a `validarEnv` en production con `BBB_URL` y **sin** `URL_PUBLICA_FRONTEND`, y esperan una configuración válida o una lista exacta de errores:
+- **`src/config/env.test.ts`** (normal):
+  - «VIVO-1A01: las dos juntas pasan, también en production con https» (`envDe({ …almacenValido, NODE_ENV: "production", BBB_URL, BBB_SECRET })` espera una configuración válida);
+  - «VIVO-1A01: http:// pasa fuera de production y falla en production…», que espera **exactamente** `["BBB_URL: en production debe empezar con https://"]`. Con N-03 sale además el error de la URL.
+- **`src/config/envivo-01a-r1.ataque.test.ts`:** ATQ-VIVO-21 «HTTPS:// en mayúsculas pasa en production» (`valido({ …produccion, BBB_URL, BBB_SECRET })`).
+- **`src/config/envivo-01a-r2.ataque.test.ts`:** los tres casos de ATQ-VIVO-60 «… se acepta» (`valido({ …produccion, … })`). Revisar también los de «se rechaza sin el valor», si fijan un solo error.
+- **El plan dice que «no cambia nada de hoy»** y pone el caso nuevo en otro archivo para no tocar `env.test.ts`. Pero ese archivo y las dos `*.ataque` caerían en la ronda 0 o en la implementación, y serían PARADA. Es el inventario (7) que `AGENTS.md` pide.
+
+**Qué se espera:** una de dos.
+- **Sumar las pruebas a lo que puede cambiar:** `env.test.ts` a la lista cerrada de 01d2a, y un C-n para cada una de las dos `*.ataque` (que agreguen `URL_PUBLICA_FRONTEND` a su `produccion`, o que fijen el error nuevo). Con el texto literal, la ronda 0 antes del programador y el rojo esperado declarado. Luego, rehacer el inventario (7) con un grep de `validarEnv(` y `NODE_ENV: "production"` en `src` y `test`, y cuántos archivos suma "Se toca".
+- **O cambiar la conducta,** para que production con `BBB_URL` y sin la URL arranque sin `logoutURL` (como en desarrollo) y avise. Con su porqué y con lo que eso deja en riesgo.
+
+### Lo demás
+- **N-01:** PostgreSQL 17.11, corregido.
+- **N-04:** el dato de S-D2 va en §E-01d2.6, junto a DH-55. Está bien.
+- **DH-58:** decidida (a), con la cita del humano. Está bien.
+- **La selección del backend:** cada ronda corre la suite completa. Está bien.
+
+### Para el humano (después de M-02 y M-03)
+- **PARADA-1:** sigo recomendando aprobarla tal cual. En llano: «Agrega a las clases en vivo una columna con la hora en que la plataforma vio que el aula ya terminó, una regla que impide marcar terminada una clase que nunca se abrió, y un índice para encontrar rápido las aulas abiertas. Solo agrega, no cambia las filas que ya existen (quedan vacías y todo se ve igual que hoy), y se deshace con otra migración.» Ninguna de las opciones de M-02 la cambia, salvo (c).
+- **DH-55 a DH-57,** más la decisión nueva de M-02.
+
+## Verificación de la segunda corrección — enmienda de arranque de 01d2 (2026-12-02)
+Veredicto: **CAMBIOS REQUERIDOS** (M-04 a M-06). M-02 y M-03 quedan atendidos en lo que pedían, pero la forma elegida para cada uno trae algo nuevo que hay que corregir antes de llevarlo al humano.
+Verificación propia (sin suites, Vitest ni Docker; sin leer ningún `.env`):
+- **El plan:** 6866 líneas, SHA-256 `bad97d73…ac21`, el mismo de `aprobacion.md`. `git diff --no-index` contra `envivo01/plan-antes-01d2-c2.md` (`c2c6fbc8…662f`) da 126 inserciones y 25 eliminaciones en 24 hunks, todos entre la línea 3 y la 711: la línea de Estado y §E-01d2. Desde la 712, el resto es idéntico a la copia desde su 611 (SHA-256 `035c4598…2a83` en los dos).
+- **El SQL de la migración no cambió:** líneas 283 a 298, con SHA-256 `a02a8f29…d533`, igual que las 246 a 261 de la copia.
+- **El inventario (7) de 01d2a:** `rg -n "production" backend --glob '*.test.ts' …` da 17 archivos y 87 líneas, como dice el plan. Al cruzarlos con `BBB_URL` y `validarEnv`, solo `env.test.ts`, `envivo-01a-r1.ataque` y `envivo-01a-r2.ataque` validan production con `BBB_URL`. Ninguno pone `URL_PUBLICA_FRONTEND`. Los de `scripts/` pasan por `cargarEnv` sin production con `BBB_URL` y sin la URL. `arranque-r1` pone la URL, pero sin `BBB_URL`. Con la conducta (ii), ninguna prueba de hoy cambia: **el inventario es cierto.**
+- **Quién lee `abierta_en`:** `rg "abiertaEn|abierta_en"` en `backend/src` sin pruebas y en `schema.prisma`. Las lecturas son tres:
+  - el sondeo de grabaciones (`adapters/db/grabaciones.ts:55-85`: la ventana de 30 días y la marcadora `(abierta_en, id)`);
+  - editar y cancelar (`abierta_en` nula, con `version`);
+  - la entrada y la vista (si es nula).
+  - Ningún `ORDER BY abierta_en` fuera del sondeo: «Anteriores» ordena por `inicio` e `id`.
+- **Pruebas que fijen que un asistente no escribe:** las 25 pruebas que nombran `abierta_en` solo la miran como nula o no nula, o la siembran. Ninguna fija `actualizado_en` de una sesión. Las que piden la entrada:
+  - `clases-archivadas-matriz` la da por `"cerrada"` en una clase archivada (no llega a escribir);
+  - `envivo-entrada` es la única que interviene `estadoDeLaSala`, y no borra la fila en medio.
+  - **Ninguna sería PARADA:** la lista cerrada vacía de 01d2b y «sin C-n» son correctas para la escritura nueva.
+- **Conteos:** 01d2a sigue en 25 (los 25 numerados) y 01d2b en 18 (16 + los dos handlers). La selección no cambia: cada ronda del backend corre la suite completa.
+
+### Problemas que bloquean
+#### M-04 — DH-59 no presenta la opción que resuelve B8 sin escribir en la entrada ni cambiar la migración
+Dónde: §E-01d2.6, DH-59 (c); §E-01d2.2, «Por qué esta y no otra».
+Por qué importa:
+- La opción (c) se presenta como «pide otra columna: cambia la migración». Pero la misma idea cabe en la columna que ya hay. `estadoDeLaSala` ya da `abierta`, `participantes` y `moderadores` (`adapters/live/bbb.ts:384-406`).
+- Así, el cierre puede anotar `abierta_en = ahora` en la sesión cuando, a la hora de la clase o después, ve gente dentro de un aula que se abrió antes de la hora. Esa sesión ya está en el índice parcial de las candidatas; hoy solo se descarta por `abierta_en < inicio`, que se lee en la fila. Una corrida después, se cierra con la regla de hoy cuando el aula termina.
+- **Lo que gana frente a (a):**
+  - ninguna escritura en la entrada, la ruta más concurrida;
+  - resuelve también lo que (a) deja en R-59 (todos entraron antes de la hora, o el maestro la dio solo), siempre que una corrida caiga con gente dentro;
+  - el riesgo de (a) se estrecha. Una prueba que el maestro dejó vacía tiene `participantes` en 0 y no se anota. Con (a), un alumno que llega dentro del minuto de gracia del proveedor sí la marca.
+- **Lo que cuesta:**
+  - una llamada al proveedor por cada aula abierta antes de su hora que ya empezó (son pocas);
+  - y una escritura en el worker, con el mismo `SKIP LOCKED`.
+- Un humano que elige entre (a) y (c) sin ver esta variante elige con información incompleta. Y la recomendación del plan, (a), puede no ser la mejor.
+
+Qué se espera:
+- DH-59 suma esta variante como opción, con lo mismo que traen las demás: el ejemplo de las 17:55, el costo, el riesgo, sus carreras (con la entrada de un moderador, el borrado definitivo y el cierre de la misma corrida) y los casos de VIVO-1D2B-10 que cambian.
+- El arquitecto recomienda entre (a) y la nueva, con su razón. Si no encuentra un defecto en la nueva, mi recomendación es esa.
+- El texto de (c) dice que su idea cabe sin columna nueva, o explica por qué no.
+
+#### M-05 — Con (a), cada entrada de un alumno escribe, cuando basta con las que cambian la decisión del cierre
+Dónde: §E-01d2.2, «La señal de que la clase se dio» y «El costo»; VIVO-1D2B-11. Aplica solo si DH-59 sigue recomendando (a) después de M-04.
+Por qué importa:
+- **La escritura es inútil en la mayoría de las entradas.** El cierre solo necesita saber dos cosas: que hubo una entrada a la hora o después (`abierta_en >= inicio`) y que la marca no quedó puesta sobre un aula viva (`cerrada_en` nula). Una vez que la fila cumple las dos, otra entrada no cambia nada: el proveedor sigue conociendo el aula y el cierre no la toca.
+  - Hoy, una clase que el maestro abre a su hora o después (el caso común) recibiría de 25 a 50 `UPDATE` sin efecto sobre la misma fila al empezar.
+  - Son `UPDATE` sin HOT, porque `abierta_en` está en `sesiones_en_vivo_abiertas_idx`: cada uno escribe una tupla nueva en todos los índices de la tabla y forma cola en el bloqueo de esa fila.
+  - No rompe la regla 5, pero es el costo que la revisión pidió evitar si había una forma más barata con el mismo efecto.
+- **Además mueve la marcadora del sondeo.** Mover `abierta_en` en cada entrada durante la clase hace más probable que el sondeo de grabaciones lea la misma sesión dos veces en una corrida. Pasa por la marcadora `(abierta_en, id)`, cuando la fila avanza por delante de ella. Es inocuo, porque el registro es idempotente (`skipDuplicates` y `ON CONFLICT DO NOTHING`), pero suma una llamada al proveedor.
+
+Qué se espera:
+- Una entrada de asistente escribe solo si la fila tiene `abierta_en < inicio` (y la entrada es a la hora o después) o tiene `cerrada_en` puesta. Las demás no escriben.
+- El plan dice de dónde sale la decisión: de la fila que ya lee la entrada (con `inicio` y `cerradaEn` en su `select`) o de la condición del `UPDATE`.
+- Y dice qué pasa con el `404` cuando no escribe. Si la condición va en el `UPDATE`, un conteo de 0 ya no distingue la fila borrada. Sin escritura, la conducta es la de hoy para un asistente: firma.
+- VIVO-1D2B-11 suma dos cosas:
+  - el segundo alumno a la hora no escribe (`actualizado_en` igual);
+  - la mutación «sin la condición, escribe» lo detecta.
+- «El costo» y la tabla de bloqueos se ajustan.
+
+#### M-06 — La defensa de la conducta (ii) contradice la decisión vigente de los archivos de entorno separados
+Dónde: §E-01d2.1, «Y no protege más en DEPLOY»; R-58; §E-01d2.R, «Por qué (ii) es tan segura como (i) para DEPLOY».
+Por qué importa:
+- El plan dice que, como el worker no arranca sin `URL_PUBLICA_FRONTEND` en production, «la falta se ve pronto de todos modos».
+- Pero `ARCHITECTURE.md:543` (la lista de DEPLOY) manda archivos de entorno separados para la API y el worker, con «las variables de correo» solo para el worker. Desde AUTH-02, `URL_PUBLICA_FRONTEND` es una de ellas: hoy solo la usa el worker, para los enlaces de los correos.
+- La instalación más probable de DEPLOY es entonces el worker con la URL y la API sin ella. Los dos arrancan, y la salida del aula a `/inicio`, que el humano decidió (DH-58 (a)), no llega a producción. Solo queda un `warn` en el log de la API que nadie tiene por qué leer.
+- **(ii) puede quedarse** (M-03 no se reabre), pero su argumento es falso, y el riesgo tiene que quedar donde DEPLOY lo vea.
+
+Qué se espera:
+- El argumento y R-58 se corrigen.
+- Una fila nueva de `docs/ESTADO.md` §3 con destino DEPLOY: con `BBB_URL`, el archivo de entorno de la API lleva `URL_PUBLICA_FRONTEND` con `https://`. Una alerta sobre el evento `salida_del_aula_desactivada`, como la de `correo_de_cuenta_fallido`. La comprobación de punta a punta de la salida del aula, en la lista de DEPLOY al cierre de ENVIVO.
+- O, si el arquitecto prefiere, volver a (i) con la lista cerrada y los C-n de M-03.
+
+### Lo que pediste mirar
+1. **`abierta_en` con otro significado (DH-59 (a)):**
+   - **Editar y cancelar** no cambian: solo actúan con `abierta_en` nula, y un asistente solo entra con ella puesta.
+   - **La ventana del sondeo** se alarga como mucho lo que dura el aula, porque un asistente solo entra mientras existe. No son días.
+   - **«Anteriores»** no ordena por `abierta_en`.
+   - **El registro de 01e** no la lee (`SesionDeLaGrabacion` lleva `id` y `titulo`).
+   - **El único efecto nuevo** es la marcadora del sondeo, descrita en M-05.
+   - **Ninguna prueba fija que solo un moderador la escribe:** no hay PARADA sin inventariar.
+   - **Dos textos quedan atrás:**
+     - el comentario de `schema.prisma:604`, «abierta_en lo pone el primer moderador», ya era inexacto (es el último) y con (a) deja de ser cierto. `schema.prisma` está en "Se toca" de 01d2b, así que el plan debería decir que ese comentario cambia;
+     - ARCHITECTURE §14 al cierre de ENVIVO también debería decirlo.
+2. **La escritura en la entrada:**
+   - **El orden de bloqueo es correcto.** Es un `UPDATE` de una fila, sin transacción ni otra toma, así que no forma ciclo con el cierre (`SKIP LOCKED`), con T-48 (no toca `sesiones_en_vivo`) ni con el borrado definitivo, cuya cascada espera una sola sentencia.
+   - **Los rechazos no escriben:** el middleware, `exigirSesionAbierta` y `decidirEntradaDeAsistente` lanzan antes de la escritura, y la clase archivada se rechaza en la cadena.
+   - **El costo:** escribir en cada entrada no hace falta (M-05), y la opción de M-04 la quita de la ruta.
+3. **El riesgo de DH-59 (a) es alcanzable, pero estrecho:**
+   - **El caso:** el maestro abre a las 17:55 y sale justo antes de la hora. El aula sigue en el proveedor el minuto de gracia tras salir el último. Un alumno que pulsa «Entrar» en ese minuto pasa y escribe 18:00. Si sale, la corrida siguiente cierra la clase antes de que el maestro vuelva.
+   - **Si el aula ya terminó cuando el alumno llega,** lee «Tu maestro todavía no inicia…» (409) y no escribe nada.
+   - **No es M-01 por otro camino:** M-01 cerraba la clase tras cualquier prueba anticipada, aunque fuera un día antes. Esto pide que alguien entre en una ventana de un minuto.
+   - **El resultado es el de (c), «la caída a media clase»,** que DH-55 ya acepta: con DH-55 (a), «Iniciar ahora» (otra sesión y otra grabación); con DH-55 (b), «Iniciar» desde «Anteriores» hasta su fin. Lo dice el propio DH-59 (a).
+   - **La variante de M-04 lo estrecha más:** solo anota si ve gente dentro.
+4. **M-03 (ii):**
+   - Es coherente con la decisión 6 del humano. El `warn` lleva `{ evento }` y un texto fijo, sin `BBB_URL`, secreto ni URL. Pasar de la cuenta de prueba a la del colegio sigue siendo cambiar valores.
+   - En desarrollo y en las pruebas no cambia nada: `test/setup.ts` quita `BBB_URL`, y `backend/.env.example:41` trae la URL.
+   - No es coherente con DEPLOY tal como está escrito (M-06).
+5. **El conteo de 01d2b (18), la lista cerrada vacía, «sin C-n» y la selección:** correctos (arriba). Si el humano elige la variante de M-04, 01d2b vuelve a 16: los handlers no cambian, y `workers/envivo.ts` y `adapters/db/grabaciones.ts` ya están en la lista.
+
+### Detalles menores
+- **El comentario del SQL de PARADA-1** dice que `cerrada_en` es nula «si un moderador la volvió a abrir». Con (a), también la vacía la entrada de un asistente. No es razón para reabrir el SQL que el humano va a ver. Si el arquitecto lo ajusta junto con M-04 a M-06, el cotejo debe mostrar que solo cambió ese comentario, y el humano aprueba el SHA nuevo.
+- **Falta decir qué hace `avisoDeSalidaDelAula` fuera de production** con `BBB_URL` y sin la URL: si avisa o no. Hoy no afecta a ninguna prueba ni al `.env` de ejemplo.
+
+### Para el humano (cuando vuelva corregida)
+- **PARADA-1:** la sigo recomendando tal cual, con cualquier DH-59 salvo la (c) en su forma de hoy (otra columna). La variante de M-04 tampoco la cambia. En llano: «Agrega a las clases en vivo una columna con la hora en que la plataforma vio que el aula ya terminó, una regla que impide marcar terminada una clase que nunca se abrió, y un índice para encontrar rápido las aulas abiertas. Solo agrega, no cambia las filas que ya existen, y se deshace con otra migración.»
+- **DH-55:** «Si el aula de una clase se vacía y el proveedor la cierra, la clase pasa a Anteriores; ¿el maestro sigue con Iniciar ahora (otra clase en vivo), o puede volver a Iniciar la misma desde Anteriores mientras no pase su hora de fin?»
+- **DH-56:** «Para saber si un aula terminó, la plataforma pregunta al proveedor por cada aula abierta, una por una, en lugar de pedir la lista de todas: más llamadas, pero una caída del proveedor nunca se confunde con "terminó".»
+- **DH-57:** «El aula se abre con un lugar por cada alumno inscrito con cuenta activa, también los que tienen el acceso restringido por pago (se les puede devolver en cualquier momento), más tres para los maestros.»
+- **DH-59:** sus opciones son honestas en lo que dicen, pero le falta la de M-04. La recomendación (a) no es la mía hasta que el arquitecto compare las dos. En llano: «Para no perder una clase que el maestro solo probó antes de la hora, la plataforma solo la marca terminada si vio que se usó a la hora o después; falta decidir qué cuenta como "se usó": que un alumno entre, o que la revisión de cada 10 minutos vea gente dentro.»
+
+## Verificación de la tercera corrección — enmienda de arranque de 01d2 (2026-12-02)
+Veredicto: **CAMBIOS REQUERIDOS** (solo M-07, en las pruebas de §E-01d2.5).
+- M-04, M-05 y M-06 quedan resueltos. DH-59 (a) es correcta con el código delante, y es la que yo recomiendo.
+- M-07 no toca nada de lo que decide el humano (PARADA-1, DH-55 a DH-57 y DH-59, cuyo texto y tabla no cambian), pero el plan se aprueba por su SHA: conviene corregirlo antes de llevárselo.
+
+Verificación propia (sin suites, Vitest ni Docker; sin leer ningún `.env`):
+- **El plan:** 6947 líneas, SHA-256 `bd4e7ae7…c34b`, el de `aprobacion.md`. Contra `envivo01/plan-antes-01d2-c3.md` (`bad97d73…ac21`) hay 181 inserciones y 100 eliminaciones. Todos los hunks caen entre las líneas 3 y 792: el bloque de Estado y §E-01d2, más tres líneas del bloque «Segunda corrección», anotadas como reemplazadas. Desde la 793, el resto es idéntico al de la copia desde su 712 (`035c4598…2a83`).
+- **El SQL de la migración no cambió, tampoco su comentario:** líneas 288 a 303, con SHA-256 `a02a8f29…d533`, igual que las 283 a 298 de la copia.
+
+### Problemas que bloquean
+#### M-07 — Las pruebas de §E-01d2.5 no siguieron a la regla nueva del cierre
+Dónde: §E-01d2.5, VIVO-1D2B-02 (línea 549), VIVO-1D2B-10 (la última mutación) y VIVO-1D2B-04 y 10 (el filtro `inicio <= corte`).
+Por qué importa:
+1. **VIVO-1D2B-02 contradice la regla nueva.** Sigue pidiendo `esCandidataAlCierre` (la regla de M-01): «falsa con `abierta_en < inicio`». Desde la tercera corrección, esas sesiones son justamente las que el cierre mira para anotarlas (§E-01d2.2: `inicio <= corte`, sin `abierta_en >= inicio` en la lectura).
+2. **`decisionDelCierre`, la regla pura nueva de `core/envivo/sesiones.ts`, no tiene ninguna prueba unitaria en el plan.** Solo la nombran las líneas 181, 385 y 756. `AGENTS.md`, "Pruebas": toda función de `core/` lleva pruebas unitarias. Con lo escrito, el programador no sabe si implementar las dos reglas o detenerse.
+3. **La última mutación de VIVO-1D2B-10 no puede fallar.** Es «anotar en la misma corrida en que se cierra (sin volver a comprobar `abierta_en < corte` en el cierre): (b) se cierra a las 18:10».
+   - En (b), a las 18:10 el aula tiene gente: `aulaTerminada` es falsa, y `decisionDelCierre` la manda a anotar, nunca a cerrar. Su id no llega a `cerrarAulas`, así que quitar la comprobación no la cierra.
+   - Esa comprobación ya la vigila VIVO-1D2B-06 (a): un moderador entra entre la lectura y la escritura.
+   - Una mutación que no falla vuelve a abrir la regla de "una prueba que dice vigilar una guarda" (`AGENTS.md`, "Pruebas").
+4. **El filtro `inicio <= corte` de la lectura de candidatas no tiene ningún caso.**
+   - Ese filtro evita preguntar al proveedor por una clase que todavía no empieza. La versión anterior de VIVO-1D2B-10 (a) lo cubría («las corridas de las 17:40, 17:50 y 18:10 no la preguntan»). La nueva solo dice que ninguna corrida la anota ni la cierra.
+   - Sin el filtro, el caso sigue en verde: un aula desconocida antes de la hora no se anota ni se cierra. Lo único que cambia son las llamadas al doble.
+
+Qué se espera (solo en §E-01d2.5):
+- VIVO-1D2B-02 cambia `esCandidataAlCierre` por `decisionDelCierre`, con un caso por rama:
+  - cerrar: `abierta_en >= inicio` y el aula terminó, en sus dos formas;
+  - nada: `abierta_en >= inicio` y el aula conocida;
+  - anotar: `abierta_en < inicio` con `abierta` y `participantes > 0`, también con solo un moderador;
+  - nada: `abierta_en < inicio` con el aula conocida sin nadie;
+  - nada: `abierta_en < inicio` con `notFound`;
+  - y su mutación.
+- La última mutación de VIVO-1D2B-10 se quita (y se dice que la vigila VIVO-1D2B-06 (a)) o se reemplaza por una que falle de verdad.
+- VIVO-1D2B-10 (a) (o VIVO-1D2B-04) vuelve a afirmar que las corridas de antes de la hora no llaman al proveedor por esa clase, con la mutación «sin `inicio <= corte` en la lectura».
+
+### Lo que pediste mirar
+1. **DH-59 (a) con el código delante:**
+   - **La tabla de los ocho casos:** recorrí cada celda con las suposiciones de la tabla (corridas a las 18:00, 18:10, 18:20…; la de las 18:00 tiene el corte en 17:59 y no mira la clase; el proveedor olvida el aula antes de la corrida siguiente). **Las 40 celdas son ciertas.** La columna (a) depende de dos cosas del código:
+     - el caso 5 (el maestro solo) cuenta, porque `participantes` es el `participantCount` del proveedor, que incluye a los moderadores (`bbb.ts:384-406`; `entrada.ts:61` resta los moderadores de ahí);
+     - el caso 8 sale a las 19:00 porque la corrida de las 18:10 ya no conoce el aula.
+   - **Errores y `notFound` nunca anotan:** `notFound` da `{ abierta: false, participantes: 0, moderadores: 0, createTime: null }`, que no cumple `abierta && participantes > 0`. Un error es un 503 que el worker ya cuenta y salta por aula («nada con esa sesión»).
+   - **Anotar no cierra ni reabre:**
+     - solo escribe `abierta_en`;
+     - la lectura y el `UPDATE` exigen `cerrada_en IS NULL`, así que no toca una sesión cerrada;
+     - y la sesión anotada queda con `abierta_en = ahora`, posterior al corte.
+   - **«Anota y, en la misma corrida, decide cerrar»:** no puede pasar.
+     - `decisionDelCierre` da una sola acción por sesión, con un único estado: anotar pide `abierta_en < inicio` y cerrar pide `abierta_en >= inicio`.
+     - El `UPDATE` del cierre vuelve a comprobar `abierta_en < corte` y `abierta_en >= inicio`.
+     - Por eso la mutación de M-07 (3) no vigila nada.
+   - **El sondeo de grabaciones:** la anotación mueve `abierta_en` una sola vez por clase, minutos después, dentro de la ventana de 30 días. La lectura doble por la marcadora es inocua, porque el registro es idempotente (`skipDuplicates` y `ON CONFLICT DO NOTHING`). Lo que revisé para la opción anterior sigue valiendo, con menos escrituras.
+   - **Editar y cancelar:** solo actúan con `abierta_en` nula, y la anotación solo toca sesiones con `abierta_en` puesta. No se cruzan. `FOR NO KEY UPDATE` no choca con el `FOR KEY SHARE` del registro.
+   - **La regla 4:** las candidatas por cerrar y las aulas por anotar son **la misma lectura**: el índice parcial `sesiones_en_vivo_abiertas_sin_cerrar_idx` por `(termina_en, id)`, con `inicio`, `abierta_en` y el corte leídos en la fila. Las dos escrituras van por llave primaria (`id = ANY($ids)`). Sin consultas dentro de un ciclo.
+   - **El tope de 50:** lo comparten las dos tareas, porque es una sola página. Va como detalle menor.
+2. **M-06 (i):**
+   - **C-53 y C-54:** el ancla `  STORAGE_SECRET_KEY: "secreto-del-almacen-de-prueba",` aparece una vez en cada archivo (línea 19), dentro de la constante `produccion` (líneas 14 a 20).
+     - Todos los casos en production con `BBB_URL` de las dos pasan por esa constante: ATQ-VIVO-20 y 60 por el ciclo de entornos, ATQ-VIVO-21 y los «se rechaza» y «se acepta» de 60 por `...produccion`.
+     - Con la URL en `https://`, ninguno suma un error, así que conservan lo que demuestran: las formas de `BBB_URL` y que ningún mensaje repita un valor.
+     - **No quedan en rojo antes del programador:** `envSchema` es un `z.object` sin `strict` (`env.ts:66`), que ignora la variable. **Ni después:** con la URL válida, la regla nueva no da error, y `opcionesDeEnVivo` no la incluye (`envivo-01a-r1.ataque:186` sigue igual).
+   - **`env.test.ts`:** las líneas de la lista cerrada coinciden (`:382-:394` y `:421-:433`). Lo que el programador puede cambiar es una línea en cada `envDe`/`erroresDe`, y la lista exacta del segundo caso sigue igual. Los demás casos en production del archivo (`:122` a `:300`) no llevan `BBB_URL`.
+   - **No queda otra prueba** que valide production con `BBB_URL` sin la URL: mi grep de 17 archivos, cruzado con `BBB_URL` y con `validarEnv` y `cargarEnv`, solo da esos tres.
+   - **En desarrollo:** el plan dice (línea 142) que fuera de production la variable no se exige. Sin ella, la API arranca sin `logoutURL` y deja un `warn`. **El humano no necesita poner nada en su `backend/.env`:** la API de desarrollo arranca aunque falte, y `.env.example:41` ya la trae. En las pruebas, `test/setup.ts` quita `BBB_URL`.
+3. **Los conteos, los pasos y la selección:**
+   - 01d2a tiene 28 archivos (los 25 de antes, más `config/env.test.ts`, `envivo-01a-r1.ataque` y `envivo-01a-r2.ataque`, numerados del 26 al 28). 01d2b tiene 16 (sin los handlers; `decisionDelCierre` va al 3 y `anotarAulasEnUso` al 7, ya en la lista).
+   - La lista cerrada de 01d2b sigue vacía, y sin C-n: ninguna prueba de hoy pasa el consumidor con la dependencia nueva, y las que miran `abierta_en` solo la ven nula o no nula.
+   - **Los pasos son coherentes:** C-52, C-53 y C-54 entran en la ronda 0, y solo C-52 queda en rojo hasta el cupo.
+   - **La selección no cambia:** cada ronda del backend corre la suite completa.
+4. Lo del humano, al final.
+
+### Detalles menores
+- **El tope de 50 lo comparten las dos tareas.** La lectura junta lo que hay que anotar y lo que hay que cerrar en una sola página por `(termina_en, id)`. Las pruebas anticipadas que el proveedor ya olvidó (caso (a)) vuelven a preguntarse en cada corrida hasta su hora de fin, y cuentan para el tope; antes se descartaban en la fila. Como cada corrida vuelve a empezar desde el principio, 50 aulas vivas con un fin más temprano dejarían sin mirar a las demás hasta que terminen (eso ya pasaba antes de esta corrección). Con la escala del piloto no tiene efecto. Basta una línea en R-55 o R-59.
+- **Una fila de la tabla del índice de §E-01d2 (línea 70) quedó atrás:** su fila «R» solo nombra M-01 y N-01 a N-04.
+
+### Para el humano (cuando vuelva corregida M-07; nada de esto cambia con ella)
+- **PARADA-1:** la sigo recomendando tal cual, también su comentario. En llano: «Agrega a las clases en vivo una columna con la hora en que la plataforma vio que el aula ya terminó, una regla que impide marcar terminada una clase que nunca se abrió, y un índice para encontrar rápido las aulas abiertas. Solo agrega, no cambia las filas que ya existen, y se deshace con otra migración.»
+- **DH-55:** «Si el aula de una clase se vacía y el proveedor la cierra, la clase pasa a Anteriores; ¿el maestro sigue con Iniciar ahora (otra clase en vivo), o puede volver a Iniciar la misma desde Anteriores mientras no pase su hora de fin?»
+- **DH-56:** «Para saber si un aula terminó, la plataforma pregunta al proveedor por cada aula abierta, una por una, en lugar de pedir la lista de todas: más llamadas, pero una caída del proveedor nunca se confunde con "terminó".»
+- **DH-57:** «El aula se abre con un lugar por cada alumno inscrito con cuenta activa, también los que tienen el acceso restringido por pago (se les puede devolver en cualquier momento), más tres para los maestros.»
+- **DH-59:** las cinco opciones son honestas, y **la recomendada (a) es la mía.**
+  - En llano: «Para no perder una clase que el maestro solo probó antes de la hora, la plataforma solo la marca terminada si vio que se usó a la hora o después. Con la opción recomendada, la revisión de cada 10 minutos mira si hay gente dentro del aula ya pasada la hora; si la hay, al terminar la clase pasa a Anteriores en unos 10 minutos.»
+  - Los casos de la tabla que mejor lo explican:
+    - **caso 3,** el maestro abre a las 17:55, da la clase y termina a las 18:30: con (a) sale a las 18:40; con (c), la regla sin anotación, a las 19:00, que es B8;
+    - **caso 1,** la prueba vacía a las 17:30: con cualquier opción, la clase sigue en «Próximas» con «Iniciar» hasta que el maestro la abre, así que no se pierde. Es lo que pedía M-01;
+    - **caso 8,** una clase de 17:55 a 18:05: con (a) sale a las 19:00, como hoy, sin perder nada. Es su único caso peor que (b).
+
+## Verificación de la cuarta corrección — enmienda de arranque de 01d2 (2026-12-02)
+Veredicto: **APROBADO.** M-07 queda cerrado en sus cuatro puntos, y cada mutación de VIVO-1D2B-01 a 12 puede fallar. Ninguna prueba nombra algo que ya no existe.
+
+Verificación propia (sin suites, Vitest ni Docker; sin leer ningún `.env`):
+- **El plan:** 6991 líneas, SHA-256 `fe07e697…d597`, el de `aprobacion.md`.
+- **El diff contra `envivo01/plan-antes-01d2-c4.md`** (`bd4e7ae7…c34b`): 61 inserciones y 17 eliminaciones en 17 hunks. Todos caen en:
+  - las líneas 10, 53 y 70;
+  - §E-01d2.5 (líneas 549 a 645, incluida R-55, que es de §E-01d2.5);
+  - el título de §E-01d2.R (744);
+  - el bloque «Cuarta corrección» (821 a 836).
+- **Desde la 837,** el resto es idéntico al de la copia desde su 793 (`035c4598…2a83`).
+- **El SQL de la migración no cambió:** líneas 288 a 303, `a02a8f29…d533`.
+- **La línea 53** («Corregida con M-01 a M-07…») es el gemelo de la 10 en la cabecera de §E-01d2, y dice lo mismo. Está bien que cambiara: sin ella, las dos líneas de estado se contradecían.
+- **`esCandidataAlCierre`, `marcarEntradaAlAula` y `actualizado_en`** ya no aparecen en ninguna prueba de §E-01d2. Solo quedan en el historial de §E-01d2.R, como reemplazados.
+- **El doble** (`test/proveedor-de-aula-en-memoria.ts`) confirma tres supuestos del plan:
+  - su modo por omisión deja el aula en `{ abierta: true, participantes: 0, moderadores: 0 }` (`:90`), y «sin-nadie-dentro» en `abierta: false` con `createTime` (`:72-:81`);
+  - sus `fallas` son por operación (`:109`), y cada `estadoDeLaSala` queda en `llamadas` con su `meetingId` (`:108`);
+  - un aula ausente de `salas` da la forma de `notFound` (`:112`).
+
+### M-07, punto por punto
+1. **VIVO-1D2B-02** cambia `esCandidataAlCierre` por `decisionDelCierre`, con un caso por rama, incluidos el borde `abiertaEn = inicio` y las dos formas de la terminada. Las siete mutaciones fallan cada una en el caso que nombran:
+   - **sin `>= inicio`:** la terminada antes de la hora pasa a «cerrar»;
+   - **con `>`:** el borde da «nada»;
+   - **con `!abierta`:** el aula creada sin nadie, a la hora, pasa a «cerrar»;
+   - **solo con `abierta`:** el aula que corre vacía pasa a «anotar»;
+   - **solo con el aula conocida:** la creada sin nadie pasa a «anotar»;
+   - **sin `< inicio`:** la abierta a la hora con gente pasa a «anotar», porque la rama «cerrar» no aplica a un aula viva;
+   - **con `> moderadores`:** el maestro solo da «nada».
+2. **La mutación que no podía fallar salió.** La comprobación `abierta_en < $corte` de `cerrarAulas` la vigila ahora VIVO-1D2B-06 (a): el moderador entra antes de que el doble responda, y sin esa comprobación se cierra.
+3. **«Sin llamadas antes de la hora»** está otra vez en VIVO-1D2B-10 (a), por las `llamadas` del doble. Su mutación («sin `inicio <= corte` en la lectura») las produce a las 17:40, 17:50 y 18:00. VIVO-1D2B-04 remite ahí.
+4. **`decisionDelCierre` tiene su prueba unitaria,** y no mira el corte. Es coherente con §E-01d2.2, donde el corte lo filtran la lectura y las dos sentencias, cubiertas por VIVO-1D2B-10 y 12.
+
+### Las demás mutaciones
+- **VIVO-1D2B-10:**
+  - quitar `>= inicio` en los dos lugares cierra (a) a las 18:10. El arquitecto vio que en uno solo no fallaba, y cada lugar por separado lo vigilan VIVO-1D2B-02 y 12;
+  - (a′) en sus dos variantes se anota a las 18:10 y se cierra a las 18:20 con «solo `abierta`» o «solo conocida»;
+  - sin la anotación, (b) y (g) no se cierran;
+  - quitar `inicio <= corte` en la lectura y en el `UPDATE` de anotar hace que la corrida de las 18:00 anote (h) (`abierta_en` pasa a 18:00, que es `>= inicio`) y que la de las 18:10 la cierre;
+  - «la entrada escribe solo si es nula» deja (d) con 17:30 y sin cerrar a las 18:20.
+  - Todas fallan.
+- **VIVO-1D2B-06 (b):** sin `cerradaEn: null` en `marcarSesionAbierta`, la sesión queda cerrada. Falla.
+- **VIVO-1D2B-11:**
+  - la aserción sobre `actualizado_en` no podía fallar, y salió con razón: `cerrarAulas` y `anotarAulasEnUso` son SQL crudo (`FOR NO KEY UPDATE SKIP LOCKED`), y `@updatedAt` lo pone el cliente de Prisma;
+  - la nueva (`abierta_en` sigue en 18:10) falla con «anotar sin `< inicio`» en la regla y en el `UPDATE`;
+  - sin `SKIP LOCKED`, la anotación espera la fila retenida y supera su tiempo;
+  - sin volver a comprobar `< inicio`, pisa la hora del moderador.
+- **VIVO-1D2B-12:** cada condición del `WHERE` de las dos sentencias tiene una fila que solo ella deja fuera. Lo comprobé fila por fila:
+  - en `cerrarAulas`, `abierta_en < inicio` cumple `< corte`, y `abierta_en >= corte` cumple `>= inicio`;
+  - en `anotarAulasEnUso`, `abierta_en >= inicio` cumple `inicio <= corte`, e `inicio > corte` cumple `abierta_en < inicio`;
+  - la ya cerrada respeta el `CHECK`.
+  - Quitar cualquier condición cambia su fila.
+- **VIVO-1D2B-05:** el tope con 60 en uso pregunta por las mismas 50 en cada corrida; sin el tope, pregunta por 60. Falla.
+- **(c), (e) y (f) «sin guarda propia» está bien declarado.** No dicen vigilar una guarda: fijan que la caída a media clase, «Iniciar ahora» y las salas siguen la misma regla. Las guardas de esa regla, las de `decisionDelCierre` y las de las dos sentencias, tienen cada una su mutación en VIVO-1D2B-02, 06, 10 y 12. La regla de `AGENTS.md` («se comprueba quitando la guarda») aplica a una prueba que dice vigilarla, y estas no lo dicen.
+- **No cambió nada fuera de lo dicho:** ni §E-01d2.2, ni «Se toca» (28 y 16), ni las listas cerradas, ni C-52 a C-54, ni los pasos, ni la selección.
+
+### Detalle para el programador y el tester (no bloquea)
+- **El reloj de las pruebas que hacen entrar a un moderador por la ruta.** Son VIVO-1D2B-06 (a), 10 (d) y 11 (el caso del moderador). La entrada escribe `new Date()` (`handlers/envivo/sesiones.ts:183`), mientras que el `ahora` y el corte de la corrida los fija la prueba.
+  - Para que la hora del moderador quede donde el caso la necesita (a la hora o después y posterior al corte), la prueba alinea el reloj del sistema (`vi.setSystemTime`) o fecha la clase respecto del reloj real.
+  - Si no, el caso puede fallar sin la mutación, o pasar con ella.
+  - El tester lo mira al atacar.
+
+### Respuestas al orquestador
+**(a) Marcar en el plan las decisiones y la aprobación: sí, antes de que arranque nadie.** Hay que hacerlo porque el plan dice lo contrario de lo que ya pasó:
+- la línea de Estado (2) y la 53 dicen «01d2b está LISTO salvo la aprobación de la migración»;
+- la línea 9 y la 53 dicen que DH-55 a DH-57 y DH-59 «no bloquean»;
+- el paso 1 (línea 653) dice que el orquestador las lleva al humano.
+
+Un programador de 01d2b que lea «salvo la aprobación» se detendría. Se hace como en 01i:
+- ediciones de una línea en el Estado (2 y 9) y en la cabecera de §E-01d2 (53), en el paso 1 (653) y en el encabezado de cada DH de §E-01d2.6 (691, 696, 700 y 713), con la fecha y la letra elegida;
+- PARADA-1 (740) marcada «aprobada por escrito (2026-12-02)», con la condición del humano: `--create-only`, detenerse a mostrar el archivo y aplicar solo si coincide letra por letra;
+- **sin tocar el bloque del SQL** (líneas 288 a 303);
+- el orquestador hace su cotejo mecánico y anota el SHA en `aprobacion.md`, y yo confirmo en la verificación del resumen de 01d2a que el diff son solo esas líneas.
+
+Si se prefiere no esperar, basta con hacerlo antes de 01d2b, porque 01d2a no depende de PARADA-1. Pero es más limpio antes de la ronda 0.
+
+**(b) El orden con que arranca 01d2a:**
+1. **El orquestador** confirma ante el humano que la otra copia de trabajo no corre una suite. Ya está: «Sí: Docker, red de casa, nada más corre», solo hoy. Le pasa esa respuesta al tester y al programador.
+2. **El tester, ronda 0,** antes del programador. Aplica C-52, C-53 y C-54 con su texto fijo, cada ancla exactamente una vez; si no, PARADA. Comprueba con `cmp` que solo cambiaron esas líneas. Corre:
+   - la suite de los módulos tocados más los lectores, que hoy es la suite completa del backend (selección del 69 %);
+   - `lint`.
+   - Reporta C-52 (ATQ-VIVO-B05b) en rojo y C-53 y C-54 en verde, con la última línea de cada corrida.
+   - Cualquier otro rojo es PARADA.
+3. **El programador,** en el orden del paso 2 de §E-01d2.5:
+   - las pruebas en rojo primero;
+   - `core/envivo/entrada.ts`;
+   - `config/env.ts` y `config/envivo.ts`;
+   - el puerto y `bbb.ts`;
+   - los conteos;
+   - los handlers y `app.ts`;
+   - el doble;
+   - la lista cerrada (las dos pruebas de la entrada y `config/env.test.ts`, solo las líneas inventariadas);
+   - `.env.example`;
+   - el frontend;
+   - los README.
+   - Su resumen trae: el rojo de C-52 hasta implementar el cupo y «ningún otro rojo»; la suite completa del backend; la selección del frontend con su cifra; `lint` y `build`; y la matriz de avisos y recargas de `/inicio`.
+4. **Yo verifico el resumen** (más las ediciones de (a), si ya se hicieron), y después ataca el tester.
+
+## Verificación de la corrección del plan por la PARADA de 01d2a (VIVO-1D2A-05) — y dos cotejos (2026-12-02)
+Veredicto: **APROBADO.** El diagnóstico es correcto contra el código y contra el JSON del plan de ejecución. Las seis reglas aceptan todas las formas legítimas que pude construir, y cada control reprueba siempre. Lo que el humano aprobó no cambia.
+- Hay un detalle en la regla 3 (la forma 8 con la unión por equivalencia) que el programador amplía sin aflojar nada, como ya le permite el plan.
+- Arbitré las dos decisiones del tester en la ronda 0: las dos se aceptan.
+
+Verificación propia (sin suites, Vitest ni Docker; sin leer ningún `.env`).
+
+### Cotejo 1 — las marcas de las decisiones y de PARADA-1
+- **Contra `envivo01/plan-antes-01d2-dh.md`** (`fe07e697…d597`, el que aprobé): **14 hunks de una línea por una línea**, en las líneas 2, 6, 9, 53, 57, 69, 281, 653, 691, 696, 700, 713, 740 y 758. Dan `4cd69706…518b` (6991 líneas).
+- **Lo que dice cada una coincide con `aprobacion.md`**, "Aprobación del plan de 01d2 y de la migración por el humano":
+  - DH-55 «Con «Iniciar ahora»», DH-56 «Preguntar aula por aula», DH-57 «Todos los inscritos» y DH-59 «La revisión ve gente dentro», todas en (a), con las demás opciones «como historial, no elegidas»;
+  - PARADA-1 «Aprobada por escrito… «Apruebo la migración (Recomendada)»», con la condición literal: `--create-only`, mostrar el archivo, aplicarla solo si coincide letra por letra, en la base de desarrollo local y en la desechable, nunca contra producción;
+  - el paso 1 («Hecho»), el Estado, la fila 6 de la tabla, el título de §E-01d2.3 y la nota histórica de la línea 758 («seguían por decidir»).
+- El bloque del SQL (288 a 303) sigue en `a02a8f29…d533`. **Cotejo correcto.**
+
+### Cotejo 2 — la ronda 0 del tester, y el arbitraje
+- **Los hashes de los tres archivos en el árbol de hoy** son los «Después» de `reporte-tester.md` y de `aprobacion.md`:
+  - `envivo-01b-r1.ataque` `d8ed0cb9…2590`;
+  - `envivo-01a-r1.ataque` `7bb9ac32…85ac`;
+  - `envivo-01a-r2.ataque` `9694c1dc…f001`.
+  - El programador no los tocó.
+- **Las corridas del tester:** suite completa, 1 rojo, el de C-52, con `5/2: … expected 200 to be 409`; PA-07 limpia; `lint` 0. Coherente con el rojo esperado del paso 2.
+- **Decisión 1 (C-52, un solo alumno más): se acepta.**
+  - El plan dice «sembrar 3 alumnos inscritos (grupo 3, tope 50)», y el parámetro que decide es «(grupo 3)», el que fija los tres casos (2 asistentes entran, 3 ⇒ `409`).
+  - `crearEscenarioDeEnVivo` ya inscribe a dos alumnos activos, y el restringido cuenta por DH-57 (a). Sembrar tres más daría un grupo de 5 y movería el borde.
+  - La precondición nueva (`inscripcion.count` de activos = 3, con aserción y sin retorno temprano) hace explícito el supuesto. Si el escenario cambia, la prueba falla con un mensaje que lo dice.
+  - Los casos `[4,2,200]`, `[5,2,409]` y `[2,5,200]` son el borde del plan con asistentes = participantes − moderadores (`decidirEntradaDeAsistente`).
+  - El comentario del plan está completo y sin cambios, partido en dos líneas. Las importaciones y el comentario del escenario son lo mínimo para sembrar.
+- **Decisión 2 (C-54, el «…» con el texto de C-53): se acepta.** El plan dice «el mismo cambio», y el texto de C-53 es exacto para C-54, que protege lo mismo en el otro archivo.
+
+### La corrección (§E-01d2.P)
+- **El plan:** 7104 líneas, `9d5196c5…faaf`, el de `aprobacion.md`. Contra `envivo01/plan-antes-01d2a-parada.md` (`4cd69706…518b`) hay 118 inserciones y 5 eliminaciones:
+  - cinco líneas de una por una (2, 68, 110, 522 y 545);
+  - §E-01d2.P, nueva, en las líneas 837 a 949.
+  - Desde la 950, el resto es idéntico a la copia desde su 837 (`035c4598…2a83`).
+  - El SQL de la migración sigue en `a02a8f29…d533`.
+
+1. **`clases` y la regla 4.** La sentencia (`adapters/db/proximas.ts:65-82`, ya en el árbol) une `JOIN clases c ON c.id = v.clase_id AND c.archivada_en IS NULL`: una igualdad sobre `clases_pkey (id)`, sin conversión ni función.
+   - **Un bucle con `clases` por dentro y `Index Cond: (id = v_1.clase_id)` es un plan válido.** El JSON muestra lo otro: `clases_activas_idx` entero bajo `Materialize`, con `Join Filter: (c.id = v_1.clase_id)`. Es una elección de costo con dos clases activas y sin `ANALYZE`.
+   - **Con muchas clases activas y pocas invitadas,** ese bucle cuesta invitaciones × activas en comparaciones, y el planificador pasa a sondear la llave o a un `Hash Join`. Si elige leer las activas enteras, es porque las estima pocas.
+   - La regla 4 se cumple en la sentencia: cada tabla filtrada por una columna indexada, unida por su llave. Es el mismo criterio que se aceptó para el `Merge Join` de §E-01e2.P.
+   - **No pediría un caso con más filas:** probaría la elección del planificador, que es justo lo que esta corrección deja de afirmar. Tampoco reescribir la unión.
+2. **Las seis reglas contra las formas legítimas.** Las recorrí contra el plan real (el JSON de la PARADA, nodo por nodo) y contra las formas de la tabla.
+   - **La forma 0, el plan de hoy,** da `[]`:
+     - las tres lecturas de `invitaciones_de_sala` (`v`, `v_1` y `v_2`) son `Bitmap Heap Scan` con su `Bitmap Index Scan` sobre `…_usuario_unico` o `…_clase_unica` e `Index Cond: (sesion_id = '…'::uuid)`;
+     - `inscripciones` e `maestros_de_clase` llevan `Index Cond: (clase_id = v_1.clase_id)` y `Recheck Cond: (v_1.clase_id = clase_id)`;
+     - `usuarios` lleva `Index Cond: (id = v.usuario_id)`;
+     - `c` y `c_1` tienen `(c.id = …)` y `(c_1.id = …)` en `Join Filter`, sin conversión, y la expresión con `(?<![\w.])` no toma `c_1.id` por `c.id`.
+   - **Las demás, tampoco fallan:** el bucle en los dos órdenes; `Bitmap Heap Scan` con `Recheck Cond`; `Index Only Scan` (posible sobre los parciales); `Merge Join`; `Hash Join`; `Materialize` y `Memoize` (no tienen condiciones; la tabla se busca en todo el árbol); el `Append`, `Sort` y `Unique` del `UNION`.
+     - El JSON ya muestra una unión derivada por equivalencia, `Join Filter: (c.id = i.clase_id)`, y las reglas 5 y 6 la aceptan.
+   - **«Por el índice de la clase, con la sala en el `Filter`» (forma 8) es legítima para la regla 4.**
+     - La tabla se alcanza por un índice sobre su columna de unión, y la condición de la sala está escrita sin conversión. La regla 1 garantiza que hay un índice que empieza por `sesion_id`, y la 5 que nada lo impide.
+     - **No deja pasar una sentencia mala:** si a una rama le falta `sesion_id = …`, la forma 8 no aplica, porque exige `(sesion_id = ` en el `Filter`. Si `sesion_id` lleva conversión, el `Filter` dice `((sesion_id)::text = …`: tampoco aplica, y la regla 5 falla.
+     - Además, la rama de personas no se une con `clases`, así que siempre exige un índice de `indicesPorSesion`.
+   - **Los dos controles reprueban en cualquier plan:**
+     - **A:** con `sesion_id::text`, ningún índice sirve. La rama de personas falla la regla 3 y el texto `(sesion_id)::` falla la regla 5, sea cual sea el acceso.
+     - **B:** con `i.clase_id::text = v.clase_id::text`, la condición queda en el `Join Filter`, el `Hash Cond`, el `Merge Cond` o el `Filter` de `inscripciones`. En todos aparece `(i.clase_id)::` o `(clase_id)::`, y la regla 5 falla. Al ser una expresión, tampoco entra en la clase de equivalencia que daría una igualdad sin conversión.
+   - **La regla 4 es débil a propósito:** con el recorrido secuencial apagado, siempre hay un índice. La garantía la dan las reglas 1, 5 y 6 juntas, como en §E-01e2.P.
+3. **VIVO-1D2B-01, punto 5. Determinista, y aquí exigir el nombre del índice sí es una propiedad.**
+   - Con `enable_seqscan` y `enable_sort` apagados, un plan sin penalización necesita un índice cuyo predicado esté implicado por la lectura y que dé el orden `(termina_en, id)`. Repasé los índices de `sesiones_en_vivo` en las migraciones:
+     - `pkey (id)` y `meeting_id_key` no dan ese orden;
+     - `clase_id_inicio_id` y `clase_id_termina_en` empiezan por `clase_id`;
+     - `salas_idx` y `salas_termina_en_idx` son parciales con `clase_id IS NULL`, que la lectura no implica;
+     - `abiertas_idx (abierta_en)` no da el orden;
+     - solo `sesiones_en_vivo_abiertas_sin_cerrar_idx (termina_en, id) WHERE abierta_en IS NOT NULL AND cerrada_en IS NULL` cumple las dos condiciones.
+   - **Las otras formas:**
+     - un `Bitmap Heap Scan` no conserva el orden y pediría un `Sort`, que está penalizado;
+     - un `Incremental Sort` necesitaría otro índice con `termina_en` al principio y el predicado implicado, que no existe. Si apareciera, la regla 2 lo marca;
+     - el `Index Only Scan` no es posible, porque la lectura pide columnas fuera del índice.
+   - **`termina_en >= $ahora`,** sobre la primera columna, va al `Index Cond`, porque es más barato que filtrar.
+   - **El control** (sin `cerrada_en IS NULL`) deja de implicar el predicado y siempre cae en otro índice, con un `Sort` o un recorrido secuencial: da «sin el índice parcial».
+   - **Exportar `sentenciaParaLeerAulasPorCerrar`** no cambia "Se toca" de 01d2b: `adapters/db/grabaciones.ts` es el 7 y `migracion-envivo-01d2.integracion.test.ts` el 14. Sus condiciones son las de §E-01d2.2, sin cambio.
+4. **La ronda 0:** las dos decisiones del tester se aceptan (arriba).
+5. **Lo aprobado por el humano no cambia:**
+   - la sentencia de producción de `contarGrupoDeLaSala` ya está en el árbol y no se toca;
+   - la lectura de 01d2b es la de §E-01d2.2, escrita como SQL;
+   - DH-55 a DH-59, la migración y "Se toca" (28 y 16), sin cambio;
+   - sin lista cerrada nueva y sin C-n: VIVO-1D2A-05 es una prueba nueva y sin commit, y VIVO-1D2B-01 todavía no existe.
+
+### Detalle para el programador (no bloquea)
+- **La forma 8 de la regla 3** exige `(clase_id = <alias de clases>.id)`. Por la clase de equivalencia que el JSON ya muestra (`c.id = i.clase_id`), el planificador puede escribir esa misma unión contra `i.clase_id` o `m.clase_id` en lugar de `c.id`.
+  - Si sale así, aceptar como unión «la columna `clase_id` de cualquiera de las tablas unidas por la clase» es **ampliar sin aflojar**, porque el valor es el mismo. Lo declara en su resumen, como manda §E-01d2.P («si una forma legítima sale con otro texto, la amplía y lo dice»).
+  - Los dos controles siguen reprobando: A por la regla 5, y B porque una expresión no entra en la equivalencia.
+
+### Lo que le dices al programador al reanudarlo
+1. **§E-01d2.P manda sobre VIVO-1D2A-05.** Reescribe el caso en `backend/test/envivo-cupo-01d2.integracion.test.ts` como dice el punto 3:
+   - solo `SET LOCAL enable_seqscan = off`, sin `ANALYZE`, en la transacción revertida;
+   - `pg_indexes` leído en la misma transacción;
+   - `fallasDelPlan(plan, indices)` con las seis reglas;
+   - `toEqual([])` sobre `sentenciaParaContarGrupoDeLaSala(sala.id)`;
+   - los controles A y B escritos literal con `Prisma.sql`, cada uno con su falla;
+   - el título nuevo.
+   - **No toca `adapters/db/proximas.ts`.** Si una forma legítima sale con otro texto (por ejemplo, la forma 8 con `clase_id = i.clase_id`), amplía la expresión sin quitar ninguna regla ni control, y lo declara.
+2. **Las tres `*.ataque` de la ronda 0** (C-52 a C-54) quedan como las dejó el tester: no se tocan. El rojo esperado es solo ATQ-VIVO-B05b, y queda en verde con el cupo.
+3. **Después sigue donde se detuvo:** los README, la suite completa del backend (con Docker, con la autorización de hoy y sin otra suite corriendo), la selección del frontend, `lint` y `build`, y las mutaciones. Su resumen trae:
+   - la salida de los dos controles, que sustituyen a la mutación de la sentencia;
+   - el rojo de C-52 hasta el cupo y «ningún otro rojo», con la última línea de cada corrida;
+   - las cifras de los comandos de la selección;
+   - las líneas exactas que cambió de la lista cerrada (`envivo-entrada`, `envivo-salas` y `config/env.test.ts`);
+   - la matriz de avisos y recargas de `/inicio`;
+   - el mapa de cada prueba requerida a su título exacto.
+4. **El punto 4 de §E-01d2.P** (`sentenciaParaLeerAulasPorCerrar` y VIVO-1D2B-01) es de **01d2b**, no de ahora.
+
+## Verificación del resumen — ENVIVO-01d2a (2026-12-06)
+Veredicto: **APROBADO para la ronda 1.** Mis cifras coinciden con todas las del resumen. Los dos "Se toca" y la lista cerrada están dentro de lo inventariado, el código cumple el plan (§E-01d2.1, .R y .P) y acepto las seis desviaciones.
+
+Verificación propia: Docker autorizado por el humano hoy («docker encedido y red de casa»). Una corrida a la vez; no había otra suite corriendo y no toqué los servicios de `infra/`. Sin leer ningún `.env` (`backend/.env.example` solo por `git diff` de su ruta). Nadie llamó al proveedor: `bbb-01d2.test.ts` usa un `fetch` falso, y las pruebas de integración, el doble.
+
+### Mis cifras junto a las del resumen
+| Qué | Resumen | Mi corrida (2026-12-06) |
+|---|---|---|
+| Backend `npm run lint` | 0; `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` | 0; la misma última línea |
+| Backend `npm run build` | 0; `> tsc -p tsconfig.json` | 0; la misma |
+| **Suite completa del backend** (`npm run test`, 18:16 a 18:20) | `Test Files  356 passed (356)` · `Tests  4446 passed (4446)` | **`Test Files  356 passed (356)` · `Tests  4446 passed (4446)`**, `Duration  272.81s`, salida 0 |
+| PA-07, conteo por término (`grep -a -c -F`) | `40P01` 0, `23503` 0, `P2028` 6, 10 líneas `level 50` | `40P01` 0 · `deadlock detected` 0 · `could not serialize` 0 · `too many clients` 0 · `"Error no controlado"` 10 · `"code":"P2028"` 6 · `"23503"` 0 · `maxWait` 0 · `salida_del_aula_desactivada` 0 |
+| Frontend `npm run lint` | 0; `> tsc -b` | 0; la misma |
+| Frontend `npm run build` | 0; `✓ built in 1.22s` | 0; `✓ built in 1.63s` |
+| **Selección del frontend** (comando de la línea 485, con `node ../node_modules/vitest/vitest.mjs run`) | «37; 205; unión: 236»; `Test Files  246 passed (246)` · `Tests  6588 passed (6588)` | **«37; 205; unión: 236»; `Test Files  246 passed (246)` · `Tests  6588 passed (6588)`**, `Duration  447.35s`, salida 0 |
+| Casos `VIVO-1D2A` | 17 en el backend, 10 en el frontend | 17 (3 + 2 + 6 + 6) y 10 (un `it.each` de 3 roles + 7), contados en los archivos |
+
+- **PA-07, atribuida por proceso y `requestId`:**
+  - **Los 6 `P2028`, todos `level 40` y del inventario de la ronda 0:**
+    - **control positivo presente:** los tres deterministas de `servicio-ocupado`, cada uno con su ruta: `POST /api/auth/cambiar-contrasena` (`tx.sesion.findFirst()`), `POST /api/auth/refrescar` (`tx.sesion.updateMany()`) y `POST /api/clases/:id/publicaciones/:id/comentarios` (`prisma.$queryRawUnsafe()`);
+    - los dos de `cuentas-r3`: `POST /api/auth/login` (`tx.sesion.create()`) y `POST /api/auth/restablecer` (`tx.tokenCuenta.updateMany()`);
+    - el de ATQ-1E2-09: `POST /api/clases/:id/publicaciones` (`tx.claseVinculada.findMany()`).
+    - Ninguno es de `maxWait`.
+  - **Los 10 «Error no controlado», todos del inventario:**
+    - 6 `POST /api/auth/login` con «fallo simulado de la base»;
+    - 3 `ZodError` de la URL del almacén (`POST …/archivos`, `POST …/descarga` y `GET …/publicaciones`);
+    - 1 «boom» (`GET /api/prueba/error-comun`).
+  - **PA-07, limpia.**
+  - El resumen dice «son las 11 respuestas 500» junto a «10 líneas `level 50`». Las líneas son 10, y la cifra que vale es esa.
+- **Los hashes:**
+  - los 25 archivos del programador coinciden con su bloque `sha256sum` (`sha256sum -c`, todos OK);
+  - las tres `*.ataque` de la ronda 0 siguen en `d8ed0cb9…`, `7bb9ac32…` y `9694c1dc…`;
+  - `plan.md` sigue en `9d5196c5…faaf`.
+
+### El árbol frente a `cdb1bdf`
+- **"Se toca":** 22 modificados y 6 nuevos, igual a los 28 de la lista de 01d2a (los 25 del programador y las tres `*.ataque` de C-52 a C-54). Ningún archivo fuera de ella. La copia temporal `test/tmp-salida-1d2a05…` ya no existe.
+- **"No se toca":** `git diff --quiet cdb1bdf -- backend/src/middleware backend/src/adapters/auth infra shared backend/prisma` da salida 0. `schema.prisma` y las migraciones no cambian: 01d2a no lleva migración.
+- **La lista cerrada, solo en las líneas inventariadas:**
+  - `envivo-entrada.integracion`: `:83` (título), `:100` (`cupo: 2`), `:209` y `:220` (participantes);
+  - `envivo-salas.integracion`: `:412` (título), `:433` (`cupo: 3`) y `:496`;
+  - `config/env.test.ts`: una línea `URL_PUBLICA_FRONTEND: "https://campus.ejemplo-de-prueba.mx"` en cada uno de los dos `envDe`/`erroresDe` de production.
+  - Ninguna otra aserción cambia. Los valores nuevos siguen la regla del plan: `max(1, min(grupo, tope))` con el grupo que siembra cada caso.
+- **`backend/.env.example`:** solo la línea 40, el comentario, con el texto literal del plan. El valor no cambia.
+
+### El código
+- **El cupo:**
+  - `cupoDeLaSesion(grupo, tope) = max(1, min(grupo, tope))` en `core/`;
+  - el adaptador manda `maxParticipants = cupo + MODERADORES_POR_ENCIMA_DEL_CUPO (3)`, sin cambio: es el grupo más 3 con el tope;
+  - se cuenta al abrir (moderador) y en cada entrada de un asistente, antes de preguntar al proveedor. Una consulta por entrada y ninguna en un ciclo:
+    - la clase, con `inscripcion.count` por `clase_id` y `usuario.activo` (los restringidos cuentan, DH-57 (a));
+    - la sala, con la sentencia de §E-01d2.1, parametrizada, con dos `UNION` que quitan repetidos y `usuarios` activos sin la administración;
+  - quien no cabe lee el `409 SALA_LLENA` de siempre (`decidirEntradaDeAsistente`, sin cambio). Ninguna respuesta lleva el cupo (`sinElCupo`).
+- **`logoutURL`:**
+  - va al final de `create`, solo si llega (`conUrlDeSalida` y `[["logoutURL", …]]`);
+  - la URL sale de `URL_PUBLICA_FRONTEND` en `config/envivo.ts`, con `new URL("/inicio", base)`;
+  - ningún dominio real en el código. Las pruebas usan `127.0.0.1` y `*.ejemplo-de-prueba.mx` / `*.prueba`, como las de 01a. La decisión 6 del humano (los datos de la cuenta del proveedor solo en `.env`) se respeta: nada de la cuenta aparece.
+- **`env.ts`:**
+  - `URL_PUBLICA_FRONTEND` es opcional, solo `http` o `https`, y la vacía cuenta como ausente;
+  - en production con `BBB_URL`, sin ella da «obligatoria en production con BBB_URL», y sin `https:` (el protocolo leído con `URL`, así que `HTTPS://` pasa) da «en production debe empezar con https://»;
+  - ningún mensaje lleva el valor.
+- **El `warn`** de `app.ts` sale una sola vez, al construir la app, con `{ evento: "salida_del_aula_desactivada" }` y un texto fijo, sin URL ni datos de la cuenta. Solo aparece con `BBB_URL` y sin la URL; en production no se llega ahí.
+- **`/inicio`:**
+  - va fuera de las guardas, en `app/router.tsx`. `IrAlInicio` sigue el orden de las guardas: `isPending` muestra `Cargando`; el error lleva a `/cambiar-contrasena` si es ese código, y si no a `/login`; los datos llevan a `rutaTrasLogin(me)`. Todo con `replace`;
+  - la matriz del resumen coincide con el código y con los casos de VIVO-1D2A-09;
+  - sin textos propios ni patrón visual nuevo: `docs/DESIGN.md`, nada.
+- **Las capas:**
+  - `core/` sin infraestructura;
+  - Prisma solo en `adapters/db`;
+  - los handlers solo llaman a funciones (ninguna verificación de rol ni de pertenencia a mano; la cadena `protegido(...)` de cada ruta no cambia);
+  - `config/` sigue siendo lo único que lee el entorno.
+
+### Arbitraje de las desviaciones
+1. **Los controles A y B como SQL etiquetado de `tx.$queryRaw`, no con `Prisma.sql`: se acepta.**
+   - `Prisma.sql` era el medio; la regla 1 (ESLint) impide importar el cliente generado en `test/`. El SQL etiquetado de `$queryRaw` se manda parametrizado igual.
+   - Comparé los dos controles con la sentencia de `proximas.ts`. A cambia solo `v.sesion_id = ${…}::uuid` por `v.sesion_id::text = ${…}` en las tres ramas (lo que dice la tabla de §E-01d2.P). B cambia solo `i.clase_id = v.clase_id` por `i.clase_id::text = v.clase_id::text`. Lo demás es idéntico.
+   - La sentencia de producción sigue pasando por la misma función: `fallasDelPlan(planDeProduccion)` sobre `sentenciaParaContarGrupoDeLaSala(sala.id)`, que es la del código, no una copia.
+   - El riesgo es solo de mantenimiento: si la sentencia cambia, los controles no la siguen. No afecta a lo que vigilan.
+2. **`conUrlDeSalida` en `core/envivo/entrada.ts`: se acepta.** Es pura, la usan los dos handlers, y en `core/` tiene su prueba unitaria (VIVO-1D2A-08). Es su lugar natural.
+3. **La selección del frontend con `node ../node_modules/vitest/vitest.mjs run`: se acepta.**
+   - Es el mismo Vitest y la misma lista de archivos. Yo la corrí igual y dio las mismas cifras.
+   - **Sí hace falta la nota:** con 236 archivos, `npx` excede el límite de línea de `cmd.exe`. El tester y las rondas siguientes corren el comando de la línea 485 cambiando solo `npx vitest run` por `node ../node_modules/vitest/vitest.mjs run`, desde `frontend/`. La forma más simple es que el orquestador se lo diga al tester al invocarlo. Al plan basta sumarle esa línea si el arquitecto vuelve a tocarlo; no justifica una enmienda solo por eso.
+4. **VIVO-1D2A-09 con dos casos para el refresco (sin token y con token vencido): se acepta.** Sin token en memoria, `consultaMe` pide primero `/refrescar`, así que «el primer `/me` responde 401» solo pasa con un token vencido. Cubrir los dos es más fiel a la pestaña del aula, que llega sin token.
+5. **El rojo de C-52 antes de implementar no lo corrió él: se acepta.** El rojo de la ronda 0 es del tester (no del orquestador, como dice el resumen): `Tests  1 failed | 4428 passed (4429)`, y el único rojo era ATQ-VIVO-B05b. Esa es la cifra que vale, porque la ronda 0 es justo la corrida previa al programador. El verde sale de la suite completa (la suya y la mía), y la mutación «cupo fijo» lo vuelve a poner en rojo.
+6. **La mutación que no reprueba (solo la primera `UNION` por `UNION ALL`): bien declarada.**
+   - Las operaciones de conjunto se agrupan por la izquierda: `(A UNION ALL B) UNION C` quita los repetidos de todo el resultado. No es una guarda, y ninguna prueba puede distinguirla.
+   - La guarda real («al menos una `UNION` al final») la vigila la mutación de las dos uniones.
+
+### Detalles menores (para la revisión final; no devuelven el resumen)
+- `IrAlInicio` anida un `if` dentro de `if (isError)`, los dos con retorno temprano y sin `else`. Se puede aplanar (`if (isError && requiereCambioDeContrasena(error))` y después `if (isError)`), por la regla de retornos tempranos.
+- Dos imprecisiones del resumen: «11 respuestas 500» (son 10 líneas `level 50`) y «la cifra del orquestador» (es la del tester).
+
+### Puntos de ataque para el tester (ronda 1)
+1. **Los bordes del cupo:**
+   - una clase sin alumnos (cupo 1);
+   - un alumno que se inscribe, se da de baja o se reactiva entre la apertura y la entrada;
+   - el restringido cuenta, pero no entra;
+   - `ENVIVO_CUPO_POR_SALA` en 2;
+   - una sala sin invitados;
+   - una sala que invita al mismo alumno por persona y por dos clases;
+   - la administración invitada como persona (no cuenta);
+   - un maestro de una clase invitada que también es invitado directo;
+   - una clase invitada que se archiva con el aula abierta.
+2. **La carrera en el borde:** dos asistentes que entran a la vez con un solo lugar. Es la conducta de DH-04: decir qué pasa, no repararla.
+3. **`logoutURL`:**
+   - `URL_PUBLICA_FRONTEND` con ruta, consulta, fragmento, usuario y contraseña (`https://u:p@host`: ¿viajan las credenciales al proveedor y a un log?), puerto, IDN, espacios o `HTTPS://`;
+   - la firma de `create` con caracteres que se codifican;
+   - que sin la variable la consulta quede igual byte por byte.
+4. **`env.ts` en production con `BBB_URL`:** la URL ausente, vacía, de solo espacios, `http://`, `javascript:` o `https:/x`. Ningún mensaje repite el valor. El worker (`cargarEnv`, la misma validación) con y sin `BBB_URL`.
+5. **El `warn`:** una sola vez por arranque y no por petición, sin `BBB_URL`, el secreto ni la URL. No sale con la URL ni sin `BBB_URL`.
+6. **`/inicio`:**
+   - el refresco que falla con la red caída;
+   - un token en memoria de otra persona;
+   - el admin;
+   - la navegación atrás y adelante;
+   - dos montajes seguidos (StrictMode), que deben pedir un solo `/refrescar`;
+   - `/me` lento seguido de un 401;
+   - la ruta `/inicio/algo` (no existe).
+   - Ningún texto del servidor llega a la pantalla.
+7. **VIVO-1D2A-05:** mutar la sentencia de producción como en los controles A y B debe poner en rojo el caso. Y ninguna forma legítima que el tester logre forzar debe reprobarse (por ejemplo, la forma 8 por equivalencia, `clase_id = i.clase_id`; si sale, la regla 3 se amplía sin aflojar nada, §E-01d2.P).
+8. **Las capas y la autorización:** las entradas de la clase y de la sala con rol incorrecto, clase ajena, alumno restringido o archivada no cuentan el grupo antes de rechazar. El middleware corta antes del handler.
+
+## Verificación de la corrección del plan por T-50 a T-53 — ENVIVO-01d2a (2026-12-06)
+Veredicto: **APROBADO PARA EL HUMANO** (DH-60 y la autorización de `config/correo.ts`), **con un cambio que bloquea la ronda 1 bis, no lo que decide el humano:** las anclas de C-56 (M-08).
+- La regla única de `URL_PUBLICA_FRONTEND` (T-50 a T-52) es correcta y no rompe ninguna prueba del worker. Recomiendo autorizar `correo.ts`.
+- DH-60 es honesta, y su (a) es también mi recomendación.
+
+Verificación propia (sin suites, Vitest ni Docker; sin leer ningún `.env`):
+- **El plan:** 7236 líneas, `ac233bd8…`, el de `aprobacion.md`. Contra `envivo01/plan-antes-01d2a-t50.md` (`9d5196c5…faaf`) hay 139 inserciones y 7 eliminaciones:
+  - ediciones de una línea en la 2 (Estado), 70 (fila R), 81, 337, 390, 650 (R-57) y 685 (la fila de `ESTADO.md` de R-57, tachada y reemplazada por R-60);
+  - §E-01d2.T, nueva, en las líneas 950 a 1081.
+  - Desde la 1082, el resto es idéntico al de la copia desde su 950 (`035c4598…`).
+  - El SQL de la migración (288 a 303) sigue en `a02a8f29…d533`.
+- **Mi desviación:** mi verificación del resumen de 01d2a (líneas 9389 a 9509) no vio T-50, que estaba a la vista en el diff de `env.ts` que leí: el `superRefine` del objeto hace `new URL(…)` sin mirar si el campo ya falló. Tampoco vio T-53, que era la consecuencia directa de «cupo = grupo» con un proveedor que todavía cuenta la conexión anterior. Las dos zonas estaban entre mis puntos de ataque, pero las dejé al tester en lugar de leerlas en el código. Queda en la medición.
+
+### 1 · DH-60 (T-53)
+- **El hecho, verificado en el código:**
+  - desde 01d2a, el cupo de asistentes es exactamente el grupo (`core/envivo/entrada.ts:35-36`), y la decisión cuenta `participantes − moderadores` del proveedor (`:72-73`);
+  - una conexión anterior que el proveedor todavía cuenta deja fuera a una persona del grupo. Lo fija ATQ-1D2A-07, en rojo.
+- **¿(a) lo resuelve?** Sí, para el caso que el tester encontró y para las recargas sueltas: hasta 3 reentradas a la vez con el grupo completo dentro.
+  - **El 3 no está medido:** se eligió igual que el margen de los moderadores. El plan lo deja como R-60 y lo manda medir en la comprobación humana (punto 6). Eso es honesto: el número correcto depende de cuánto tarda el proveedor en soltar una conexión, que nadie sabe todavía.
+  - **Una clase de 30 con el tope del plan gratis (27):** el cupo ya era 27 sin margen antes de 01d2a (el tope manda). Con (a) sigue en 27, así que el problema vuelve en cuanto el grupo pasa de 24. No es nuevo: antes de 01d2a, con un grupo de 27 en el plan gratis, pasaba igual. El plan lo dice («con un grupo de 24 o más, manda el tope»).
+  - **¿Alguien de fuera puede ocupar los 3 lugares de más?** No por la plataforma: la cadena de middleware y la pertenencia rechazan antes de contar (lo confirman ATQ-1D2A-04a y 04b).
+    - Queda el riesgo de siempre, que no es nuevo: el enlace firmado que recibe una persona del grupo, si lo reenvía, deja entrar a otro con su nombre.
+    - Ese riesgo ya existía con 50 lugares por aula. El margen lo acota a 3.
+  - **Los maestros:** con (a), la plataforma deja pasar como mucho `grupo + 3` asistentes, y el proveedor admite `grupo + 3 + 3`. Los 3 lugares de los moderadores quedan libres mientras haya 3 o menos moderadores a la vez, como hoy.
+- **Las opciones son honestas:**
+  - **(b):** sí, un alumno que reentra puede quitarle el lugar al maestro. El proveedor recibe `grupo + 3` como límite total (`maxParticipants`, sin distinguir roles). Si la plataforma deja pasar asistentes hasta el tope, las sesiones repetidas llenan los 3 lugares pensados para los moderadores, y el maestro que se reconecta ve la pantalla de «llena» del proveedor.
+  - **(c):** depende de algo no comprobado: que `attendees` traiga nuestro `userID` y no uno interno. Por eso el plan pide una PARADA con `envivo:comprobar` antes de programarla. Además deja el límite del proveedor igual, así que el rechazo puede llegar del proveedor.
+  - **(d):** en una clase de un alumno, recargar falla siempre. Es honesto llamarlo así.
+- **Lo que cambia de lo aprobado:**
+  - DH-30 y DH-57 decían «el aula es el grupo más 3 lugares de moderadores». Con (a), «el grupo más 3 para reentradas, más 3 de moderadores». El ejemplo de DH-57 (20 alumnos, 23 lugares) pasa a 26, y el de 12 pasa de 15 a 18.
+  - Solo cambia el cupo: no la autorización, ni la migración, ni 01d2b.
+  - Por eso es una decisión del humano, y el plan la trata así.
+- **¿La recomendada es la mía?** Sí, (a): es la única que resuelve el caso sin cambiar el adaptador ni depender de algo sin verificar, y no expone los lugares de los maestros.
+- **En llano, para preguntarle al humano:** «Cuando un alumno recarga la página de la clase en vivo, o se pasa de la computadora al celular, el proveedor tarda un rato en soltar su conexión anterior. Si en ese momento ya está dentro todo su grupo, hoy la plataforma le dice que la clase está llena. ¿Le damos a cada aula 3 lugares de más, solo para alumnos de esa misma clase?» Ejemplo: «Una clase de 12 alumnos, los 12 dentro. Ana recarga. Hoy lee "La clase en vivo está llena"; con la opción recomendada entra, porque el aula tiene 15 lugares para alumnos. Nadie de fuera puede ocuparlos.»
+
+### 2 · T-50, T-51 y T-52: la regla única
+- **El diagnóstico es correcto contra el código:**
+  - `env.ts:217-233` hace `new URL(env.URL_PUBLICA_FRONTEND)` aunque el campo falló (T-50);
+  - el hermano de `BBB_URL`, `env.ts:206-207`, hace lo mismo con `new URL(env.BBB_URL)` en production. Con `BBB_URL=texto` en production, `validarEnv` lanza hoy. Ninguna `*.ataque` de 01a lo fija, porque ATQ-VIVO-21 prueba esas formas solo en development y ATQ-VIVO-20 y 60 usan valores que se pueden leer;
+  - el worker valida con `startsWith("https://")` (`correo.ts:71-75`) y la API con `URL().protocol` (T-51);
+  - ni la API ni el worker rechazan credenciales, consulta ni fragmento (T-52; `enlaces.ts` pega el `#token` al final de la base).
+- **El grep que pediste**, `rg -n "URL_PUBLICA_FRONTEND"` en `backend/src` y `backend/test`: lo que la regla única puede afectar está en `correo.test.ts`, `correo.ataque.test.ts`, `arranque-r1.ataque.test.ts`, `env.test.ts`, `envivo-01d2.test.ts`, las dos `envivo-01a-r*.ataque` (C-53 y C-54), `salida-01d2a-r1.ataque` y `cupo-01d2a-r1.ataque`. Lo comprobé valor por valor:
+  - `correo.test` usa `https://campus.ejemplo.mx` y `http://…` en production (sigue fallando por https);
+  - `correo.ataque` usa `https://campus.colegio-ataque.mx`, `javascript:` en production (sigue fallando, sin el valor) y `javascript:`, `file:`, `ftp:` en development (siguen fallando);
+  - `arranque-r1` usa `https://campus.colegio-ataque.mx`.
+  - **Ningún caso fija el texto del mensaje de la forma, ni acepta una consulta, un fragmento, credenciales o blancos.**
+  - `env.test.ts` y C-53/C-54 solo usan `https://campus.ejemplo-de-prueba.mx`.
+  - `envivo-01d2.test.ts` (del programador, en "Se toca"): sus casos dan lo mismo. `javascript:` y `data:` dan el mensaje de hoy por el paso 1, y `"   "` sigue ausente.
+  - **ATQ-1D2A-01 a 03 pasan a verde tal como están.** En la 02, `HTTPS://` lo aceptan los dos y el blanco delante, `https:/` y `https:` los rechazan los dos. La 03 entra por su rama «se rechaza sin el valor».
+  - **La lista cerrada de `correo.ts` vacía es correcta.**
+- **`validarEnv` no puede lanzar por ningún camino:**
+  - `problemaDeUrlPublicaFrontend` solo hace `new URL` después de `URL.canParse`, y `usaHttps` también;
+  - el refinamiento del objeto sale si el campo ya tiene un problema;
+  - el de `BBB_URL` lleva la misma guarda, con `problemaDeUrlBbb` (`env.ts:56`, que ya existe);
+  - VIVO-1D2A-11 lo prueba en los cuatro entornos con las dos mutaciones.
+- **Ningún mensaje repite un valor:** los dos mensajes son fijos, y VIVO-1D2A-10, 11 y 13 lo miran con un centinela.
+- **Lo que cambia para el worker:**
+  - **se aceptan** `HTTPS://` en mayúsculas (el enlace del correo sale con ese esquema y abre igual) y `""` o solo blancos como ausente (fuera de production toma el valor de desarrollo con `opcionesDeCorreo`, `correo.ts:135`; en production, «obligatoria en production», como hoy con `""`);
+  - **se rechazan** una consulta, un fragmento, credenciales y los blancos dentro o al final. Esas formas daban enlaces de correo rotos o con datos de más, y ningún despliegue las usa.
+- **La regla 12 y `adapters/`:** `correo.ts` es configuración (`config/`). La corrección no toca `adapters/notifier`, `enlaces.ts` ni el canal (`opcionesDeCorreo` sigue decidiendo `registro` fuera de production; la prueba de PA-10 de `correo.ataque` no cambia). Nada nuevo escribe avisos ni llama a Resend.
+- **Recomiendo al humano autorizar `config/correo.ts`:**
+  - es el único modo de que la API y el worker validen igual (T-51) y de que las credenciales no lleguen a los correos (T-52);
+  - el cambio es acotado (el campo y `validarProduccion`);
+  - no hay lista cerrada que tocar.
+  - En llano: «Para que la API y el proceso de correos revisen la dirección pública de la plataforma con la misma regla (y rechacen una con usuario y contraseña, que hoy viajaría en los correos y al proveedor), hay que tocar el archivo de configuración de correos, que estaba fuera de esta parte.»
+
+### 3 · C-55, C-56, las pruebas nuevas, "Se toca" y los pasos
+- **C-55 no ablanda nada:** el borde de ATQ-VIVO-B05b se mueve con el cupo (grupo 3 más 3 da 6). `[7,2,200]` deja 5 asistentes y entra; `[8,2,409]` deja 6 y da 409. El caso de más moderadores que participantes sigue.
+- **C-56:** las cifras de cada caso, con DH-60 (a), son correctas y no ablandan lo que demuestran:
+  - 05a, el grupo vacío da 3;
+  - 05b, la baja baja el cupo de 6 a 5, y con 5 dentro, 409;
+  - 05c y 05d, 6, y tras archivar, 5, con 409;
+  - 06, la carrera con un solo lugar libre;
+  - **07 incluso se refuerza:** suma el borde del margen (4 dentro ⇒ 409).
+  - Pero tiene un defecto (M-08, abajo).
+- **Las pruebas nuevas:**
+  - VIVO-1D2A-10 a 13 cubren la regla, que no lance, la paridad y las credenciales. Cada mutación puede fallar: sin `canParse`, `https://` lanza; sin `@` ni `username`, las credenciales pasan; sin la expresión del esquema, `https:/host` pasa, porque `new URL` lo lee; sin el blanco, el blanco final pasa, porque `new URL` lo recorta; con el `startsWith` en el worker, `HTTPS://` difiere.
+  - VIVO-1D2A-14 y las cifras nuevas de 01, 02 y 08 son correctas con `min(grupo + 3, tope)`: `(3, 2) = 2` y `(0, 27) = 3`. Con 3 activos, 1 de baja y 1 restringido, el grupo es 4 y el cupo 7.
+- **"Se toca", 29:** se suma `correo.ts`. Las pruebas nuevas van en archivos que ya están (20 y 21), y las tres `*.ataque` de la ronda 1 entran al commit como las de toda ronda. Correcto.
+- **Los pasos:** ronda 1 bis (C-55 y C-56) con DH-60 decidida y antes de que el programador implemente el margen. Su rojo esperado es el de los casos de C-55 y C-56 hasta implementar el margen. Sin contradicción con el paso 2.
+  - **Falta decir el rojo esperado del paso 2, si se hace solo:** al corregir T-50 a T-52 antes de DH-60, la suite completa del programador tiene un rojo legítimo, **ATQ-1D2A-07** (T-53), que la ronda 1 dejó. Su resumen lo declara como el único rojo esperado. Ninguna otra cosa en rojo.
+
+### 4 · ¿Ya, o en una sola vuelta?
+- **Técnicamente se puede ya:** T-50 a T-52 tocan `config/` y sus pruebas, y T-53 toca `core/envivo/entrada.ts` y las de la entrada. Son archivos distintos.
+- **Recomiendo una sola vuelta si el humano contesta las dos cosas juntas** (lo más probable, porque el paso 1 se las lleva juntas): ronda 1 bis (C-55 y C-56, con M-08 resuelto) → el programador corrige T-50 a T-53 de una vez → una suite completa → ronda 2. Ahorra una corrida completa del backend y una verificación de resumen.
+- **Si DH-60 tarda,** que avance el paso 2 solo, con el rojo esperado de ATQ-1D2A-07 declarado, como dice el punto 3.
+
+### Problemas que bloquean (la ronda 1 bis)
+#### M-08 — C-56 no se puede aplicar con la regla de anclas que el propio plan le pone
+Dónde: §E-01d2.T, punto 4, C-56 (líneas 1058 a 1065).
+Por qué importa:
+- C-56 describe sus cambios por caso («05b: el cupo de la apertura pasa a `[6]`; `conAsistentes(d, sesion.meetingId, 2)` pasa a `5`») y termina con «Si un ancla no aparece exactamente una vez, PARADA del tester».
+- En `backend/test/cupo-01d2a-r1.ataque.test.ts`:
+  - `toEqual([3])` aparece **cuatro** veces (`:302`, `:346`, `:362` y `:392`);
+  - `conAsistentes(d, sesion.meetingId, 2)` aparece **dos** (`:305` y `:386`).
+- Con la regla tal como está, el tester se detiene, o resuelve por su cuenta cuál es cuál. Es justo lo que la regla de los C-n con texto fijo quiere evitar.
+- Las únicas anclas únicas de C-56 son las de 05a (`[sesion.meetingId, 1],` y `[sala.meetingId, 1],`) y la de 07 (`toEqual([1])`).
+
+Qué se espera:
+- Cada cambio de C-56 lleva un ancla que aparezca exactamente una vez. Puede ser con su alcance explícito: «dentro del bloque del `it` cuyo título empieza con "ATQ-1D2A-05b", desde esa línea hasta el `it(` siguiente», con la regla «exactamente una vez dentro de ese bloque». O con el número de línea y el texto de la línea.
+- Los comentarios de cada caso (05b, 05d y 06 dicen «2» y «el grupo es 3»), con su texto nuevo literal.
+- No cambia nada de lo que decide el humano.
+
+### Para el humano
+- **DH-60 (recomendada (a), también por mí):** la frase y el ejemplo de arriba (punto 1).
+- **La autorización de `backend/src/config/correo.ts`:** recomiendo darla. Frase en llano arriba (punto 2).
+- **Nada más cambia de lo que aprobó:** la migración, DH-55 a DH-59 y 01d2b siguen igual.
+- Con (a), el ejemplo de DH-57 pasa de 23 lugares a 26.
+
+## Verificación de la corrección de M-08 y de las marcas de DH-60 — ENVIVO-01d2a (2026-12-06)
+Veredicto: **APROBADO para la ronda 1 bis.** Cada ancla de C-55 y C-56 aparece exactamente una vez en su bloque, las cifras son las de `min(grupo + 3, tope)`, ningún cambio ablanda un borde y el rojo esperado es exacto. Las marcas dicen lo que el humano contestó.
+
+Verificación propia, sin suites, Vitest ni Docker.
+
+**El cotejo:**
+- **M-08:** de `plan-antes-01d2a-m08.md` (`ac233bd8…ec6e`) a `plan-antes-01d2a-dh60.md` (`84aaa6cd…8c64`) hay 82 inserciones y 21 eliminaciones, solo entre las líneas 1053 y 1142 (punto 4, los C-n y el rojo esperado; punto 6, los pasos).
+- **Las marcas:** de `84aaa6cd…` al plan vigente (`7ed6bc13…`, 7297 líneas) hay 9 ediciones de una línea por una (2, 337, 390, 954, 955, 956, 978, 1047 y 1132).
+- **El resto:** desde la 1143, idéntico (`035c4598…`).
+- **El SQL de la migración:** 288 a 303, `a02a8f29…d533`.
+
+**Las anclas, contadas con un programa en los archivos de hoy** (`envivo-01b-r1.ataque` `d8ed0cb9…`; `cupo-01d2a-r1.ataque` `5c96b5fb…`). El bloque va de su `it(` al siguiente `it(` o al `})` del `describe`, como define el plan:
+- **C-55** (bloque ATQ-VIVO-B05b, 472 a 518):
+  - el ancla del comentario de C-52 aparece una vez en el archivo;
+  - el tramo del título, una vez;
+  - `[4, 2, 200],`, `[5, 2, 409],` y `[2, 5, 200],`, una vez cada una.
+- **C-56:** cada ancla y cada línea «Antes», una vez en su bloque:
+  - en 05a, el tramo del título, `[sesion.meetingId, 1],` y `[sala.meetingId, 1],`;
+  - en 05b, 05c, 05d y 06, `toEqual([3])` y `conAsistentes(…, 2)`, que en el archivo se repiten, aparecen una vez dentro de cada bloque;
+  - en 07, `toEqual([1])` y la línea de `otraVez`.
+- **Lo que agrega 07:** `codigoDe` ya está importada de `ayudas-envivo` (`:20`), y `llena` no existe en su bloque.
+- **El largo de las líneas:** las líneas nuevas miden como mucho 98 columnas (`printWidth` 100), así que `lint` no las reformatea.
+
+**Las cifras, con el tope de la prueba** (`CUPO_DE_PRUEBA = 50`, `ayudas-envivo.ts:28`) y asistentes = participantes − moderadores:
+- **B05b:** grupo 3 y cupo 6. `[7,2]` deja 5 dentro y entra; `[8,2]` deja 6 y da 409; `[2,5]` entra.
+- **05a:** grupo 0, cupo 3, en la clase y en la sala.
+- **05b:** grupo 3 y cupo 6; con 5 dentro, A entra. Tras la baja, grupo 2 y cupo 5; con 5, 409. Reactivada, cupo 6 y entra (el doble sigue en 5, porque una entrada no suma participantes).
+- **05c:** grupo 3, cupo 6.
+- **05d:** grupo 3 y cupo 6. Tras archivar Y, grupo 2 y cupo 5; con 5, deX da 409. deY sigue rechazada por la autorización.
+- **06:** grupo 3 y cupo 6; con 5 dentro queda un lugar, y los dos entran a la vez.
+- **07:** grupo 1 y cupo 4; con 0 dentro entra, con 1 entra, con 4 da 409.
+- **En cada caso el borde sigue siendo «uno más no entra».** 07 se refuerza con el borde del margen.
+
+**El rojo esperado, con el código de hoy** (`cupo = max(1, min(grupo, tope))`):
+- **Tras la ronda 1 bis, 10 casos:**
+  - ATQ-1D2A-01, 02 y 03, que ya están en rojo por T-50 a T-52;
+  - B05b: con cupo 3, `[7,2]` deja 5 dentro, da 409 y se esperaba 200;
+  - 05a, 05b, 05c, 05d, 06 y 07: esperan cupos 3, 6 y 4 y hoy reciben 1, 3 y 1.
+- **Ningún otro caso depende de esos cupos.** Las pruebas del programador (VIVO-1D2A-01 a 04 y 08) siguen en verde hasta su vuelta.
+- **Las otras cuentas, también exactas:** hoy, 4 (01, 02, 03 y 07); tras el programador, 0; y en la variante de dos vueltas, los 7 de C-55 y C-56.
+
+**Las marcas:**
+- DH-60 está decidida en (a), «3 lugares de más para alumnos», con las opciones (b) a (d) como historial.
+- `config/correo.ts` está autorizado por escrito el 2026-12-06, «solo la validación de `URL_PUBLICA_FRONTEND`», que es el alcance de la respuesta del humano.
+- Los pasos van en una sola vuelta.
+- Coinciden con "Decisiones del humano sobre T-50 a T-53 y corrección de M-08" de `aprobacion.md`.
+
+**Nada queda a criterio del tester:**
+- las anclas que se repiten en el archivo tienen su alcance;
+- cada «Antes» y cada «Después» está completo, con su sangría;
+- las líneas nuevas dicen dónde van (encima del `it(`, o después de un ancla);
+- la regla de PARADA y el `cmp` final están escritos.
+
+Un detalle sin efecto: el plan da el bloque de B05b como `:472-:518`, y la definición de bloque, tomada al pie de la letra, incluye el `})` de la 519. No hay ninguna ancla en esa línea.
+
+## Verificación del resumen — ENVIVO-01d2a — corrección de T-50 a T-53 (2026-12-06)
+Veredicto: **APROBADO para la ronda 2.** Mis cifras coinciden con las del resumen. El diff de `config/env.ts`, `config/correo.ts` y `core/envivo/entrada.ts`, leído línea por línea, cumple §E-01d2.T. `validarEnv` ya no puede lanzar por ningún camino que encontré. Sobre las dos mutaciones sueltas que no reprueban: una de las dos comprobaciones es la que sobra, y la otra tiene un alcance que ninguna prueba fija (abajo; no devuelve el resumen).
+
+Verificación propia: Docker autorizado hoy; una corrida a la vez, sin otra suite; sin tocar `infra/` ni leer ningún `.env`.
+
+### Mis cifras junto a las del resumen
+| Qué | Resumen | Mi corrida |
+|---|---|---|
+| Backend `npm run lint` | 0; `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` | 0; la misma |
+| Backend `npm run build` | 0; `> tsc -p tsconfig.json` | 0; la misma |
+| **Suite completa del backend** (19:38 a 19:42) | `Test Files  358 passed (358)` · `Tests  4465 passed (4465)` | **`Test Files  358 passed (358)` · `Tests  4465 passed (4465)`**, `Duration  264.85s`, salida 0 |
+| PA-07 | `40P01` 0, `23503` 0, `P2028` 6, 10 líneas `level 50` | `40P01` 0 · `deadlock detected` 0 · `could not serialize` 0 · `too many clients` 0 · `"23503"` 0 · `"Error no controlado"` 10 · `"code":"P2028"` 6 · `Unable to start a transaction` 0 |
+| Casos `VIVO-1D2A` en los tres archivos del backend | 22 | 22 (3 en `entrada-01d2`, 12 en `envivo-01d2` y 7 en `envivo-cupo-01d2`; con los 2 de `bbb-01d2`, 24 en total), contados en los títulos |
+
+- **PA-07, atribuida por proceso y `requestId`, buscando hacia atrás desde cada línea:**
+  - **los 6 `P2028`, del inventario:**
+    - el control positivo de `servicio-ocupado` (`POST /api/auth/cambiar-contrasena`, `POST /api/auth/refrescar` y `POST …/comentarios`);
+    - los dos de `cuentas-r3` (`POST /api/auth/login` y `POST /api/auth/restablecer`);
+    - el de ATQ-1E2-09 (`POST …/publicaciones`).
+  - **los 10 «Error no controlado», del inventario:** 6 `POST /api/auth/login`, 3 `ZodError` del almacén y 1 «boom».
+  - **Limpia.** Un primer intento de atribución, por la primera línea con el mismo par en todo el log, dio rutas falsas; los `requestId` se repiten entre las apps de un mismo proceso. Hacia atrás, cuadra.
+- **El frontend no cambió** desde mi verificación anterior: `router.tsx` `7a2c98cb…`, `ir-al-inicio.tsx` `39ff2a11…` e `inicio-01d2.test.tsx` `26cc9f54…`, los mismos. `git diff cdb1bdf -- frontend` sigue siendo una línea de `router.tsx`. Lo único nuevo es la `*.ataque` del tester (`inicio-01d2a-r1`, `c05beb06…`), que corrió él. **Basta con eso:** no hace falta repetir la selección del frontend en esta ronda. La suite completa del frontend la corro yo al cierre de 01d2a.
+
+### El árbol
+- **Los hashes:** los 10 archivos del bloque `sha256sum` del resumen dan OK con `sha256sum -c`. Las `*.ataque`:
+  - `envivo-01b-r1` `87204107…`;
+  - `cupo-01d2a-r1` `fa1ee385…`;
+  - `salida-01d2a-r1` `1ee518d4…`;
+  - `envivo-01a-r1` `7bb9ac32…` y `envivo-01a-r2` `9694c1dc…`, sin cambio desde la ronda 0.
+- **"Se toca":** 23 modificados y 9 nuevos, que son los 29 (los 28 más `config/correo.ts`) y las tres `*.ataque` nuevas del tester (`salida-01d2a-r1`, `cupo-01d2a-r1` e `inicio-01d2a-r1`). Nada fuera de eso.
+- **"No se toca":** `git diff --quiet cdb1bdf -- backend/src/middleware backend/src/adapters/auth infra shared backend/prisma` da 0.
+- **`config/correo.ts`, solo lo autorizado:** el `import` de las dos funciones, el campo `URL_PUBLICA_FRONTEND` (los blancos pasan a `""` y se valida con la regla única, con su `default` de desarrollo) y la línea de `validarProduccion` (`usaHttps`). No cambia el canal (`opcionesDeCorreo` sigue decidiendo `registro` fuera de production), ni `RESEND_API_KEY`, ni el remitente, ni los enlaces. Nada de la regla 12.
+- **La lista cerrada:** solo las siete líneas inventariadas (`envivo-entrada` `:83`, `:100`, `:209` y `:220`; `envivo-salas` `:412`, `:433` y `:496`), más las dos de M-06 en `env.test.ts`. Sus valores siguen `min(grupo + 3, 50)`:
+  - la clase de 1B11/1B12 tiene grupo 2 y cupo 5: «llena» con 5 asistentes, «con lugar» con 4;
+  - la sala de 1C06a tiene grupo 3 y cupo 6;
+  - la de 1C06c, grupo 1 y cupo 4: «llena» con 4 asistentes.
+
+### El código, línea por línea
+- **`problemaDeUrlPublicaFrontend`:**
+  1. el esquema, sin distinguir mayúsculas, al principio, sin blancos delante;
+  2. `URL.canParse`;
+  3. `/[\s?#@]/u` sobre el texto crudo (incluye ` ` y los demás blancos de Unicode);
+  4. `new URL` solo después de `canParse`, para `username` y `password`.
+  - Mensajes fijos.
+- **`usaHttps`:** `canParse && protocol === "https:"`.
+- **`validarEnv` no lanza.** Pasé a mano cada valor de ATQ-1D2A-01:
+  - se detienen en el paso 1: el texto, `https:/…`, `ftp:`, `//…`, `javascript:`, el tabulador delante y el dominio sin esquema;
+  - se detienen en el paso 2: `https://`, `https://[…` y el blanco dentro del host;
+  - `https://[::1` y `https://%zz` también se detienen en el paso 2, porque no se pueden leer;
+  - una URL de 10 000 caracteres se resuelve sin lanzar;
+  - con un tipo que no es texto, `null` o un número, la API da el `invalid_type` con el mensaje fijo de `z.string({ error })`, y el worker, el de Zod, que no lleva el valor (`process.env` solo da textos).
+  - El refinamiento del objeto sale si el campo ya falló, antes de `usaHttps`. El de `BBB_URL` sale con `problemaDeUrlBbb` antes de su `new URL`, y `problemaDeUrlBbb` también lee con `canParse` primero.
+- **La paridad:**
+  - aceptan y rechazan lo mismo con la misma función, y con el mismo mensaje cuando el motivo es la forma o el esquema;
+  - vacío o de blancos es «ausente» en los dos. En desarrollo, sin la variable, la API no manda `logoutURL` y el worker toma su valor de desarrollo (`opcionesDeCorreo`, `||`). En production, el worker dice «obligatoria en production» y la API, solo con `BBB_URL`, «obligatoria en production con BBB_URL». Esa diferencia es intencional (§E-01d2.T).
+- **No rechaza URL legítimas:** `http://127.0.0.1:5173`, con puerto, con ruta base, con barra final, un dominio con guiones, `http://[::1]:5173` y `HTTPS://…` pasan.
+- **El margen de DH-60:**
+  - `cupoDeLaSesion = min(grupo + 3, tope)`, con el tope de 2 a 300, así que nunca es menor que 2;
+  - se usa en los cuatro lugares donde se decide o se manda el cupo: abrir en clase (`sesiones.ts:191`), entrada en clase (`:206`), abrir en sala (`salas.ts:174`) y entrada en sala (`:188`);
+  - el adaptador manda `maxParticipants = cupo + 3`, sin cambio. La entrada de un moderador no pasa por el cupo.
+  - `scripts/comprobar-bbb.ts:230` sigue con el tope a secas: es la herramienta del humano, fuera del alcance.
+- **La tabla de hermanos y estados vecinos del resumen** coincide con el código: `STORAGE_ENDPOINT` y `DATABASE_URL` no lanzan ni van a un tercero, y cada lugar del cupo lo fija la prueba que nombra.
+
+### Arbitraje: las dos mutaciones sueltas que no reprueban
+- **La declaración del resumen («cada una cubre a la otra») es inexacta a medias:**
+  - **la comprobación de `username` y `password` es la que sobra:** según el estándar URL, unas credenciales solo existen si el texto lleva un `@` literal, así que cualquier URL con usuario o clave ya la rechaza el `@` del paso 3. Es código muerto, defensa en profundidad sin efecto;
+  - **la del `@` no la cubre la otra:** también rechaza un `@` sin credenciales (`https://@host`, `https://:@host` o `https://host/a@b`). Eso es lo que dice la regla del plan («`@` en cualquier parte»), pero ninguna prueba lo fija; por eso quitarla sola no reprueba.
+- **No devuelve el resumen:** la propiedad que importa (que no viajen credenciales, T-52) la vigilan VIVO-1D2A-13 y ATQ-1D2A-03, y la mutación combinada que pide el plan reprueba. Lo que queda es una cobertura de política sin riesgo.
+- Para la ronda 2, el tester decide si ataca los `@` sin credenciales. Si los fija, la mutación del `@` sola pasa a reprobar. Quitar la comprobación de `username` es opcional, para la revisión final.
+
+### Detalles menores (para la revisión final)
+- El comentario de cabecera de `core/envivo/entrada.ts:9` sigue diciendo «el cupo que recibe abrirSala es el del grupo»; desde DH-60, es el grupo más 3.
+- El resumen repite «11 respuestas 500» junto a «10 líneas `level 50`». Son 10.
+
+### Puntos de ataque para el tester (ronda 2)
+1. **La regla de la URL:**
+   - `@` sin credenciales (`https://@host`, `https://:@host`, `https://host/a@b`, `https://host/%40`);
+   - los blancos de Unicode y los caracteres invisibles (` `, ` `, `　` y `​`, que no es `\s`);
+   - la barra invertida (`https://host\ruta`: el worker la pega tal cual en el enlace del correo);
+   - IDN y mayúsculas en el host;
+   - un puerto fuera de rango;
+   - una URL muy larga.
+   - En todos: que la API y el worker digan lo mismo, que nada lance y que nada repita el valor.
+2. **La paridad por entorno:** el worker en production con `BBB_URL` en su propio entorno (el de 01d2b); los dos en desarrollo sin la variable, con `""` y con blancos; y los mensajes exactos.
+3. **El margen de DH-60:**
+   - el tope chico (`ENVIVO_CUPO_POR_SALA=2`: el grupo 0 da 2);
+   - más de 3 moderadores a la vez (¿quién se queda fuera por el `maxParticipants`?);
+   - el grupo que crece después de abrir (el límite del proveedor quedó fijo al crear, R-53);
+   - la reentrada en una sala;
+   - y el borde del margen con el tope.
+4. **Que no haya regresión de 01d2a:** la salida a `/inicio` con una URL válida no lleva `@`, y sin la URL la consulta de `create` es la de antes, byte por byte.
+
+## Revisión final — ENVIVO-01d2a (2026-12-06)
+Veredicto: **APROBADO.** Nada bloquea el commit. Se hizo lo planeado (§E-01d2 con §E-01d2.P y §E-01d2.T), solo eso y todo eso. Las dos suites completas, `lint` y `build` están en verde, PA-07 está limpia y el árbol es el esperado. Las cuatro observaciones de la ronda 2 y los detalles menores quedan registrados; ninguno se corrige antes del commit.
+
+Verificación propia: Docker autorizado por el humano para hoy («docker encedido y red de casa»); una suite a la vez (el backend de 19:57 a 20:02 y después, solo, el frontend); sin tocar `infra/` ni leer, buscar o listar ningún `.env` (de `backend/.env.example`, solo su `git diff`).
+
+### 1. Las dos suites completas
+| Qué | Mi corrida | Referencia |
+|---|---|---|
+| Backend `npm run lint` | exit 0; `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` | — |
+| Backend `npm run build` | exit 0; `> tsc -p tsconfig.json` | — |
+| **Suite completa del backend** (`npm run test`, 19:57:55) | **`Test Files  360 passed (360)` · `Tests  4472 passed (4472)`**, `Duration  268.18s`, exit 0 | La ronda 2 del tester: 360 y 4472 (los 358 y 4465 de la corrección de T-50 a T-53 más sus dos archivos, con 4 y 3 casos) |
+| Frontend `npm run lint` | exit 0; la última línea es `> tsc -b` | — |
+| Frontend `npm run build` | exit 0; `✓ built in 885ms` (con el aviso de siempre de los trozos de más de 500 kB) | — |
+| **Suite completa del frontend** (`npm run test`) | **`Test Files  431 passed (431)` · `Tests  10085 passed (10085)`**, `Duration  603.15s` (20:05:31), exit 0 | Cierre de 01i: 429 y 10070 |
+
+- **Cómo cuadra el frontend:** son los 429 archivos y 10070 casos del cierre de 01i más los dos archivos nuevos de 01d2a, `src/app/inicio-01d2.test.tsx` (10 casos, del programador) y `src/app/inicio-01d2a-r1.ataque.test.tsx` (5, del tester): 431 y 10085. Los conté con `npx vitest list src/app/inicio-01d2` y `grep -a -c` por archivo (10 y 5). Ningún otro archivo del frontend cambió sus casos: el frontend de producción de 01d2a es `router.tsx` (una ruta) e `ir-al-inicio.tsx`.
+- **PA-07 sobre la salida del backend** (`grep -a -c -F`): `40P01` 0 · `deadlock detected` 0 · `could not serialize` 0 · `too many clients` 0 · `"23503"` 0 · `Unable to start a transaction` 0 · `salida_del_aula_desactivada` 0 · `"Error no controlado"` 10 · `"code":"P2028"` 6.
+  - **Atribución por proceso y `requestId`, buscando hacia atrás desde cada línea:**
+    - **los 6 `P2028`, del inventario:** el control positivo de `servicio-ocupado`, presente (`POST /api/auth/cambiar-contrasena`, `POST /api/auth/refrescar` y `POST …/comentarios`); los dos de `cuentas-r3` (`POST /api/auth/login` y `POST /api/auth/restablecer`); y el de ATQ-1E2-09 (`POST …/publicaciones`);
+    - **los 10 «Error no controlado», del inventario:** 6 `POST /api/auth/login` («fallo simulado de la base»), 3 `ZodError` de la URL del almacén (`archivos`, `descarga` y `publicaciones`) y 1 «boom» (`GET /api/prueba/error-comun`).
+  - **Limpia.**
+  - **Una corrección mía:** hay **11** respuestas `500`, no 10. La undécima es un `DELETE …/foros/…/participaciones/…` de `foros-01b-r1-borrado-carreras.ataque` (FORO-01): un `AppError` de 500 que la prueba provoca a propósito y que no deja una línea `level 50`. Sale igual en mis corridas anteriores (11 en las dos de hoy). **El «11 respuestas 500» del resumen del programador era correcto;** retiro esa imprecisión de mi verificación del 2026-12-06 (la de su implementación).
+
+### 2. El árbol
+- **"Se toca":** frente a `cdb1bdf`, 23 archivos modificados y 11 nuevos fuera de `docs/`. Son los 29 de "Se toca" (los 28 más `config/correo.ts`) y las 5 `*.ataque` nuevas del tester:
+  - `backend/src/config/salida-01d2a-r1` `1ee518d4…` y `salida-01d2a-r2` `67bc072f…`;
+  - `backend/test/cupo-01d2a-r1` `fa1ee385…` y `cupo-01d2a-r2` `05fec97c…`;
+  - `frontend/src/app/inicio-01d2a-r1` `c05beb06…`.
+  - Nada fuera de eso. `docs/trabajo/DEPLOY-investigacion-vps.md` sigue ajeno y sin seguimiento, como en 01i.
+- **"No se toca":** `git diff --quiet cdb1bdf -- backend/src/middleware backend/src/adapters/auth infra shared backend/prisma .claude` da 0. **Sin migración:** la última sigue siendo `20261118190710_envivo_01_clases_en_vivo`.
+- **Los hashes:** `AGENTS.md` `0f4948a7…5422`, `CLAUDE.md` `16599580…b1fc` y `docs/DESIGN.md` `a76d7a37…03f1`, los registrados. `plan.md`: 7297 líneas, `7ed6bc13…1ba`, el vigente.
+- **Las `*.ataque` versionadas:** solo cambian las tres de los C-n, con los hashes del tester:
+  - `backend/test/envivo-01b-r1` `87204107…` (C-52 y C-55);
+  - `backend/src/config/envivo-01a-r1` `7bb9ac32…` (C-53);
+  - `backend/src/config/envivo-01a-r2` `9694c1dc…` (C-54).
+  - El programador no tocó ninguna. En el árbol hay 359 `*.ataque` (143 del backend y 216 del frontend): las 354 del cierre de 01i y las 5 nuevas.
+  - Sin `.skip`, `.only`, `.todo` ni `xit` en lo nuevo o lo cambiado.
+- **`config/correo.ts`:** solo lo autorizado (el `import`, el campo `URL_PUBLICA_FRONTEND` y la línea de `validarProduccion`). El canal, los enlaces y la regla 12 no cambian.
+- **`backend/.env.example`:** solo el comentario de la línea 40.
+
+### 3. Definición de terminado
+- [x] **Cumple lo decidido:**
+  - **DH-30 (a) con DH-60 (a):** el cupo de asistentes es `min(grupo + 3, tope)` (`cupoDeLaSesion`, `core/envivo/entrada.ts`). Se usa en los cuatro lugares donde se decide o se manda: abrir y entrar en una clase (`sesiones.ts:191` y `:206`) y abrir y entrar en una sala (`salas.ts:174` y `:188`). El adaptador sigue sumando sus 3 moderadores en `maxParticipants`, y la entrada de un moderador no pasa por el cupo.
+  - **DH-57 (a):** cuentan todos los inscritos con cuenta activa, también los restringidos (`contarGrupoDeLaClase`, un `inscripcion.count`). En una sala, las personas distintas con cuenta activa que no son administración (`contarGrupoDeLaSala`, una sola sentencia `UNION`).
+  - **DH-32 con DH-58 (a):** `create` lleva `logoutURL` a `/inicio` solo si `URL_PUBLICA_FRONTEND` está configurada. Sin ella, la consulta es la de antes, byte por byte. `/inicio` (`IrAlInicio`) lleva a cada quien a su inicio con la regla del login.
+  - **El arranque:** en production con `BBB_URL`, la API no arranca sin esa URL con `https://` (M-06 (i)). Fuera de production, avisa una vez con `salida_del_aula_desactivada`. Una sola regla de la URL, que nunca lanza, para la API y el worker (§E-01d2.T).
+- [x] **Capas y middleware:**
+  - `core/` sigue puro (`cupoDeLaSesion`, `conUrlDeSalida`, `MARGEN_DE_ASISTENTES`). Los conteos viven en `adapters/db`, con SQL parametrizado (`$queryRaw` etiquetado). `config/` es lo único que lee el entorno, y los handlers siguen delgados.
+  - La cadena de middleware no cambia, y corta antes de contar el grupo (ATQ de la ronda 1).
+- [x] **`lint`, `build` y `test`** en verde en los dos paquetes (sección 1).
+- [x] **Pruebas de autorización:** no hay endpoint nuevo. Las rutas de entrada conservan las suyas, y la ronda 1 comprobó que nadie de fuera ocupa los lugares de más.
+- [x] **Migración:** no hay (es de 01d2b, PARADA-1 aprobada).
+- [x] **`.env.example`:** la variable ya estaba (`backend/.env.example:41`). Su comentario dice ahora que también la lee la API para `/inicio`. `infra/` no cambia.
+- [x] **Documentos:** los dos README de `backend/src` (lo de 01d2a). El resto va al cierre de ENVIVO (sección 6).
+
+**Reglas que no se rompen:**
+- **Regla 1, capas:** cumplida (arriba).
+- **Regla 2, autorización:** cumplida (arriba).
+- **Regla 3, estado de pago:** `409 SALA_LLENA` no lleva el cupo, el grupo ni el estado de pago. El restringido cuenta en el grupo sin que nada lo exponga.
+- **Regla 4, consultas sanas:**
+  - una consulta por decisión, sin N+1 y sin contar a nadie dos veces;
+  - la de la sala, vigilada con `fallasDelPlan` y sus controles A y B (VIVO-1D2A-05, §E-01d2.P);
+  - nada sin paginar: son conteos.
+- **Regla 5, lo lento va por cola:** no aplica. No hay avisos ni trabajo pesado; el conteo va dentro de la petición, como la decisión de hoy.
+- **Regla 6, archivos:** no aplica.
+- **Regla 9, secretos:**
+  - ningún mensaje del arranque repite el valor de la variable (la ronda 2 lo probó con 21 valores);
+  - sin secretos en el código;
+  - sin datos de la cuenta del proveedor, en cumplimiento de la decisión 6 del humano. Los dominios de las pruebas son ficticios (`*.ejemplo-de-prueba.mx`), y en el diff no aparecen el nombre del proveedor, sus dominios ni el ticket.
+- **Regla 11, proveedores:** no hay proveedor ni dependencia nueva. `logoutURL` apunta a nuestro propio frontend.
+- **Regla 12, avisos y correos:** `notifier` no cambia, y `config/correo.ts` solo valida la URL.
+- **Regla 13, autenticación:**
+  - `/inicio` recupera la sesión con `useMe` y el refresco silencioso, sin guardar nada;
+  - `adapters/auth` no cambia;
+  - la `logoutURL` nunca lleva credenciales (T-52).
+- **Estilo de `CLAUDE.md`:** la estructura y los errores por lado están bien (en el backend, `AppError`; en el frontend, sin lanzar). El único desvío es menor: el `if` anidado (sección 4).
+- **Diseño (frontend):** `IrAlInicio` solo pinta `Cargando` y redirige. No tiene textos ni un patrón visual nuevo, así que no hay nada para `docs/DESIGN.md`, como dice el plan.
+
+### 4. Hallazgos, observaciones y detalles menores
+**T-50 a T-53:** cerrados. La ronda 2 los atacó por sus vecinos (la regla con 21 valores, la paridad por entorno, el hermano de `BBB_URL`, la `logoutURL` y el margen) y no encontró nada.
+
+**Las observaciones de la ronda 2 (arbitradas; ninguna bloquea):**
+- **O-01, el texto raro en `URL_PUBLICA_FRONTEND`.** Con una barra invertida, invisibles en la ruta o `https:///host`, la regla acepta y los enlaces de los correos salen rotos, porque el worker pega el texto tal cual. La `logoutURL` no se afecta: se arma con `new URL("/inicio", base)`.
+  - Es un dato que solo escribe el humano en la configuración (`AGENTS.md`, "Trabajo visual": no justifica otra ronda).
+  - La comprobación de punta a punta de DEPLOY (un correo real de recuperación) lo detecta.
+  - Se registra con destino DEPLOY. Si se quiere cerrar antes, hay dos caminos: el worker usa la forma normalizada (`new URL(...).href`), o la regla rechaza `\` y los caracteres de control o invisibles.
+- **O-02, cualquier `@`:** es la regla del plan («`@` en cualquier parte»). Para la raíz del sitio no se pierde nada legítimo. Sin registro.
+  - Con esto, la comprobación de `username` y `password` de `problemaDeUrlPublicaFrontend` es la que sobra: unas credenciales necesitan un `@` literal. Es un detalle menor, abajo.
+- **O-03, el worker en production sin la variable.** Toma el `default` de desarrollo (`http://127.0.0.1:5173`) y dice «en production debe empezar con https://», no «obligatoria»; «obligatoria» solo sale con la variable en blanco.
+  - Pasaba antes de 01d2a, y el worker no arranca igual.
+  - **Corrijo mi verificación anterior**, que daba «obligatoria en production» también para la variable ausente.
+  - Se registra.
+- **O-04, más de 3 moderadores a la vez.** Nuestra decisión no los limita; el límite del proveedor (`maxParticipants = cupo + 3`) sí, y con 5 moderadores el proveedor rechazaría al último asistente con su propia pantalla.
+  - Es de la familia de R-53 y R-60, y no se puede ver sin el proveedor.
+  - Va a la fila de R-60 (DEPLOY).
+
+**Detalles menores (se registran; ninguno se corrige antes del commit):**
+- `frontend/src/app/ir-al-inicio.tsx:23-26`: un `if` dentro de otro (`if (isError) { if (requiereCambioDeContrasena(error)) … }`). No hay `else` ni más niveles, así que se lee bien. Aun así, `CLAUDE.md` pide guardas planas: `if (isError && requiereCambioDeContrasena(error)) …` y después `if (isError) …`.
+- `backend/src/core/envivo/entrada.ts:8-9`: el comentario de cabecera dice «El cupo que recibe abrirSala es el del grupo». Desde DH-60 es el grupo más 3, con el tope.
+- `problemaDeUrlPublicaFrontend`: la comprobación de `username` y `password` es código muerto, porque ya la cubre el `@` (arriba).
+- Del resumen del programador, solo queda «la cifra del orquestador» (era la del tester). El «11 respuestas 500» era correcto (sección 1).
+- **Por qué no antes del commit:** son un comentario, una forma de escribir una guarda y una comprobación de más, sin efecto en la conducta. Corregirlos ahora abriría otra vuelta del programador y otra verificación sobre archivos ya atacados. 01d2b no toca esos archivos, así que van a la limpieza final de ENVIVO, con su fila en §3.
+
+**Desacuerdos arbitrados:** ninguno pendiente. Las desviaciones del programador, las decisiones del tester en sus ronda 0 y 1 bis y las dos mutaciones sueltas ya se arbitraron en sus verificaciones. Todas siguen aceptadas.
+
+### 5. Lo que transcribe el orquestador en `docs/ESTADO.md`
+Cada ancla aparece **una sola vez** en el archivo de hoy (contadas con `grep -o -F … | wc -l`). Los textos van tal cual, sin las marcas `> `.
+
+**Línea 5, «Última actualización»** (tres reemplazos dentro de la misma línea):
+- (a) Ancla: «Última actualización: 2026-11-17, por el orquestador (**ENVIVO · clases en vivo: en curso desde el 2026-11-17». Reemplazo:
+> Última actualización: 2026-12-06, por el orquestador (**ENVIVO · clases en vivo: en curso desde el 2026-11-17
+- (b) Ancla: «enmendado hasta el 2026-12-01 (6165 líneas, SHA-256 `beb6b4c8…`, con las Enmiendas 1 a 9 y las enmiendas de arranque de 01d, de 01g2, de 01e, de 01e2, de 01g2b, de 01g2c y de 01i)». Reemplazo:
+> enmendado hasta el 2026-12-06 (7297 líneas, SHA-256 `7ed6bc13…`, con las Enmiendas 1 a 9, las enmiendas de arranque de 01d, de 01g2, de 01e, de 01e2, de 01g2b, de 01g2c, de 01i y de 01d2, y las correcciones de 01d2a §E-01d2.P y §E-01d2.T)
+- (c) Ancla: «01i («Grabaciones» y «Clases vinculadas» del administrador) cerrada el 2026-12-02 con la revisión final del manager, APROBADO; siguen las comprobaciones humanas de 01g2c y de 01i y la enmienda de arranque de 01d2**». Reemplazo:
+> 01i («Grabaciones» y «Clases vinculadas» del administrador) cerrada, commit `cdb1bdf`; 01d2a (el cupo de cada aula por su grupo y la salida del aula a `/inicio`) cerrada el 2026-12-06 con la revisión final del manager, APROBADO; siguen el commit de 01d2a y 01d2b; las comprobaciones humanas de 01g2c, de 01i y de 01d2 se hacen al preparar el PR final**
+
+**§2, el párrafo de ENVIVO** (tres reemplazos dentro de la línea 244):
+- (d) Ancla: «**La comprobación humana de 01g2c (7 puntos) sigue pendiente del humano**». Reemplazo:
+> **La comprobación humana de 01g2c (7 puntos) se hace al preparar el PR final**
+- (e) Ancla: «**La comprobación humana de 01i (7 puntos) queda pendiente del humano**». Reemplazo:
+> 01i tiene commit: `cdb1bdf` (37 archivos). **La comprobación humana de 01i (7 puntos) se hace al preparar el PR final**
+- (f) Ancla: «**Orden vigente:** 01i → 01d2 → Enmienda 10 (clases recurrentes) → adaptador del MP4 → cierre y PR final. **Sigue:** con el commit de 01i, las comprobaciones humanas de 01g2c y de 01i y la enmienda de arranque de 01d2.». Reemplazo:
+> **Decisión del humano sobre las comprobaciones en navegador (2026-12-02):** «commit realizado, las pruebas se realizaran al hacer el PR»; las de 01g2c, de 01i y de las subentregas siguientes se reúnen en una sola lista al preparar el PR final. **Enmienda de arranque de 01d2, aprobada por el humano el 2026-12-02** (sección `§E-01d2`; el manager la devolvió cuatro veces, M-01 a M-07, y la aprobó en la quinta revisión; PARADA-1, la migración de 01d2b, aprobada con su SQL; DH-55 a DH-59, todas (a); sin textos nuevos). Por conteo (unos 41 archivos) se parte en **01d2a**, sin migración (el cupo por grupo y la salida del aula), y **01d2b**, con la migración (la clase terminada sale de «Próximas»). **01d2a cerrada el 2026-12-06 con la revisión final del manager, APROBADO** (backend y una ruta del frontend: 29 archivos y 5 `*.ataque` nuevas; sin migración): el cupo de asistentes de cada aula es su grupo (los alumnos inscritos con cuenta activa, también los restringidos; en una sala, las personas invitadas, sin contar dos veces a nadie ni a la administración) más 3 lugares para reentradas, con `ENVIVO_CUPO_POR_SALA` como tope (DH-30, DH-57 y DH-60, todas (a)); al salir del aula, cada quien vuelve a su inicio por `/inicio` (`logoutURL`, DH-32 y DH-58 (a)); una sola regla de `URL_PUBLICA_FRONTEND` para la API y el worker, y en production con `BBB_URL` la API no arranca sin esa URL con `https://`. Recorrido: ronda 0 (C-52 a C-54); una PARADA del programador (VIVO-1D2A-05 fijaba un índice por su nombre; corrección §E-01d2.P, sin decisión del humano); r1 ROTO (T-50 y T-53, medias; T-51 y T-52, bajas); corrección del plan §E-01d2.T, con DH-60 (a), la autorización de `config/correo.ts` y M-08; ronda 1 bis (C-55 y C-56); y r2 RESISTE (O-01 a O-04, sin prueba en rojo). Suites completas del manager: backend 360 archivos y 4472 casos, frontend 431 archivos y 10085 casos; `lint` y `build` en verde en los dos; PA-07 limpia; 359 `*.ataque`. Sin cambios en `AGENTS.md`, `CLAUDE.md` ni `docs/DESIGN.md` (los documentos, al cierre de ENVIVO, DH-52 (a)). **Orden vigente:** 01d2a → 01d2b → Enmienda 10 (clases recurrentes) → adaptador del MP4 → cierre y PR final. **Sigue:** el commit de 01d2a y después 01d2b, con la migración de PARADA-1 ya aprobada (el programador vuelve a mostrar el archivo antes de aplicarla).
+
+**§3, destinos que cambian** (solo la celda indicada):
+- (g) Fila de B8. Ancla: «| 01d2 (DH-29 a, decisión del humano del 2026-11-30), con la migración de PARADA-1, que se le muestra completa al llegar y confirma por escrito; el aviso de fin (`meta_endCallbackUrl`), en DEPLOY |». Reemplazo:
+> | 01d2b (DH-29 a, con DH-55, DH-56 y DH-59, todas (a), 2026-12-02), con la migración de PARADA-1, aprobada por escrito el 2026-12-02 (el programador vuelve a mostrar el archivo antes de aplicarla); el aviso de fin (`meta_endCallbackUrl`), en DEPLOY |
+- (h) Fila de B9. Ancla: «| 01d2 (DH-32 a, decisión del humano del 2026-11-30, que reemplaza a DH-24 a) |». Reemplazo:
+> | **Resuelto en 01d2a** (DH-32 a y DH-58 a): `create` lleva `logoutURL` a `/inicio`, que lleva a cada quien a su inicio, cuando `URL_PUBLICA_FRONTEND` está configurada. Lo que hace el proveedor al terminar para todos, en la comprobación humana del PR final; la URL en el entorno de la API, en DEPLOY (R-58) |
+- (i) Fila «ENVIVO-01d2 (decisiones del humano del 2026-11-30)». Ancla: «| La enmienda de arranque de 01d2 |». Reemplazo:
+> | 01d2a, cerrada el 2026-12-06 (DH-30 y DH-32, con DH-57, DH-58 y DH-60, todas (a)); 01d2b (DH-29, con DH-55, DH-56 y DH-59 (a) y la migración de PARADA-1, aprobada el 2026-12-02) |
+- (j) Fila de la comprobación de 01g2c. Ancla: «en desarrollo con `StrictMode` y en Chromium, después del commit, con las medidas del asesor de 01g2b | El humano |». Reemplazo:
+> en desarrollo con `StrictMode` y en Chromium, después del commit, con las medidas del asesor de 01g2b | El humano, al preparar el PR final (decisión del 2026-12-02) |
+- (k) Fila de la comprobación de 01i. Ancla: «Sin borrar la única grabación real del humano | El humano |». Reemplazo:
+> Sin borrar la única grabación real del humano | El humano, al preparar el PR final (decisión del 2026-12-02) |
+
+**§3, filas nuevas** (justo después de la fila que empieza con «| Inventario de la matriz (lección de ENVIVO-01i, T-49):», una por línea):
+> | ENVIVO-01d2: su comprobación humana (`plan.md` §E-01d2.5, puntos 1 a 5, y §E-01d2.T, punto 6; el detalle, en `revision.md`, "Revisión final — ENVIVO-01d2a", sección 7). De 01d2a, los puntos 1 a 3 (al terminar para todos, si cada pestaña del aula llega a su inicio o el proveedor muestra un botón; lo mismo en una sala; quien sale por su cuenta) y el 6 (la reentrada de un alumno al recargar y en otra pestaña, con el margen de 3, y cuánto tarda el proveedor en soltar la sesión anterior). De 01d2b, los puntos 4 y 5. Con la API, el worker y Vite, y `URL_PUBLICA_FRONTEND` en el entorno de la API | El PR final, con las de 01g2c y 01i | `plan.md`, §E-01d2.5 y §E-01d2.T |
+> | ENVIVO-01d2 (R-58): con `BBB_URL`, el archivo de entorno de la API lleva `URL_PUBLICA_FRONTEND` con `https://` (la API no arranca sin ella en production); `ARCHITECTURE.md:543` deja de contarla solo entre las variables del worker; y la comprobación de punta a punta de la salida del aula (terminar una clase en vivo y llegar a «Mis clases») entra en la lista de DEPLOY | DEPLOY, y el documento al cierre de ENVIVO | `plan.md`, §E-01d2.1 y §E-01d2.5 |
+> | ENVIVO-01d2 (R-60, con O-04 del tester de 01d2a): con el grupo completo dentro, más de 3 reentradas a la vez leen «llena» hasta que el proveedor suelta las conexiones anteriores; medir cuánto tarda con la cuenta del colegio. Y con más de 3 moderadores a la vez, el límite del proveedor (`maxParticipants = cupo + 3`) deja fuera al último asistente con su propia pantalla; sin verificar, porque las pruebas no llaman al proveedor (familia de R-53) | DEPLOY | `plan.md`, §E-01d2.T; `reporte-tester.md`, "ENVIVO-01d2a · Ronda 2" |
+> | ENVIVO-01d2a (O-01 del tester): la regla única de `URL_PUBLICA_FRONTEND` acepta una barra invertida, caracteres invisibles o de control en la ruta y `https:///host`; el worker pega el texto tal cual en los enlaces de los correos, que salen rotos (la `logoutURL` no se afecta: sale de `new URL`). Es un dato que solo escribe el humano. Para cerrarlo: el worker usa la forma normalizada o la regla rechaza `\` y los invisibles | DEPLOY (la comprobación de punta a punta del correo lo detecta) | `reporte-tester.md`, "ENVIVO-01d2a · Ronda 2" |
+> | ENVIVO-01d2a (O-03 del tester): en production sin `URL_PUBLICA_FRONTEND`, el worker toma su valor de desarrollo y dice «en production debe empezar con https://» en lugar de «obligatoria» (pasaba antes de 01d2a; el worker no arranca igual) | Retiro de compatibilidad (el `default` de desarrollo de `config/correo.ts`) | `reporte-tester.md`, "ENVIVO-01d2a · Ronda 2" |
+> | ENVIVO-01d2a (detalles menores de la revisión final): el comentario de cabecera de `backend/src/core/envivo/entrada.ts:8-9` («el cupo … es el del grupo»; desde DH-60, el grupo más 3); el `if` dentro de otro de `frontend/src/app/ir-al-inicio.tsx:23-26`; y la comprobación de `username` y `password` de `problemaDeUrlPublicaFrontend`, que el `@` ya cubre | La limpieza final de ENVIVO | `revision.md`, "Revisión final — ENVIVO-01d2a", sección 4 |
+> | Pruebas que fijan una elección del planificador (lección de ENVIVO-01d2a, la segunda tras VIVO-1E15 (c) de 01e y 01e2): VIVO-1D2A-05 exigía un índice por su nombre y PostgreSQL elegía de forma estable otro igual de válido (la PARADA). Una prueba del plan de una consulta se escribe desde el plan como reglas (sin escaneo secuencial ni subplan; cada tabla por un índice que empieza por la columna del filtro o por su llave), con controles que la hagan fallar, nunca con el nombre de un índice; el patrón es `fallasDelPlan` (§E-01d2.P) | Las próximas enmiendas (el arquitecto); la revisión del plan (el manager) | `plan.md`, §E-01d2.P |
+> | Verificación del resumen (lección de ENVIVO-01d2a, desviación del manager): no vi T-50 ni T-53, que estaban en el diff. Al verificar, por cada `refine` o `superRefine` nuevo se busca qué lanza si el campo ya falló (Zod 4 sigue con los refinamientos del objeto tras un error del campo que no aborta), y por cada límite nuevo, el caso de la misma persona que vuelve a entrar | El manager, en las próximas verificaciones | `revision.md`, "Verificación de la corrección del plan por T-50 a T-53 — ENVIVO-01d2a" |
+- La fila de R-55 del plan («la clase terminada sale de «Próximas» hasta unos 11 minutos después») describe la conducta de 01d2b: va con su cierre.
+
+**§4, decisiones** (sub-viñeta nueva, después de la que empieza con «  - **Enmienda de arranque de 01i y 01i (2026-12-02), por escrito:**»):
+>   - **Enmienda de arranque de 01d2 y 01d2a (2026-12-02 y 2026-12-06), por escrito:** con el commit de 01i, «commit realizado, las pruebas se realizaran al hacer el PR» (las comprobaciones en navegador de 01g2c, de 01i y de las siguientes se hacen al preparar el PR final); dos observaciones del 2026-12-02: «Abrir en otra pestaña» de una grabación abría en la misma pestaña (después, «puedes ignorar eso»: era el navegador que usaba) y «al finalizar los tiene que devolver a la pantalla de sus clases» (DH-58 (a)); «Apruebo el plan (Recomendada)» (01d2a y 01d2b, carril sensible) y «Apruebo la migración (Recomendada)» (PARADA-1, con el SQL a la vista); DH-55 (a) «Con «Iniciar ahora»», DH-56 (a) «Preguntar aula por aula», DH-57 (a) «Todos los inscritos» y DH-59 (a) «La revisión ve gente dentro»; el 2026-12-06, DH-60 (a) «3 lugares de más para alumnos» y «Autorizo tocar correo.ts» (solo la validación de `URL_PUBLICA_FRONTEND`). La corrección del plan por la PARADA de 01d2a (§E-01d2.P) no pidió decisión: no cambió nada de lo aprobado. Docker y red: «Sí: Docker, red de casa, nada más corre» (2026-12-02) y «docker encedido y red de casa» (2026-12-06, al reanudar tras el límite semanal), cada una solo para su día.
+
+**§6, medición** (bloque nuevo, antes de la línea que empieza con «**Medición en ENVIVO-01i** («):
+> **Medición en ENVIVO-01d2a** (datos del manager en `docs/trabajo/ENVIVO-01-clases-en-vivo/revision.md`, "Revisión final — ENVIVO-01d2a (2026-12-06)"). `programador` en `opus`, esfuerzo `medium`.
+>
+> | Concepto | Valor |
+> |---|---|
+> | Rondas del tester | r0 (C-52 a C-54), r1 **ROTO** (T-50 y T-53, medias; T-51 y T-52, bajas), r1 bis (C-55 y C-56) y r2 **RESISTE**, sin hallazgos (O-01 a O-04). Son 2 rondas de ataque |
+> | Rondas extra por hermanos o estados vecinos | **0.** T-50 a T-53 salieron en la primera ronda; la corrección revisó sus hermanos (el refinamiento de `BBB_URL`, `STORAGE_ENDPOINT` y `DATABASE_URL`, y los cuatro lugares del cupo) y la r2 no encontró nada |
+> | Resúmenes devueltos | 0 de 2 (la implementación y la corrección de T-50 a T-53) |
+> | PARADAS | **1, del programador:** VIVO-1D2A-05 exigía un índice por su nombre y PostgreSQL elegía otro igual de válido (la segunda de esta clase, tras VIVO-1E15 (c)); §E-01d2.P, aprobada a la primera y sin decisión del humano |
+> | Correcciones del plan | La enmienda de arranque de 01d2, **4 vueltas** (M-01; M-02 y M-03; M-04 a M-06; M-07) y APROBADO en la quinta revisión; las marcas de las decisiones; §E-01d2.P; §E-01d2.T (por T-50 a T-53), con M-08 (las anclas de C-56) y sus marcas. El plan pasó de 6165 a 6702, 6765, 6866, 6947, 6991, 7104, 7236 y 7297 líneas |
+> | Decisiones llevadas al humano | El plan y PARADA-1 (la migración de 01d2b), DH-55 a DH-59 (2026-12-02); DH-60 y la autorización de `config/correo.ts` (2026-12-06); todas las recomendadas. Además, las dos observaciones del 2026-12-02, y Docker y red de los dos días |
+> | Reglas nuevas | ninguna. Dos filas de lección en §3: la prueba que fija una elección del planificador (la segunda vez) y lo que el manager no vio en la verificación del resumen |
+> | Interrupciones | **1, por el límite semanal de uso:** el manager, en la verificación del resumen de 01d2a, del 2026-12-02 al 2026-12-06 (18:14), sin nada escrito; se reanudó sin nada a medias |
+> | Desviaciones de proceso | **Mías (2):** (1) en la verificación del resumen no vi T-50 ni T-53, que estaban en el diff; (2) en dos verificaciones di por imprecisas las «11 respuestas 500» del programador, que eran correctas (la undécima es un `500` provocado por una prueba de FORO-01, sin línea `level 50`), y escribí que el worker dice «obligatoria» sin la variable (solo con ella en blanco; O-03). **Del programador:** ninguna de proceso; seis desviaciones declaradas y aceptadas, y una imprecisión en su resumen («la cifra del orquestador», que era del tester). **Del plan:** VIVO-1D2A-05 con un índice por su nombre (la PARADA), y el cupo sin margen de DH-30 (T-53) |
+> | Incidentes | ninguno |
+
+### 6. Otros documentos
+- **Nada se adelanta.** Con DH-52 (a), ESSENTIALS («Clases en vivo» y «Abierto»), ARCHITECTURE (§14, §8 y la línea 543) y PRD (RNF-06) van al cierre de ENVIVO, con los textos de `plan.md` §E-01d2.4. 01d2a no fuerza adelantar ninguno:
+  - no cambia una regla, una tabla ni un comando;
+  - el comentario de `backend/.env.example` ya dice que la API lee la variable;
+  - el riesgo real de `ARCHITECTURE.md:543` es que DEPLOY la olvide en el entorno de la API. Lo cubren el arranque, que falla en production sin ella (M-06 (i)), y la fila de R-58, y DEPLOY llega después del cierre de ENVIVO.
+- **`AGENTS.md`:** no cambia. `envivo:comprobar` no suma subcomandos, y ninguna regla nueva sale de 01d2a.
+- **`CLAUDE.md`:** la viñeta de `app/` (la ruta `/inicio`, `ir-al-inicio.tsx`) ya tiene su texto en el plan, y se transcribe al cierre de ENVIVO (DH-52 (a)). Sin ella nadie se equivoca: `/inicio` vive en `app/`, que la guía ya describe como «rutas, layouts, guardas por rol».
+- **`docs/DESIGN.md`:** nada. No hay patrón visual nuevo.
+
+### 7. La comprobación humana de 01d2a (para la lista del PR final)
+Son 4 de los 6 puntos de 01d2. Los puntos 4 y 5 son de 01d2b. La hace el humano en su navegador, en local, con la cuenta de prueba; ningún agente abre un navegador. Máximo 10 minutos.
+
+**Antes, y fuera de los 10 minutos:**
+- **Los servicios:** los de `infra/`, la API, el worker y Vite, en una sola copia de trabajo.
+- **`URL_PUBLICA_FRONTEND` en el entorno de la API** (`backend/.env`, que solo abre el humano), con `http://127.0.0.1:5173`. Si el log de la API dice `salida_del_aula_desactivada` al arrancar, falta: sin ella no hay `logoutURL`, y los puntos 1 a 3 no prueban nada.
+- **Las cuentas y las clases:** un maestro y un alumno de prueba, cada uno en su navegador o en una ventana privada, y una clase de un solo alumno. Para el punto 2, una sala del administrador con un invitado.
+
+**Los puntos:**
+1. **El maestro termina la reunión para todos** (el botón del aula del proveedor). En las dos pestañas del aula, anota:
+   - si cada una llega sola a su inicio de la plataforma, sin pedir la contraseña;
+   - o si el proveedor muestra un botón que lleva ahí.
+   - Que la pestaña anterior de la plataforma siga abierta es lo esperado (quedan dos).
+2. **Lo mismo con una sala del administrador y un invitado.**
+3. **Un alumno que sale por su cuenta** (desde el menú del aula) llega también a su inicio.
+4. **(El punto 6 de §E-01d2.T, el margen de 3.)** Con la clase de un solo alumno abierta, el alumno entra, recarga la pestaña del aula, y la abre también en otra pestaña o en el celular: **entra cada vez** (su cupo es 1 + 3 = 4). Anota:
+   - si el proveedor lo muestra dos veces en la lista de participantes;
+   - cuánto tarda en quitar la sesión que se cerró.
+
+**El cupo que ve el proveedor** (`maxParticipants`, el cupo más 3; aquí, 7) no se ve desde el aula. Solo se leería con `getMeetingInfo` (`maxUsers`), que `envivo:comprobar` no ofrece. Queda sin verificar, junto con R-53 y O-04 (fila de R-60, DEPLOY). No es un punto de esta lista.
+
+**Si un punto falla:**
+- **1 o 2, el proveedor no lleva a nadie ni muestra un botón:** se anota. `logoutURL` sigue sirviendo a quien sale por su cuenta (punto 3; R-54), y va al arquitecto antes del PR.
+- **1 a 3, se llega a la plataforma pero pide la contraseña o cae en `/login` con la sesión abierta:** es un defecto de `/inicio`. Va al arquitecto.
+- **4, una reentrada recibe «La clase en vivo está llena»:** se anota cuántas pestañas había y el tiempo. Es R-60, y va al arquitecto antes del PR.
+
+**Queda «no verificado por decisión del humano, cubierto por pruebas automáticas»:**
+- el cupo por grupo y el aula llena;
+- la regla de la URL y el arranque;
+- los conteos de la sala;
+- la firma con y sin `logoutURL`.
+
+### 8. Lo que no pude verificar
+- **Todo lo que hace el proveedor real:**
+  - qué hace con `logoutURL` al terminar para todos (R-54);
+  - la reentrada y cuánto tarda en soltar una sesión (R-60);
+  - el `maxParticipants` que ve (R-53 y O-04).
+  - Va a la comprobación humana (sección 7) y a DEPLOY.
+- **`/inicio` en un navegador real** (la pestaña del aula sin `opener` y el refresco silencioso): lo cubren las pruebas con jsdom (`inicio-01d2.test.tsx` y la `*.ataque` del tester).
+- **Que DEPLOY ponga la variable en el entorno de la API** (R-58): solo se puede verificar en DEPLOY.
+- **`origin/main`:** no hice `git fetch`.
+
+### 9. Mensaje de commit propuesto
+Van:
+- los 29 de "Se toca" y las 5 `*.ataque` nuevas del tester (sección 2), con las tres versionadas que cambian los C-n;
+- los archivos del encargo en `docs/trabajo/ENVIVO-01-clases-en-vivo/` (`aprobacion.md`, `plan.md`, `reporte-tester.md`, `resumen-programador.md` y `revision.md`);
+- `docs/ESTADO.md`.
+
+`docs/trabajo/DEPLOY-investigacion-vps.md` sigue fuera.
+```
+feat(envivo): ENVIVO-01d2a, el cupo de cada aula por su grupo y la salida del aula a /inicio
+
+El cupo de asistentes de cada clase en vivo o sala es su grupo más 3 lugares para reentradas, con
+ENVIVO_CUPO_POR_SALA como tope (DH-30, DH-57 y DH-60 a): en una clase, los alumnos inscritos con
+cuenta activa; en una sala, las personas invitadas sin contar dos veces a nadie. Se cuenta al abrir
+el aula y en cada entrada de un asistente; el adaptador sigue sumando 3 moderadores. Al salir del
+aula, create lleva logoutURL a /inicio, que lleva a cada quien a su inicio (DH-32 y DH-58 a). Una
+sola regla de URL_PUBLICA_FRONTEND para la API y el worker, que nunca lanza ni repite el valor; en
+production con BBB_URL la API no arranca sin ella con https://. Sin migración.
+C-52 a C-56. PARADA del programador (VIVO-1D2A-05, §E-01d2.P).
+Tester: r1 ROTO (T-50 a T-53), r2 RESISTE.
+```
+
+### 10. Resumen para el humano (máximo 15 líneas)
+> **ENVIVO-01d2a, cerrada (manager: APROBADO).**
+> 1. Cada clase en vivo admite a su grupo más 3 lugares para quien vuelve a entrar (recarga u otra pestaña), con el tope de la configuración. En una sala, el grupo son sus invitados.
+> 2. Al salir del aula, cada quien vuelve a su inicio en la plataforma.
+> 3. En producción, la API no arranca sin la dirección pública de la plataforma con `https://`. DEPLOY tiene que ponerla también en el entorno de la API.
+> 4. El tester encontró cuatro detalles en la primera ronda. El más visible: un alumno que volvía a entrar podía leer «llena». Se corrigieron con tu decisión DH-60, y la segunda ronda no encontró nada.
+> 5. Pruebas completas en verde: servidor, 360 archivos y 4472 casos; pantalla, 431 archivos y 10085 casos. Sin migración.
+> 6. Tu comprobación de 01d2a (4 puntos) se suma a la lista del PR final, con las de 01g2c y 01i:
+>    - si al terminar la clase el aula te devuelve sola o con un botón;
+>    - la sala;
+>    - quien sale por su cuenta;
+>    - la reentrada.
+> 7. Sigue 01d2b (la clase terminada sale de «Próximas»), con la migración que ya aprobaste.

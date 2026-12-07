@@ -350,7 +350,10 @@ export const crearProveedorBbb = (
   const cliente = crearCliente(opciones, dependencias)
 
   return {
-    abrirSala: async ({ meetingId, nombre, cupo }): Promise<AperturaDeSala> => {
+    abrirSala: async ({ meetingId, nombre, cupo, urlDeSalida }): Promise<AperturaDeSala> => {
+      // ENVIVO-01d2a (DH-58 a): logoutURL va al final y solo si llega, así la consulta sin ella es la
+      // de antes, byte por byte.
+      const salida: Parametros = urlDeSalida === undefined ? [] : [["logoutURL", urlDeSalida]]
       const respuesta = cliente.exigirExito(
         "create",
         await cliente.llamar("create", [
@@ -364,6 +367,7 @@ export const crearProveedorBbb = (
           ["muteOnStart", "true"],
           ["webcamsOnlyForModerator", "true"],
           ["maxParticipants", String(cupo + MODERADORES_POR_ENCIMA_DEL_CUPO)],
+          ...salida,
         ]),
       )
       // Un duplicateWarning es SUCCESS: el aula ya existía y la respuesta trae su createTime.

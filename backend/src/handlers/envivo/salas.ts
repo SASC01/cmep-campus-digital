@@ -18,12 +18,15 @@ import {
   editarSala,
   leerSala,
   leerSalaParaEntrar,
+  contarGrupoDeLaSala,
   listarProximas,
   listarSalas,
   marcarSalaAbierta,
 } from "../../adapters/db/index.js"
 import { cancelar, encolar } from "../../adapters/queue/index.js"
 import {
+  conUrlDeSalida,
+  cupoDeLaSesion,
   decidirEntradaDeAsistente,
   exigirSesionAbierta,
   nombreEnElAula,
@@ -44,7 +47,7 @@ const SIETE_DIAS_MS = 7 * 86_400_000
 // no encola nada.
 export const salasEnVivoHandler: FastifyPluginAsync<OpcionesDeEnVivo> = async (
   app,
-  { proveedor, cupoPorSala },
+  { proveedor, cupoPorSala, urlDeSalida },
 ) => {
   app.get("/admin/salas", protegido({ roles: ["admin"] }), async (request, reply) => {
     const consulta = validarParametros(listaDeSalasConsultaSchema, request.query)
@@ -163,10 +166,13 @@ export const salasEnVivoHandler: FastifyPluginAsync<OpcionesDeEnVivo> = async (
       const rol = rolEnLaSala(relacion)
       let createTime: string
       if (rol === "moderador") {
+        // El grupo de la sala se cuenta al abrir (R-53) y en cada entrada de un invitado.
+        const grupo = await contarGrupoDeLaSala(salaId)
         const apertura = await proveedor.abrirSala({
           meetingId: sala.meetingId,
           nombre: sala.titulo,
-          cupo: cupoPorSala,
+          cupo: cupoDeLaSesion(grupo, cupoPorSala),
+          ...conUrlDeSalida(urlDeSalida),
         })
         const marcada = await marcarSalaAbierta({ salaId, ahora: new Date() })
         if (!marcada) throw errorSesionNoEncontrada("sala")
@@ -174,11 +180,12 @@ export const salasEnVivoHandler: FastifyPluginAsync<OpcionesDeEnVivo> = async (
       } else {
         // Sin abierta_en, 409 sin preguntar al proveedor.
         exigirSesionAbierta(sala.abiertaEn, "sala")
+        const grupo = await contarGrupoDeLaSala(salaId)
         const estado = await proveedor.estadoDeLaSala(sala.meetingId)
         createTime = decidirEntradaDeAsistente({
           abiertaEn: sala.abiertaEn,
           estado,
-          cupo: cupoPorSala,
+          cupo: cupoDeLaSesion(grupo, cupoPorSala),
           tipo: "sala",
         }).createTime
       }

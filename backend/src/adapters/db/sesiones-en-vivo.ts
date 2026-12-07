@@ -241,6 +241,15 @@ export const leerSesionParaEntrar = (
     select: { id: true, titulo: true, meetingId: true, abiertaEn: true },
   })
 
+// ENVIVO-01d2a (DH-30 a, con DH-57 a): el grupo de una clase, los alumnos inscritos con cuenta activa,
+// también los restringidos por pago. Los maestros y la administración entran como moderadores y los
+// cubre el margen del adaptador. Un count por la llave de inscripciones (clase_id, usuario_id) y la
+// de usuarios; sin SQL propio. Se cuenta en cada entrada: al abrir el aula y al decidir a un asistente.
+export const contarGrupoDeLaClase = (
+  claseId: string,
+  ejecutor: Ejecutor = obtenerDb(),
+): Promise<number> => ejecutor.inscripcion.count({ where: { claseId, usuario: { activo: true } } })
+
 // Después de que el proveedor abrió el aula (fuera de transacción): una sola sentencia. false si la
 // sesión ya no existe en esa clase (se canceló mientras se abría): el handler responde 404 sin firmar.
 export const marcarSesionAbierta = async (

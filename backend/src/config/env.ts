@@ -63,6 +63,28 @@ const problemaDeUrlBbb = (valor: string): string | null => {
   return null
 }
 
+const MENSAJE_URL_PUBLICA = "debe ser una URL que empiece con http:// o https://"
+const MENSAJE_FORMA_URL_PUBLICA =
+  "debe ser la dirección del sitio, sin consulta, fragmento, usuario ni espacios"
+
+// ENVIVO-01d2a (§E-01d2.T; T-50 a T-52): la regla única de URL_PUBLICA_FRONTEND, que comparten la API
+// (aquí) y el worker (config/correo.ts). Nunca lanza: new URL solo corre después de URL.canParse. El
+// esquema se acepta en mayúsculas; los blancos, la consulta, el fragmento y las credenciales se
+// rechazan (new URL recortaría los blancos en silencio, y los enlaces de los correos y la logoutURL
+// llevarían lo de más). Una ruta se acepta. Los mensajes no llevan el valor.
+export const problemaDeUrlPublicaFrontend = (valor: string): string | null => {
+  if (!/^https?:\/\//iu.test(valor)) return MENSAJE_URL_PUBLICA
+  if (!URL.canParse(valor)) return MENSAJE_URL_PUBLICA
+  if (/[\s?#@]/u.test(valor)) return MENSAJE_FORMA_URL_PUBLICA
+  const url = new URL(valor)
+  if (url.username !== "" || url.password !== "") return MENSAJE_FORMA_URL_PUBLICA
+  return null
+}
+
+// Si la URL usa https (también HTTPS:// en mayúsculas). Nunca lanza.
+export const usaHttps = (valor: string): boolean =>
+  URL.canParse(valor) && new URL(valor).protocol === "https:"
+
 const envSchema = z
   .object({
     NODE_ENV: z
@@ -161,6 +183,21 @@ const envSchema = z
     ),
     ENVIVO_CUPO_POR_SALA: enteroOpcionalEntre(2, 300),
     GRABACION_TAMANO_MAXIMO_MB: enteroOpcionalEntre(1, 20_480),
+    // ENVIVO-01d2a (DH-58 a): la base de la página a la que vuelve quien sale del aula (/inicio; ver
+    // config/envivo.ts). Opcional; vacía o de solo blancos cuenta como ausente. En production con
+    // BBB_URL es obligatoria con https (superRefine, M-06). La regla vive en un solo lugar,
+    // problemaDeUrlPublicaFrontend, que también usa el worker (config/correo.ts; R-57, T-51). Los
+    // mensajes no llevan valores.
+    URL_PUBLICA_FRONTEND: z.preprocess(
+      vacioComoAusente,
+      z
+        .string({ error: MENSAJE_URL_PUBLICA })
+        .superRefine((valor, ctx) => {
+          const problema = problemaDeUrlPublicaFrontend(valor)
+          if (problema !== null) ctx.addIssue({ code: "custom", message: problema })
+        })
+        .optional(),
+    ),
   })
   .superRefine((env, ctx) => {
     const definidas = VARIABLES_DEL_ALMACEN.filter((nombre) => env[nombre] !== undefined)
@@ -191,10 +228,34 @@ const envSchema = z
       ctx.addIssue({ code: "custom", path: [url], message: `debe definirse junto con ${secreto}` })
     }
     if (env.NODE_ENV !== "production" || env.BBB_URL === undefined) return
+    // §E-01d2.T (hermano de T-50): si el campo ya falló, su error ya está; new URL lanzaría.
+    if (problemaDeUrlBbb(env.BBB_URL) !== null) return
     if (new URL(env.BBB_URL).protocol === "https:") return
     ctx.addIssue({
       code: "custom",
       path: ["BBB_URL"],
+      message: "en production debe empezar con https://",
+    })
+  })
+  // ENVIVO-01d2a (M-06, conducta (i)): en production, con la cuenta del proveedor, la API no arranca
+  // sin la URL de salida del aula con https; así DEPLOY no puede olvidarla en el entorno de la API.
+  // Sin BBB_URL no hay clases en vivo y no se exige.
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV !== "production" || env.BBB_URL === undefined) return
+    if (env.URL_PUBLICA_FRONTEND === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["URL_PUBLICA_FRONTEND"],
+        message: "obligatoria en production con BBB_URL",
+      })
+      return
+    }
+    // T-50: si el campo ya falló, su error ya está; no se agrega otro ni se llama a new URL.
+    if (problemaDeUrlPublicaFrontend(env.URL_PUBLICA_FRONTEND) !== null) return
+    if (usaHttps(env.URL_PUBLICA_FRONTEND)) return
+    ctx.addIssue({
+      code: "custom",
+      path: ["URL_PUBLICA_FRONTEND"],
       message: "en production debe empezar con https://",
     })
   })

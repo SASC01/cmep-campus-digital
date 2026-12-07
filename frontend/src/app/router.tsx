@@ -54,6 +54,7 @@ import { ForoView } from "@/features/tareas/foro-view"
 import { ParticipanteView } from "@/features/tareas/participante-view"
 import { ParticipantesView } from "@/features/tareas/participantes-view"
 
+import { IrAlInicio } from "./ir-al-inicio"
 import { RequireCambioDeContrasena } from "./require-cambio-de-contrasena"
 import { RequireRol } from "./require-rol"
 import { RequireSesion } from "./require-sesion"
@@ -61,9 +62,11 @@ import { RequireSesion } from "./require-sesion"
 // /acceso-restringido cuelga de RequireSesion y FUERA de RequireRol, que es quien redirige ahí a
 // los restringidos (M-08). /cambiar-contrasena cuelga de su propia guarda y FUERA de RequireSesion
 // (DEC-17): un cambio pendiente hace fallar incluso GET /me, así que RequireSesion no puede
-// resolverla por sí sola.
+// resolverla por sí sola. /inicio (ENVIVO-01d2a) también vive fuera de las guardas: lleva a cada quien
+// a su inicio, también desde la pestaña del aula al terminar una clase en vivo.
 export const rutas: RouteObject[] = [
   { path: "/", element: <Navigate to="/login" replace /> },
+  { path: "/inicio", element: <IrAlInicio /> },
   {
     element: <LayoutPublico />,
     children: [

@@ -148,6 +148,10 @@ const porDefecto = (llamada: Llamada): Response => {
       entregas: 3,
       calificaciones: 4,
       archivos: 5,
+      // ENVIVO-01e, C-46 (DH-10): el conteo trae las dos cifras de grabaciones; esta clase no tiene
+      // ninguna.
+      grabacionesQueSeBorran: 0,
+      grabacionesQueSeConservan: 0,
     })
   }
   if (accion?.[2] === "duplicar") {

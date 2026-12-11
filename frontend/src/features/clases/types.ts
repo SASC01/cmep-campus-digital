@@ -6,6 +6,7 @@ import type {
   EditarRecurso as RecursoEditado,
   ListaPublicacionesRespuesta,
   PersonasRespuesta,
+  ReproduccionDeGrabacion as ReproduccionDeLaApi,
   Tema,
 } from "@campus/shared"
 
@@ -366,3 +367,30 @@ export type EnvioDelRecurso =
 // bloque según su consulta, aquí: nada (cargando, o vacío sin haber tenido filas), su error o sus filas.
 export type { ProximaClaseEnVivo } from "@campus/shared"
 export type EstadoDeProximas = "nada" | "error" | "datos"
+
+// ENVIVO-01g2 (§E-01g2.1): «Grabaciones» de Recursos. Los tipos de la API salen de shared/.
+export type {
+  GrabacionDeClase,
+  ListaDeGrabacionesDeClaseRespuesta,
+  ReproduccionDeGrabacion,
+} from "@campus/shared"
+
+export interface CursorDeGrabaciones {
+  cursor: string
+  cursorGrabadaEn: string
+}
+
+export interface PaginaDeGrabaciones {
+  pageParam: CursorDeGrabaciones | undefined
+  signal: AbortSignal
+}
+
+export type EstadoDeLasGrabaciones = "cargando" | "error" | "vacio" | "datos"
+
+// Lo que pinta una fila abierta: la respuesta de la ruta 14, el segundo donde retomar, si seguía
+// reproduciéndose y si viene de una renovación (rama video, DH-09 a).
+export type ReproduccionAbierta = ReproduccionDeLaApi & {
+  inicioEn: number
+  seguir: boolean
+  renovada: boolean
+}

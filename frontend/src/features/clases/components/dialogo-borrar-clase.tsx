@@ -14,6 +14,7 @@ import {
 import { TEXTOS_BORRAR_CLASE } from "../data"
 import { useBorrarClase, useConteoDeBorrado, useOlvidarConteoDeBorrado } from "../hooks"
 import {
+  consecuenciaDeLasGrabaciones,
   consecuenciaDelBorrado,
   errorQueRedirigeElCliente,
   esClaseNoArchivada,
@@ -107,7 +108,14 @@ function DialogoAbierto({ clase, onCerrar, onBorrada }: DialogoAbiertoProps) {
     }
     if (conteoFallo) return <MensajeError mensaje={TEXTOS_BORRAR_CLASE.errorConteo} />
     if (conteoVisible === undefined) return <Cargando />
-    return <p>{consecuenciaDelBorrado(conteoVisible)}</p>
+    // ENVIVO-01i (EI-33): las grabaciones van en su propio párrafo, después de la consecuencia, que no
+    // cambia; con el mismo conteo congelado.
+    return (
+      <>
+        <p>{consecuenciaDelBorrado(conteoVisible)}</p>
+        <p>{consecuenciaDeLasGrabaciones(conteoVisible)}</p>
+      </>
+    )
   }
 
   return (

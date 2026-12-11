@@ -79,7 +79,15 @@ interface Llamada {
 const servidor = {
   activas: [] as ClaseDoble[],
   archivadas: [] as ClaseDoble[],
-  conteo: { alumnos: 32, actividades: 14, entregas: 210, calificaciones: 180, archivos: 57 },
+  conteo: {
+    alumnos: 32,
+    actividades: 14,
+    entregas: 210,
+    calificaciones: 180,
+    archivos: 57,
+    grabacionesQueSeBorran: 0,
+    grabacionesQueSeConservan: 0,
+  },
 }
 let llamadas: Llamada[] = []
 // Una respuesta propia para una petición (undefined: la de siempre).
@@ -215,6 +223,8 @@ beforeEach(() => {
     entregas: 210,
     calificaciones: 180,
     archivos: 57,
+    grabacionesQueSeBorran: 0,
+    grabacionesQueSeConservan: 0,
   }
   llamadas = []
   manejador = () => undefined
@@ -501,11 +511,27 @@ describe("el diálogo de borrado definitivo (ADM-1C04, ADM-1C04b, ADM-1C09)", ()
 
   it.each([
     [
-      { alumnos: 1, actividades: 1, entregas: 1, calificaciones: 1, archivos: 1 },
+      {
+        alumnos: 1,
+        actividades: 1,
+        entregas: 1,
+        calificaciones: 1,
+        archivos: 1,
+        grabacionesQueSeBorran: 0,
+        grabacionesQueSeConservan: 0,
+      },
       "Se perderán las inscripciones de 1 alumno, 1 actividad, 1 entrega, 1 calificación y 1 archivo, y el registro de altas y bajas de la clase. No se puede deshacer.",
     ],
     [
-      { alumnos: 0, actividades: 0, entregas: 0, calificaciones: 0, archivos: 0 },
+      {
+        alumnos: 0,
+        actividades: 0,
+        entregas: 0,
+        calificaciones: 0,
+        archivos: 0,
+        grabacionesQueSeBorran: 0,
+        grabacionesQueSeConservan: 0,
+      },
       "Se perderán las inscripciones de 0 alumnos, 0 actividades, 0 entregas, 0 calificaciones y 0 archivos, y el registro de altas y bajas de la clase. No se puede deshacer.",
     ],
   ])(
@@ -1406,6 +1432,8 @@ describe("estados vecinos antes de la ronda 3: el diálogo de borrado", () => {
           entregas: 1,
           calificaciones: 1,
           archivos: 1,
+          grabacionesQueSeBorran: 0,
+          grabacionesQueSeConservan: 0,
         })
       }
       return undefined

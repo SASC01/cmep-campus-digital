@@ -278,6 +278,7 @@ export {
 } from "./foros.js"
 export {
   cancelarSesion,
+  contarGrupoDeLaClase,
   editarSesion,
   leerSesionParaEntrar,
   listarSesiones,
@@ -289,6 +290,14 @@ export {
   type SesionEnVivoDb,
   type SesionParaEntrarDb,
 } from "./sesiones-en-vivo.js"
+export {
+  cancelarSiguientes,
+  editarSiguientes,
+  programarSerie,
+  type CambioDeSiguientes,
+  type ProgramacionDeSerie,
+  type ReprogramacionDeLaCola,
+} from "./series-en-vivo.js"
 export {
   borrarSala,
   buscarDatosDeInvitacion,
@@ -302,4 +311,34 @@ export {
   type ListaDeSalasDb,
   type SalaParaEntrarDb,
 } from "./salas.js"
-export { listarProximas, type ProximaDb } from "./proximas.js"
+export { contarGrupoDeLaSala, listarProximas, type ProximaDb } from "./proximas.js"
+export {
+  anotarAulasEnUso,
+  borrarGrabacion,
+  cerrarAulas,
+  encolarCopiasDePendientes,
+  leerAulasPorCerrar,
+  leerGrabacionDeClase,
+  leerSesionesParaSondeo,
+  listarGrabacionesAdmin,
+  listarGrabacionesDeClase,
+  registrarGrabaciones,
+  type GrabacionAdminDb,
+  type GrabacionDeClaseDb,
+  type GrabacionParaReproducirDb,
+  type ListaDeGrabacionesAdminDb,
+  type ListaDeGrabacionesDeClaseDb,
+  type AulaPorCerrar,
+  type EscrituraDelCierre,
+  type FiltroDelCierre,
+  type MarcadoraDelCierre,
+  type SesionParaSondeo,
+} from "./grabaciones.js"
+export {
+  listarVinculos,
+  quitarVinculo,
+  vincularClase,
+  type ClaseDelVinculoDb,
+  type ListaDeVinculosDb,
+  type VinculoDb,
+} from "./vinculos.js"

@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { textoDeUnaLineaSchema } from "./clases.js"
+import { errorDeLasFechas, esFechaDeCalendario, esZonaValida } from "./serie-en-vivo.js"
 
 // ENVIVO-01b (§D-3, rutas 1 a 5; S-01 y S-03). Las clases en vivo de una clase: programar, editar,
 // cancelar, listar y entrar al aula. Ninguna respuesta lleva el meetingID, el id del trabajo de la
@@ -80,6 +81,18 @@ export const editarSesionSchema = z.object({
     .min(0, MENSAJE_VERSION_SESION),
 })
 
+// ENVIVO-01ja (§E10.6): la serie de una sesión, solo si la sesión es de una serie. version y zona solo
+// van a quien gestiona; el alumno recibe la serie sin ellas, para la etiqueta «Se repite».
+const LONGITUD_MAXIMA_ZONA = 64
+
+export const serieDeLaSesionSchema = z.strictObject({
+  id: z.uuid(),
+  dias: z.array(z.number().int().min(1).max(7)).min(1).max(7),
+  hasta: z.iso.date(),
+  zona: z.string().min(1).max(LONGITUD_MAXIMA_ZONA).optional(),
+  version: z.number().int().min(0).optional(),
+})
+
 // version solo va a quien gestiona (maestros de la clase y admin); el alumno recibe puedeGestionar y
 // puedeIniciar en false. Los decide el servidor (core/envivo/sesiones.ts); la interfaz solo los lee.
 export const sesionEnVivoSchema = z.strictObject({
@@ -91,6 +104,7 @@ export const sesionEnVivoSchema = z.strictObject({
   puedeGestionar: z.boolean(),
   puedeIniciar: z.boolean(),
   version: z.number().int().min(0).optional(),
+  serie: serieDeLaSesionSchema.optional(),
 })
 
 export const sesionEnVivoRespuestaSchema = z.strictObject({ sesion: sesionEnVivoSchema })
@@ -229,6 +243,219 @@ export const proximasRespuestaSchema = z.strictObject({
   proximas: z.array(proximaClaseEnVivoSchema).max(MAXIMO_PROXIMAS),
 })
 
+// ENVIVO-01d (§E-01d.2 y .3, rutas 13, 14, 15 y 17). Las grabaciones de una clase y las del
+// administrador. Ninguna respuesta lleva el recordID ni el meetingID del proveedor, la clave del objeto,
+// el tamaño ni el estado de pago; el recordID solo viaja dentro de la URL del reproductor del proveedor
+// (R-25, riesgo aceptado).
+export const grabacionIdSchema = z
+  .uuid("grabacionId: debe ser un identificador válido")
+  .transform((id) => id.toLowerCase())
+
+export const grabacionIdParamSchema = z.object({ grabacionId: grabacionIdSchema })
+
+// Cursor con posición, como ADMIN-01: el id de la última fila y su grabadaEn (el
+// siguienteCursorGrabadaEn recibido), que el servidor compara como texto. Sin prefijo literal en los
+// mensajes: validarParametros arma «cursor: no es válido» con el nombre del campo.
+const cursorDeGrabacionesSchema = {
+  cursor: z
+    .uuid({ error: MENSAJE_NO_VALIDO })
+    .transform((id) => id.toLowerCase())
+    .optional(),
+  cursorGrabadaEn: z.string({ error: MENSAJE_NO_VALIDO }).max(40, MENSAJE_NO_VALIDO).optional(),
+  limite: listaDeSesionesConsultaSchema.shape.limite,
+}
+
+export const listaDeGrabacionesConsultaSchema = z.object(cursorDeGrabacionesSchema)
+
+// provisional: todavía se reproduce con el reproductor del proveedor (sin copia nuestra).
+// descargable: hay copia nuestra (la descarga llega con la copia del MP4).
+export const grabacionDeClaseSchema = z.strictObject({
+  id: z.uuid(),
+  titulo: z.string(),
+  grabadaEn: z.iso.datetime(),
+  duracionSegundos: z.number().int().min(0).nullable(),
+  provisional: z.boolean(),
+  descargable: z.boolean(),
+})
+
+export const listaDeGrabacionesDeClaseRespuestaSchema = z.strictObject({
+  grabaciones: z.array(grabacionDeClaseSchema),
+  siguienteCursor: z.uuid().nullable(),
+  // La grabadaEn de la última grabación de la página cuando hay siguiente; null si no.
+  siguienteCursorGrabadaEn: z.iso.datetime().nullable(),
+})
+
+// La API decide cómo se reproduce (§E-01d.2): con el reproductor del proveedor mientras no hay copia
+// nuestra, y con la URL prefirmada de nuestro almacén cuando la hay. Solo http o https.
+const urlDeReproduccionSchema = z.url({
+  protocol: /^https?$/,
+  error: "La URL de la grabación debe ser http o https",
+})
+
+export const reproduccionDeGrabacionSchema = z.discriminatedUnion("tipo", [
+  z.strictObject({ tipo: z.literal("reproductor"), url: urlDeReproduccionSchema }),
+  z.strictObject({
+    tipo: z.literal("video"),
+    url: urlDeReproduccionSchema,
+    expiraEn: z.iso.datetime(),
+  }),
+])
+
+export const reproduccionDeGrabacionRespuestaSchema = z.strictObject({
+  reproduccion: reproduccionDeGrabacionSchema,
+})
+
+export const antiguedadDeGrabacionesSchema = z.enum(["todas", "mas-de-un-ano"], {
+  error: "debe ser todas o mas-de-un-ano",
+})
+
+export const listaDeGrabacionesAdminConsultaSchema = z.object({
+  antiguedad: antiguedadDeGrabacionesSchema.optional().default("todas"),
+  ...cursorDeGrabacionesSchema,
+})
+
+// "clase": su sesión existe y es de una clase; "sala": su sesión existe y es una sala del
+// administrador; "sin-sesion": su sesión ya no existe (el borrado definitivo de su clase).
+export const origenDeGrabacionSchema = z.enum(["clase", "sala", "sin-sesion"])
+
+export const grabacionAdminSchema = z.strictObject({
+  id: z.uuid(),
+  titulo: z.string(),
+  grabadaEn: z.iso.datetime(),
+  duracionSegundos: z.number().int().min(0).nullable(),
+  provisional: z.boolean(),
+  clases: z.array(z.strictObject({ id: z.uuid(), nombre: z.string() })),
+  origen: origenDeGrabacionSchema,
+})
+
+export const listaDeGrabacionesAdminRespuestaSchema = z.strictObject({
+  grabaciones: z.array(grabacionAdminSchema),
+  siguienteCursor: z.uuid().nullable(),
+  siguienteCursorGrabadaEn: z.iso.datetime().nullable(),
+})
+
+// Sin `confirmar`, el borrado responde 409 CONFIRMACION_REQUERIDA; con otro valor, 400 VALIDACION.
+export const CONFIRMAR_BORRADO_DE_GRABACION = "borrar"
+
+export const confirmarBorradoGrabacionSchema = z.object({
+  confirmar: z.literal(CONFIRMAR_BORRADO_DE_GRABACION, { error: MENSAJE_NO_VALIDO }).optional(),
+})
+
+// ENVIVO-01e (§E-01e.1, rutas 19 a 21; DH-12 a). Las clases vinculadas: solo el administrador vincula
+// una clase (la que recibe) a su clase de origen y quita ese vínculo. Sin prefijo literal en los
+// mensajes: validarCuerpo y validarParametros arman «origenId: no es válido» y «cursor: no es válido».
+export const vinculoCuerpoSchema = z.object({
+  origenId: z.uuid({ error: MENSAJE_NO_VALIDO }).transform((id) => id.toLowerCase()),
+})
+
+export const listaDeVinculosConsultaSchema = z.object({
+  cursor: z
+    .uuid({ error: MENSAJE_NO_VALIDO })
+    .transform((id) => id.toLowerCase())
+    .optional(),
+  limite: listaDeSesionesConsultaSchema.shape.limite,
+})
+
+export const claseDelVinculoSchema = z.strictObject({
+  id: z.uuid(),
+  nombre: z.string(),
+  archivada: z.boolean(),
+})
+
+export const vinculoSchema = z.strictObject({
+  clase: claseDelVinculoSchema,
+  origen: claseDelVinculoSchema,
+  creadoEn: z.iso.datetime(),
+})
+
+export const vinculoRespuestaSchema = z.strictObject({ vinculo: vinculoSchema })
+
+export const listaDeVinculosRespuestaSchema = z.strictObject({
+  vinculos: z.array(vinculoSchema),
+  siguienteCursor: z.uuid().nullable(),
+})
+
+// ENVIVO-01ja (§E10.6, rutas 22 a 24; DH-67 (b)). Las series de clases en vivo: programar una serie y
+// cambiar o cancelar «esta y las siguientes». La zona solo viaja al programar y se guarda en la serie.
+// Mensajes sin prefijo: validarCuerpo arma «campo: mensaje» con la ruta de zod unida con puntos.
+export const MENSAJE_DIAS_SERIE = "Elige al menos un día"
+export const MENSAJE_HORA_SERIE = "Elige la hora"
+export const MENSAJE_DESDE_SERIE = "Elige la fecha de inicio"
+export const MENSAJE_HASTA_SERIE = "Elige la fecha de fin"
+export const MENSAJE_ZONA_SERIE = "La zona horaria no es válida"
+const MENSAJE_VERSION_SERIE = "La versión de la serie no es válida"
+
+// Del 1 (lunes) al 7 (domingo), de 1 a 7 días y sin repetidos.
+export const diasDeLaSerieSchema = z
+  .array(
+    z
+      .number({ error: MENSAJE_DIAS_SERIE })
+      .int(MENSAJE_DIAS_SERIE)
+      .min(1, MENSAJE_DIAS_SERIE)
+      .max(7, MENSAJE_DIAS_SERIE),
+    { error: MENSAJE_DIAS_SERIE },
+  )
+  .min(1, MENSAJE_DIAS_SERIE)
+  .max(7, MENSAJE_DIAS_SERIE)
+  .refine((dias) => new Set(dias).size === dias.length, MENSAJE_DIAS_SERIE)
+
+export const horaDeLaSerieSchema = z
+  .string({ error: MENSAJE_HORA_SERIE })
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, MENSAJE_HORA_SERIE)
+
+export const zonaSchema = z
+  .string({ error: MENSAJE_ZONA_SERIE })
+  .max(LONGITUD_MAXIMA_ZONA, MENSAJE_ZONA_SERIE)
+  .refine(esZonaValida, MENSAJE_ZONA_SERIE)
+
+const versionDeLaSerieSchema = z
+  .number({ error: MENSAJE_VERSION_SERIE })
+  .int(MENSAJE_VERSION_SERIE)
+  .min(0, MENSAJE_VERSION_SERIE)
+
+export const programarSerieSchema = z
+  .object({
+    titulo: tituloDeSesionSchema,
+    duracionMinutos: duracionDeSesionSchema.default(DURACION_POR_OMISION_MINUTOS),
+    dias: diasDeLaSerieSchema,
+    hora: horaDeLaSerieSchema,
+    desde: z.iso.date({ error: MENSAJE_DESDE_SERIE }),
+    hasta: z.iso.date({ error: MENSAJE_HASTA_SERIE }),
+    zona: zonaSchema,
+  })
+  .superRefine((serie, contexto) => {
+    // zod 4 corre el superRefine aunque haya errores de campo: con una fecha inválida, nada más.
+    if (!esFechaDeCalendario(serie.desde) || !esFechaDeCalendario(serie.hasta)) return
+    const error = errorDeLasFechas(serie.desde, serie.hasta, "nueva")
+    if (!error) return
+    contexto.addIssue({ code: "custom", path: [error.campo], message: error.mensaje })
+  })
+
+// Sin desde (es la fecha del ancla; la regla de hasta la aplica core/) y sin zona (la de la serie):
+// z.object descarta las llaves que no declara.
+export const editarSiguientesSchema = z.object({
+  titulo: tituloDeSesionSchema,
+  duracionMinutos: duracionDeSesionSchema,
+  dias: diasDeLaSerieSchema,
+  hora: horaDeLaSerieSchema,
+  hasta: z.iso.date({ error: MENSAJE_HASTA_SERIE }),
+  version: versionDeLaSerieSchema,
+})
+
+export const serieProgramadaRespuestaSchema = z.strictObject({
+  sesionesProgramadas: z.number().int().min(1),
+})
+
+export const siguientesEditadasRespuestaSchema = z.strictObject({
+  sesionesProgramadas: z.number().int().min(1),
+  sesionesConservadas: z.number().int().min(0),
+})
+
+export const siguientesCanceladasRespuestaSchema = z.strictObject({
+  sesionesCanceladas: z.number().int().min(1),
+  sesionesConservadas: z.number().int().min(0),
+})
+
 export const CODIGOS_ENVIVO = {
   ENVIVO_NO_DISPONIBLE: "ENVIVO_NO_DISPONIBLE",
   CLASE_EN_VIVO_NO_INICIADA: "CLASE_EN_VIVO_NO_INICIADA",
@@ -237,6 +464,16 @@ export const CODIGOS_ENVIVO = {
   SESION_MODIFICADA: "SESION_MODIFICADA",
   SESION_NO_ENCONTRADA: "SESION_NO_ENCONTRADA",
   SIN_ACCESO_A_LA_SALA: "SIN_ACCESO_A_LA_SALA",
+  GRABACION_NO_ENCONTRADA: "GRABACION_NO_ENCONTRADA",
+  GRABACION_NO_DISPONIBLE: "GRABACION_NO_DISPONIBLE",
+  VINCULO_A_SI_MISMA: "VINCULO_A_SI_MISMA",
+  VINCULO_EN_CADENA: "VINCULO_EN_CADENA",
+  VINCULO_NO_ENCONTRADO: "VINCULO_NO_ENCONTRADO",
+  CLASE_DE_ORIGEN_NO_ENCONTRADA: "CLASE_DE_ORIGEN_NO_ENCONTRADA",
+  CLASE_DE_ORIGEN_ARCHIVADA: "CLASE_DE_ORIGEN_ARCHIVADA",
+  SERIE_MODIFICADA: "SERIE_MODIFICADA",
+  SESION_SIN_SERIE: "SESION_SIN_SERIE",
+  SESION_TERMINADA: "SESION_TERMINADA",
 } as const
 
 export type CodigoEnVivo = (typeof CODIGOS_ENVIVO)[keyof typeof CODIGOS_ENVIVO]
@@ -260,3 +497,33 @@ export type ListaDeSalasConsulta = z.infer<typeof listaDeSalasConsultaSchema>
 export type ListaDeSalasRespuesta = z.infer<typeof listaDeSalasRespuestaSchema>
 export type ProximaClaseEnVivo = z.infer<typeof proximaClaseEnVivoSchema>
 export type ProximasRespuesta = z.infer<typeof proximasRespuestaSchema>
+export type GrabacionIdParam = z.infer<typeof grabacionIdParamSchema>
+export type ListaDeGrabacionesConsulta = z.infer<typeof listaDeGrabacionesConsultaSchema>
+export type GrabacionDeClase = z.infer<typeof grabacionDeClaseSchema>
+export type ListaDeGrabacionesDeClaseRespuesta = z.infer<
+  typeof listaDeGrabacionesDeClaseRespuestaSchema
+>
+export type ReproduccionDeGrabacion = z.infer<typeof reproduccionDeGrabacionSchema>
+export type ReproduccionDeGrabacionRespuesta = z.infer<
+  typeof reproduccionDeGrabacionRespuestaSchema
+>
+export type AntiguedadDeGrabaciones = z.infer<typeof antiguedadDeGrabacionesSchema>
+export type ListaDeGrabacionesAdminConsulta = z.infer<typeof listaDeGrabacionesAdminConsultaSchema>
+export type OrigenDeGrabacion = z.infer<typeof origenDeGrabacionSchema>
+export type GrabacionAdmin = z.infer<typeof grabacionAdminSchema>
+export type ListaDeGrabacionesAdminRespuesta = z.infer<
+  typeof listaDeGrabacionesAdminRespuestaSchema
+>
+export type ConfirmarBorradoGrabacion = z.infer<typeof confirmarBorradoGrabacionSchema>
+export type VinculoCuerpo = z.infer<typeof vinculoCuerpoSchema>
+export type ListaDeVinculosConsulta = z.infer<typeof listaDeVinculosConsultaSchema>
+export type ClaseDelVinculo = z.infer<typeof claseDelVinculoSchema>
+export type Vinculo = z.infer<typeof vinculoSchema>
+export type VinculoRespuesta = z.infer<typeof vinculoRespuestaSchema>
+export type ListaDeVinculosRespuesta = z.infer<typeof listaDeVinculosRespuestaSchema>
+export type ProgramarSerie = z.infer<typeof programarSerieSchema>
+export type EditarSiguientes = z.infer<typeof editarSiguientesSchema>
+export type SerieDeLaSesion = z.infer<typeof serieDeLaSesionSchema>
+export type SerieProgramadaRespuesta = z.infer<typeof serieProgramadaRespuestaSchema>
+export type SiguientesEditadasRespuesta = z.infer<typeof siguientesEditadasRespuestaSchema>
+export type SiguientesCanceladasRespuesta = z.infer<typeof siguientesCanceladasRespuestaSchema>

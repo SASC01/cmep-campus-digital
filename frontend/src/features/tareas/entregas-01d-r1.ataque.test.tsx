@@ -893,7 +893,7 @@ describe("ataque ENTREGAS-01d r1: revisión estática de lo nuevo", () => {
     expect(hallados).toEqual([])
   })
 
-  it("fetch( solo en services/apiClient.ts y services/almacenService.ts; _blank solo en lista-de-enlaces.tsx y en components/en-vivo/lib.ts, que anula opener, en todo src/", () => {
+  it("fetch( solo en services/apiClient.ts y services/almacenService.ts; _blank solo en lista-de-enlaces.tsx, en reproductor-de-grabacion.tsx (con rel noopener noreferrer) y en components/en-vivo/lib.ts, que anula opener, en todo src/", () => {
     const deProduccion = Object.entries(fuentes).filter(([ruta]) => !/\.test\.tsx?$/.test(ruta))
     expect(deProduccion.length).toBeGreaterThan(100)
     expect(
@@ -907,6 +907,10 @@ describe("ataque ENTREGAS-01d r1: revisión estática de lo nuevo", () => {
     // location.replace; no es un enlace con target. Sigue protegiendo lo mismo: cada apertura de una
     // ventana nueva está en esta lista revisada, con el opener cortado, y ningún otro archivo de
     // producción escribe _blank, tampoco en un comentario.
+    // ENVIVO-01g2 ronda 0 (C-39, §E-01g2.1): el enlace «Abrir en otra pestaña» del reproductor de una
+    // grabación abre la URL del reproductor del proveedor con target="_blank" y
+    // rel="noopener noreferrer" en el mismo elemento (el aviso de §E-01d.4). Sigue protegiendo lo
+    // mismo: cada apertura de una ventana nueva está en esta lista revisada, con el opener cortado.
     expect(
       deProduccion
         .filter(([, texto]) => /_blank/.test(texto))
@@ -914,11 +918,16 @@ describe("ataque ENTREGAS-01d r1: revisión estática de lo nuevo", () => {
         .sort(),
     ).toEqual([
       "/src/components/en-vivo/lib.ts",
+      "/src/features/clases/components/reproductor-de-grabacion.tsx",
       "/src/features/tareas/components/lista-de-enlaces.tsx",
     ])
     const pestanaDelAula = fuentes["/src/components/en-vivo/lib.ts"] ?? ""
     expect(pestanaDelAula.match(/_blank/g), "un solo _blank en la pestaña del aula").toHaveLength(1)
     expect(pestanaDelAula).toMatch(/\.opener = null/)
+    const reproductor =
+      fuentes["/src/features/clases/components/reproductor-de-grabacion.tsx"] ?? ""
+    expect(reproductor.match(/_blank/g), "un solo _blank en el reproductor").toHaveLength(1)
+    expect(reproductor).toMatch(/target="_blank"\s+rel="noopener noreferrer"/)
   })
 
   it("features/tareas no importa de features/clases y viceversa; los componentes nuevos solo declaran interfaces de Props", () => {

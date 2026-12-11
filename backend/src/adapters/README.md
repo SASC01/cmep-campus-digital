@@ -17,6 +17,15 @@ solo se acepta como número. `index.ts` (`crearProveedorDeAula`) devuelve, sin l
 (`opcionesDeEnVivo` de `config/envivo.ts` da `null`), un proveedor que responde 503
 `ENVIVO_NO_DISPONIBLE` en toda operación (DH-18 a).
 
+- **ENVIVO-01d2a (DH-30 a, DH-60 a y DH-58 a):** `abrirSala` recibe el cupo del grupo más 3 lugares
+  para reentradas, con el tope (`cupoDeLaSesion`; el adaptador sigue sumando los 3 lugares de los moderadores en `maxParticipants`) y, opcional,
+  `urlDeSalida`: si llega, `create` lleva `logoutURL` al final de sus parámetros, codificado como
+  los demás y dentro de la firma; sin ella, la consulta es la de antes, byte por byte. Uno solo por
+  aula, el mismo para todos (el /inicio del frontend). La base sale de `URL_PUBLICA_FRONTEND`, que
+  valida una sola regla para la API y el worker (`problemaDeUrlPublicaFrontend` y `usaHttps` de
+  `config/env.ts`; §E-01d2.T): sin consulta, fragmento, credenciales ni blancos, así que la
+  `logoutURL` nunca lleva un usuario ni una clave.
+
 - **Firma:** `${base}/api/${llamada}?${consulta}&checksum=${hash(llamada + consulta + secreto)}`,
   con el algoritmo de `BBB_CHECKSUM`. La consulta se firma tal como se envía: los valores se
   codifican también con `!'()*`, que `encodeURIComponent` deja pasar y que `fetch` o el navegador
@@ -599,7 +608,17 @@ autor (`bloqueEfectivo`, la misma regla del reparto de la migración) y no sale 
 Recursos.
 
 - `db/publicaciones.ts`: `crearPublicacion` acepta `bloque` (opcional, `null` por defecto; el handler
-  del muro lo pasa siempre). `listarPublicaciones` acepta `tipo: "anuncio"` ("Avisos"): filtra
+  del muro lo pasa siempre). ENVIVO-01e2 (§E-01e2.2 y .3): un recurso de aprendizaje (`material` con
+  `bloque = aprendizaje`) va por el camino con copias, tenga o no vinculadas: hasta tres
+  transacciones (15 s cada una); en cada una lee las vinculadas del origen, toma `FOR NO KEY UPDATE`
+  el origen y esas vinculadas en orden de `id` y en una sentencia (`tomarClasesParaCopiar`; T-48,
+  §E-01e2.T: así va en serie con duplicar, con otra publicación del mismo origen y con el registro de
+  grabaciones, y duplicar una vinculada nunca lee una copia en curso; sin el origen,
+  `403 SIN_ACCESO_A_LA_CLASE` sin escribir), relee las vinculadas y, si aparece una sin tomar,
+  revierte y reintenta (agotado, `500 PUBLICACION_SIN_CONVERGER`). Las receptoras salen de la
+  relectura (tomadas y no archivadas); sus copias y los archivos copia (`copia_de`) son un
+  `createMany` por tabla. El callback recibe `(sql, copias)` con los ids de las copias y de sus
+  archivos. Todo lo demás va por el camino de siempre. `listarPublicaciones` acepta `tipo: "anuncio"` ("Avisos"): filtra
   `tipo = 'anuncio' AND tema_id IS NULL` también al comprobar el cursor, por el índice
   `(clase_id, tipo, tema_id, creado_en DESC, id DESC)`. `borrarPublicacion` lee además `tipo` y
   `bloque` con la fila tomada `FOR UPDATE` antes de tocar sus archivos (SQL etiquetado y
@@ -816,6 +835,10 @@ gana `tipo` (`"tarea"` o `"foro"`); ninguna consulta cambia.
   ese momento pasó) con su id en `trabajo_id`. Editar el inicio lo cancela y encola otro con un id
   nuevo; editar solo el título o la duración no lo toca. Cancelar borra la fila con `deleteMany` y
   cancela el trabajo vigente. Una sesión abierta no se edita ni se cancela (`409 SESION_YA_INICIADA`).
+- **El grupo de una clase (ENVIVO-01d2a, DH-57 a):** `contarGrupoDeLaClase` es un `inscripcion.count`
+  con `usuario: { activo: true }` (los alumnos inscritos con cuenta activa, también los restringidos),
+  por la llave de `inscripciones` y la de `usuarios`; sin SQL propio. El handler lo pide al abrir el
+  aula y al decidir a cada asistente.
 - **La entrada:** `leerSesionParaEntrar` (lectura simple dentro de la clase) y, después de que el
   proveedor abrió el aula, `marcarSesionAbierta` (un `updateMany` de `abierta_en`; `false` si la sesión
   ya no existe, y el handler responde `404` sin firmar, N-09).
@@ -855,3 +878,77 @@ gana `tipo` (`"tarea"` o `"foro"`); ninguna consulta cambia.
   `UNION ALL`: las sesiones de las clases activas de la persona (inscrita o maestra) y las salas que la
   invitan (directo o por una de esas clases), con `termina_en >= ahora AND inicio <= ahora + 7 días`,
   ordenadas por inicio e id, con `LIMIT`.
+- **El grupo de una sala (ENVIVO-01d2a, DH-57 a):** `contarGrupoDeLaSala` es una sola sentencia
+  `$queryRaw` parametrizada (`sentenciaParaContarGrupoDeLaSala`, exportada para su `EXPLAIN`): las
+  personas distintas (`UNION`) con cuenta activa que no son administración, entre las invitadas una
+  por una, los alumnos de las clases activas invitadas y sus maestros. Llega a `invitaciones_de_sala`
+  por un índice que empieza por `sesion_id` y a las demás tablas por su llave, sin consulta por fila
+  (VIVO-1D2A-05, §E-01d2.P).
+
+## La clase terminada fuera de «Próximas»: `cerrada_en` y el cierre de aulas (ENVIVO-01d2b, §E-01d2.2 y §E-01d2.3; DH-29 a, con DH-55, DH-56 y DH-59 a)
+
+- **La marca:** `sesiones_en_vivo.cerrada_en` (migración `envivo_01d2_cerrada_en`, con el `CHECK`
+  `sesiones_en_vivo_cerrada_tras_abrir` y el índice parcial `sesiones_en_vivo_abiertas_sin_cerrar_idx`
+  sobre `(termina_en, id)`). La pone el cierre del worker y la borra la entrada de un moderador:
+  `marcarSesionAbierta` y `marcarSalaAbierta` escriben `{ abiertaEn: ahora, cerradaEn: null }` en la
+  misma sentencia de antes. `abierta_en` es la última entrada de un moderador, o la hora de la corrida
+  del cierre que vio el aula en uso después de la hora de la clase.
+- **Las listas:** «Próximas» de los inicios (`proximas.ts`) suma `AND s.cerrada_en IS NULL` en sus
+  dos ramas. La lista de una clase y la de las salas usan `filtroDelMomento`
+  (`db/sesiones-en-vivo.ts`, el mismo que `esDelMomento` de `core/`): próximas, `termina_en >= ahora`
+  y sin cerrar; anteriores, `termina_en < ahora` o cerrada. La fila del cursor se lee con `cerradaEn`:
+  una sesión que se cierra entre dos páginas da el `400` del cursor. Los índices de las listas no
+  cambian: la condición nueva se lee en la fila. Ninguna respuesta lleva `cerradaEn`.
+- **Las candidatas** (`db/grabaciones.ts`, `leerAulasPorCerrar`): una sola sentencia parametrizada
+  (`sentenciaParaLeerAulasPorCerrar`, exportada para su `EXPLAIN`, VIVO-1D2B-01): abiertas, sin
+  cerrar, con `termina_en >= ahora`, abiertas y empezadas antes del corte, por `(termina_en, id)`
+  después de la marcadora, con `LIMIT`. Sale del índice parcial en su orden, sin ordenar.
+- **Las dos escrituras** (`cerrarAulas` y `anotarAulasEnUso`, en el mismo archivo): una sentencia
+  `UPDATE … WHERE id IN (SELECT … ORDER BY id FOR NO KEY UPDATE SKIP LOCKED)` por página, sin
+  transacción alrededor, que vuelve a comprobar sobre la fila tomada lo que decidió la regla: el
+  cierre, `cerrada_en IS NULL AND abierta_en < corte AND abierta_en >= inicio`; la anotación,
+  `cerrada_en IS NULL AND abierta_en < inicio AND inicio <= corte`. Una fila tomada por otra
+  transacción (la entrada de un moderador, el borrado definitivo de su clase) se salta y se revisa en
+  la corrida siguiente: nunca esperan. Las dos columnas que escriben no son llave, así que no chocan
+  con el `FOR KEY SHARE` de las llaves foráneas del registro de grabaciones.
+- **El orden de bloqueo:** cerrar y anotar toman solo las filas de `sesiones_en_vivo` de la página,
+  en orden de `id`, sin esperar; no forman ciclo con nadie.
+- **Las grabaciones no cambian:** `leerSesionesParaSondeo` sigue leyendo por `abierta_en` en los
+  últimos 30 días, cerradas o no.
+
+## Las series de clases en vivo en `db/series-en-vivo.ts` (ENVIVO-01ja, §E10)
+
+- **El modelo:** una serie es una fila de `series_en_vivo` (la clase, los días como mapa de bits con
+  el `CHECK series_en_vivo_dias`, la fecha de fin `hasta` como `DATE` local, la zona IANA `zona` con
+  que se programó, con `series_en_vivo_zona`, y su `version`). Cada fecha es una fila propia de
+  `sesiones_en_vivo` con `serie_id` (`ON DELETE SET NULL`), su `meeting_id`, su trabajo
+  `CLASE_POR_COMENZAR`, su entrada y su grabación. El `CHECK sesiones_en_vivo_serie_solo_en_clase`
+  impide que una sala tenga serie. La serie cae en cascada con su clase.
+- **Programar** (`programarSerie`): `bloquearClase`; `planearSerieNueva` de `core/` (título,
+  duración y fechas, en la zona del cuerpo); el `create` de la serie; **un** `createMany` con todas
+  las sesiones; y **un** `alGuardar` con todos los avisos, que el handler encola con **un**
+  `encolarVarios` y el `sql` de la transacción.
+- **Cambiar «esta y las siguientes»** (`editarSiguientes`): `bloquearClase`; el ancla dentro de la
+  clase, con su serie, decidida por `decidirOperacionDeCola` (404, `SESION_SIN_SERIE`,
+  `SESION_YA_INICIADA`, `SESION_TERMINADA` y `SERIE_MODIFICADA`, en ese orden); las candidatas (de la
+  serie, desde el inicio del ancla, sin abrir y sin terminar: `termina_en >= ahora`, el borde de
+  «Próximas») y **un** `deleteMany` por esos ids con `abierta_en IS NULL`; las que quedan de la
+  serie desde el inicio del día del ancla en su zona; un `planearCola` en la **zona guardada** de
+  la serie, con las fechas de las que quedan como ocupadas;
+  **un** `createMany`; el `updateMany` de la serie condicionado a la versión leída; y **un**
+  `alReprogramar` con los trabajos de las borradas y los avisos nuevos (un `cancelarVarios` y un
+  `encolarVarios`).
+- **Cancelar «esta y las siguientes»** (`cancelarSiguientes`): lo mismo sin crear; si no se borró
+  ninguna (el ancla se abrió en medio), `motivoSinFilasAfectadas` con el ancla releída; la última
+  sesión de la serie (`ORDER BY inicio DESC LIMIT 1`) da su nueva `hasta` en la zona de la serie, o
+  la serie se borra si no le queda ninguna; y **un** `alCancelar` (un `cancelarVarios`).
+- **Las abiertas y las terminadas sin abrir de la cola se conservan** (DH-66 (a); T-54) con su
+  trabajo, se cuentan como conservadas, y su fecha no se repite. Una que alguien abre mientras la
+  cola espera su fila no la borra el `deleteMany` (vuelve a evaluar `abierta_en IS NULL` sobre la
+  fila confirmada) y se cuenta como conservada.
+- **Número fijo de sentencias** por operación, sin importar cuántas sesiones toque, y ninguna
+  consulta dentro de un ciclo. Sin SQL propio ni `instantaneaUnica`. Las dos lecturas de la cola usan
+  `sesiones_en_vivo_serie_id_inicio_idx`.
+- **El orden de bloqueo:** la fila de la clase, después las sesiones y después la serie; el mismo del
+  borrado definitivo, sin ciclo. `db/sesiones-en-vivo.ts` exporta `nuevoMeetingId` y su
+  `SELECT_SESION` trae la serie de cada sesión (`vistaDeSesion` la agrega solo si la hay).

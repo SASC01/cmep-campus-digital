@@ -755,7 +755,7 @@ describe("ataque FIX-CLASES r1 (punto 3): aislamiento", () => {
     expect(rc.niveles).toEqual(Array.from({ length: CONEXIONES_DEL_POOL }, () => "read committed"))
   }, 60_000)
 
-  it("la opción solo se puede activar dentro de adapters/db: ningún archivo fuera de adapters/db nombra enTransaccion, instantaneaUnica o isolationLevel, index.ts no reexporta enTransaccion, isolationLevel solo vive en cliente.ts y la opción solo se pide en las treinta y dos lecturas (cuatro de clases, una de clases archivadas, una del conteo de borrado, dos del muro, dos de tareas, cuatro de entregas, dos de calificaciones, dos de recursos, dos de dudas, una de la exportación, dos de gestión de usuarios, una de movimientos, cinco de foros, una de sesiones en vivo y dos de salas)", () => {
+  it("la opción solo se puede activar dentro de adapters/db: ningún archivo fuera de adapters/db nombra enTransaccion, instantaneaUnica o isolationLevel, index.ts no reexporta enTransaccion, isolationLevel solo vive en cliente.ts y la opción solo se pide en las treinta y seis lecturas (cuatro de clases, una de clases archivadas, una del conteo de borrado, dos del muro, dos de tareas, cuatro de entregas, dos de calificaciones, dos de recursos, dos de dudas, una de la exportación, dos de gestión de usuarios, una de movimientos, cinco de foros, una de sesiones en vivo, dos de salas, tres de grabaciones y una de vínculos)", () => {
     const raiz = join(import.meta.dirname, "..", "src")
     const archivos = readdirSync(raiz, { recursive: true, encoding: "utf8" })
       .map((ruta) => ruta.split(sep).join("/"))
@@ -834,6 +834,10 @@ describe("ataque FIX-CLASES r1 (punto 3): aislamiento", () => {
       // del mismo archivo no la usan. listarMovimientosDeInscripcion (GET /admin/movimientos-inscripcion)
       // también. El conteo sigue siendo del texto de cada archivo, con sus comentarios.
       "adapters/db/gestion-de-usuarios.ts:2",
+      // ENVIVO-01d, C-34 (§E-01d.6): listarGrabacionesDeClase, leerGrabacionDeClase y
+      // listarGrabacionesAdmin corren en la instantánea única. El conteo es del texto del archivo; el
+      // número lo declara el programador.
+      "adapters/db/grabaciones.ts:3",
       "adapters/db/movimientos.ts:1",
       "adapters/db/publicaciones.ts:2",
       // CLASES-03a, C-2 (§D-R0; §D-0.4, §D-3.5 y §D-3.6): listarRecursos y leerRecurso corren en la
@@ -846,6 +850,8 @@ describe("ataque FIX-CLASES r1 (punto 3): aislamiento", () => {
       // del cursor). El conteo es del texto del archivo; el número lo declara el programador.
       "adapters/db/sesiones-en-vivo.ts:1",
       "adapters/db/tareas.ts:2",
+      // ENVIVO-01e, C-43 (§E-01e.1): listarVinculos (GET /admin/vinculos) corre en la instantánea única. El conteo es del texto del archivo; el número lo declara el programador.
+      "adapters/db/vinculos.ts:1",
     ])
   })
 })

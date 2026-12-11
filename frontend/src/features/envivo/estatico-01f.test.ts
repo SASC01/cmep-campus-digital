@@ -3,6 +3,9 @@
 // se vacían conservando las líneas.
 import { describe, expect, it } from "vitest"
 
+// ENVIVO-01g2 (§E-01g2.3, T-46 y M-01): los textos sueltos del JSX los da el analizador de TypeScript (los nodos JsxText con alguna letra); una interfaz, un type o un import nunca lo son.
+import { textosSueltosEnJsx } from "@/test/textos-sueltos-en-jsx"
+
 const fuentes = import.meta.glob<string>("/src/**/*.{ts,tsx}", {
   query: "?raw",
   import: "default",
@@ -30,21 +33,32 @@ const ESPERADOS = [
   "/src/components/en-vivo/data.ts",
   "/src/components/en-vivo/hooks.ts",
   "/src/components/en-vivo/lib.ts",
+  "/src/features/envivo/components/alcance-de-la-serie.tsx",
+  "/src/features/envivo/components/campos-de-la-serie.tsx",
+  "/src/features/envivo/components/dialogo-borrar-grabacion.tsx",
+  "/src/features/envivo/components/fila-de-grabacion-admin.tsx",
   "/src/features/envivo/components/fila-de-sala.tsx",
   "/src/features/envivo/components/fila-de-sesion.tsx",
+  "/src/features/envivo/components/fila-de-vinculo.tsx",
   "/src/features/envivo/components/formulario-sala.tsx",
   "/src/features/envivo/components/formulario-sesion.tsx",
+  "/src/features/envivo/components/formulario-vinculo.tsx",
+  "/src/features/envivo/components/lista-de-grabaciones-admin.tsx",
   "/src/features/envivo/components/lista-de-salas.tsx",
   "/src/features/envivo/components/lista-de-sesiones.tsx",
+  "/src/features/envivo/components/lista-de-vinculos.tsx",
   "/src/features/envivo/components/selector-de-invitados.tsx",
   "/src/features/envivo/data.ts",
   "/src/features/envivo/editar-sala-view.tsx",
+  "/src/features/envivo/en-vivo-admin-layout.tsx",
   "/src/features/envivo/en-vivo-view.tsx",
+  "/src/features/envivo/grabaciones-admin-view.tsx",
   "/src/features/envivo/hooks.ts",
   "/src/features/envivo/lib.ts",
   "/src/features/envivo/nueva-sala-view.tsx",
   "/src/features/envivo/salas-view.tsx",
   "/src/features/envivo/types.ts",
+  "/src/features/envivo/vinculos-view.tsx",
   "/src/services/envivoService.ts",
 ]
 
@@ -59,7 +73,7 @@ const fallasDe = (
   )
 
 describe("VIVO-1F27 · revisión estática de lo nuevo de 01f", () => {
-  it("VIVO-1F27 (precondición): el glob ve los veinte archivos de producción de 01f, 01g1 y 01h", () => {
+  it("VIVO-1F27 (precondición): el glob ve los treinta y un archivos de producción de 01f, 01g1, 01h, 01i y 01jb", () => {
     expect(DE_01F.map(([ruta]) => ruta).sort()).toEqual(ESPERADOS)
   })
 
@@ -80,9 +94,7 @@ describe("VIVO-1F27 · revisión estática de lo nuevo de 01f", () => {
 
   it("VIVO-1F27 (b): los textos solo en data.ts: ningún texto suelto en JSX ni en atributos de texto, y lib.ts y hooks.ts no escriben frases", () => {
     const enJsx = DE_01F.filter(([ruta]) => ruta.endsWith(".tsx")).flatMap(([ruta, texto]) =>
-      [...sinComentarios(texto).matchAll(/>([^<>{}=();]*\p{L}[^<>{}=();]*)</gu)].map(
-        (coincidencia) => `${ruta}: ${(coincidencia[1] ?? "").trim()}`,
-      ),
+      textosSueltosEnJsx(ruta, texto).map((textoSuelto) => `${ruta}: ${textoSuelto}`),
     )
     expect(enJsx).toEqual([])
     const atributos = DE_01F.flatMap(([ruta, texto]) =>
@@ -100,6 +112,102 @@ describe("VIVO-1F27 · revisión estática de lo nuevo de 01f", () => {
         ].map((coincidencia) => `${ruta}: ${coincidencia[2] ?? ""}`),
     )
     expect(frases).toEqual([])
+  })
+
+  // El componente con que terminan los casos 1 a 6: en varias líneas, así hay JsxText de solo blancos
+  // entre las etiquetas.
+  const componente = [
+    "export function Ejemplo() {",
+    "  return (",
+    "    <div>",
+    "      <p>Texto suelto</p>",
+    "    </div>",
+    "  )",
+    "}",
+  ]
+  it.each([
+    [
+      "1, una interfaz de varias líneas",
+      [
+        "interface EjemploProps {",
+        "  alCambiar: (valor: string) => void",
+        "  tituloRef: RefObject<HTMLHeadingElement | null>",
+        "}",
+        ...componente,
+      ],
+      ["Texto suelto"],
+    ],
+    [
+      "2, una interfaz en una sola línea",
+      ["interface EjemploProps { titulo: string }", ...componente],
+      ["Texto suelto"],
+    ],
+    [
+      "3, la llave de cierre sangrada",
+      ["interface EjemploProps {", "  titulo: string", "  }", ...componente],
+      ["Texto suelto"],
+    ],
+    [
+      "4, imports y exports de solo tipo",
+      [
+        'import { useState, type ReactNode } from "react"',
+        'import type { RefObject } from "react"',
+        "export { type EjemploProps }",
+        ...componente,
+      ],
+      ["Texto suelto"],
+    ],
+    [
+      "5, un type con llaves",
+      [
+        "type EjemploProps = { alCambiar: (valor: string) => void; ref: RefObject<HTMLElement | null> }",
+        ...componente,
+      ],
+      ["Texto suelto"],
+    ],
+    [
+      "6, un genérico con => void y una comparación",
+      [
+        "function Ejemplo<T>({ elegir }: { elegir: (valor: T) => void }) {",
+        "  const mayor = 2 > 1 && 1 < 2",
+        "  return (",
+        "    <div>",
+        "      <p>Texto suelto</p>",
+        "    </div>",
+        "  )",
+        "}",
+      ],
+      ["Texto suelto"],
+    ],
+    [
+      "7, el texto junto a una expresión",
+      [
+        "export function Ejemplo({ nombre }: { nombre: string }) {",
+        "  return <p>Hola {nombre}</p>",
+        "}",
+      ],
+      ["Hola"],
+    ],
+    [
+      "8, una cadena dentro de una expresión",
+      ["export function Ejemplo() {", '  return <p>{"Texto"}</p>', "}"],
+      [],
+    ],
+  ] as const)(
+    "VIVO-1F27 (b, control, caso %s): la regla lee los textos del JSX con el analizador de TypeScript",
+    (_caso, lineas, esperados) => {
+      const ejemplo = lineas.join("\n")
+      expect(textosSueltosEnJsx("ejemplo.tsx", ejemplo)).toEqual(esperados)
+    },
+  )
+
+  it("VIVO-1F27 (b, control): src/test/textos-sueltos-en-jsx.ts solo lo importan pruebas", () => {
+    const usos = deProduccion
+      .filter(([ruta]) => ruta !== "/src/test/textos-sueltos-en-jsx.ts")
+      .filter(([, texto]) => texto.includes("textos-sueltos-en-jsx"))
+      .map(([ruta]) => ruta)
+    expect(fuentes["/src/test/textos-sueltos-en-jsx.ts"]).toBeDefined()
+    expect(usos).toEqual([])
   })
 
   it("VIVO-1F27 (c): sin fetch(, console., ?? [], disabled, vidrio suelto, valores arbitrarios, colores sueltos, almacenamiento del navegador, target= ni rel=", () => {

@@ -1,4 +1,4 @@
-import type { MomentoDeSesiones } from "@campus/shared"
+import type { AntiguedadDeGrabaciones, MomentoDeSesiones } from "@campus/shared"
 
 // ENVIVO-01f (§E6.B.2). Claves de las clases en vivo, compartidas por features/envivo (01f), los
 // inicios de features/clases («Próximas clases en vivo», 01g1) y las salas del administrador (01h).
@@ -28,6 +28,17 @@ export const claveEditarSesion = (sesionEnVivoId: string) =>
 export const claveCancelarSesion = (sesionEnVivoId: string) =>
   [...CLAVE_PREFIJO_EN_VIVO, "cancelar", sesionEnVivoId] as const
 
+// ENVIVO-01jb (§E10.9): las mutaciones de una serie, cada una con su segmento fijo y el id canónico
+// (el claseId de la ruta o el id de la sesión ancla) en la tercera posición.
+export const claveProgramarSerie = (claseId: string) =>
+  [...CLAVE_PREFIJO_EN_VIVO, "programar-serie", claseId] as const
+
+export const claveEditarSiguientes = (sesionEnVivoId: string) =>
+  [...CLAVE_PREFIJO_EN_VIVO, "editar-siguientes", sesionEnVivoId] as const
+
+export const claveCancelarSiguientes = (sesionEnVivoId: string) =>
+  [...CLAVE_PREFIJO_EN_VIVO, "cancelar-siguientes", sesionEnVivoId] as const
+
 // La entrada al aula: la ruta viaja como variable de la mutación, para que una sala (01h) y una clase
 // en vivo compartan la clave y cada botón filtre la suya.
 export const CLAVE_ENTRADA_AL_AULA = [...CLAVE_PREFIJO_EN_VIVO, "entrada"] as const
@@ -55,3 +66,40 @@ export const claveEditarSala = (salaId: string) =>
 
 export const claveBorrarSala = (salaId: string) =>
   [...CLAVE_PREFIJO_EN_VIVO, "borrar-sala", salaId] as const
+
+// ENVIVO-01g2 (§E-01g2.1): las grabaciones de una clase. "grabaciones" alcanza la lista de toda clase (y,
+// con 01i, la del administrador, con su propio segmento fijo); el id va después del segmento fijo
+// "clase". La reproducción es una mutación: la ruta viaja como variable, como la entrada al aula.
+export const CLAVE_PREFIJO_DE_GRABACIONES = [...CLAVE_PREFIJO_EN_VIVO, "grabaciones"] as const
+
+export const claveGrabacionesDeClase = (claseId: string) =>
+  [...CLAVE_PREFIJO_DE_GRABACIONES, "clase", claseId] as const
+
+export const CLAVE_REPRODUCCION_DE_GRABACION = [...CLAVE_PREFIJO_EN_VIVO, "reproduccion"] as const
+
+// ENVIVO-01i (§E-01i.2): las grabaciones del administrador cuelgan del mismo prefijo, con su propio
+// segmento fijo "admin" (distinto de "clase"): una lápida invalida de una vez la lista del administrador
+// y la de cada clase. La antigüedad es un segmento de valores cerrados.
+export const CLAVE_PREFIJO_DE_GRABACIONES_ADMIN = [
+  ...CLAVE_PREFIJO_DE_GRABACIONES,
+  "admin",
+] as const
+
+export const claveGrabacionesAdmin = (antiguedad: AntiguedadDeGrabaciones) =>
+  [...CLAVE_PREFIJO_DE_GRABACIONES_ADMIN, antiguedad] as const
+
+// Los vínculos entre clases y las clases activas que se pueden vincular (de 100 en 100; no comparte
+// clave con las invitables de una sala, de 20 en 20). Son segmentos distintos.
+export const CLAVE_VINCULOS = [...CLAVE_PREFIJO_EN_VIVO, "vinculos"] as const
+
+export const CLAVE_CLASES_PARA_VINCULAR = [...CLAVE_PREFIJO_EN_VIVO, "vinculables"] as const
+
+// Claves de las mutaciones: borrar una grabación, vincular (la clase viaja como variable) y quitar un
+// vínculo.
+export const claveBorrarGrabacion = (grabacionId: string) =>
+  [...CLAVE_PREFIJO_EN_VIVO, "borrar-grabacion", grabacionId] as const
+
+export const CLAVE_VINCULAR = [...CLAVE_PREFIJO_EN_VIVO, "vincular"] as const
+
+export const claveQuitarVinculo = (claseId: string) =>
+  [...CLAVE_PREFIJO_EN_VIVO, "quitar-vinculo", claseId] as const

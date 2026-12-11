@@ -1,10 +1,19 @@
 import {
+  antiguedadDeGrabacionesSchema,
+  CODIGOS_ENVIVO,
+  CONFIRMAR_BORRADO_DE_GRABACION,
   crearSalaSchema,
   editarSalaSchema,
   editarSesionSchema,
+  editarSiguientesSchema,
+  esZonaValida,
   estadoDeTerminoDeBusqueda,
+  fechaLocal,
+  horaLocal,
   normalizarTextoLargo,
+  programarSerieSchema,
   programarSesionSchema,
+  revisarSerie,
 } from "@campus/shared"
 
 import { MENSAJES_DE_LA_ENTRADA, TEXTOS_DE_LA_ENTRADA } from "@/components/en-vivo/data"
@@ -18,53 +27,105 @@ import {
   mensajeDeErrorDeConsulta,
 } from "@/lib/errores-de-api"
 import { fechaLocalAIso, isoAFechaLocal } from "@/lib/fecha-local"
+import { formatearFechaLargaConAno } from "@/lib/format"
+import { unirPaginasSinRepetidas } from "@/lib/unir-paginas"
 import { CODIGOS_QUE_REDIRIGE_EL_CLIENTE, esApiError } from "@/services/apiClient"
 
 import {
   CAMPOS_DE_CURSOR,
+  CAMPOS_DE_CURSOR_DE_GRABACIONES,
   CAMPOS_PINTADOS,
   CAMPOS_PINTADOS_DE_LA_SALA,
+  CAMPOS_PINTADOS_DEL_VINCULO,
+  CAMPOS_PINTADOS_DE_LA_SERIE,
   CODIGOS_CON_AVISO,
+  CODIGOS_DE_LA_CLASE,
+  CODIGOS_DEL_ORIGEN,
+  CODIGOS_QUE_RENUEVAN_LAS_OPCIONES,
+  CODIGOS_QUE_SACAN_EL_VINCULO,
   CODIGOS_SIN_PROMESA,
   CODIGOS_QUE_REEMPLAZAN_LA_SALA,
   CODIGOS_QUE_RENUEVAN_LA_LISTA,
   CODIGOS_QUE_RENUEVAN_LAS_SALAS,
+  CODIGOS_QUE_RENUEVAN_LA_LISTA_DE_LA_SERIE,
+  DIAS_DE_CADA_DIA,
+  DIAS_DE_LA_SEMANA,
   GENERICOS_DE_SALAS,
+  GENERICOS_DE_SERIES,
+  GENERICOS_DE_SERIES_SIN_PROMESA,
+  GENERICOS_DE_VINCULOS,
   GENERICOS_POR_ACCION,
   GENERICOS_SIN_PROMESA,
   LIMITE_DE_CLASES_INVITABLES,
+  LIMITE_DE_CLASES_PARA_VINCULAR,
+  ORDEN_DE_LOS_CAMPOS_DE_LA_SERIE,
+  ORDEN_DE_LOS_CAMPOS_DE_LA_SESION,
+  LIMITE_DE_GRABACIONES_ADMIN,
   LIMITE_DE_PERSONAS_INVITABLES,
+  LIMITE_DE_VINCULOS,
   LIMITE_POR_PAGINA,
   OPCIONES_DE_DURACION,
+  RUTA_DE_LAS_GRABACIONES_ADMIN,
   RUTA_DE_LAS_SALAS,
+  RUTA_DE_LOS_VINCULOS,
   TEXTOS_EN_VIVO,
+  TEXTOS_GRABACIONES_ADMIN,
   TEXTOS_SALAS,
+  TEXTOS_SERIES,
+  TEXTOS_VINCULOS,
   TRADUCCION_DE_ERRORES_EN_VIVO,
+  TRADUCCION_DE_ERRORES_GRABACIONES_ADMIN,
   TRADUCCION_DE_ERRORES_SALAS,
+  TRADUCCION_DE_ERRORES_SERIES,
+  TRADUCCION_DE_ERRORES_VINCULOS,
 } from "./data"
 import type {
   AccionDeSala,
+  AccionDeSerie,
+  AccionDeVinculo,
   AccionEnVivo,
+  AntiguedadDeGrabaciones,
+  AplicacionDeLaRespuesta,
+  ClaseParaVincular,
+  ConfirmacionDeCambio,
+  ConteoDeLaSerie,
   CrearSala,
+  CursorDeGrabacionesAdmin,
   CursorDeSesiones,
+  DestinoDelErrorAlQuitar,
+  DestinoDelErrorDeGrabacion,
   DestinoDelErrorDeLaSala,
+  DestinoDelErrorDeVinculo,
   DestinoDelErrorAlCancelar,
   DestinoDelErrorAlGuardar,
+  DestinoDelErrorDeLaSerie,
   EditarSala,
   EditarSesion,
+  EditarSiguientes,
   ErroresFormulario,
   EstadoDeLaListaDeSesiones,
   EstadoDeLaSalaEditada,
+  GrabacionAdmin,
   ModoDelFormulario,
   ModoDelFormularioDeSala,
+  ModoDelFormularioDeSerie,
   MomentoDeSesiones,
   OpcionDeDuracion,
+  OrigenActual,
+  ProgramarSerie,
   ProgramarSesion,
+  Repeticion,
   RevisionDeLaBusqueda,
   Sala,
+  SerieDeLaSesion,
+  SesionConSerie,
   SesionEnVivo,
+  ValoresDeLaSerie,
   ValoresDelFormularioDeSala,
   ValoresDelFormularioDeSesion,
+  ValoresDelFormularioDeVinculo,
+  Vinculo,
+  VistaDelFormulario,
 } from "./types"
 
 // ENVIVO-01f (§E6.B.2, §E6.B.5): funciones puras de la página «Clases en vivo».
@@ -561,3 +622,699 @@ export const pideFocoAlTitulo = (estado: unknown): boolean =>
   estado !== null &&
   "enfocarTitulo" in estado &&
   estado.enfocarTitulo === true
+
+// ---------- ENVIVO-01i: las grabaciones y los vínculos del administrador (§E-01i.1, §E-01i.3) ----------
+
+// Los errores de las grabaciones: el genérico EI-19 al borrar; en la lista, EI-13 si un cursor ya no
+// sirve y, si no, el texto fijo EI-11, nunca el del servidor.
+export const mensajeDeErrorDeGrabacionAdmin = (error: unknown): string =>
+  mensajeDeErrorDeApi(error, {
+    ...TRADUCCION_DE_ERRORES_GRABACIONES_ADMIN,
+    generico: TEXTOS_GRABACIONES_ADMIN.generico,
+  })
+
+export const mensajeDeConsultaDeGrabacionesAdmin = (error: unknown): string => {
+  if (esErrorDeCursor(error, CAMPOS_DE_CURSOR_DE_GRABACIONES)) {
+    return TEXTOS_GRABACIONES_ADMIN.cursorVencido
+  }
+  return mensajeDeErrorDeConsulta(
+    error,
+    { ...TRADUCCION_DE_ERRORES_GRABACIONES_ADMIN, generico: TEXTOS_GRABACIONES_ADMIN.cargaFallida },
+    TEXTOS_GRABACIONES_ADMIN.cargaFallida,
+  )
+}
+
+// Los errores de los vínculos: el genérico de cada acción (EI-25 o EI-31); en la lista, el texto fijo
+// EI-29 (el cursor de los vínculos es la llave y no vence: no hay frase de cursor).
+export const mensajeDeErrorDeVinculo = (error: unknown, accion: AccionDeVinculo): string =>
+  mensajeDeErrorDeApi(error, {
+    ...TRADUCCION_DE_ERRORES_VINCULOS,
+    generico: GENERICOS_DE_VINCULOS[accion],
+  })
+
+export const mensajeDeConsultaDeVinculos = (error: unknown): string =>
+  mensajeDeErrorDeConsulta(
+    error,
+    { ...TRADUCCION_DE_ERRORES_VINCULOS, generico: TEXTOS_VINCULOS.cargaFallida },
+    TEXTOS_VINCULOS.cargaFallida,
+  )
+
+// K-01, con los cursores de cada lista: sin datos, el error o la carga; con datos, el error si un cursor
+// venció o si el fallo no es de la red o del servidor; si lo es, la lista se conserva.
+export const estadoDeLaListaAdmin = (
+  consulta: { data: unknown; isError: boolean; error: unknown },
+  camposDeCursor: readonly string[],
+): EstadoDeLaListaDeSesiones => {
+  if (consulta.data === undefined) return consulta.isError ? "error" : "cargando"
+  if (!consulta.isError) return "datos"
+  if (esErrorDeCursor(consulta.error, camposDeCursor)) return "error"
+  return esFalloDeRedOServidor(consulta.error) ? "datos" : "error"
+}
+
+// Las rutas de la API: la lista de grabaciones (ruta 15), el borrado confirmado (ruta 17), los vínculos
+// (rutas 19 a 21) y las clases activas que se pueden vincular.
+export const rutaDeLasGrabacionesAdmin = (
+  antiguedad: AntiguedadDeGrabaciones,
+  pagina: CursorDeGrabacionesAdmin | null,
+): string => {
+  const parametros = new URLSearchParams({
+    antiguedad,
+    limite: String(LIMITE_DE_GRABACIONES_ADMIN),
+  })
+  if (pagina !== null) {
+    parametros.set("cursor", pagina.cursor)
+    parametros.set("cursorGrabadaEn", pagina.cursorGrabadaEn)
+  }
+  return `${RUTA_DE_LAS_GRABACIONES_ADMIN}?${parametros.toString()}`
+}
+
+export const rutaDeBorrarGrabacion = (grabacionId: string): string => {
+  const parametros = new URLSearchParams({ confirmar: CONFIRMAR_BORRADO_DE_GRABACION })
+  return `${RUTA_DE_LAS_GRABACIONES_ADMIN}/${grabacionId}?${parametros.toString()}`
+}
+
+export const rutaDeLosVinculos = (cursor: string | null): string => {
+  const parametros = new URLSearchParams({ limite: String(LIMITE_DE_VINCULOS) })
+  if (cursor !== null) parametros.set("cursor", cursor)
+  return `${RUTA_DE_LOS_VINCULOS}?${parametros.toString()}`
+}
+
+export const rutaDelVinculo = (claseId: string): string => `/api/admin/clases/${claseId}/vinculo`
+
+export const rutaDeClasesParaVincular = (cursor: string | null): string => {
+  const parametros = new URLSearchParams({
+    estado: "activas",
+    limite: String(LIMITE_DE_CLASES_PARA_VINCULAR),
+  })
+  if (cursor !== null) parametros.set("cursor", cursor)
+  return `/api/admin/clases?${parametros.toString()}`
+}
+
+// La página siguiente de las grabaciones lleva los dos cursores; sin uno de los dos no hay.
+export const paginaSiguienteDeGrabacionesAdmin = (respuesta: {
+  siguienteCursor: string | null
+  siguienteCursorGrabadaEn: string | null
+}): CursorDeGrabacionesAdmin | undefined => {
+  if (respuesta.siguienteCursor === null || respuesta.siguienteCursorGrabadaEn === null) {
+    return undefined
+  }
+  return { cursor: respuesta.siguienteCursor, cursorGrabadaEn: respuesta.siguienteCursorGrabadaEn }
+}
+
+// El filtro de la URL: un valor que no es de la lista (o ninguno) es «Todas».
+export const antiguedadDeLaUrl = (valor: string | null): AntiguedadDeGrabaciones => {
+  const resultado = antiguedadDeGrabacionesSchema.safeParse(valor)
+  return resultado.success ? resultado.data : "todas"
+}
+
+// «Duración»: los minutos redondeados al más cercano, nunca 0; sin duración conocida, EI-07.
+export const textoDeDuracionDeGrabacionAdmin = (segundos: number | null): string => {
+  if (segundos === null) return TEXTOS_GRABACIONES_ADMIN.sinDato
+  const minutos = Math.max(1, Math.round(segundos / 60))
+  if (minutos === 1) return TEXTOS_GRABACIONES_ADMIN.unMinuto
+  return textoDeDuracion(minutos)
+}
+
+const LISTA_DE_NOMBRES = new Intl.ListFormat("es", { type: "conjunction" })
+
+// «Se ve en»: los nombres en el orden del servidor, unidos como se dicen; sin clases, EI-06 según el
+// origen de la grabación.
+export const textoDeDondeSeVe = (grabacion: GrabacionAdmin): string => {
+  if (grabacion.clases.length === 0) return TEXTOS_GRABACIONES_ADMIN.sinClases[grabacion.origen]
+  return LISTA_DE_NOMBRES.format(grabacion.clases.map((clase) => clase.nombre))
+}
+
+// EI-16: dónde deja de verse y que no se puede deshacer.
+export const cuerpoDelDialogoDeBorrar = (grabacion: GrabacionAdmin): readonly string[] => {
+  const donde =
+    grabacion.clases.length === 0
+      ? TEXTOS_GRABACIONES_ADMIN.ningunaClaseLaMuestra
+      : TEXTOS_GRABACIONES_ADMIN.dejaraDeVerseEn(
+          LISTA_DE_NOMBRES.format(grabacion.clases.map((clase) => clase.nombre)),
+        )
+  return [donde, TEXTOS_GRABACIONES_ADMIN.noSePuedeDeshacer]
+}
+
+// DH-50 (a): sin distinguir mayúsculas ni acentos.
+const compararNombres = (a: string, b: string): number =>
+  a.localeCompare(b, "es", { sensitivity: "base" })
+
+// DH-50 (a): por el nombre de la clase que recibe; a igualdad, por el de la clase de origen y por el id.
+export const ordenarVinculos = (vinculos: readonly Vinculo[]): Vinculo[] =>
+  [...vinculos].sort(
+    (a, b) =>
+      compararNombres(a.clase.nombre, b.clase.nombre) ||
+      compararNombres(a.origen.nombre, b.origen.nombre) ||
+      a.clase.id.localeCompare(b.clase.id),
+  )
+
+// N-02: las opciones de «Vincular», por nombre con la misma comparación; a igualdad, por el id.
+export const ordenarClasesPorNombre = (clases: readonly ClaseParaVincular[]): ClaseParaVincular[] =>
+  [...clases].sort((a, b) => compararNombres(a.nombre, b.nombre) || a.id.localeCompare(b.id))
+
+// M-01, DH-53 (a): de quién recibe hoy la clase elegida, leído de la lista de vínculos cargada
+// (`undefined` si la lista está cargando o en error). Sin ella en lo cargado: ninguno si la lista está
+// completa; desconocido si quedan páginas sin pedir.
+export const origenActualDe = (
+  claseId: string,
+  origenId: string,
+  vinculos: readonly Vinculo[] | undefined,
+  hayMasPaginas: boolean,
+): OrigenActual => {
+  if (vinculos === undefined) return { tipo: "desconocido" }
+  const vinculo = vinculos.find((fila) => fila.clase.id === claseId)
+  if (vinculo === undefined) return hayMasPaginas ? { tipo: "desconocido" } : { tipo: "ninguno" }
+  if (vinculo.origen.id === origenId) return { tipo: "mismo" }
+  return { tipo: "otro", nombre: vinculo.origen.nombre }
+}
+
+// El texto de la confirmación de cambiar de origen (EI-34 o EI-35).
+export const textoDeLaConfirmacionDeCambio = (confirmacion: ConfirmacionDeCambio): string => {
+  if (confirmacion.tipo === "otro") {
+    return TEXTOS_VINCULOS.cambioDeOrigen(
+      confirmacion.clase,
+      confirmacion.actual,
+      confirmacion.nuevo,
+    )
+  }
+  return TEXTOS_VINCULOS.origenDesconocido(confirmacion.clase, confirmacion.nuevo)
+}
+
+// EI-23 y VC-01: los dos campos elegidos y distintos.
+export const validarFormularioDeVinculo = (
+  valores: ValoresDelFormularioDeVinculo,
+): ErroresFormulario => {
+  const errores: ErroresFormulario = {}
+  if (valores.claseId === "") errores.claseId = TEXTOS_VINCULOS.eligeLaClase
+  if (valores.origenId === "") errores.origenId = TEXTOS_VINCULOS.eligeElOrigen
+  if (valores.claseId !== "" && valores.claseId === valores.origenId) {
+    errores.origenId = TEXTOS_VINCULOS.aSiMisma
+  }
+  return errores
+}
+
+// Lo elegido se conserva salvo que la opción ya no esté en la lista renovada.
+export const eleccionVigente = (
+  id: string,
+  clases: readonly ClaseParaVincular[] | undefined,
+): string => {
+  if (id === "" || clases === undefined) return id
+  return clases.some((clase) => clase.id === id) ? id : ""
+}
+
+// §E-01i.3: dónde va el error de «Vincular». Nada ante lo que redirige; bajo «Clase de origen» o «Clase
+// que recibe» según el código o el campo de un VALIDACION sin ruta; cualquier otro, al formulario.
+export const destinoDelErrorDeVinculo = (error: unknown): DestinoDelErrorDeVinculo => {
+  if (errorQueRedirigeElCliente(error)) return { tipo: "ninguno" }
+  const texto = mensajeDeErrorDeVinculo(error, "vincular")
+  if (esApiError(error) && CODIGOS_DEL_ORIGEN.includes(error.codigo)) {
+    return { tipo: "campos", errores: { origenId: texto } }
+  }
+  if (esApiError(error) && CODIGOS_DE_LA_CLASE.includes(error.codigo)) {
+    return { tipo: "campos", errores: { claseId: texto } }
+  }
+  const errores = erroresDeFormularioDeApi(error, CAMPOS_PINTADOS_DEL_VINCULO, (otro) =>
+    mensajeDeErrorDeVinculo(otro, "vincular"),
+  )
+  if (errores !== null) return { tipo: "campos", errores }
+  return { tipo: "general", texto }
+}
+
+// §E-01i.2: los errores de vincular que cambian las opciones o la tabla.
+export const renuevaLasOpciones = (error: unknown): boolean =>
+  esApiError(error) && CODIGOS_QUE_RENUEVAN_LAS_OPCIONES.includes(error.codigo)
+
+export const renuevaLosVinculos = (error: unknown): boolean =>
+  tieneCodigo(error, CODIGOS_ENVIVO.VINCULO_EN_CADENA) || tieneCodigo(error, "CLASE_ARCHIVADA")
+
+// La grabación ya no existe: el 404 o un VALIDACION de grabacionId (sin ruta).
+export const grabacionQueYaNoExiste = (error: unknown): boolean =>
+  tieneCodigo(error, CODIGOS_ENVIVO.GRABACION_NO_ENCONTRADA) ||
+  campoDeErrorDeApi(error) === "grabacionId"
+
+// §E-01i.3: qué hace el diálogo con el error del borrado.
+export const destinoDelErrorDeGrabacion = (error: unknown): DestinoDelErrorDeGrabacion => {
+  if (errorQueRedirigeElCliente(error)) return { tipo: "ninguno" }
+  const texto = mensajeDeErrorDeGrabacionAdmin(error)
+  if (grabacionQueYaNoExiste(error)) return { tipo: "ya-no-existe", texto }
+  return { tipo: "dentro", texto }
+}
+
+// El vínculo ya no está como la tabla lo muestra: VC-02, sin acceso o un VALIDACION de claseId.
+export const vinculoQueYaNoEsta = (error: unknown): boolean =>
+  (esApiError(error) && CODIGOS_QUE_SACAN_EL_VINCULO.includes(error.codigo)) ||
+  campoDeErrorDeApi(error) === "claseId"
+
+// §E-01i.3: «Sí, quitar vínculo» avisa siempre (salvo lo que redirige); si el vínculo ya no está, la
+// fila sale.
+export const destinoDelErrorAlQuitar = (error: unknown): DestinoDelErrorAlQuitar => {
+  if (errorQueRedirigeElCliente(error)) return { tipo: "ninguno" }
+  return {
+    tipo: "aviso",
+    texto: mensajeDeErrorDeVinculo(error, "quitar"),
+    sale: vinculoQueYaNoEsta(error),
+  }
+}
+
+// Las opciones de «Vincular»: las clases de las páginas cargadas, sin repetidas y por nombre (N-02).
+export const clasesParaVincularDe = (
+  paginas: readonly { clases: readonly ClaseParaVincular[] }[],
+): ClaseParaVincular[] =>
+  ordenarClasesPorNombre(
+    unirPaginasSinRepetidas(paginas.map((pagina) => pagina.clases)).map((clase) => ({
+      id: clase.id,
+      nombre: clase.nombre,
+    })),
+  )
+
+// Los vínculos de las páginas cargadas, en orden alfabético (DH-50 (a)). El cursor de los vínculos es la
+// llave de la clase que recibe: una clase no se repite entre páginas.
+export const vinculosDeLasPaginas = (
+  paginas: readonly { vinculos: readonly Vinculo[] }[],
+): Vinculo[] => ordenarVinculos(paginas.flatMap((pagina) => pagina.vinculos))
+
+// ---------- ENVIVO-01jb: las series de clases en vivo (§E10.7, §E10.9) ----------
+
+// S-E10-6: la zona IANA del navegador de quien programa.
+export const zonaDelNavegador = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone
+
+// Los días que se mandan: con «Cada día», de lunes a viernes (DH-61 (a)); si no, los marcados, en orden.
+export const diasDeLaRepeticion = (valores: ValoresDeLaSerie): number[] =>
+  valores.repeticion === "dia" ? [...DIAS_DE_CADA_DIA] : [...valores.dias].sort((a, b) => a - b)
+
+// N-46: la serie trae la zona y la versión (solo las reciben quienes gestionan). R-62: una zona que este
+// navegador no conoce haría lanzar a Intl al leer la hora del ancla; sin ella no se ofrece el alcance.
+export const tieneSerieGestionable = (sesion: SesionEnVivo): sesion is SesionConSerie =>
+  sesion.serie !== undefined &&
+  sesion.serie.zona !== undefined &&
+  sesion.serie.version !== undefined &&
+  esZonaValida(sesion.serie.zona)
+
+// §E10.9 y N-46: «Solo esta» y «Esta y las siguientes» solo en «Próximas», para quien gestiona, fuera de
+// la solo lectura y con la zona y la versión de la serie.
+export const ofreceElAlcance = (
+  sesion: SesionEnVivo,
+  gestiona: boolean,
+  soloLectura: boolean,
+  momento: MomentoDeSesiones,
+): boolean => momento === "proximas" && gestiona && !soloLectura && tieneSerieGestionable(sesion)
+
+// DH-67 (b): la zona con que se programó la serie, guardada en ella.
+export const zonaDeLaSerie = (sesion: SesionConSerie): string => sesion.serie.zona
+
+// DH-68 (a): la fecha local del ancla en la zona de la serie.
+export const desdeDeLaCola = (sesion: SesionConSerie): string =>
+  fechaLocal(new Date(sesion.inicio), zonaDeLaSerie(sesion))
+
+// «Esta y las siguientes»: los días y la fecha de fin de la serie, y la hora del ancla en la zona de la
+// serie (DH-68 (a)), nunca en la del navegador.
+export const valoresDeLaSerie = (sesion: SesionConSerie): ValoresDeLaSerie => ({
+  repeticion: "semana",
+  dias: [...sesion.serie.dias].sort((a, b) => a - b),
+  hora: horaLocal(new Date(sesion.inicio), zonaDeLaSerie(sesion)),
+  desde: desdeDeLaCola(sesion),
+  hasta: sesion.serie.hasta,
+})
+
+// El nombre que este navegador resuelve para una zona, o null si no la conoce.
+const zonaResuelta = (zona: string): string | null => {
+  try {
+    return new Intl.DateTimeFormat("en-US", { timeZone: zona }).resolvedOptions().timeZone
+  } catch {
+    return null
+  }
+}
+
+// DH-68 (a) y O-09: si se pinta RE-30. Se comparan los nombres que resuelve este navegador (la serie
+// guarda la zona tal como llegó); si no conoce la de la serie, el texto tal cual. Nunca lanza.
+export const zonaDistintaDeLaDelNavegador = (sesion: SesionConSerie): boolean => {
+  const delNavegador = zonaDelNavegador()
+  const deLaSerie = zonaResuelta(zonaDeLaSerie(sesion))
+  if (deLaSerie === null) return zonaDeLaSerie(sesion) !== delNavegador
+  return deLaSerie !== (zonaResuelta(delNavegador) ?? delNavegador)
+}
+
+// Un desfase en lugar de un nombre («GMT-06:00», «UTC+1»).
+const PARECE_DESFASE = /^(GMT|UTC)/
+
+// N-45: el nombre en español que da el navegador para la zona y, si no lo tiene (Intl lanza, no hay
+// nombre, viene vacío o es un desfase), el IANA tal cual. Nunca lanza.
+export const nombreDeLaZona = (zona: string): string => {
+  try {
+    const partes = new Intl.DateTimeFormat("es-MX", {
+      timeZone: zona,
+      timeZoneName: "longGeneric",
+    }).formatToParts(new Date(0))
+    const nombre = partes.find((parte) => parte.type === "timeZoneName")?.value.trim() ?? ""
+    if (nombre === "" || PARECE_DESFASE.test(nombre)) return zona
+    return nombre
+  } catch {
+    return zona
+  }
+}
+
+// Los cuerpos: base son el título y la duración del formulario.
+export const cuerpoDeProgramarSerie = (
+  valores: ValoresDeLaSerie,
+  base: ValoresDelFormularioDeSesion,
+  zona: string,
+): ProgramarSerie => ({
+  titulo: normalizarTextoLargo(base.titulo),
+  duracionMinutos: Number(base.duracionMinutos),
+  dias: diasDeLaRepeticion(valores),
+  hora: valores.hora,
+  desde: valores.desde,
+  hasta: valores.hasta,
+  zona,
+})
+
+// DH-67 (b): sin zona; el servidor usa la guardada en la serie.
+export const cuerpoDeEditarSiguientes = (
+  valores: ValoresDeLaSerie,
+  base: ValoresDelFormularioDeSesion,
+  version: number,
+): EditarSiguientes => ({
+  titulo: normalizarTextoLargo(base.titulo),
+  duracionMinutos: Number(base.duracionMinutos),
+  dias: diasDeLaRepeticion(valores),
+  hora: valores.hora,
+  hasta: valores.hasta,
+  version,
+})
+
+// revisarSerie lanza (RangeError de Intl) con una zona que este navegador no conoce.
+const revisarSinLanzar = (datos: Parameters<typeof revisarSerie>[0]) => {
+  try {
+    return revisarSerie(datos)
+  } catch {
+    return null
+  }
+}
+
+// El esquema de shared/ y revisarSerie (la misma del servidor), con los errores por campo y, si no hay,
+// las fechas que se crearían. Sin fechas ocupadas: el cliente no sabe qué clases se conservan (R-63).
+const revisarElFormularioDeLaSerie = (
+  valores: ValoresDeLaSerie,
+  base: ValoresDelFormularioDeSesion,
+  modo: ModoDelFormularioDeSerie,
+  ahora: Date,
+  zona: string,
+  desdeDeLaColaElegido?: string,
+): { errores: ErroresFormulario; inicios: Date[] } => {
+  const desde = desdeDeLaColaElegido ?? valores.desde
+  const forma =
+    modo === "siguientes"
+      ? editarSiguientesSchema.safeParse(cuerpoDeEditarSiguientes(valores, base, 0))
+      : programarSerieSchema.safeParse(cuerpoDeProgramarSerie({ ...valores, desde }, base, zona))
+  if (!forma.success) return { errores: erroresPorCampo(forma.error.issues), inicios: [] }
+  const resultado = revisarSinLanzar({
+    dias: diasDeLaRepeticion(valores),
+    hora: valores.hora,
+    desde,
+    hasta: valores.hasta,
+    zona,
+    ahora,
+    fechasOcupadas: new Set<string>(),
+    modo: modo === "siguientes" ? "cola" : "nueva",
+  })
+  // R-62: una zona guardada que este navegador no conoce. Sin línea del conteo; decide el servidor.
+  if (resultado === null) return { errores: {}, inicios: [] }
+  if (resultado.tipo === "error") {
+    return { errores: { [resultado.campo]: resultado.mensaje }, inicios: [] }
+  }
+  return { errores: {}, inicios: resultado.inicios }
+}
+
+// `zona` es la del navegador al programar y la de la serie en «siguientes» (DH-67 (b)).
+export const validarFormularioDeLaSerie = (
+  valores: ValoresDeLaSerie,
+  base: ValoresDelFormularioDeSesion,
+  modo: ModoDelFormularioDeSerie,
+  ahora: Date,
+  zona: string,
+  desdeDeLaColaElegido?: string,
+): ErroresFormulario =>
+  revisarElFormularioDeLaSerie(valores, base, modo, ahora, zona, desdeDeLaColaElegido).errores
+
+// La línea del conteo, o null si la validación local tiene errores. Las fechas, locales de la zona del
+// cálculo.
+export const conteoDeLaSerie = (
+  valores: ValoresDeLaSerie,
+  base: ValoresDelFormularioDeSesion,
+  modo: ModoDelFormularioDeSerie,
+  ahora: Date,
+  zona: string,
+  desdeDeLaColaElegido?: string,
+): ConteoDeLaSerie | null => {
+  const { errores, inicios } = revisarElFormularioDeLaSerie(
+    valores,
+    base,
+    modo,
+    ahora,
+    zona,
+    desdeDeLaColaElegido,
+  )
+  const primera = inicios.at(0)
+  const ultima = inicios.at(-1)
+  if (hayErrores(errores) || primera === undefined || ultima === undefined) return null
+  return {
+    total: inicios.length,
+    primera: fechaLocal(primera, zona),
+    ultima: fechaLocal(ultima, zona),
+  }
+}
+
+// RE-11 a RE-12, RE-19: una fecha de calendario (AAAA-MM-DD) con su día de la semana, leída al mediodía
+// UTC y escrita en UTC, para que ninguna zona la mueva de día.
+export const fechaDeFinVisible = (fecha: string): string =>
+  formatearFechaLargaConAno(new Date(`${fecha}T12:00:00.000Z`), "UTC")
+
+// RE-11 (al programar) o RE-12 (en «Esta y las siguientes»).
+export const textoDelConteo = (conteo: ConteoDeLaSerie, modo: ModoDelFormularioDeSerie): string => {
+  const primera = fechaDeFinVisible(conteo.primera)
+  const ultima = fechaDeFinVisible(conteo.ultima)
+  if (modo === "siguientes") return TEXTOS_SERIES.conteoDeLaCola(conteo.total, primera, ultima)
+  return TEXTOS_SERIES.conteoAlProgramar(conteo.total, primera, ultima)
+}
+
+// DH-65 (c), RE-32: el botón dice el número con datos válidos; si no, «Programar».
+export const textoDelBotonProgramar = (conteo: ConteoDeLaSerie | null): string =>
+  conteo === null ? TEXTOS_EN_VIVO.programar : TEXTOS_SERIES.botonProgramar(conteo.total)
+
+const LISTA_DE_DIAS = new Intl.ListFormat("es-MX", { type: "conjunction" })
+
+const sonLosDias = (dias: readonly number[], esperados: readonly number[]): boolean =>
+  dias.length === esperados.length && esperados.every((dia) => dias.includes(dia))
+
+// RE-19 y RE-29: la etiqueta de la fila de una sesión de una serie.
+export const textoDeLaRepeticion = (serie: SerieDeLaSesion): string => {
+  const fecha = fechaDeFinVisible(serie.hasta)
+  if (sonLosDias(serie.dias, DIAS_DE_CADA_DIA)) return TEXTOS_SERIES.repiteEntreSemana(fecha)
+  if (sonLosDias(serie.dias, [1, 2, 3, 4, 5, 6, 7])) return TEXTOS_SERIES.repiteDiario(fecha)
+  const nombres = DIAS_DE_LA_SEMANA.filter((dia) => serie.dias.includes(dia.dia)).map(
+    (dia) => dia.plural,
+  )
+  return TEXTOS_SERIES.repiteLos(LISTA_DE_DIAS.format(nombres), fecha)
+}
+
+// RE-23 y RE-24: el aviso de éxito, con el agregado de las conservadas si las hay (T-54).
+export const avisoDeLaColaGuardada = (programadas: number, conservadas: number): string =>
+  conservadas === 0
+    ? TEXTOS_SERIES.guardadas(programadas)
+    : TEXTOS_SERIES.conAgregado(
+        TEXTOS_SERIES.guardadas(programadas),
+        TEXTOS_SERIES.conservadasSinCambio(conservadas),
+      )
+
+export const avisoDeLaColaCancelada = (canceladas: number, conservadas: number): string =>
+  conservadas === 0
+    ? TEXTOS_SERIES.canceladas(canceladas)
+    : TEXTOS_SERIES.conAgregado(
+        TEXTOS_SERIES.canceladas(canceladas),
+        TEXTOS_SERIES.conservadasSinCancelar(conservadas),
+      )
+
+// Los errores de una serie, con la traducción y el genérico de la acción (RE-25 o RE-26).
+export const mensajeDeErrorDeSerie = (error: unknown, accion: AccionDeSerie): string =>
+  mensajeDeErrorDeApi(error, {
+    ...TRADUCCION_DE_ERRORES_SERIES,
+    generico: GENERICOS_DE_SERIES[accion],
+  })
+
+// La misma regla que avisoTrasLaSoloLectura y avisoConLaVistaDesmontada, con la traducción y los
+// genéricos de la serie: en solo lectura, un código sin promesa da su texto y un fallo de la red o del
+// servidor sin texto propio, el genérico sin promesa; desmontada, el aviso completo; lo que redirige,
+// nada.
+export const avisoDeSerieFueraDeLaVista = (
+  error: unknown,
+  accion: AccionDeSerie,
+  claseEnSoloLectura: boolean,
+): string | null => {
+  if (errorQueRedirigeElCliente(error)) return null
+  if (!claseEnSoloLectura) return mensajeDeErrorDeSerie(error, accion)
+  if (esApiError(error) && CODIGOS_SIN_PROMESA.includes(error.codigo)) {
+    return mensajeDeErrorDeSerie(error, accion)
+  }
+  if (!esFalloDeRedOServidor(error)) return null
+  if (
+    esApiError(error) &&
+    Object.hasOwn(TRADUCCION_DE_ERRORES_SERIES.mensajesPorCodigo, error.codigo)
+  ) {
+    return null
+  }
+  return GENERICOS_DE_SERIES_SIN_PROMESA[accion]
+}
+
+// Un 404 o un 409 de una clase en vivo o de su serie que ya no está como la fila la muestra.
+export const renuevaLaListaPorLaSerie = (error: unknown): boolean =>
+  esApiError(error) && CODIGOS_QUE_RENUEVAN_LA_LISTA_DE_LA_SERIE.includes(error.codigo)
+
+// Programar una serie o «Esta y las siguientes», con la vista montada: nada ante lo que redirige; el
+// conflicto de la serie en el formulario (RE-20, solo en «siguientes»); un aviso ante la clase en vivo
+// ya abierta o sin serie (se cierra el formulario), la que ya no existe o ya terminó (sale la fila), la
+// clase archivada o sin acceso; el error de un campo pintado en ese modo bajo su campo; cualquier otro,
+// en el formulario.
+export const destinoDelErrorDeLaSerie = (
+  error: unknown,
+  modo: ModoDelFormularioDeSerie,
+): DestinoDelErrorDeLaSerie => {
+  if (errorQueRedirigeElCliente(error)) return { tipo: "ninguno" }
+  const texto = mensajeDeErrorDeSerie(error, "guardar")
+  if (modo === "siguientes" && tieneCodigo(error, CODIGOS_ENVIVO.SERIE_MODIFICADA)) {
+    return { tipo: "conflicto", texto }
+  }
+  if (tieneCodigo(error, CODIGOS_ENVIVO.SESION_YA_INICIADA)) {
+    return { tipo: "aviso", texto, despues: "cerrar" }
+  }
+  if (tieneCodigo(error, CODIGOS_ENVIVO.SESION_SIN_SERIE)) {
+    return { tipo: "aviso", texto, despues: "cerrar" }
+  }
+  if (
+    tieneCodigo(error, CODIGOS_ENVIVO.SESION_NO_ENCONTRADA) ||
+    tieneCodigo(error, CODIGOS_ENVIVO.SESION_TERMINADA)
+  ) {
+    return { tipo: "aviso", texto, despues: "salir" }
+  }
+  if (esApiError(error) && CODIGOS_CON_AVISO.includes(error.codigo)) {
+    return { tipo: "aviso", texto, despues: "nada" }
+  }
+  const errores = erroresDeFormularioDeApi(error, CAMPOS_PINTADOS_DE_LA_SERIE[modo], (otro) =>
+    mensajeDeErrorDeSerie(otro, "guardar"),
+  )
+  if (errores !== null) return { tipo: "campos", errores }
+  return { tipo: "general", texto }
+}
+
+// T-55 (§E10.7): los campos que pinta cada vista del formulario.
+export const camposPintadosDeLaVista = (vista: VistaDelFormulario): readonly string[] => {
+  if (vista === "programar" || vista === "editar") return CAMPOS_PINTADOS
+  return CAMPOS_PINTADOS_DE_LA_SERIE[vista]
+}
+
+// T-55 y M-14 (§E10.7, §E10.9): el destino de un error, calculado con la vista del envío, en la vista
+// que se ve al llegar la respuesta. Un campo queda bajo su `ErrorDeCampo` solo si lo pintan las dos
+// vistas; si no, su texto va al mensaje del formulario. Un conflicto en otra vista no se registra: su
+// texto va al mensaje del formulario y nada se reemplaza solo.
+export const destinoEnLaVista = (
+  destino: DestinoDelErrorAlGuardar,
+  enviadaEn: VistaDelFormulario,
+  vista: VistaDelFormulario,
+): DestinoDelErrorAlGuardar => {
+  if (enviadaEn === vista) return destino
+  if (destino.tipo === "conflicto") return { tipo: "general", texto: destino.texto }
+  if (destino.tipo !== "campos") return destino
+  const pintados = camposPintadosDeLaVista(vista)
+  const fuera = Object.entries(destino.errores).find(([campo]) => !pintados.includes(campo))
+  if (fuera === undefined) return destino
+  return { tipo: "general", texto: fuera[1] ?? "" }
+}
+
+// T-58 (§E10.V, V.2.3): lo que el render pinta de una respuesta ya en su vista. Los avisos y lo que
+// redirige no se pintan en el formulario (null). Con campos, el mensaje del formulario queda vacío: un
+// solo mensaje, el de esta respuesta; el foco va al primer campo en el orden de la vista.
+export const aplicacionDeLaRespuesta = (
+  destino: DestinoDelErrorAlGuardar,
+  vista: VistaDelFormulario,
+): AplicacionDeLaRespuesta | null => {
+  if (destino.tipo === "aviso" || destino.tipo === "ninguno") return null
+  if (destino.tipo === "campos") {
+    const orden =
+      vista === "programar" || vista === "editar"
+        ? ORDEN_DE_LOS_CAMPOS_DE_LA_SESION
+        : ORDEN_DE_LOS_CAMPOS_DE_LA_SERIE
+    return {
+      errores: destino.errores,
+      errorGeneral: null,
+      registraConflicto: false,
+      campoConFoco: primerCampoConError(destino.errores, orden),
+    }
+  }
+  return {
+    errores: {},
+    errorGeneral: destino.texto,
+    registraConflicto: destino.tipo === "conflicto",
+    campoConFoco: null,
+  }
+}
+
+// «Sí, cancelar clases»: siempre un aviso, salvo lo que redirige. Ya abierta o sin serie, la
+// confirmación se cierra; ya no existe o ya terminó, la fila sale; con la red o el servidor, la
+// confirmación sigue para repetir.
+export const destinoDelErrorAlCancelarLaSerie = (error: unknown): DestinoDelErrorAlCancelar => {
+  if (errorQueRedirigeElCliente(error)) return { tipo: "ninguno" }
+  const texto = mensajeDeErrorDeSerie(error, "cancelar")
+  if (
+    tieneCodigo(error, CODIGOS_ENVIVO.SESION_YA_INICIADA) ||
+    tieneCodigo(error, CODIGOS_ENVIVO.SESION_SIN_SERIE)
+  ) {
+    return { tipo: "aviso", texto, despues: "cerrar" }
+  }
+  if (
+    tieneCodigo(error, CODIGOS_ENVIVO.SESION_NO_ENCONTRADA) ||
+    tieneCodigo(error, CODIGOS_ENVIVO.SESION_TERMINADA)
+  ) {
+    return { tipo: "aviso", texto, despues: "salir" }
+  }
+  return { tipo: "aviso", texto, despues: "nada" }
+}
+
+// Las filas cargadas de la cola: de la misma serie, desde el inicio del ancla y sin abrir.
+export const idsDeLaCola = (filas: readonly SesionEnVivo[], ancla: SesionConSerie): string[] => {
+  const desde = new Date(ancla.inicio).getTime()
+  return filas
+    .filter(
+      (fila) =>
+        fila.serie?.id === ancla.serie.id &&
+        new Date(fila.inicio).getTime() >= desde &&
+        !fila.abierta,
+    )
+    .map((fila) => fila.id)
+}
+
+// Las rutas de la API (rutas 22 a 24 de 01ja). El DELETE de la cola usa la misma ruta, sin consulta
+// (DH-67 (b)).
+export const rutaDeLasSeries = (claseId: string): string => `/api/clases/${claseId}/series-en-vivo`
+
+export const rutaDeLasSiguientes = (claseId: string, sesionEnVivoId: string): string =>
+  `${rutaDeLaSesion(claseId, sesionEnVivoId)}/siguientes`
+
+// §E10.9: al pasar a un modo que se repite, «Fecha de inicio» toma hoy (la fecha local del navegador) si
+// estaba vacía; lo demás se conserva.
+export const valoresAlCambiarLaRepeticion = (
+  valores: ValoresDeLaSerie,
+  repeticion: Repeticion,
+  ahora: Date,
+): ValoresDeLaSerie => ({
+  ...valores,
+  repeticion,
+  desde:
+    repeticion !== "no" && valores.desde === ""
+      ? fechaLocal(ahora, zonaDelNavegador())
+      : valores.desde,
+})
+
+// Los días marcados, sin repetir y en orden.
+export const conDiaMarcado = (dias: readonly number[], dia: number, marcado: boolean): number[] => {
+  const sinEl = dias.filter((otro) => otro !== dia)
+  return (marcado ? [...sinEl, dia] : sinEl).sort((a, b) => a - b)
+}

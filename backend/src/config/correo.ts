@@ -2,7 +2,12 @@ import { fileURLToPath } from "node:url"
 
 import { z } from "zod"
 
-import { salirPorConfiguracionInvalida, type Env } from "./env.js"
+import {
+  problemaDeUrlPublicaFrontend,
+  salirPorConfiguracionInvalida,
+  usaHttps,
+  type Env,
+} from "./env.js"
 
 // Solo el worker lee estas variables (DEC-12): así la API no cambia su esquema de entorno y
 // env.ataque.test.ts:15 sigue aceptando una configuración de production sin variables de correo.
@@ -41,11 +46,17 @@ const envCorreoSchema = z.object({
       message: "debe ser un correo válido",
     })
     .default(""),
+  // ENVIVO-01d2a (§E-01d2.T; T-51 y T-52): la regla única de config/env.ts, la misma que usa la API.
+  // De solo blancos cuenta como vacía (ausente), como en la API.
   URL_PUBLICA_FRONTEND: z
-    .string()
-    .refine((valor) => valor === "" || z.url({ protocol: /^https?$/ }).safeParse(valor).success, {
-      message: "debe ser una URL que empiece con http:// o https://",
-    })
+    .preprocess(
+      (valor) => (typeof valor === "string" && valor.trim() === "" ? "" : valor),
+      z.string().superRefine((valor, ctx) => {
+        if (valor === "") return
+        const problema = problemaDeUrlPublicaFrontend(valor)
+        if (problema !== null) ctx.addIssue({ code: "custom", message: problema })
+      }),
+    )
     .default(URL_FRONTEND_DE_DESARROLLO),
 })
 
@@ -70,7 +81,7 @@ const validarProduccion = (
   }
   if (valores.URL_PUBLICA_FRONTEND.trim() === "") {
     errores.push("URL_PUBLICA_FRONTEND: obligatoria en production")
-  } else if (!valores.URL_PUBLICA_FRONTEND.startsWith("https://")) {
+  } else if (!usaHttps(valores.URL_PUBLICA_FRONTEND)) {
     errores.push("URL_PUBLICA_FRONTEND: en production debe empezar con https://")
   }
 

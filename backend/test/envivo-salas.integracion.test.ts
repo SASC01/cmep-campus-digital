@@ -409,7 +409,7 @@ describe("VIVO-1C06: entrar a una sala", () => {
   const parametrosDe = (respuesta: LightMyRequestResponse): URLSearchParams =>
     new URL(entradaAlAulaSchema.parse(respuesta.json()).url).searchParams
 
-  it("VIVO-1C06a: antes de que el admin la abra, el invitado recibe 409 con el texto de la sala sin preguntar al proveedor; el admin la abre (cupo 50) y modera como «Administración»; el invitado directo, la alumna y la maestra de la clase invitada entran como asistentes con el createTime de la sala (sin nadie dentro)", async () => {
+  it("VIVO-1C06a: antes de que el admin la abra, el invitado recibe 409 con el texto de la sala sin preguntar al proveedor; el admin la abre (cupo del grupo más 3: 6, la invitada directa, la alumna, la maestra de la clase invitada y los 3 lugares de DH-60 a; ENVIVO-01d2a) y modera como «Administración»; el invitado directo, la alumna y la maestra de la clase invitada entran como asistentes con el createTime de la sala (sin nadie dentro)", async () => {
     reiniciarDoble()
     obtenerDoble().modoDeApertura = "sin-nadie-dentro"
     const e = await escenario()
@@ -430,7 +430,7 @@ describe("VIVO-1C06: entrar a una sala", () => {
     expect(admin.headers["cache-control"]).toBe("no-store")
     expect(obtenerDoble().llamadas[0]).toEqual({
       operacion: "abrirSala",
-      datos: { meetingId: sala.meetingId, nombre: "Asesoría", cupo: 50 },
+      datos: { meetingId: sala.meetingId, nombre: "Asesoría", cupo: 6 },
     })
     const createTime = obtenerDoble().salas.get(sala.meetingId)?.createTime
     expect(createTime).toBeTruthy()
@@ -493,7 +493,7 @@ describe("VIVO-1C06: entrar a una sala", () => {
     })
     obtenerDoble().salas.set(sala.meetingId, {
       abierta: true,
-      participantes: 51,
+      participantes: 5,
       moderadores: 1,
       createTime: "1700000000123",
     })

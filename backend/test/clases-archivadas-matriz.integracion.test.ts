@@ -63,6 +63,9 @@ const POLITICAS: Readonly<Record<string, Politica>> = {
   "GET /api/admin/clases/:claseId/conteo-de-borrado": "gestion",
   "DELETE /api/admin/clases/:claseId": "gestion",
   "POST /api/admin/clases/:claseId/duplicar": "gestion",
+  // ENVIVO-01e (§E-01e.1; lista cerrada): vincular cierra en una archivada; quitar el vínculo queda abierto al admin.
+  "PUT /api/admin/clases/:claseId/vinculo": "cerrada",
+  "DELETE /api/admin/clases/:claseId/vinculo": "gestion",
   // Cerradas: escrituras, el código (no sirve en una archivada), los candidatos (solo sirven para
   // inscribir), editar la clase y la gestión de maestros (P-01 a′).
   [`GET ${C}/codigo`]: "cerrada",
@@ -126,6 +129,15 @@ const POLITICAS: Readonly<Record<string, Politica>> = {
   [`PUT ${C}/sesiones-en-vivo/:sesionEnVivoId`]: "cerrada",
   [`DELETE ${C}/sesiones-en-vivo/:sesionEnVivoId`]: "cerrada",
   [`POST ${C}/sesiones-en-vivo/:sesionEnVivoId/entrada`]: "cerrada",
+  // ENVIVO-01ja (§E10.6, rutas 22 a 24; lista cerrada): programar una serie y cambiar o cancelar
+  // «esta y las siguientes» quedan cerradas en una archivada.
+  [`POST ${C}/series-en-vivo`]: "cerrada",
+  [`PUT ${C}/sesiones-en-vivo/:sesionEnVivoId/siguientes`]: "cerrada",
+  [`DELETE ${C}/sesiones-en-vivo/:sesionEnVivoId/siguientes`]: "cerrada",
+  // ENVIVO-01d (§E-01d.6, N-04; lista cerrada): la lista de grabaciones de una clase (GET y su HEAD,
+  // que deriva la TABLA) y su reproducción se leen en una archivada.
+  [`GET ${C}/grabaciones`]: "lectura",
+  [`POST ${C}/grabaciones/:grabacionId/reproduccion`]: "lectura",
 }
 
 // Con los HEAD que Fastify agrega a cada GET (heredan su cadena y su política).

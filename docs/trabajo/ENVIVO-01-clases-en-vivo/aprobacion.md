@@ -1333,3 +1333,1876 @@ Por escrito, con `AskUserQuestion` (con el texto llano del manager):
 - Script `envivo01/cierre_estado_envivo01h2.py` (anclas únicas; textos de 5 (a) y (d) citados de `revision.md` 3900, 3903–3911 y 3939–3949), ensayo y `--aplicar`; copia previa `envivo01/ESTADO-antes-cierre-01h2.md`. 6 cambios: encabezado, sección 2 (con el orden decidido por el humano), el destino de la fila de la comprobación humana de FORO-01, 10 filas nuevas en §3 (las 9 del manager y la del encargo de clases recurrentes, escrita por el orquestador con el requisito literal del humano), decisiones en §4 y la medición en §6. 1067 → 1092 líneas; SHA-256 `d1b38f52…9555` → `5060068fb1d651911131285f82fdc15ce8aad3cf6814f33fa96d9cbb33cafaf8`.
 - `docs/trabajo/ENVIVO-investigacion-bigbluebutton.md` (modificado por el asesor del humano) no entra en el commit de 01h2: el humano pidió que entre en el de la enmienda de recurrentes.
 - Bloque de commit entregado al humano.
+
+## Commit de 01h2, comprobación humana completada y PR intermedio (2026-11-30)
+
+- `git log -1`: `31b152f` «fix(envivo): ENVIVO-01h2, correcciones de la comprobación humana antes del PR». Árbol limpio salvo `docs/trabajo/ENVIVO-investigacion-bigbluebutton.md` (entra con la enmienda de recurrentes) y `docs/trabajo/DEPLOY-investigacion-vps.md` (ajeno).
+- **Los tres puntos de 01h2 en navegador:** el humano, por escrito: «todo corrcto». Con esto queda completa la comprobación humana del tramo sin grabaciones (FORO-01 y ENVIVO, puntos 1 a 6, más los tres de 01h2).
+- **`origin/main`:** tras `git fetch origin`, sigue en `21de3c3` (la base de la rama); la rama va 9 commits por delante y 0 por detrás. No hace falta unir ni volver a verificar.
+- Descripción del PR: el borrador del manager (`revision.md`, "Revisión final — ENVIVO-01h2", 5 (f)) con el resultado de los tres puntos, sin nombrar a personas, guardada fuera del repositorio en el scratchpad (`envivo01/pr-envivo-01a-01h2.md`). El push y el PR los hace el humano con los comandos que le entrega el orquestador (DH-23 a).
+
+## PR #41 fusionado y rama nueva (2026-11-30)
+
+- El humano: «PR #41 realizado (lo fusiono con merge commit; revisa con gh si ya está fusionado antes de crear la rama nueva).» `gh` no está instalado en el equipo; el orquestador lo comprobó con `git fetch origin`: `origin/main` = `9271877` «Merge pull request #41 from SASC01/feat/envivo-01-clases-en-vivo»; `31b152f` está contenido en `origin/main` y los árboles son idénticos (`git diff --quiet HEAD origin/main`).
+- `main` local avanzado por avance rápido (`git fetch origin main:main`, `21de3c3..9271877`) y rama nueva creada por el orquestador, por indicación del humano: **`feat/envivo-02-grabaciones-y-recurrentes`** desde `main` = `9271877` (`git switch --no-track -c`). Los cambios sin commit (`aprobacion.md` y `docs/trabajo/ENVIVO-investigacion-bigbluebutton.md`) pasaron intactos. Base de "No se toca" de lo que sigue: `9271877`.
+
+## Decisiones del humano del 2026-11-30 (orden, grabaciones, proveedor, recurrentes y UX)
+
+Literal (sin el número del ticket del proveedor, que no se escribe en el repositorio):
+
+> RAMA: de acuerdo con tu recomendación. Cuando el PR #41 esté fusionado, crea feat/envivo-02-grabaciones-y-recurrentes desde main actualizado; el segundo PR solo debe mostrar lo nuevo. Mientras se fusiona, adelanta con el arquitecto la enmienda de arranque de 01d (solo el plan), NO la Enmienda 10.
+>
+> docs/trabajo/ENVIVO-investigacion-bigbluebutton.md (§11) entra en el commit de la enmienda de arranque de 01d, porque §11.2 es su insumo; ya no espera a la de recurrentes.
+>
+> Decisiones del humano (2026-11-30). Orden de ENVIVO de aquí en adelante:
+> 01d → 01g2 → 01e → 01i (todas con el reproductor provisional) → Enmienda 10 (clases recurrentes) → subentrega del adaptador MP4 en cuanto el proveedor entregue la API (si llega a media subentrega, va al cerrarla) → cierre y PR final. Nada de esto espera al proveedor salvo el adaptador MP4.
+>
+> Motivo del orden: quiero ver el reproductor en cada clase lo antes posible. 01g2 va antes de 01e: el bloque «Grabaciones» en Recursos muestra primero solo las grabaciones de la propia clase, y 01e le suma las de la clase vinculada. Confirma en la enmienda de arranque de 01d que el plan lo permite; si hay una dependencia que lo impida, dímelo antes de empezar.
+>
+> 1. GRABACIONES: el reproductor provisional va desde 01d, como en §E8.9. Cada grabación aparece en su clase (y en sus clases vinculadas, 01e) con el reproductor web del proveedor (formato presentation de getRecordings), incrustado en un iframe (su página no manda X-Frame-Options ni CSP; §11.2 de la investigación) con un enlace de respaldo «Abrir en otra pestaña». El MP4 queda detrás del puerto del core sin implementación hasta que llegue la API. El diseño de 01d debe permitir que, al llegar el MP4, la misma grabación cambie del reproductor del proveedor a nuestra copia sin tocar la interfaz. Advertencias que deben quedar en el plan:
+>    - El proveedor dijo que va a proteger los archivos del reproductor: si el iframe deja de cargar, debe verse un aviso claro y el enlace, no una caja en blanco.
+>    - Mientras sea el reproductor del proveedor, el enlace no tiene firma y se puede compartir (riesgo R-25 ya aceptado).
+>    - Las grabaciones NO se borran del proveedor mientras no haya copia verificada.
+>
+> 2. RESPUESTAS DEL PROVEEDOR (ticket de soporte, 26 nov), para la enmienda de arranque de 01d:
+>    a. Habrá una llamada para pedir las grabaciones de una reunión y por recordID → el sondeo por recordID es viable; sin PARADA por esto.
+>    b. La firma del aviso aún no está definida → el aviso sigue siendo solo disparador.
+>    c. Token Bearer: uno predeterminado, cambiable desde el panel → BBB_MP4_TOKEN en backend/.env; documentar la rotación.
+>    d. La nueva API permitirá descargar todas las grabaciones, incluidas las anteriores → al activarla, copiar también las que ya existan.
+>    e. Planean proteger los archivos del reproductor → se descarta la copia del paquete «Presentación» (§11.2 B).
+>    f. El límite de usuarios es el total de reuniones simultáneas, y el almacenamiento cuenta los tres formatos → propón cupo por sala = tamaño del grupo + 3, y revisa la retención de 30 días en el proveedor (propón borrar N días después de la copia verificada).
+>    Fecha estimada de la API: ~2 semanas desde el 26 nov.
+>
+> 3. CLASES RECURRENTES (Enmienda 10, después de 01i), con estas decisiones ya tomadas:
+>    - Programan series el maestro y el admin, en «Clases en vivo» de la clase.
+>    - Las salas del admin NO se repiten por ahora (siguen sueltas).
+>    - Tope: fecha de fin elegida, como máximo 6 meses después del inicio; antes de confirmar, aviso de cuántas sesiones se crearán.
+>    - Una serie crea una sesión por fecha; cada sesión conserva su entrada, su aviso, su grabación y su lugar en «Próximas».
+>    - Editar o cancelar: «solo esta» o «esta y las siguientes».
+>    Si pide migración, PARADA con el SQL como siempre. Tráeme lo que falte decidir antes de editar código.
+>
+> 4. DESPUÉS DE ENVIVO (registrar en ESTADO §2b, no hacer ahora): encargo de UX antes de DEPLOY. Recorrido con los tres roles, lista priorizada y de 5 a 10 mejoras puntuales de flujo, sin cambiar el sistema visual. Candidatos ya vistos: buscador de clases en «Nueva sala»; título automático en «Iniciar ahora»; «Clases en vivo» difícil de encontrar en celular; foco al navegar con teclado; volver a la plataforma al terminar el aula (logoutURL). Orden: cierre de ENVIVO → UX → retiro de compatibilidad e higiene de pruebas → DEPLOY.
+
+Notas del orquestador:
+- El orden nuevo reemplaza al del 2026-11-26 (las recurrentes pasan de antes de 01d a después de 01i) y al de la Enmienda 6 en la posición de 01g2 (ahora antes de 01e).
+- `logoutURL` tenía destino en 01d por DH-24 (a) y ahora aparece también como candidato del encargo de UX: se le pide al arquitecto señalarlo en la enmienda de 01d para que el humano confirme dónde queda.
+- Registrado en `docs/ESTADO.md` (§2, §2b, §3 y §4) con el script `envivo01/estado_decisiones_2026-11-30.py`.
+- `docs/ESTADO.md` tras el registro: 1098 líneas, SHA-256 `f19b4080ea4ee343d8053181d73dc1d1093cec5f027d1a398e68a91c4196976c`; copia previa `envivo01/ESTADO-antes-decisiones-2026-11-30.md`.
+
+## Enmienda de arranque de 01d escrita por el arquitecto (2026-11-30)
+
+- §E-01d en las líneas 14–179 del plan. El orden 01d → 01g2 → 01e → 01i se puede, sin PARADA; el reproductor se ve por primera vez en 01g2 (01d es solo servidor). 01d sin migración; "Se toca" 28 con DH-27 (a); C-33 a C-36; un texto nuevo (D-01). PARADA-1 (columna `cerrada_en`, solo si DH-29 (a), fuera de 01d, con su SQL). Decisiones DH-27 a DH-32.
+- Plan: 2768 líneas, SHA-256 `e3d9782f7e8384eeafc1a19fbbfe1b90ec202cb3cefdce4552d06f2eeb9c0359`; 8 hunks frente a `envivo01/plan-antes-e10-01d.md` (`d6d292e8…7e84`). Pasa a la revisión del manager.
+
+## Revisión de la enmienda de arranque de 01d por el manager (2026-11-30): CAMBIOS REQUERIDOS (M-01 a M-03)
+
+- `revision.md`, "## Revisión de la enmienda de arranque de 01d — ENVIVO-01 (2026-11-30)" (líneas 4014–4185; texto llano desde la 4155): 4185 líneas, SHA-256 `4a5b2707acfe05e1d55668c005ebd861294d145965f4732f52e8cfbe83c4c671`.
+- **M-01:** faltan en "Se toca" y en los inventarios: `shared/src/index.ts` (queda en 29); las pruebas que leen el código (`calificaciones-estatico` CAL-1A18, `foros-estatico` FORO-1A51 y 1A53, `envivo-01a-r1` ATQ-VIVO-30; C-36 solo cubre `grabacionId`); y las notas de ESTADO con destino 01d sin resolver (D-1, D-2, O-06, O-14, O-17, O-19 de 01a; `deSala` de una grabación sin sesión). **M-02:** el sondeo termina sin error ante un 503 del proveedor sin registrarlo (regla de `workers/`), y falta la regla de que la URL del reproductor y el `recordID` nunca van a un log. **M-03:** el registro y el borrado definitivo de una clase pueden interbloquearse (el ciclo de T-10); orden sin ciclo y VIVO-1D09 con los dos órdenes de llegada.
+- No bloquean: N-01 (rechazar una URL del origen de la página o de la API), N-02 (acotar la lectura de las sesiones de 30 días), N-03 (pasos con la verificación de `shared/`, backend y frontend), N-04 (`POLITICAS`). El orden 01d → 01g2 → 01e → 01i se puede; las decisiones del humano, recogidas sin desviarse; el aviso del `iframe` es un límite técnico que va en el texto llano; PARADA-1 compatible hacia atrás; 01d2 agrega un paso al orden del humano y DH-32 (a) mueve `logoutURL` fuera de 01d (va dicho en el texto llano).
+- Copia previa para la corrección: `envivo01/plan-antes-01d-m.md`.
+
+## Corrección de M-01 a M-03 de la enmienda de 01d por el arquitecto (2026-11-30)
+
+- M-01: "Se toca" queda en 30 sin partir (suma `shared/src/index.ts` y `backend/test/bloqueo-usuario.integracion.test.ts`, lista cerrada E6); pruebas que leen el código en "Vigiladas" con su regla; `origen` (`clase`, `sala`, `sin-sesion`) reemplaza a `deSala`; notas de ESTADO resueltas o reasignadas (O-06: tope de lectura de 4 MiB y 20 reuniones por llamada). M-02: solo el 503 del proveedor termina la página con un aviso `warn`; lo demás se propaga; la URL del reproductor y el `recordID` nunca van a un log (VIVO-1D05, 1D07). M-03: `registrarGrabaciones` toma primero las clases `FOR SHARE` en orden de `id`; VIVO-1D09 con los dos órdenes. N-01 a N-05 adoptadas (N-01 en parte: la comparación con `URL_PUBLICA_FRONTEND` va a DEPLOY). 01d2 dicho como paso nuevo del orden; DH-32 (a) mueve `logoutURL` fuera de 01d.
+- Plan: 2796 líneas, SHA-256 `67da2eb0f4eeacc7ad19fe34a5c77a1df40ff9ad79f6d22439da0c81593f3afb`; 19 hunks frente a `envivo01/plan-antes-01d-m.md`. Pasa a la verificación del manager.
+
+## Verificación de la corrección de la enmienda de 01d por el manager (2026-11-30): CAMBIOS REQUERIDOS (solo M-04)
+
+- `revision.md`, "## Verificación de la corrección — enmienda de arranque de 01d (2026-11-30)" (líneas 4187–4299; M-04 en la 4231; texto llano desde la 4257): 4299 líneas, SHA-256 `6f0a7db9e579d84e8bc4702979421feabfcd1092ebfd1c676ac866c72271acb5`.
+- M-01 a M-03 resueltos; N-01 a N-05 y 01d2/`logoutURL`, bien; `FOR SHARE` sin ciclo; 30 archivos sin partir, aceptable. **M-04:** si el borrado definitivo de la clase gana, el registro inserta con un `sesion_id` ya borrado y la llave lo rechaza (`23503`): no hay interbloqueo ni 500, pero el plan dice «se registran sin referencias» y VIVO-1D09 (a) acepta dos resultados; debe decir qué pasa (por ejemplo, releer las sesiones después de bloquear) y esperar uno solo. Detalle: la función nueva no puede llamarse `bloquearClase`. N-06: la alerta por un 503 prolongado del proveedor va a DEPLOY como fila de ESTADO.
+- Copia previa para la corrección: `envivo01/plan-antes-01d-m04.md`.
+
+## Corrección de M-04 por el arquitecto (2026-11-30)
+
+- `registrarGrabaciones` relee las sesiones dentro de la transacción después de tomar las clases `FOR SHARE` (`tomarClasesParaRegistrar`); si el borrado definitivo llegó primero, la grabación queda en `pendiente`, con `sesion_id` nulo y sin referencias (`origen: "sin-sesion"` en la ruta 15), sin `23503` ni reintentos; VIVO-1D09 (a) espera ese único resultado. N-06 y las filas para ESTADO §3 (alerta por 503 prolongado, CSP con `frame-src`, N-05).
+- Plan: 2800 líneas, SHA-256 `667174dea84ff312df61d466a7b3f4efa0a3758ad0d4f7eb624ac259a49225e7`; 3 hunks frente a `envivo01/plan-antes-01d-m04.md`. Pasa a la verificación del manager.
+
+## Verificación de la corrección de M-04 por el manager (2026-11-30): APROBADO PARA EL HUMANO
+
+- `revision.md`, "## Verificación de la corrección de M-04 — enmienda de arranque de 01d (2026-11-30)" (líneas 4301–4334): 4334 líneas, SHA-256 `13bbe3251ea012ee08fab7a5513dd9c3ffe192aafa42fd3b568cc65ebfffd9d2`. El texto llano de la línea 4257 sigue valiendo.
+- M-04 cerrado (el esquema de 01b admite `sesion_id` nulo; un solo resultado en los dos órdenes). Detalle sin bloquear: el remedio supone `READ COMMITTED` en `registrarGrabaciones`; conviene escribirlo en el plan o en el comentario de la función (se le pasa al programador).
+
+## Aprobación de la enmienda de arranque de 01d por el humano (2026-11-30)
+
+Por escrito, con `AskUserQuestion` (dos tandas, con el texto llano del manager a la vista):
+- «Apruebo enmienda y texto (Recomendada)»: la enmienda de arranque de 01d (plan 2800 líneas, SHA-256 `667174dea84ff312df61d466a7b3f4efa0a3758ad0d4f7eb624ac259a49225e7`) y el texto D-01 «No pudimos abrir esta grabación: el proveedor ya no la tiene.». Se le dijo el límite del `iframe` (el recuadro puede verse en blanco, con el aviso y el enlace siempre debajo).
+- DH-27: «Cuando llegue la API (Recomendada)». DH-28: «Sale de la plataforma (Recomendada)» (lápida en la plataforma; no se borra del proveedor).
+- **DH-31: «30 días»** (no la recomendada de 7): la copia del proveedor se conserva 30 días después de verificar la nuestra, como decidió el 2026-11-24. No es de 01d; rige en la subentrega del adaptador del MP4.
+- DH-29: «Sí, en 01d2 (Recomendada)» (la clase terminada sale de «Próximas»; subentrega corta 01d2 después de 01i y antes de las clases recurrentes). **La migración de PARADA-1 no queda aprobada con esto:** se le muestra el SQL completo al llegar 01d2 y la confirma por escrito. DH-30: «Sí, en 01d2 (Recomendada)» (cupo = tamaño del grupo + 3, con `ENVIVO_CUPO_POR_SALA` como tope). DH-32: «En 01d2 (Recomendada)» (`logoutURL`; reemplaza a DH-24 (a)).
+- Orden vigente: 01d → 01g2 → 01e → 01i → 01d2 → Enmienda 10 (clases recurrentes) → adaptador del MP4 → cierre y PR final.
+- Detalle del manager para el programador: `registrarGrabaciones` corre en `READ COMMITTED` (comentario en la función).
+
+## Autorización de Docker y red para 01d (2026-11-30)
+
+- El humano, por escrito (`AskUserQuestion`): «Sí: Docker, red de casa, nada más corre». Vale para las rondas de 01d del 2026-11-30 (tester, programador y manager, una suite a la vez); otro día se vuelve a preguntar.
+
+## ENVIVO-01d · Ronda 0 del tester (2026-11-30)
+
+- C-33, C-35 y C-36 aplicados sin PARADA (anclas únicas, líneas coinciden); C-34 queda para la ronda 0 bis. `reporte-tester.md`, "## ENVIVO-01d · Ronda 0 (2026-11-30)". SHA-256 (cotejados por el orquestador): `sesiones-y-cadena.ataque` `b3066d7e…de7a`; `lecturas-fx-r2.ataque` `91a5f563…77cf`; `errores-ch3-r2.ataque` `864cf1c6…e0f8`. Sin `prettier --write`.
+- Backend (con Docker autorizado): 2 rojos esperados hasta que exista el código (la superficie de rutas, 181 contra 187; O-4, 14 borrados contra 15) y 52 en verde; `lint` exit 0. Frontend: 85 en verde; `lint` exit 0. 338 `*.ataque`.
+
+## ENVIVO-01d · Implementación del programador (2026-11-30)
+
+- `resumen-programador.md`, "## ENVIVO-01d · Implementación (2026-11-30)". Sin PARADA, sin migración, sin dependencias. Declara 25 de los 30 archivos de "Se toca" (no hizo falta `workers/index.ts`; los cuatro C-n son del tester); `shared` build, backend `lint` y `build`, frontend `lint` y `build`, exit 0; backend, módulos tocados y vigiladas: 1 rojo (C-34, esperado; cifra `adapters/db/grabaciones.ts:3`) y 1062 en verde en 56 archivos; frontend: 800 en verde; 85 casos VIVO-1D; 14 mutaciones restauradas (una prueba no vigilaba su guarda y la reescribió).
+- Para el manager: (1) texto nuevo sin aprobar, «Confirma el borrado de la grabación.» (`409 CONFIRMACION_REQUERIDA` de la ruta 17); (2) URL del reproductor sin https en producción ⇒ 503, con `soloHttps` como opción desde `app.ts` y `worker.ts`; (3) N-01 por hostname; (4) colas: `SONDEO_GRABACIONES_FALLIDO` sin consumidor, política `singleton`, `OpcionDeCola.policy`; (5) N-05 adelantado; (6) detalles del registro; (7) cambio en `conGancho` de `ayudas-envivo.ts`; (8) VIVO-1D09 (b) con la pausa en el adaptador de la base. Nota: creó por error un `/tmp/x` vacío fuera del repositorio.
+- Sigue la ronda 0 bis del tester (C-34) y la verificación del manager.
+
+## ENVIVO-01d · Ronda 0 bis del tester (2026-11-30)
+
+- C-34 aplicado sin PARADA tras su propio conteo (3 lecturas con la instantánea única en `adapters/db/grabaciones.ts`; `registrarGrabaciones` en READ COMMITTED). `lecturas-fx-r1.ataque` SHA-256 `499c89b9…3f17` (cotejado). Las tres `*.ataque` de C-33 a C-35 en verde (78 casos); `lint` exit 0; 338 `*.ataque`.
+- Precisiones para el manager: la entrada va en su lugar alfabético (entre `gestion-de-usuarios.ts:2` y `movimientos.ts:1`), no justo detrás de `exportacion`; el título del caso sigue diciendo «treinta y dos lecturas» (C-34 no pide cambiarlo).
+
+## ENVIVO-01d · Verificación del resumen por el manager (2026-11-30): APROBADO para el ataque
+
+- `revision.md`, "## Verificación del resumen — ENVIVO-01d (2026-11-30)" (líneas 4336–4452; arbitraje en la 4403; puntos de ataque en la 4429): 4452 líneas, SHA-256 `b4fbe6819ed471366ad1195ee0ad107c114d3a32b13a6ed5a3ad4e29b505660d`.
+- Cifras propias iguales: `shared` build; backend `lint` y `build` exit 0, 56 archivos y 1063 casos en verde (con C-34); frontend `lint` y `build` exit 0, 800 en verde; 85 VIVO-1D. 25 de 30 archivos de "Se toca" (correcto no tocar `workers/index.ts`); "No se toca" intacto (`prisma/`, `infra/`, `config/`, `middleware/`, `backend/.env.example`); reglas de capas, consultas, cola, logs y proveedor, cumplidas.
+- Arbitraje: las ocho decisiones del programador, aceptadas. (1) «Confirma el borrado de la grabación.»: que lo apruebe el humano al cerrar 01d; recomienda aprobarlo tal cual. Filas para la subentrega del adaptador: `COPIAR_GRABACION` sin cola de fallidos; `encolarCopiasDePendientes` filtra `estado` sin índice. C-34: el lugar alfabético es correcto; el título «treinta y dos lecturas» quedó desactualizado (son 35): propone una C-34b de texto fijo antes del cierre (la escribe el arquitecto y la aplica el tester). Nota para la enmienda de 01e: un vínculo creado entre la primera lectura y el `FOR SHARE` deja a la vinculada sin la referencia.
+
+## ENVIVO-01d · Ronda 1 del tester (2026-11-30): ROTO (T-44, media)
+
+- `reporte-tester.md`, "## ENVIVO-01d · Ronda 1 (2026-11-30)". Archivo nuevo `backend/test/grabaciones-01d-r1.ataque.test.ts` (21 casos, SHA-256 `9d11a043…851d`, cotejado); 339 `*.ataque` con él. Cuatro mutaciones restauradas.
+- **T-44 (media):** la ruta 14 responde `500 ERROR_INTERNO` ante una URL del reproductor que `URL.canParse` acepta y `z.url` de `shared/` rechaza (por ejemplo, `https:` sin barras): la misma URL se valida con dos criterios (WHATWG en el adaptador y el handler; zod en la respuesta). Debe dar 409 o 503, nunca 500. El log no lleva la URL ni el `recordID`.
+- Resistió lo demás (20 casos): otras URL raras, deudor sin restricción, la ruta 17, cursores y empates de las rutas 13 y 15, registros simultáneos y los bordes del sondeo. Observaciones sin prueba que falle: se admite una URL con credenciales (`usuario:clave@`); el 404 de la ruta 14 sale sin `Cache-Control: no-store`.
+
+## ENVIVO-01d · Corrección de T-44 por el programador (2026-11-30)
+
+- `resumen-programador.md`, "## ENVIVO-01d · Corrección de T-44 (2026-11-30)" (líneas 3394–3466). El informe final del programador no llegó al orquestador (su tarea quedó «esperando trabajo en segundo plano»: un `cat > /tmp/x` suyo, colgado desde el inicio, fuera del repositorio y sin relación con las pruebas); el orquestador leyó el resumen del archivo.
+- Remedio: un solo criterio, `urlDelReproductorValida` en `core/envivo/grabaciones.ts` (parte del esquema de salida de la ruta 14; sin credenciales; https), usado por el adaptador (503) y por la ruta 14 (409). Hermanos aplicados: el `recordID` que `getRecordings` no admitiría de vuelta y las fechas imposibles (`Invalid Date`) no se registran; las credenciales en la URL se rechazan; el 404 de la ruta 14 lleva `Cache-Control: no-store`. Sin PARADA, sin textos nuevos, sin tocar `shared/`. Declara backend `lint` y `build` exit 0 y 57 archivos, 1089 casos en verde; 5 casos nuevos; seis mutaciones restauradas. La `*.ataque` del tester sin cambios (`9d11a043…851d`, cotejado).
+- Pasa a la verificación del manager antes de la ronda 2.
+
+## ENVIVO-01d · Verificación de la corrección de T-44 por el manager (2026-11-30): APROBADO para la ronda 2
+
+- `revision.md`, "## Verificación de la corrección de T-44 — ENVIVO-01d (2026-11-30)" (líneas 4454–4500): 4500 líneas, SHA-256 `4a336a07a835a27dac976778c0594a1738eafa303681a4d402c62e0e2bddd5b0`.
+- Cifras propias iguales (backend `lint` y `build` exit 0; 57 archivos, 1089 casos; PA-07 en 0); la `*.ataque` del tester sin cambios; `core/` importando un esquema de `shared/` no rompe las capas; `fecha()` no cambia la conducta del script; tabla de hermanos correcta.
+- N-01 (no bloquea): las grabaciones descartadas por el sondeo (un `recordID` o un `startTime` imposibles) deben dejar rastro: contar las descartadas en el log, solo la cifra; entra si la ronda 2 trae otra corrección; si no, fila de ESTADO §3 al retiro de compatibilidad.
+- El programador cerró su proceso colgado (el orquestador comprobó que los dos PID ya no existen).
+
+## ENVIVO-01d · Ronda 2 del tester (2026-11-30): ROTO (T-45, media)
+
+- `reporte-tester.md`, "## ENVIVO-01d · Ronda 2 (2026-11-30)". Archivo nuevo `backend/test/grabaciones-01d-r2.ataque.test.ts` (20 casos, SHA-256 `50f749bc…db51`, cotejado); r1 sin cambio; 340 `*.ataque` con r1 y r2. T-44 corregido (ATQ-1D-01 en verde).
+- **T-45 (media):** una grabación con un `endTime` válido pero a más de 68 años del inicio da una duración que no cabe en `duracion_segundos INTEGER`; Prisma falla en `adapters/db/grabaciones.ts:180`, el sondeo lanza y la grabación normal de la misma página tampoco se registra; mientras esa reunión siga en la ventana de 30 días, cada corrida falla ahí y no procesa las páginas siguientes. Es vecino del hermano 7 de T-44 (un dato del proveedor no debe trabar el sondeo).
+- Resistió: 17 variantes de URL, los 404 con `no-store`, `startTime` en 0. Dos mutaciones restauradas. PA-07 en 0.
+- Va al programador con el remedio general (ninguna grabación del proveedor traba la página) y N-01 del manager (contar las descartadas en el log). La siguiente es la ronda 3, la última.
+
+## Interrupción por límite de uso durante la corrección de T-45 (2026-11-30)
+
+- El programador se detuvo por el límite de 5 horas a media corrección de T-45. Comprobación del orquestador al reanudar (16:31): sin commit nuevo (HEAD `9271877`, rama `feat/envivo-02-grabaciones-y-recurrentes`); plan sin cambios (`667174de…`); las dos `*.ataque` de 01d con sus hashes (`9d11a043…`, `50f749bc…`); a medias, con ediciones de las 16:14–16:15: `core/envivo/grabaciones.ts`, `adapters/live/bbb.ts`, `adapters/db/grabaciones.ts` y `workers/envivo.ts` (todos de "Se toca"); `resumen-programador.md` sin sección de T-45; ningún proceso de pruebas ni de compilación vivo. Se reanuda al mismo programador, pidiéndole comprobar primero que nada quedó cortado ni mutado.
+
+## ENVIVO-01d · Corrección de T-45 por el programador (2026-11-30)
+
+- `resumen-programador.md`, "## ENVIVO-01d · Corrección de T-45 (2026-11-30)" (desde la línea 3469). Tras el corte: sin mutación en curso; solo un `import` sin usar, que quitó. Remedio: `depurarGrabacionesDelProveedor` en `core/envivo/grabaciones.ts` decide antes de escribir (lo que no cabe en una columna que admite nulo se vuelve nulo; lo que no cabe en una obligatoria descarta la grabación y se cuenta); un `warn` por página con solo la cifra (`grabaciones_descartadas`); el adaptador ya no filtra en silencio; los errores de la base se propagan; `inicio` pasa a `Date | null` en `GrabacionDelProveedor`. Sin PARADA, sin migración. Declara backend `lint` y `build` exit 0 y 58 archivos, 1117 casos; 8 casos nuevos; 7 mutaciones restauradas; sin procesos en segundo plano. Las dos `*.ataque` de 01d sin cambios (cotejadas); `core/envivo/proveedor.ts`, `prisma/`, `config/`, `middleware/` e `infra/` sin cambios (comprobado por el orquestador).
+- Pasa a la verificación del manager antes de la ronda 3.
+
+## ENVIVO-01d · Verificación de la corrección de T-45 por el manager (2026-11-30): APROBADO para la ronda 3
+
+- `revision.md`, "## Verificación de la corrección de T-45 — ENVIVO-01d (2026-11-30)" (líneas 4502–4573): 4573 líneas, SHA-256 `7853c7d7345b27094faa273af20c3f56a51e87b53e4bff19cde0fcee90f2e0e0`.
+- Cifras propias iguales (backend `lint` y `build` exit 0; 58 archivos, 1117 casos; PA-07 en 0); r1 y r2 sin cambio; "No se toca" intacto. La matriz, completa contra la migración de 01b y `schema.prisma`; el tipo `inicio: Date | null` vive en `fuentes-de-grabaciones.ts` ("Se toca"); el `warn` lleva solo evento y cifra; nada se traga un error de la base.
+- Para ESTADO: precisar la fila de la alerta de DEPLOY (N-06) para que distinga las grabaciones descartadas de las fallas del sondeo y no repita el mismo aviso en cada corrida (hoy, un aviso cada 10 minutos mientras la grabación mala siga en la ventana). Para la enmienda de 01g2: qué muestra una fila con `duracionSegundos: null` (omitirla o un texto fijo, nunca «0 min»).
+
+## Ajuste C-34b del plan por el arquitecto (2026-11-30)
+
+- C-34b (texto fijo, lo aplica el tester antes del cierre de 01d): el título del caso de `lecturas-fx-r1.ataque.test.ts:758` pasa de «treinta y dos lecturas (…, una de sesiones en vivo y dos de salas)» a «treinta y cinco lecturas (…, una de sesiones en vivo, dos de salas y tres de grabaciones)»; ninguna aserción cambia; "Se toca" sigue en 30. Además, en §E-01d.8: la fila de la alerta de DEPLOY precisada y dos notas (para la enmienda de 01g2, la duración nula; para la de 01e, el vínculo creado durante el registro).
+- Plan: 2805 líneas, SHA-256 `b9654cef9d82f002541414f04502bb890483742704adf0c4389b8142e2e8bc8a`; 4 hunks frente a `envivo01/plan-antes-c34b.md` (`667174de…25e7`). Lo verifica el manager en la revisión final y se le pide la aprobación al humano al cierre, con el texto de la ruta 17.
+
+## Aprobaciones del humano para el cierre de 01d (2026-11-30)
+
+Por escrito, con `AskUserQuestion`:
+- «Apruebo el texto (Recomendada)»: «Confirma el borrado de la grabación.» (`409 CONFIRMACION_REQUERIDA` de la ruta 17).
+- «Apruebo el ajuste (Recomendada)»: C-34b y las notas de §E-01d.8. Plan vigente: 2805 líneas, SHA-256 `b9654cef9d82f002541414f04502bb890483742704adf0c4389b8142e2e8bc8a`. Lo aplica el tester y lo verifica el manager en la revisión final.
+
+## ENVIVO-01d · Ronda 3 del tester (2026-11-30): RESISTE
+
+- `reporte-tester.md`, "## ENVIVO-01d · Ronda 3 (2026-11-30)". Archivo nuevo `backend/test/grabaciones-01d-r3.ataque.test.ts` (4 casos, SHA-256 `a881806a…71fb`, cotejado); r1 y r2 sin cambio; 341 `*.ataque` con los tres. Sin hallazgos; T-45 corregido (ATQ-1D-10 en verde). Cuatro mutaciones restauradas. Declara `lint` exit 0 y 59 archivos, 1121 casos; PA-07 en 0.
+- Sigue C-34b (lo aplica el tester) y la revisión final del manager.
+
+## ENVIVO-01d · C-34b aplicada por el tester (2026-11-30)
+
+- `lecturas-fx-r1.ataque.test.ts`, línea 758: el título a «treinta y cinco lecturas (…, dos de salas y tres de grabaciones)», literal del plan; ninguna aserción cambia; 24 casos en verde; `lint` exit 0. SHA-256 nuevo `e59f706b14a0096a271594de1c4de750f91428d941473a27e80adb1b9f2cfc0f` (cotejado; antes `499c89b9…3f17`). `reporte-tester.md`, "## ENVIVO-01d · C-34b (2026-11-30)".
+
+## ENVIVO-01d · Revisión final del manager (2026-11-30): APROBADO
+
+- `revision.md`, "## Revisión final — ENVIVO-01d (2026-11-30)" (líneas 4575–4776): 4776 líneas, SHA-256 `0d2035c0577923c8f95ec08fc9e9d009de10b00e077be68f776d0aea02f78443`.
+- Suites completas: backend 339 archivos y 4282 casos; frontend 408 y 9650; `shared` build, y `lint` y `build` de los dos, exit 0. PA-07 limpia (`40P01`, `deadlock detected`, `could not serialize`, `too many clients`: 0; «Error no controlado» 10 y `P2028` 5, el mismo reparto conocido de 01c2; nada de grabaciones). "No se toca" intacto contra `9271877`; "Se toca" 30 (25 del programador, 4 C-n; `workers/index.ts` no hizo falta); 341 `*.ataque` con sus hashes; el diff del plan (C-34b) correcto y C-34b aplicada literal.
+- T-45 cuenta como 1 ronda extra por estados vecinos del mismo mecanismo. Sin verificar: la conducta real del proveedor (todo con dobles; queda para la comprobación humana de 01g2) y `origin/main`.
+
+## Cierre de 01d: `docs/ARCHITECTURE-ESSENTIALS.md` y `docs/ESTADO.md` (2026-11-30)
+
+- **Autorización del humano**, por escrito: «Autorizo los dos puntos (Recomendada)» (los textos del manager de `revision.md`, "Revisión final — ENVIVO-01d", 5 (e)).
+- Script `envivo01/cierre_envivo01d.py` (anclas únicas; ensayo y `--aplicar`; copias previas `envivo01/ARCHITECTURE-ESSENTIALS.md.antes-01d` y `envivo01/ESTADO-antes-cierre-01d.md`):
+  - `docs/ARCHITECTURE-ESSENTIALS.md`: 2 hunks (la viñeta «Grabaciones» de "Clases en vivo" y la lista de "Eventos"). 165 líneas; SHA-256 `b02807c6…201f` → `a899516a78c1c0eb10bcade924d2a89d09e41fe84d3d5aca378d9ea29680722f`.
+  - `docs/ESTADO.md`: 16 cambios (encabezado, sección 2 con el orden vigente, 11 destinos de §3, 8 filas nuevas, decisiones en §4 y la medición en §6; textos de 5 (a) y (d) citados de `revision.md`). 1098 → 1122 líneas; `f19b4080…976c` → `7260521eac0eea5943aceabc92d15a5d7d74e6ad7e1cbba98c198921b7e8602a`.
+- Bloque de commit entregado al humano (incluye `docs/trabajo/ENVIVO-investigacion-bigbluebutton.md`, por su indicación).
+
+## Commit de 01d (2026-11-30)
+
+- El humano: «commit realizado». `git log -1`: `2d0cb348bf6bfc7347eb786a899765882150134d` «feat(envivo): ENVIVO-01d, grabaciones: sondeo, registro y reproducción provisional», 40 archivos. Árbol limpio salvo `docs/trabajo/DEPLOY-investigacion-vps.md` (ajeno al encargo). Base de "No se toca" de 01g2: `2d0cb34`.
+- Sigue la enmienda de arranque de 01g2. Copia previa del plan: `envivo01/plan-antes-01g2.md` (SHA-256 `b9654cef…bc8a`).
+
+## Enmienda de arranque de 01g2 escrita por el arquitecto (2026-11-30)
+
+- §E-01g2 en las líneas 14–275 del plan. Solo frontend: no toca backend ni `shared/`; sin migración, sin dependencias, sin Docker. "Se toca" 22 sin partir (11 de producción, 4 pruebas nuevas, 2 de la lista cerrada: `recursos-03d.test.tsx` y `estatico-01f.test.ts`, con la corrección de VIVO-1F27 (b); C-37 a C-40; `DESIGN.md`). Textos GR-01 a GR-18 (GR-19 y GR-20 condicionales). Decisiones DH-33 a DH-38. Comprobación humana de 7 puntos, con la primera grabación real del proveedor.
+- Plan: 3067 líneas, SHA-256 `2a6ba36c1da5e793adc9d309596d4a437fff5037817f55e69382be970558cdd9`; 7 hunks frente a `envivo01/plan-antes-01g2.md` (`b9654cef…bc8a`). Pasa a la revisión del manager.
+
+## Revisión de la enmienda de arranque de 01g2 por el manager (2026-11-30): APROBADO PARA EL HUMANO
+
+- `revision.md`, "## Revisión de la enmienda de arranque de 01g2 — ENVIVO-01 (2026-11-30)" (líneas 4778–4866; texto llano desde la 4850): 4866 líneas, SHA-256 `6a33043ba3af7c24f2ed84c1526f11fa99f991d0a95eda65df79a4c749ec634e`.
+- Recalculó el plan: 3067 líneas, `2a6ba36c…cdd9`, 7 hunks. Lista cerrada correcta contra su grep; inventarios, matriz, foco, frases y reglas de `CLAUDE.md`, completos; la URL de un solo uso funciona; la seguridad del `iframe`, bien; la comprobación humana, realizable. No bloquean: N-01 (un ajuste de `sandbox` o `referrerpolicy` tras la comprobación va con la decisión del humano y la verificación del manager, no por el carril trivial), N-02 (quitar la escucha de `blur` en `window` al desmontar: arista para el tester), N-03 (C-37 cubre las tres aserciones de `formularios-ch3-r1`: líneas 489, 568 y 740).
+
+## Aprobación de la enmienda de arranque de 01g2 por el humano (2026-11-30)
+
+Por escrito, con `AskUserQuestion` (dos tandas; la tabla GR-01 a GR-18 y el texto llano del manager se le mostraron en el mensaje):
+- «Apruebo todo (Recomendada)»: la enmienda de arranque de 01g2 (plan 3067 líneas, SHA-256 `2a6ba36c1da5e793adc9d309596d4a437fff5037817f55e69382be970558cdd9`), los textos GR-01 a GR-18 en bloque y el texto literal de `docs/DESIGN.md` de §E-01g2.5 (§7.35, dos cambios; §7.30, una remisión), que transcribe el orquestador al cierre.
+- DH-33: «Sí, completa (Recomendada)» (la rama `video` se construye ya; su comprobación humana queda para el adaptador del MP4, R-28). DH-35: «Sin marca (Recomendada)». DH-36: «Se omite la duración (Recomendada)». DH-34: «Con el adaptador del MP4 (Recomendada)». DH-37: «En la limpieza final (Recomendada)». DH-38: «Sí, varias (Recomendada)». GR-19 y GR-20 no se usan.
+- 01g2 es solo frontend: sin Docker ni red. N-01 del manager: un ajuste de `sandbox` o `referrerpolicy` tras la comprobación humana va con la decisión del humano y la verificación del manager.
+
+## ENVIVO-01g2 · Ronda 0 del tester (2026-11-30)
+
+- C-37, C-38 y C-39 aplicados sin PARADA (anclas únicas, líneas coinciden; N-03 comprobado: la rama de `respuestaNormal` alcanza las tres aserciones); C-40 queda para la ronda 0 bis. `reporte-tester.md`, "## ENVIVO-01g2 · Ronda 0 (2026-11-30)". SHA-256 (cotejados por el orquestador): `formularios-ch3-r1.ataque` `defdd404…ca8b`; `formularios-ch3-r2.ataque` `2d16cfbb…f816`; `entregas-01d-r1.ataque` `2253a061…0fba`. Prettier solo sobre `entregas-01d-r1` (forma).
+- 1 rojo esperado (C-39: `reproductor-de-grabacion.tsx` aún no existe) y 162 en verde; `lint` exit 0; 341 `*.ataque`.
+
+## ENVIVO-01g2 · PARADA del programador (2026-11-30)
+
+- El programador se detuvo, como manda el plan: `frontend/src/features/clases/errores-ch3.test.ts` (CH3-B01) se puso en rojo; afirma que las claves de `MENSAJES_POR_CODIGO_DE_CLASES` son exactamente las 13 de su lista `TEXTOS_FIJOS_DE_SIEMPRE` y §E-01g2.1 suma `GRABACION_NO_ENCONTRADA` (14). La prueba no está en la lista cerrada de §E-01g2.3 ni entre los C-n; no la tocó (el orquestador comprobó que es idéntica a `2d0cb34`). Antecedente: `RECURSO_NO_ENCONTRADO` y `DUDA_NO_ENCONTRADA` entraron a esa lista con una enmienda propia.
+- Estado de su entrega: 19 de los 22 archivos; `lint` y `build` exit 0; la selección: 2 rojos (CH3-B01 y V-06, este esperado) y 6779 en verde. Cifra para C-40: 112 (`bloque-de-grabaciones.tsx` 1, `fila-de-grabacion.tsx` 1, `reproductor-de-grabacion.tsx` 0). Le faltan las mutaciones, la matriz completa y las cifras de `vitest list`, que entrega al reanudar. Resumen parcial en `resumen-programador.md`, "## ENVIVO-01g2 · Implementación (2026-11-30)" (línea 3585).
+- Dos observaciones suyas para el manager: VIVO-1G2-10 (c) (el foco cae en `<body>` si el detalle de la otra clase no está en caché; le pasa hoy a `BloqueDeRecursos`; arreglarlo toca `ClaseLayout`, de "No se toca") y el aviso de recarga con un `VALIDACION` de `limite` (nota y aviso a la vez; la interfaz no puede provocarlo).
+- Va al arquitecto para corregir el plan (lista cerrada) y decidir las dos observaciones. Copia previa del plan: `envivo01/plan-antes-01g2-p1.md`.
+
+## Corrección del plan por la PARADA de 01g2 (arquitecto, 2026-11-30)
+
+- Opción (a): `frontend/src/features/clases/errores-ch3.test.ts` entra a la lista cerrada (número 23 de "Se toca"; ancla `RESPUESTA_NO_ENCONTRADA: "Esa respuesta ya no existe.",`; debajo, el comentario y `GRABACION_NO_ENCONTRADA: "Esa grabación ya no existe.",`). El texto es el del servidor (§D-3, §E-01d.7), ya aprobado. Repaso de la misma clase de omisión: no entra ninguna otra prueba. (i) VIVO-1G2-10: el primer caso siembra el detalle de la otra clase; el segundo no afirma el foco; fila nueva para ESTADO (el foco cae en `<body>` sin caché; toca `ClaseLayout`). (ii) el aviso de recarga sale de la misma función que la nota (nunca los dos); VIVO-1G2-02 suma su caso.
+- Plan: 3093 líneas, SHA-256 `730f5dd3a601ab502d7e30fee9c9d364f36ba4fb528402fef8d482d79fc3072e`; 12 hunks frente a `envivo01/plan-antes-01g2-p1.md` (`2a6ba36c…cdd9`). Pasa a la verificación del manager y a la aprobación del humano.
+
+## Verificación de la corrección por la PARADA de 01g2 (manager) y aprobación del humano (2026-11-30)
+
+- `revision.md`, "## Verificación de la corrección por la PARADA — ENVIVO-01g2 (2026-11-30)" (líneas 4868–4922): APROBADO PARA EL HUMANO; 4922 líneas, SHA-256 `2a90bcc9176a41031ea420da2746b54c88985502081450bdabd551f5be798d3a`. Su repaso por grep coincide con el del arquitecto (no entra ninguna otra prueba); (i) el foco en `<body>` es anterior a 01g2 y ajeno; (ii) la matriz no se rompe. Desviación registrada por el propio manager: dio por buena la lista cerrada sin buscar igualdades exactas de mapas.
+- El humano, por escrito (`AskUserQuestion`): «Apruebo la corrección (Recomendada)» (plan vigente: 3093 líneas, SHA-256 `730f5dd3a601ab502d7e30fee9c9d364f36ba4fb528402fef8d482d79fc3072e`) y «Autorizo agregarlo (Recomendada)» (el punto (7) de "Inventarios del plan, por subentrega" en `AGENTS.md`).
+- `AGENTS.md`, transcrito por el orquestador con el script `envivo01/agents_inventario_7.py` (anclas únicas; el texto del punto, literal de `revision.md` línea 4914, con la marca de la decisión del humano y el motivo): 1 hunk (el párrafo de los inventarios), 215 líneas; SHA-256 `78da2a32…f03a` → `33a8ec0758ac8cf2c9adc3d3168c94cbdc0d37a2c1aaac23db9b23cc75f35f29`; copia previa `envivo01/AGENTS.md.antes-inventario-7`. Va en el commit de 01g2.
+- Se reanuda al programador.
+
+## ENVIVO-01g2 · Implementación del programador, completa tras la PARADA (2026-11-30)
+
+- `resumen-programador.md`, "## ENVIVO-01g2 · Implementación (2026-11-30)" (subsección «Reanudación tras la PARADA» desde la línea 3655; matriz en la 3752; archivos contra "Se toca" en la 3865). Aplicó los tres cambios del plan corregido (`errores-ch3.test.ts` con las tres líneas literales; la condición del aviso de recarga; VIVO-1G2-10 (c) y (d)). Declara `lint` y `build` exit 0; la selección: 1 rojo (V-06, 112 contra 110, esperado) y 6784 en verde en 297 archivos; 113 casos VIVO-1G2; 32 mutaciones restauradas, seis declaradas redundantes con su mecanismo (M01, M02, M17, M21, M26, M27); dos casos agregados por las mutaciones (VIVO-1G2-11 (j) y 1G2-12). Sin desviaciones. El orquestador comprobó el diff de `errores-ch3.test.ts` (tres líneas agregadas) y que `backend/`, `shared/` e `infra/` no cambian frente a `2d0cb34`.
+- Cifra para C-40: 112 (`bloque-de-grabaciones.tsx` 1, `fila-de-grabacion.tsx` 1, `reproductor-de-grabacion.tsx` 0). Sigue la ronda 0 bis del tester y la verificación del manager.
+
+## ENVIVO-01g2 · Ronda 0 bis del tester (2026-11-30)
+
+- C-40 aplicado sin PARADA tras su propio conteo (112 = 110 + 2; reparto igual a §E-01g2.3). `styles/clases-r1.ataque.test.ts` SHA-256 `aea31ed1…d3bd` (cotejado). Los cuatro archivos de C-37 a C-40 en verde (174 casos; el rojo de C-39 ya pasó); `lint` exit 0; 341 `*.ataque`. `reporte-tester.md`, "## ENVIVO-01g2 · Ronda 0 bis (2026-11-30)".
+- Cotejo del orquestador: C-37 `defdd404…ca8b`, C-38 `2d16cfbb…f816` y C-39 `2253a061…0fba` siguen como en la ronda 0 (el reporte del tester escribió «…0aba» en C-39: es una errata suya; el archivo no cambió).
+
+## ENVIVO-01g2 · Verificación del resumen por el manager (2026-11-30): APROBADO para el ataque
+
+- `revision.md`, "## Verificación del resumen — ENVIVO-01g2 (2026-11-30)" (líneas 4924–5010; redundancias en la 4972; puntos de ataque en la 4984): 5010 líneas, SHA-256 `92367a6853fb516e88ce7c4ac16b2a582add9b4b4edfe7db43aca09a1ef5176a`.
+- Cifras propias iguales (`lint` y `build` exit 0; 297 archivos y 6785 casos en verde, con V-06; 113 VIVO-1G2); 22 archivos de los paquetes (18 del programador y 4 C-n) más `DESIGN.md` = 23; "No se toca" intacto; lista cerrada con los cambios exactos; reglas de `CLAUDE.md` cumplidas; N-02 cumplido; la URL no queda en la caché.
+- Acepta las seis redundancias (M01, M02, M17, M21, M26, M27) con su mecanismo y los dos casos nuevos (VIVO-1G2-11 (j) y 1G2-12). Desviación menor del programador, registrada: `reproductor-01g2.test.tsx` no se vio en rojo antes de los componentes (la cubren las mutaciones).
+
+## ENVIVO-01g2 · Ronda 1 del tester (2026-11-30): ROTO (T-46, baja)
+
+- `reporte-tester.md`, "## ENVIVO-01g2 · Ronda 1 (2026-11-30)". Archivos nuevos (SHA-256 cotejados): `features/clases/grabaciones-01g2-r1.ataque.test.tsx` (`2df2b331…15aa`) y `features/envivo/estatico-01g2-r1.ataque.test.ts` (`64c5b9fe…5324`); 343 `*.ataque` con ellos. Tres mutaciones restauradas.
+- **T-46 (baja), no es del código de producción:** la regla nueva de VIVO-1F27 (b) de `estatico-01f.test.ts` (la expresión literal del plan, `^(?:export\s+)?interface\s+\w+[^{\n]*\{[\s\S]*?^\}`) vacía desde `interface X {` hasta la primera línea que empieza con `}`; si la interfaz cierra en su misma línea o con la llave sangrada, se traga el JSX del componente siguiente y un texto suelto deja de verse. Hoy no esconde nada (ningún archivo tiene esa forma); es una debilidad latente. Observación: un `type X = {…}` con `=> void` y `<…>` daría un falso positivo.
+- El código de producción resistió todo: la URL (solo en el `src` y el `href`, y nada tras ocultar), el 404 con otra fila abierta, los códigos que redirigen, «Ocultar» durante una renovación y la escucha de `blur`.
+- La expresión es literal del plan: la corrige primero el arquitecto (copia previa `envivo01/plan-antes-t46.md`) y la aplica el programador.
+
+## Corrección del plan por T-46 (arquitecto, 2026-11-30)
+
+- La regla de VIVO-1F27 (b) deja de ser una expresión regular: función `vaciarCuerposDeTipos` en un archivo nuevo, `frontend/src/lib/cuerpos-de-tipos-de-prueba.ts` (solo lo importan pruebas, como `lib/lector-xlsx-de-prueba.ts`), que vacía solo el cuerpo de cada `interface` o `type … = {` por llaves emparejadas; diez casos de control en `estatico-01f.test.ts`; entra la observación de `type X = {…}`. Como ATQ-1G2-04 leía la expresión de la fuente con `?raw`, entra **C-41** (el tester ajusta su propia `estatico-01g2-r1.ataque.test.ts` para llamar a la función real; títulos, ejemplos y aserciones no cambian), con el arbitraje del manager. "Se toca" pasa de 23 a 25.
+- Plan: 3141 líneas, SHA-256 `0a9196b51230a3e59c81d2733f0e20b7a1f2cc42ce467370e882f2d1aa4841ad`; 7 hunks frente a `envivo01/plan-antes-t46.md` (`730f5dd3…072e`). Pasa a la verificación del manager y a la aprobación del humano (suma un archivo y un C-n).
+
+## Verificación de la corrección por T-46 por el manager (2026-11-30): CAMBIOS REQUERIDOS (M-01)
+
+- `revision.md`, "## Verificación de la corrección por T-46 y arbitraje de C-41 — ENVIVO-01g2 (2026-11-30)" (líneas 5012–5086): 5086 líneas, SHA-256 `a1b6cedd88a7045f3cf5509353daeb4b4b53f5c616ae630046997e47acfe7852`. Plan recalculado: 3141 líneas, `0a9196b5…41ad`, 7 hunks.
+- **M-01:** la función nueva puede tomar por declaración el `type` de un `import` (`import { …, type X }`, `import type X`, `export { type X }`, que existen hoy en seis archivos revisados) y vaciar código que no es un tipo: la misma clase de defecto que T-46. Remedios: (a) recomendado, más pequeño y sólido: leer los nodos `JsxText` con el analizador de TypeScript (`ts.createSourceFile`; precedente en `features/clases/estatico-r1.ataque.test.ts`; sin dependencia nueva ni módulo en `lib/`), con C-41 reescrito para esa función; o (b) conservar la función de llaves exigiendo `=` tras el nombre de un `type`, con un caso de control 11.
+- C-41, aceptable (el tester ajusta su propia `*.ataque` de esta ronda sin cambiar casos, títulos ni aserciones). El remedio de llaves no es del todo proporcionado para un hallazgo bajo. Copia previa para la corrección: `envivo01/plan-antes-t46-m01.md`.
+
+## Segunda corrección del plan por T-46 (arquitecto, 2026-11-30)
+
+- Remedio (a) del manager: VIVO-1F27 (b) lee los nodos `JsxText` con el analizador de TypeScript (`ts.createSourceFile`), como `features/clases/estatico-r1.ataque.test.ts`; sin dependencia nueva ni analizador propio; el archivo de `lib/` sale. La función `textosSueltosEnJsx(ruta, texto)` vive en un archivo nuevo solo de pruebas, `frontend/src/test/textos-sueltos-en-jsx.ts` (número 24), porque la corren `estatico-01f.test.ts` y el ataque del tester. Ocho casos de control. C-41 reescrito (número 25): el ataque importa la función real y comprueba que la regla la usa; títulos, ejemplos y aserciones no cambian. "Se toca": 25.
+- La regla nueva deja de ver solo falsos positivos y ve además texto real junto a una expresión o con signos; en los 20 archivos reales se espera que no encuentre nada (el arquitecto no pudo correrlo); si encuentra algún texto, PARADA del programador con la lista.
+- Plan: 3183 líneas, SHA-256 `6a19fb2ca488f672f018c0deb9767888615e7edf9c22e1be050b0fc14a80dc10`; 13 hunks frente a `envivo01/plan-antes-t46-m01.md` (`0a9196b5…41ad`). Pasa a la verificación del manager.
+
+## Verificación de la segunda corrección por T-46 (manager) y aprobación del humano (2026-11-30)
+
+- `revision.md`, "## Verificación de la segunda corrección por T-46 — ENVIVO-01g2 (2026-11-30)" (líneas 5088–5136): APROBADO PARA EL HUMANO; 5136 líneas, SHA-256 `69682c964f30f9c7a8f5e3439c9031e028783b598b397e7ef475f1c8bb40636c`. Corrió la regla nueva sobre los archivos reales con un guion temporal en el scratchpad: 20 archivos de `DE_01F`, 12 `.tsx`, **0 textos sueltos** (con su control positivo). T-46 y M-01 cerrados; `src/test/` correcto (no se empaqueta; el alias resuelve); C-41 bien anclado; 25 archivos; sin dependencia nueva.
+- El humano, por escrito (`AskUserQuestion`): «Apruebo la corrección (Recomendada)». Plan vigente: 3183 líneas, SHA-256 `6a19fb2ca488f672f018c0deb9767888615e7edf9c22e1be050b0fc14a80dc10`.
+- Orden: C-41 (tester) y después la corrección del programador (`src/test/textos-sueltos-en-jsx.ts` y `estatico-01f.test.ts`).
+
+## Interrupción por límite de uso antes de C-41 (2026-11-30)
+
+- El tester se detuvo por el límite de 5 horas al empezar C-41. Comprobación del orquestador al reanudar (22:44): sin commit nuevo (HEAD `2d0cb34`); plan sin cambios (`6a19fb2c…dc10`); `estatico-01g2-r1.ataque.test.ts` sigue en `64c5b9fe…5324` (C-41 sin aplicar; ninguna edición a medias) y `grabaciones-01g2-r1.ataque.test.tsx` en `2df2b331…15aa`; `src/test/` solo tiene `setup.ts`; `reporte-tester.md` sin sección de C-41; ningún proceso de pruebas ni de compilación vivo. Se reanuda al tester con SendMessage.
+
+## ENVIVO-01g2 · C-41 aplicada por el tester (2026-11-30)
+
+- `estatico-01g2-r1.ataque.test.ts`: el `import` de `@/test/textos-sueltos-en-jsx`, la línea 3 de la cabecera y el reemplazo de las líneas 9 a 25, literales del plan; títulos, ejemplos y aserciones sin cambio. SHA-256 nuevo `170e7474ef361e4419ae0c7f2deb50b10ab6f61f6a99210e91c337957856c8b7` (cotejado). `npm run lint`: ESLint y Prettier pasan; `tsc -b` falla solo con `TS2307` por el módulo que aún no existe (esperado hasta que el programador lo cree). 341 `*.ataque` en git. El plan sigue en `6a19fb2c…dc10` (el reporte del tester lo abrevia con una errata).
+
+## ENVIVO-01g2 · Corrección de T-46 por el programador (2026-11-30)
+
+- `resumen-programador.md`, "## ENVIVO-01g2 · Corrección de T-46 (2026-11-30)" (desde la línea 3901). Archivo nuevo `frontend/src/test/textos-sueltos-en-jsx.ts` (la función literal del plan) y `estatico-01f.test.ts` con los ocho casos de control y el caso de «solo lo importan pruebas». La regla nueva encuentra 0 textos sueltos en los archivos reales (sin PARADA). Hermano corregido dentro de "Se toca": `features/clases/traduccion-01g2.test.ts`, VIVO-1G2-18 (f), usaba la misma expresión (único cambio fuera de los números 17 y 24; lo decide el manager). Vecino parcial sin tocar: `sinComentarios` (fila propuesta para ESTADO §3). Declara `lint` y `build` exit 0 y 299 archivos, 6800 casos en verde; dos mutaciones del plan y una propia, restauradas. Las dos `*.ataque` del tester sin cambios (`170e7474…`, `2df2b331…`, cotejadas); `backend/`, `shared/` e `infra/` sin cambios.
+- Pasa a la verificación del manager antes de la ronda 2.
+
+## ENVIVO-01g2 · Verificación de la corrección de T-46 por el manager (2026-11-30): APROBADO para la ronda 2
+
+- `revision.md`, "## Verificación de la corrección de T-46 — ENVIVO-01g2 (2026-11-30)" (desde la línea 5138): 5219 líneas, SHA-256 `ddc8e83e5a03be3c75379de7bd63a6d7a52d4707f2e2f3d4c0513fd919c95764`.
+- Cifras propias iguales (`lint` y `build` exit 0; 299 archivos, 6800 casos; 9 casos de control; ATQ-1G2-04 en verde; 0 textos sueltos en `DE_01F`); `src/test/textos-sueltos-en-jsx.ts` idéntico al literal del plan; `estatico-01f.test.ts` con lo que pide el número 17; el build no empaqueta `src/test/`; nada fuera de "Se toca" frente a `2d0cb34`; hashes de `AGENTS.md`, C-41, r1 y el plan, correctos.
+- Decisiones: **el número 15 de "Se toca" (`features/clases/traduccion-01g2.test.ts`, VIVO-1G2-18 (f)) recibió el remedio de T-46 como hermano; aceptado, no era PARADA** (prueba nueva del propio programador, con la misma debilidad). `sinComentarios` queda como fila de ESTADO §3 (retiro de compatibilidad e higiene antes de DEPLOY).
+
+## ENVIVO-01g2 · Ronda 2 del tester (2026-11-30): RESISTE
+
+- `reporte-tester.md`, "## ENVIVO-01g2 · Ronda 2 (2026-11-30)". Archivos nuevos (SHA-256 cotejados): `features/envivo/estatico-01g2-r2.ataque.test.ts` (9 casos, `dd76bda7…adc7`) y `features/clases/grabaciones-01g2-r2.ataque.test.tsx` (4 casos, `81983774…123f`); los de la ronda 1 sin cambio (`2df2b331…15aa`, `170e7474…c8b7`); 345 `*.ataque` con los cuatro. Sin hallazgos; T-46 corregido. Cinco mutaciones restauradas. Declara `lint` exit 0 y 301 archivos, 6813 casos.
+- Observación sin hallazgo: un texto dentro de llaves (`{"Texto"}`) no es `JsxText` y la regla no lo ve (la expresión anterior tampoco).
+
+## ENVIVO-01g2 · Transcripción de `docs/DESIGN.md` por el orquestador (2026-11-30)
+
+- Texto literal de §E-01g2.5 del plan, autorizado por el humano («Apruebo todo (Recomendada)»): la viñeta nueva «Grabaciones» en Recursos al final de §7.35; la frase sobre Recursos al final de la viñeta de la página «Clases en vivo» de §7.35; y la remisión de §7.30. Script `envivo01/design_01g2.py` (anclas únicas; ensayo y `--aplicar`), copia previa `envivo01/DESIGN-antes-01g2.md`.
+- `git diff -U0 docs/DESIGN.md`: 3 hunks (líneas 920, 989 y 1000). 1057 → 1058 líneas; SHA-256 `a1228e2c…6568` → `7074b2c54371aba6c67aab691cd9192e0d3117430a3bd6d9c1bac2c04eec6990`.
+
+## ENVIVO-01g2 · Revisión final del manager (2026-11-30): CAMBIOS REQUERIDOS (M-01)
+
+- `revision.md`, "## Revisión final — ENVIVO-01g2 (2026-11-30)" (desde la línea 5221; M-01 en la 5230): 5454 líneas, SHA-256 `c92c61130e7941b2251699a76eeeff3a5c99f37265646d96e49088a5fad7c8a5`.
+- Suite completa del frontend: 416 archivos, **1 rojo** y 9791 en verde. **M-01:** V-17 de `components/layout/estatico-r1.ataque.test.ts` (DESIGN-01b) no admite «Ocultar» en ningún `.tsx` de producción, ni en un comentario; el comentario de `features/clases/components/fila-de-grabacion.tsx:30` lo dice (GR-10 vive en `data.ts`). Nadie lo vio antes porque la selección de las rondas no incluía `src/components/layout`, `src/components/ui` ni `src/features/calificaciones`, donde están 6 de las 36 pruebas que leen todo `src/`. Remedio: reescribir ese comentario y revisar sus hermanos; el manager repite la suite completa; no pide ronda del tester (comentario sin conducta).
+- Lo demás, conforme: `lint` y `build` exit 0; "No se toca" intacto; `DESIGN.md` igual al plan; 25 de "Se toca"; 345 `*.ataque` con sus hashes. Textos de cierre en la misma sección (5 (a) a (f)). Propone una regla nueva para el humano: que la selección de cada ronda sume las pruebas que leen todo `src/`.
+
+## ENVIVO-01g2 · Corrección de M-01 por el programador (2026-11-30)
+
+- `resumen-programador.md`, "## ENVIVO-01g2 · Corrección de M-01 (2026-11-30)" (línea 3963). Una línea de comentario en `features/clases/components/fila-de-grabacion.tsx` («Ocultar grabación» → `TEXTOS_GRABACIONES.ocultar`); tabla de hermanos contra las pruebas que leen todo `src/`: nada más las toca. Declara `lint` exit 0 y, con la selección ampliada (`src/features/{clases,envivo,tareas,calificaciones}`, `src/components`, `src/services`, `src/lib`, `src/app`, `src/test`, `src/styles`), 359 archivos y 7857 casos en verde. El orquestador comprobó que ya no hay «Ocultar» en los `.tsx` de `features/clases/components`.
+- El manager repite la suite completa; sin ronda del tester (comentario sin conducta), como recomendó.
+
+## ENVIVO-01g2 · Revisión final (segunda) del manager (2026-11-30): APROBADO
+
+- `revision.md`, "## Revisión final (segunda) — ENVIVO-01g2 (2026-11-30)" (líneas 5456–5492): 5492 líneas, SHA-256 `a59245fdf7c864b45d385e474cf303fc29741402a1031685d1b8637ba3ee4554`. Suite completa del frontend: 416 archivos y 9792 casos; `lint` y `build` exit 0; M-01 cerrado (una línea de comentario); hashes de `DESIGN.md`, `AGENTS.md`, el plan y las `*.ataque`, sin cambio; "No se toca" intacto frente a `2d0cb34`; 345 `*.ataque`.
+
+## Cierre de 01g2: `CLAUDE.md`, `AGENTS.md` y `docs/ESTADO.md` (2026-12-01)
+
+- **Autorizaciones del humano**, por escrito (respuestas a `AskUserQuestion`, recibidas tras un reinicio de la sesión): «Autorizo los cuatro (Recomendada)» (los cuatro cambios de `CLAUDE.md` de `revision.md`, "Revisión final — ENVIVO-01g2", 5 (e)) y «Autorizo la regla (Recomendada)» (la regla de "Suites por ronda" con el texto de la pregunta).
+- Script `envivo01/docs_cierre_01g2.py` (anclas únicas; ensayo y `--aplicar`; copias previas `envivo01/*.antes-cierre-01g2`):
+  - `CLAUDE.md`: 4 hunks (la fila del módulo `clases`; la del módulo `envivo`; `services/envivoService.ts`; la viñeta nueva `test/` antes de `app/`), literales de `revision.md` líneas 5414, 5416, 5418 y 5420. 282 → 283 líneas; SHA-256 `ee986922…1689` → `512421c1ee3e36e4374bc4a414ff5e019ea9ad06251a9f17eb242b8e20c43ec0`.
+  - `AGENTS.md`: la regla al final de la viñeta "Suites por ronda", con el texto que el humano autorizó (solo se le dio formato de código a `src/` y a `import.meta.glob("/src/**…`). 215 líneas; `33a8ec07…5f29` → `caf684e7abaf4c8ea0f051db3aa75062034911e518c8d45d1c4e986eb3e25ba5` (2 hunks frente a `2d0cb34`: el punto (7) de los inventarios y esta regla).
+- `docs/ESTADO.md`: script `envivo01/cierre_estado_envivo01g2.py` (textos de 5 (a) y (d) citados de `revision.md`, con la fila de "Resúmenes devueltos" de la segunda revisión final). 9 cambios: encabezado, sección 2, cuatro destinos de §3, 8 filas nuevas, decisiones en §4 y la medición en §6. 1122 → 1146 líneas; `7260521e…602a` → `3b884b8caec86a21d078311bc843da46b489f65563d1975b18407a4534fe721e`; copia previa `envivo01/ESTADO-antes-cierre-01g2.md`.
+- Bloque de commit y pasos de la comprobación humana entregados al humano.
+
+## Commit de 01g2 (2026-12-01)
+
+- El humano: «commit realizado». `git log -1`: `e615c70b71e0ca28b91d134b34ed15f270dd5608` «feat(envivo): ENVIVO-01g2, «Grabaciones» en Recursos con el reproductor del proveedor», 36 archivos. Árbol limpio salvo `docs/trabajo/DEPLOY-investigacion-vps.md` (ajeno al encargo). Base de "No se toca" de 01e: `e615c70`.
+- La comprobación humana de 01g2 (7 puntos, con la primera grabación real del proveedor) queda pendiente del humano; no informó su resultado con el commit.
+- Sigue la enmienda de arranque de 01e (solo el plan). Copia previa: `envivo01/plan-antes-01e.md` (SHA-256 `6a19fb2c…dc10`).
+
+## Enmienda de arranque de 01e escrita por el arquitecto (2026-12-01)
+
+- §E-01e en las líneas 14–465 del plan. Sin PARADA ni migración. "Se toca" 30 sin partir (14 de `shared/src` y `backend/src`, 4 pruebas y ayudas nuevas, 5 listas cerradas, 7 C-n: C-42 a C-48). Toca `shared/` (se verifican los dos paquetes). **Corte nuevo:** los recursos compartidos (PB-2 (a), que el plan ponía en 01e) salen a una 01e2, porque con ellos serían unos 38 archivos. Solo el administrador vincula (rutas 19 a 21; DH-12 a). Textos nuevos: VC-01 «Una clase no puede recibir de sí misma.» y VC-02 «Esta clase no recibe de ninguna clase de origen.». Decisiones: DH-39 (qué recibe una clase al vincularse; pendiente desde el 2026-11-18) y DH-40 (cuándo va 01e2). Sin comprobación humana en 01e (la primera es la de 01i).
+- Plan: 3638 líneas, SHA-256 `40a610bcd1cf75ed238c2da69b36dacf158a7eaed2d0ee7fd53a123b3208c33e`; 8 hunks frente a `envivo01/plan-antes-01e.md` (`6a19fb2c…dc10`). Pasa a la revisión del manager.
+
+## Revisión de la enmienda de arranque de 01e por el manager (2026-12-01): CAMBIOS REQUERIDOS (M-01 y M-02)
+
+- `revision.md`, "## Revisión de la enmienda de arranque de 01e — ENVIVO-01 (2026-12-01)" (líneas 5494–5667; texto llano desde la 5641): 5667 líneas, SHA-256 `d4bc2d11a781289e80e104cac7106bc6c866769250353c14787276d94bd10d69`. Plan recalculado: 3638 líneas, `40a610bc…c33e`, 8 hunks.
+- **M-01:** dos borrados definitivos a la vez de dos clases que muestran la misma grabación pueden dejarla huérfana (los dos la «conservan»: queda `pendiente`, sin referencias; una `lista` nunca iría a `BORRAR_OBJETOS`); y la ruta 17 contra la cascada del borrado puede formar un ciclo (`40P01`); la ruta 17 no está en la tabla de bloqueos. Remedio: cada borrado toma las filas de las grabaciones de la clase en orden de `id` (`ORDER BY id FOR NO KEY UPDATE`) justo después de la clase; la ruta 17 entra en la tabla; caso nuevo VIVO-1E15 con las dos carreras en sus dos órdenes. **M-02:** la selección del backend no corre cuatro pruebas que el plan nombra como vigiladas (`calificaciones-estatico`, `foros-estatico`, `muro-c-r1.ataque`, `arquitectura-cuentas-r1.ataque`); de las 45 pruebas del backend que leen el código, 32 quedan fuera; sumar esas cuatro y, mejor, las 45.
+- No bloquean: N-01 (nombrar archivar, restaurar, duplicar y unirse con código en la tabla de bloqueos), N-02 (el cuarto intento del registro lanza un `Error` simple; debe ser `AppError`), N-03 (DH-40 (a) dice «como en tu orden» y el corte lo cambia), N-04 (VC-01 con «Elige otra clase de origen.»). Para el humano: extender al backend la regla nueva de "Suites por ronda".
+- Lo demás, bien (orden de bloqueo y la carrera de 01d; el corte por conteo; autorización; consultas por índices existentes, sin PARADA; anclas de C-42 a C-48; inventario (7)). Copia previa para la corrección: `envivo01/plan-antes-01e-m.md`.
+
+## Corrección de M-01 y M-02 de la enmienda de 01e por el arquitecto (2026-12-01)
+
+- M-01: el borrado definitivo toma su clase y después todas las grabaciones de la clase (`tomarGrabacionesDeClase`, `ORDER BY g.id FOR NO KEY UPDATE`) antes de clasificar y de la cascada; la ruta 17 entra en la tabla «quién toma qué»; ninguna operación pide una clase después de una grabación; el registro no necesita tomar grabaciones; VIVO-1E15 con las dos carreras en sus dos órdenes. "Se toca" sigue en 30; sin migración ni PARADA. M-02: la selección de cada ronda suma todas las pruebas que leen el código, buscadas por grep en cada corrida (48 en el backend hoy), con los comandos literales en el plan. N-01 a N-04 adoptados: `AppError` `REGISTRO_SIN_CONVERGER` (interno, del worker); DH-40 dice que el corte cambia el orden del humano; VC-01 recomendado: «Una clase no puede recibir de sí misma. Elige otra clase de origen.». DH-41 nueva: extender al backend la regla de "Suites por ronda" en `AGENTS.md`.
+- Plan: 3718 líneas, SHA-256 `adc8ec4cad472d774648ee439d4312fc326b513c78d8fb1fae8f41771f21874e`; 26 hunks frente a `envivo01/plan-antes-01e-m.md` (`40a610bc…c33e`). Pasa a la verificación del manager.
+
+## Verificación de la corrección de la enmienda de 01e por el manager (2026-12-01): CAMBIOS REQUERIDOS (M-03 y M-04)
+
+- `revision.md`, "## Verificación de la corrección — enmienda de arranque de 01e (2026-12-01)" (líneas 5669–5795; texto llano final en la 5763): 5795 líneas, SHA-256 `f30fd5bce14a640c51d719c7f4ccd0bc73b20d28b7e5a345c527068e34537c52`. Plan recalculado: 3718 líneas, `adc8ec4c…874e`, 26 hunks.
+- M-01, M-02 y N-01 a N-04, cerrados (M-01 revisado par por par contra el código de `e615c70`; sin ciclos; 30 archivos; sin migración).
+- **M-03:** el SQL literal de `tomarGrabacionesDeClase` une dos `IN (subconsulta)` con `OR` y PostgreSQL recorrería toda la tabla `grabaciones` (regla 4). Se espera una sola sentencia que llegue por la llave primaria (por ejemplo, la unión dentro de un único `IN`, con `FOR NO KEY UPDATE OF g`) y un caso con `EXPLAIN` y `enable_seqscan = off` que afirme `grabaciones_pkey` (precedente PR-B05). **M-04:** los comandos de la selección de cada ronda están rotulados «PowerShell», pero ahí `rg` no existe (`$(rg …)` falla sin avisar y el comando sale con código 0, sin las pruebas que leen el código) y se pierden las comillas del patrón; en Git Bash sí funcionan (48 y 36 archivos). Se espera rotularlos como Git Bash y agregar una guarda (la lista no vacía, con la cifra en el resumen).
+- Copia previa para la corrección: `envivo01/plan-antes-01e-m03.md`.
+
+## Corrección de M-03 y M-04 de la enmienda de 01e por el arquitecto (2026-12-01)
+
+- M-03: `tomarGrabacionesDeClase` pasa a un solo `IN` con la unión de las referencias de la clase y las grabaciones de sus sesiones, `ORDER BY g.id FOR NO KEY UPDATE OF g`; llega por `grabaciones_pkey` y cada rama usa índices que ya existen en la migración de 01b (sin migración ni PARADA); caso nuevo VIVO-1E15 (c) con `EXPLAIN` y `enable_seqscan = off` (forma de PR-B05). M-04: los dos comandos de la selección de cada ronda, rotulados como Git Bash, con la guarda de lista no vacía y la cifra del grep en el resumen (hoy 48 y 36); variante sin `rg` con la herramienta de búsqueda del agente. "Se toca" sigue en 30.
+- Plan: 3746 líneas, SHA-256 `84126df879d9a77c37d756c9e1ea641c08318733ead0c4227c1e118f401a91f5`; 9 hunks frente a `envivo01/plan-antes-01e-m03.md` (`adc8ec4c…874e`). Pasa a la verificación del manager (solo esos hunks).
+
+## Verificación de M-03 y M-04 por el manager (2026-12-01): APROBADO PARA EL HUMANO
+
+- `revision.md`, "## Verificación de M-03 y M-04 — enmienda de arranque de 01e (2026-12-01)" (líneas 5797–5841): 5841 líneas, SHA-256 `77eb9800964d3327dc5fa3157047b6b82b3722b8c94da806f1c12772869fbec5`. Plan recalculado: 3746 líneas, `84126df8…91f5`, 9 hunks. El SQL nuevo es válido en PostgreSQL 17 y usa los cuatro índices de 01b; los dos comandos corridos en Git Bash hasta el `echo` dan 48 y 36; la guarda funciona; no pueden leer un `.env`. El texto llano final (línea 5763) sigue valiendo.
+
+## Aprobación de la enmienda de arranque de 01e por el humano (2026-12-01)
+
+Por escrito, con `AskUserQuestion` (con el texto llano del manager a la vista):
+- «Apruebo enmienda y textos (Recomendada)»: la enmienda de arranque de 01e (plan 3746 líneas, SHA-256 `84126df879d9a77c37d756c9e1ea641c08318733ead0c4227c1e118f401a91f5`) y los textos VC-01 «Una clase no puede recibir de sí misma. Elige otra clase de origen.» y VC-02 «Esta clase no recibe de ninguna clase de origen.».
+- DH-39: «Todo lo que A muestra (Recomendada)» (la confirmación pendiente desde el 2026-11-18: al vincularse, la clase recibe todo lo que el origen muestra en ese momento).
+- DH-40: «01e → 01e2 → 01i → 01d2 (Recomendada)». **Orden vigente:** 01e → 01e2 (recursos compartidos) → 01i → 01d2 → Enmienda 10 (clases recurrentes) → adaptador del MP4 → cierre y PR final.
+- DH-41: «Sí, en todo encargo (Recomendada)». `AGENTS.md`, "Suites por ronda": el orquestador agregó la oración que extiende la regla al backend (script `envivo01/agents_suites_backend.py`; copia previa `envivo01/AGENTS.md.antes-dh41`); 215 líneas; SHA-256 `caf684e7…5ba5` → `153b72a231b1edec5913dc4e0fc8ca1e4f26bbbf609dbbe60db668141d358ca5`. Va en el commit de 01e.
+
+## Autorización de Docker y red para 01e (2026-12-01)
+
+- El humano, por escrito (`AskUserQuestion`): «Sí: Docker, red de casa, nada más corre». Vale para las rondas de 01e del 2026-12-01 (tester, programador y manager, una suite a la vez); otro día se vuelve a preguntar.
+
+## ENVIVO-01e · Ronda 0 del tester (2026-12-01)
+
+- C-42, C-44, C-45, C-46, C-47 y C-48 aplicados sin PARADA (anclas únicas, líneas coinciden); C-43 queda para la ronda 0 bis. `reporte-tester.md`, "## ENVIVO-01e · Ronda 0 (2026-12-01)". SHA-256 (cotejados por el orquestador): `sesiones-y-cadena.ataque` `c9ee109b…1260`; `lecturas-fx-r2.ataque` `91c8fd3b…7791`; `borrado-duplicado-r1.ataque` `4f7f0be1…f13d`; `clases-admin-01c-r1.ataque` `9e8eb5bd…84a4`; `-r2` `3c27dd39…dc98`; `-r3` `9ff23f47…1b9e`. Sin `prettier --write`.
+- Backend (Docker autorizado): 3 rojos esperados hasta que exista el código (la superficie de rutas, 187 contra 191; O-4, 13 contra 14; ADM-T1B04, 3 campos contra 5) y 59 en verde; PA-07 en 0; `lint` exit 0. Frontend: 43 en verde (el esquema del conteo no es estricto y descarta los campos nuevos; la frase del aviso no cambia hasta 01i); `lint` exit 0. 345 `*.ataque`.
+- Interpretación del tester en C-46 a C-48: el comentario «el conteo trae las dos cifras de grabaciones; esta clase no tiene ninguna», partido en dos líneas; lo verifica el manager.
+
+## ENVIVO-01e · Implementación del programador (2026-12-01)
+
+- `resumen-programador.md`, "## ENVIVO-01e · Implementación (2026-12-01)" (desde la línea 4002). Sin PARADA, sin migración, índice ni dependencia. Declara 23 de los 30 archivos de "Se toca" (los otros 7 son los C-n del tester); `shared` build, backend `lint` y `build`, frontend `lint` y `build`, exit 0; selección del backend (48 pruebas que leen el código): 73 archivos, 1 rojo (C-43, esperado; cifra `adapters/db/vinculos.ts:1`) y 1012 en verde; selección del frontend (36): 171 archivos, 3860 en verde; 59 casos VIVO-1E; 13 mutaciones restauradas. El orquestador comprobó que `prisma/`, `infra/`, `config/`, `middleware/` y `backend/.env.example` no cambian frente a `e615c70`.
+- Para el manager: (1) reforzó VIVO-1E15 (c) con una aserción (`Index Cond` sobre `grabaciones_pkey`), porque tal como lo escribe el plan no distinguía la forma vieja del `OR`; (2) `sentenciaParaTomarGrabacionesDeClase` exportada como `Prisma.Sql`; (3) el reintento del registro; (4) `clasificarGrabacionesDeClase`; (5) casos que llaman al adaptador directo; una guarda sin prueba propia: el orden de `id` de las dos clases en `vincularClase` (falta un caso con dos `PUT` cruzados, que el plan deja como ataque).
+- Sigue la ronda 0 bis del tester (C-43) y la verificación del manager.
+
+## ENVIVO-01e · Ronda 0 bis del tester (2026-12-01)
+
+- C-43 aplicado sin PARADA tras su propio conteo (36 lecturas con la instantánea única en `adapters/db`: `vinculos.ts` 1 en `listarVinculos`; `vincularClase`, `quitarVinculo`, `registrarGrabaciones` y el borrado, en READ COMMITTED). `lecturas-fx-r1.ataque` SHA-256 `0a407d3a…6533` (cotejado); título a «treinta y seis lecturas (…, tres de grabaciones y una de vínculos)». Los cuatro archivos en verde (86 casos; los 3 rojos de la ronda 0 ya pasaron); PA-07 en 0; `lint` exit 0; 345 `*.ataque`. `reporte-tester.md`, "## ENVIVO-01e · Ronda 0 bis (2026-12-01)".
+
+## ENVIVO-01e · Verificación del resumen por el manager (2026-12-01): APROBADO para el ataque
+
+- `revision.md`, "## Verificación del resumen — ENVIVO-01e (2026-12-01)" (líneas 5843–5950; arbitraje en la 5902; puntos de ataque en la 5928): 5950 líneas, SHA-256 `01a56b9bd7a7514864a2a2e8f0345e0b1d5e7e96f3f6a8f84869dc4f4d8566b3`.
+- Cifras propias iguales: `shared` build; backend `lint` y `build` exit 0, selección (48) con 73 archivos y 1013 casos en verde (con C-43), PA-07 en 0; frontend `lint` y `build` exit 0, selección (36) con 171 archivos y 3860 casos; 59 VIVO-1E. 23 archivos del programador dentro de los 30; "No se toca" intacto; listas cerradas con los cambios exactos; el orden de bloqueo real coincide con la tabla; autorización de las tres rutas completa.
+- Arbitraje: las seis decisiones del programador, aceptadas. (1) VIVO-1E15 (c) reforzado: correcto; desviación del plan y **del manager** (en la verificación de M-03 afirmó que el caso distinguía, y no era así). (6) El orden de `id` de `vincularClase` sin prueba propia: desviación del programador frente al paso 3 del plan; lo ataca el tester con la mutación del `.sort()`. Detalle menor: dos `Error` simples para estados imposibles en `vincularClase`.
+
+## ENVIVO-01e · Ronda 1 del tester (2026-12-01): ROTO (T-47, media)
+
+- `reporte-tester.md`, "## ENVIVO-01e · Ronda 1 (2026-12-01)". Archivos nuevos (SHA-256 cotejados): `backend/test/vinculos-01e-r1.ataque.test.ts` (15 casos, `f62ac4ff…17b3`) y `backend/test/borrado-01e-r1.ataque.test.ts` (9 casos, `b726e783…c95f`); 347 `*.ataque` con ellos.
+- **T-47 (media):** en una carrera de tres, una grabación llega a una clase que ya no está vinculada a su origen. El registro lee sesiones y vinculadas (sin bloqueo) y se pausa; en la pausa se confirma el `DELETE` del vínculo (o un `PUT` a otro origen) y el borrado definitivo del origen; al seguir, la sesión ya no existe y `destinoDeUnaSesionPerdida` reparte por las vinculadas de la primera lectura que siguen tomadas: la que fue vinculada recibe la grabación `pendiente` y su alumno la ve. Contra VIVO-1E12 y DH-12 (a). ATQ-1E-20 y ATQ-1E-22 en rojo; el control ATQ-1E-21 (sin el borrado del origen) en verde. El código cumple la regla escrita en §E-01e.3: es un hueco del plan (que la clase siga tomada no quiere decir que siga vinculada).
+- El orden de `id` de `vincularClase` sí queda vigilado: ATQ-1E-01, 02 y 07 caen con la mutación de quitar el `.sort()` (500 por `40P01`); `adapters/db/vinculos.ts` restaurado idéntico (`cefbc2af…a4f4`, cotejado). Resistió todo lo demás (cadenas, ráfaga de 80, tres borrados, R-29, validación, autorización, DH-39 a, 01g2 en la vinculada). PA-07 en 0.
+- Va al arquitecto para corregir la regla de §E-01e.3 (copia previa `envivo01/plan-antes-t47.md`) y después al programador.
+
+## Corrección del plan por T-47 (arquitecto, 2026-12-01)
+
+- Regla nueva de §E-01e.3: con las clases tomadas, la relectura decide a quién va una grabación (su sesión, la clase de esa sesión y los vínculos que existen en la relectura), nunca la primera lectura; si la sesión ya no está, la grabación nace como lápida. ATQ-1E-20 y 22 pasan tal como están (sin C-n). Hermanos repasados: ninguna otra regla decide con la primera lectura después de los bloqueos. "Se toca" sigue en 30; sin migración ni PARADA.
+- **Cambio de conducta, para el humano (DH-42):** una vinculada que seguía vinculada ya no recibe la última grabación de su origen si ese origen se borra definitivamente antes de que la grabación se registre (caso raro: el origen se archiva antes de borrarse; la grabación sigue en el proveedor). (a) recomendada: lápida; (b) queda «sin clase», visible solo para el administrador.
+- Plan: 3778 líneas, SHA-256 `ed7e61bcada70bee4294a7f972e403badaf782f684baf968c3e7225468d22b12`; 12 hunks frente a `envivo01/plan-antes-t47.md` (`84126df8…91f5`). Pasa a la verificación del manager y a la decisión del humano.
+
+## Verificación de la corrección por T-47 por el manager (2026-12-01): APROBADO PARA EL HUMANO
+
+- `revision.md`, "## Verificación de la corrección por T-47 — ENVIVO-01e (2026-12-01)" (líneas 5952–6030; DH-42 en la 6004, su texto llano en la 6019): 6030 líneas, SHA-256 `1bd4aaa54d3a3a5b5cca44509755ea28208af62c038a42460781d02f4df6d769`. Plan recalculado: 3778 líneas, `ed7e61bc…2b12`, 12 hunks.
+- T-47 cerrado en los tres órdenes; sin huecos nuevos (salas incluidas); el único lugar que decidía con datos de antes de los bloqueos era `destinoDeUnaSesionPerdida`; coherente con DH-28 y la decisión del 2026-11-30; VIVO-1D09 se queda; "Se toca" 30; sin migración. N-01 (no bloquea): si el humano elige DH-42 (b), hace falta una enmienda corta antes del programador (VIVO-1D09 volvería a la comprobación de 01d, ATQ-1E-20 necesitaría un C-n, y una clase sin vinculadas perdería el «un solo resultado» de DH-10); con la (a) no hace falta nada. Desviación registrada por el manager: dio por buena la regla anterior dos veces.
+
+## Decisión del humano sobre DH-42 (2026-12-01)
+
+- Por escrito (`AskUserQuestion`, con el ejemplo del manager): «Queda borrada de la plataforma (Recomendada)» (DH-42 a). Con esto queda aprobada la corrección del plan por T-47: plan vigente 3778 líneas, SHA-256 `ed7e61bcada70bee4294a7f972e403badaf782f684baf968c3e7225468d22b12`. No hace falta la enmienda corta de N-01. Se reanuda al programador.
+
+## ENVIVO-01e · Corrección de T-47 por el programador (2026-12-01)
+
+- `resumen-programador.md`, "## ENVIVO-01e · Corrección de T-47 (2026-12-01)" (desde la línea 4223). `destinoDeUnaSesionPerdida` queda sin parámetros y siempre devuelve la lápida; el adaptador la llama sin argumentos; VIVO-1E02b y VIVO-1E08 (a) y (b) ajustados como dicta el plan; VIVO-1D09 y 1E12 sin cambio. Sin PARADA, sin migración, sin tocar `shared/` ni `*.ataque`. Declara backend `lint` y `build` exit 0 y la selección (48) con 75 archivos y 1037 casos en verde; dos mutaciones restauradas (la primera tumba ATQ-1E-20 y 22). Las dos `*.ataque` del tester sin cambios (cotejadas: `f62ac4ff…`, `b726e783…`).
+- Pasa a la verificación del manager antes de la ronda 2.
+
+## ENVIVO-01e · Verificación de la corrección de T-47 por el manager (2026-12-01): APROBADO para la ronda 2
+
+- `revision.md`, "## Verificación de la corrección de T-47 — ENVIVO-01e (2026-12-01)" (líneas 6032–6079; aristas en la 6071): 6079 líneas, SHA-256 `d8bc44f40db72b7f9834bf2aa94ed0e4337cb0b8dd56019eba2ef52571be8120`.
+- Cifras propias iguales (backend `lint` y `build` exit 0; selección con 48 lectoras, 75 archivos y 1037 casos; PA-07 en 0); el remedio aplica la regla nueva con DH-42 (a); tabla de hermanos correcta; `*.ataque` de 01e con sus hashes; "No se toca" intacto frente a `e615c70`; `shared/` sin cambio desde la implementación.
+
+## ENVIVO-01e · Ronda 2 del tester (2026-12-01): RESISTE
+
+- `reporte-tester.md`, "## ENVIVO-01e · Ronda 2 (2026-12-01)". Archivo nuevo `backend/test/borrado-01e-r2.ataque.test.ts` (11 casos, SHA-256 `20d2a32e…20c8`, cotejado); r1 sin cambio; 348 `*.ataque` con los tres de 01e. Sin hallazgos; T-47 corregido (ATQ-1E-20 y 22 en verde sin cambios). Dos mutaciones en `adapters/db/grabaciones.ts`, restaurado idéntico (`880cea51…6286`, cotejado). Declara `lint` exit 0 y la selección (48 lectoras) con 76 archivos y 1048 casos; PA-07 en 0.
+- Detalle de proceso del tester: guardó por error la salida del lint en un archivo temporal fuera del repositorio (en la carpeta Documentos del humano) y lo borró enseguida; el orquestador comprobó que ya no existe; el repositorio no se tocó.
+
+## ENVIVO-01e · Revisión final del manager (2026-12-01): APROBADO
+
+- `revision.md`, "## Revisión final — ENVIVO-01e (2026-12-01)" (desde la línea 6081): 6262 líneas, SHA-256 `07d24a27c2b72f31a75cf1bbb5b81ce61934f73e2bf49e3e5fc4fd99510680bb`.
+- Suites completas: backend 346 archivos y 4376 casos; frontend 416 y 9792; `shared` build, y `lint` y `build` de los dos, exit 0. PA-07 limpia (`40P01`, `deadlock detected`, `could not serialize`, `too many clients`, `REGISTRO_SIN_CONVERGER` y `23503` como código: 0; «Error no controlado» 10 y `P2028` 5, el inventario conocido de 01d; nada de 01e). "No se toca" intacto frente a `e615c70`; "Se toca" 30 (23 del programador, 7 C-n) más las 3 `*.ataque` nuevas; 348 `*.ataque` con sus hashes.
+- Errata del orquestador, corregida aquí: el hash abreviado de `adapters/db/grabaciones.ts` tras la ronda 2 es `880cea51…4286` (no «…6286»); el archivo coincide con el hash completo.
+
+## Cierre de 01e: `docs/ARCHITECTURE-ESSENTIALS.md` y `docs/ESTADO.md` (2026-12-01)
+
+- **Autorización del humano**, por escrito: «Autorizo los tres puntos (Recomendada)» (los textos del manager de `revision.md`, "Revisión final — ENVIVO-01e", 5 (e)).
+- Script `envivo01/cierre_envivo01e.py` (anclas únicas; ensayo y `--aplicar`; copias previas `envivo01/ARCHITECTURE-ESSENTIALS.md.antes-01e` y `envivo01/ESTADO-antes-cierre-01e.md`):
+  - `docs/ARCHITECTURE-ESSENTIALS.md`: 3 hunks (la oración de clases vinculadas en «Clases archivadas, borradas y duplicadas»; la viñeta nueva «Clases vinculadas» en «Clases en vivo»; la frase de «Tablas»), literales de `revision.md` líneas 6247, 6249 y 6251. 165 → 166 líneas; SHA-256 `a899516a…722f` → `c54a7834aa0bf4b0208a69dee2965f6acdb4699a2d9c9bd58075ba603f26eb35`.
+  - `docs/ESTADO.md`: 10 cambios (encabezado, sección 2 con el orden vigente, cuatro destinos de §3, la fila de documentos de 01d sin la frase de «Tablas», 6 filas nuevas, decisiones en §4 y la medición en §6). 1146 → 1168 líneas; `3b884b8c…721e` → `97d65c6eba1f859ba6a0e2fd82b24c43f1e1b8a7e2d60786a8c6eca0f32ab0e9`.
+- Bloque de commit entregado al humano.
+
+## Commit de 01e y arranque de la enmienda de 01e2 (2026-12-01)
+
+- **Commit de 01e**, hecho por el humano y leído por el orquestador con `git log`: `523c16d448dcbbef89b10f5fb49a1af81a6088bf` («feat(envivo): ENVIVO-01e, clases vinculadas y el borrado definitivo con grabaciones», 41 archivos). Árbol limpio (solo `docs/trabajo/DEPLOY-investigacion-vps.md`, sin seguimiento y ajeno al encargo).
+- **Base de "No se toca" de 01e2:** `523c16d`.
+- **Comprobación humana de 01g2:** el humano pidió de nuevo los 7 puntos y los comandos de arranque; se los entregó el orquestador (literales de `revision.md`, "Revisión final — ENVIVO-01g2", 5 (f)). Sigue pendiente su resultado.
+- **Copia del plan antes de la enmienda de arranque de 01e2:** `envivo01/plan-antes-01e2.md` (scratchpad de la sesión), 3778 líneas, SHA-256 `ed7e61bcada70bee4294a7f972e403badaf782f684baf968c3e7225468d22b12`.
+- Se pide al arquitecto la enmienda de arranque de 01e2 (los recursos de aprendizaje compartidos con las vinculadas, PB-2 (a); solo el plan).
+
+## Resultado de la comprobación humana de 01g2 (2026-12-01)
+
+- Hecha en el navegador por el asesor del humano, con la grabación del 26 de noviembre («Prueba en vivo ahora», 1:12), que el sondeo ya había registrado. Es la primera grabación real del proveedor vista dentro de la plataforma.
+- **Pasan:** 1 (fila con fecha y «1 minuto»), 2 (el `iframe` carga y reproduce con `sandbox="allow-scripts allow-same-origin"`, `allow="fullscreen"` y `referrerpolicy="no-referrer"`: N-01 queda sin ajuste), 3 (el enlace es el mismo del `iframe`, `target="_blank"` con `noopener`, y reproduce), 5 (alumno) y 7 («Ir a Recursos»).
+- **Con observación** (instrucción del humano, literal: «propón la solución; no la apliques sin mi decisión»):
+  - **A · punto 6, importante.** A 360 px el contenedor es `aspect-video` y el `iframe` queda en 277×155. En ancho angosto, el reproductor del proveedor abre en su sección lateral (cámaras y chat) y la presentación solo sale al tocar «Side section»; con 155 px de alto no cabe ni así. Reproduce, pero no se ve la presentación. Opciones que anota el humano: más alto en pantallas angostas (probó 420 px: se ve la sección lateral completa, la presentación sigue detrás de la flecha), o en celular mostrar primero «Abrir en otra pestaña», o las dos.
+  - **B · punto 4.** El botón «Fullscreen content» del reproductor solo cambia su diseño interno; no usa la pantalla completa del navegador (`document.fullscreenElement` queda en `null`, también en su propia página). La pantalla completa real sería un botón nuestro sobre el contenedor del `iframe`.
+  - **C · menor.** «Ir a Recursos» llega al inicio de Recursos y «Grabaciones» está al final; valorar llevar a esa sección.
+- Nada se cambia en el código. La propuesta la escribe el arquitecto en un archivo aparte al terminar la enmienda de 01e2 (para no interrumpirla ni editar el plan dos veces a la vez), la verifica el manager y la decide el humano.
+
+## Enmienda de arranque de 01e2, escrita por el arquitecto (2026-12-01)
+
+- `plan.md`: sección nueva `§E-01e2` (líneas 14 a 599); `§E-01e` empieza ahora en la 600. 3778 → 4365 líneas; SHA-256 `ed7e61bc…2b12` → `28229f07cac2441a59a5a477c3ffcc8c50de424dc5f84ed1f88eef7299c1d303`. `git diff --no-index` contra `envivo01/plan-antes-01e2.md`: 591 inserciones y 4 eliminaciones. Estado declarado: LISTO.
+- Declarado por el arquitecto: solo `backend/`, 10 archivos, sin corte; sin `shared/`, `frontend/`, migración ni PARADA; sin C-n; lista cerrada de pruebas normales vacía; pruebas `VIVO-1E2-01` a `VIVO-1E2-12`; riesgos R-32 a R-36.
+- Por decidir por el humano: DH-43 (restaurar una vinculada archivada; el plan está escrito con (a)) y el texto RC-01 (`PUBLICACION_SIN_CONVERGER`). Documentos propuestos para el cierre: `docs/PRD.md`, `docs/ARCHITECTURE-ESSENTIALS.md` y `docs/ARCHITECTURE.md`.
+- Pasa a la revisión del manager (modo plan). En paralelo, el arquitecto escribe en un archivo aparte (`propuesta-comprobacion-01g2.md`, sin tocar `plan.md`) la propuesta para las observaciones A, B y C de la comprobación humana de 01g2.
+
+## Revisión de la enmienda de arranque de 01e2 por el manager (2026-12-01): CAMBIOS REQUERIDOS (M-01)
+
+- `revision.md`, "## Revisión de la enmienda de arranque de 01e2 — ENVIVO-01 (2026-12-01)" (líneas 6264 a 6380): 6380 líneas, SHA-256 `0a4e18662670a271d6bf82bb503547238669d1c3125faeb43dbc8f6105b5aa19`. El manager cotejó el plan (`28229f07…d303`) contra la copia previa: 6 hunks (la línea de Estado, §E-01e2 y cuatro notas); no corrió suites.
+- **M-01 (bloquea):** la selección de cada ronda deja fuera 22 de las 47 pruebas que tocan `POST …/publicaciones` o llaman a `crearPublicacion`; tres van por el camino nuevo (`admin-muro-02b-r1.ataque`, `autoria-02b-r1.ataque` y `logs-02b-r1.ataque`). Remedio: sumarlas por grep en cada corrida, con guarda de lista no vacía y la cifra en el resumen.
+- **No bloquean, en la misma vuelta:** N-01 (R-33: tras 15 s es `503 SERVICIO_OCUPADO`, no 500), N-02 (`DatosDeLaCopia` con `Omit` o `Pick`), N-03 (el `MATERIAL_CREADO` de cada copia sigue los interruptores de `configuracion`), N-04 (al cierre, la frase de ESSENTIALS:124) y N-05 (VIVO-1E2-09 (b) necesita un adjunto para el 409).
+- Lo demás, contrastado con el código de `523c16d`: alcance, orden de bloqueo, reglas 4 a 6, lista cerrada vacía, sin C-n, frontend y carril, correctos.
+- **Copia del plan antes de la corrección:** `envivo01/plan-antes-01e2-c1.md`, 4365 líneas, SHA-256 `28229f07cac2441a59a5a477c3ffcc8c50de424dc5f84ed1f88eef7299c1d303`. Se pide la corrección al arquitecto, después de su propuesta para la comprobación de 01g2.
+
+## Propuesta del arquitecto para las observaciones de la comprobación de 01g2 (2026-12-01)
+
+- Archivo nuevo `propuesta-comprobacion-01g2.md`: 319 líneas, SHA-256 `20bfb003aefb1d68fb4c8a4538caf6ea3b1968d1f38ae37bf246bc5ae78d8280`. Solo propuesta; no tocó `plan.md`, código ni otros documentos.
+- Recomendadas: A1 (debajo de 640 px, el reproductor del proveedor de 420 px de alto sin pasar del alto de la ventana; la nota y «Abrir en otra pestaña» antes del reproductor en todos los anchos; nuestra copia de video sigue en 16:9; 3 archivos), B1 (botón propio «Ver en pantalla completa» solo donde `document.fullscreenEnabled` es cierto; 7 archivos; textos GR-19 y GR-20) y C1 («Ir a Recursos» lleva a «Grabaciones» con el foco en su título, por estado de la navegación; 7 archivos). Juntas, 11 archivos: subentrega corta ENVIVO-01g2b, solo frontend, carril normal, después de 01e2 y antes de 01i. Lista cerrada vacía y sin C-n, según su grep.
+- Decisiones para el humano: DH-44 (A), DH-45 (B), DH-46 (C) y DH-47 (cuándo). Pasa a la verificación del manager antes de llevarla al humano.
+
+## Corrección de la enmienda de 01e2 por el arquitecto (2026-12-01)
+
+- `plan.md`: 4365 → 4405 líneas; SHA-256 `28229f07…d303` → `fe10162cc3e97d888e2cd5bb880d662a6663508a86f83291694cafcde8e66796`. `git diff --no-index` contra `envivo01/plan-antes-01e2-c1.md`: 1 file changed, 50 insertions(+), 10 deletions(-). §E-01e2 ocupa ahora las líneas 14 a 639; la respuesta por hallazgo es §E-01e2.R (619 a 639).
+- M-01 aceptado: la selección del backend suma por grep, en cada corrida, las pruebas de `POST …/publicaciones` o de `crearPublicacion` (hoy 47, con su guarda de lista no vacía; unión con las 48 lectoras, 83 según su grep), y nombra las tres que van por el camino nuevo. N-01 a N-05, aceptados.
+- Propone una oración nueva para "Suites por ronda" de `AGENTS.md` (al final de §E-01e2.R): la selección suma por grep toda prueba que ejercita la ruta o llama a la función cuyo camino cambia. La autoriza el humano.
+- Pasa a la verificación del manager.
+
+## Verificaciones del manager (2026-12-01): propuesta de 01g2, LISTA PARA EL HUMANO; corrección de la enmienda de 01e2, APROBADO PARA EL HUMANO
+
+- `revision.md`: 6506 líneas, SHA-256 `4b168b6304fab98e438ef6d9faec5afc35d3219cb909320f961033e9c46c72c4`. No corrió suites.
+- **Propuesta de la comprobación de 01g2** (líneas 6382 a 6458): A1, B1 y C1 contrastadas con el código de `523c16d`; lista cerrada vacía y sin C-n, correctas; 11 archivos; carril normal (trivial si va solo A1). Notas para la enmienda de 01g2b, sin bloquear: N-01 (qué pasa al recargar la página; no limpiar el estado con `replace`), N-02 (`requestFullscreen()` antes de cualquier `await`; en iPad el botón sí aparece), N-03 (justificar 640 px frente a 768 px), N-04 (la selección suma `src/lib`) y N-05 (recordatorios al programador). Ajustes a lo que se lleva al humano: DH-45 (a) dice «computadora, Android y iPad; en iPhone no»; DH-46 (a) agrega que con «atrás» o al recargar también lleva a «Grabaciones».
+- **Corrección de la enmienda de 01e2** (líneas 6460 a 6506): plan `fe10162cc3e97d888e2cd5bb880d662a6663508a86f83291694cafcde8e66796`, 4405 líneas; 17 hunks, todos en la línea de Estado o dentro de §E-01e2. M-01 cerrado (el manager corrió el comando literal sin Vitest: 48 lectoras, 47 de publicar, unión 83; la guarda sale con 1 ante una lista vacía); N-01 a N-05 cerrados. Recomienda la regla nueva de `AGENTS.md`, con dos ajustes opcionales (que valga para los dos paquetes; si el grep reúne casi toda la suite, correr la suite completa).
+- Se llevan al humano: la aprobación de la enmienda de 01e2 con RC-01, DH-43, la regla de `AGENTS.md`, Docker para las rondas, y DH-44 a DH-47 con GR-19 y GR-20.
+
+## Aprobación de la enmienda de arranque de 01e2 por el humano y decisiones sobre la comprobación de 01g2 (2026-12-01)
+
+Por escrito (`AskUserQuestion`, dos llamadas):
+- **Enmienda de arranque de 01e2 y texto RC-01:** «Apruebo enmienda y texto (Recomendada)». Plan aprobado: 4405 líneas, SHA-256 `fe10162cc3e97d888e2cd5bb880d662a6663508a86f83291694cafcde8e66796`. RC-01, `PUBLICACION_SIN_CONVERGER`: «No pudimos publicar el recurso. Inténtalo de nuevo.» El humano quedó enterado de la espera de hasta 15 s al publicar y del doble aviso al alumno inscrito en las dos clases.
+- **DH-43:** «No los recibe (Recomendada)» (a): la vinculada restaurada no recibe lo que su origen publicó mientras estuvo archivada.
+- **Regla nueva de "Suites por ronda" en `AGENTS.md`:** «Sí, con los dos ajustes (Recomendada)».
+- **Docker para las rondas de 01e2:** «Sí: Docker, red de casa, nada más corre», solo para el 2026-12-01.
+- **DH-44 (observación A):** «Más alto y el enlace arriba (Recomendada)» (A1).
+- **DH-45 (observación B):** «Sí, botón nuestro (Recomendada)» (B1); con ello quedan aprobados GR-19 «Ver en pantalla completa» y GR-20 «No pudimos mostrar la grabación en pantalla completa. Ábrela en otra pestaña.». Aparece en computadora, Android y iPad; en iPhone no.
+- **DH-46 (observación C):** «Llevar a «Grabaciones» (Recomendada)» (C1), con el ajuste del manager: con «atrás» o al recargar también lleva a «Grabaciones».
+- **DH-47:** «Subentrega 01g2b antes de 01i (Recomendada)». **Orden vigente:** 01e2 → 01g2b → 01i → 01d2 → Enmienda 10 → adaptador del MP4 → cierre y PR final.
+
+### `AGENTS.md`: la regla de la ruta o la función cuyo camino cambia
+- Script `envivo01/agents_suites_ruta.py` (ancla única: el final de la viñeta «Suites por ronda»; ensayo y `--aplicar`; copia previa `envivo01/AGENTS.md.antes-regla-ruta`). El texto es el del arquitecto (`plan.md`, §E-01e2.R) con la fecha 2026-12-01 y los dos ajustes del manager (`revision.md`, "La regla propuesta para `AGENTS.md`"): vale en los dos paquetes, y si el grep reúne casi toda la suite se corre la suite completa.
+- 1 línea cambiada (215 líneas antes y después); SHA-256 `153b72a2…8ca5` → `0f4948a7dbc833d31eff66b378e82f133d2e72a883314a34c22669ac52415422`. Desde aquí, `AGENTS.md` se verifica contra este hash.
+
+### Lo que sigue
+- 01e2 no tiene C-n (ni ronda 0 ni 0 bis): pasa directo al programador de backend.
+- En paralelo, el arquitecto escribe la enmienda de arranque de 01g2b (solo el plan). Copia previa: `envivo01/plan-antes-01g2b.md`, 4405 líneas, SHA-256 `fe10162c…6796`. Como la sección nueva va al inicio del plan, los números de línea de §E-01e2 se recorren: los agentes de 01e2 la citan por su título, no por línea.
+
+## Enmienda de arranque de 01g2b, escrita por el arquitecto (2026-12-01)
+
+- `plan.md`: sección nueva `§E-01g2b` (líneas 14 a 409); §E-01e2 empieza ahora en la 410 y su contenido no cambió, según el arquitecto. 4405 → 4802 líneas; SHA-256 `fe10162c…6796` → `9c4260bce08b8d75086dca41c81236dea81e6f9952ad93c5d2f23637b7757d43`. `git diff --no-index` contra `envivo01/plan-antes-01g2b.md`: 1 file changed, 398 insertions(+), 1 deletion(-).
+- Declarado: solo frontend, 11 archivos ("Se toca"), lista cerrada vacía y sin C-n; pruebas `VIVO-1G2B-01` a `VIVO-1G2B-11`; N-01 a N-05 del manager aceptados (N-01: las llegadas atendidas en un `WeakSet` con el objeto `location` como llave); selección de cada ronda con unión de 96 archivos; riesgos R-37 a R-40; carril normal; ninguna decisión del humano pendiente. Textos de `docs/DESIGN.md` §7.35 y de `CLAUDE.md` propuestos para el cierre (§E-01g2b.5).
+- Pasa a la revisión del manager (modo plan), sin suites: el programador de backend está corriendo las rondas de 01e2.
+
+## Revisión de la enmienda de arranque de 01g2b por el manager (2026-12-01): CAMBIOS REQUERIDOS (M-01)
+
+- `revision.md`, "## Revisión de la enmienda de arranque de 01g2b — ENVIVO-01 (2026-12-01)" (líneas 6508 a 6591): 6591 líneas, SHA-256 `6a63065a7a1c4acb2ae09920a5027c5893db222bdbe3247f690d690c736233b4`. Sin suites ni Vitest. Cotejo: 3 hunks (línea de Estado, §E-01g2b y una nota); §E-01e2 idéntica (sus 626 líneas con el mismo SHA-256). Selección: corrió el comando literal sin Vitest, «36; 63; unión: 96», y la guarda sale con 1 ante una lista vacía.
+- **M-01 (bloquea):** con dos grabaciones abiertas (DH-38 a), al salir de la pantalla completa todos los reproductores enfocan su propio botón, porque cada uno escucha `fullscreenchange` en el documento y el gancho no recibe su `iframe`. Remedio: solo actúa el reproductor cuyo `iframe` estuvo en pantalla completa; VIVO-1G2B-05 suma el caso con dos filas, con su mutación.
+- **No bloquean:** N-01 (el caso de recargar de VIVO-1G2B-08 con un router nuevo, sin `vi.resetModules`), N-02 (`(document.fullscreenElement ?? null) !== null`) y N-03 (marcar la llegada y enfocar en un efecto; VIVO-1G2B-10 también bajo `StrictMode`).
+- Lo demás, correcto contra el código: el `WeakSet` por objeto `location` (react-router 7.18.4), el foco al llegar, la pantalla completa, A1, los inventarios, las pruebas y los textos de los documentos.
+- **Copia del plan antes de la corrección:** `envivo01/plan-antes-01g2b-c1.md`, 4802 líneas, SHA-256 `9c4260bce08b8d75086dca41c81236dea81e6f9952ad93c5d2f23637b7757d43`. Se pide la corrección al arquitecto.
+
+## Corrección de la enmienda de 01g2b por el arquitecto (2026-12-01)
+
+- `plan.md`: 4802 → 4858 líneas; SHA-256 `9c4260bc…7d43` → `6523a92a328c1cec6a70f1a8784a0d9980010b746a503e841fecc5d135b8e1f0`. `git diff --no-index` contra `envivo01/plan-antes-01g2b-c1.md`: 1 file changed, 75 insertions(+), 19 deletions(-). §E-01g2b ocupa las líneas 14 a 465 (§E-01g2b.R, 439 a 465); §E-01e2 empieza en la 466 y solo se recorrió.
+- M-01 aceptado: `usePantallaCompleta(iframeRef, botonRef)` con `entroRef`; solo el reproductor que entró lleva el foco a su botón; vecinos repasados (dos abiertos, rechazo, otra fila ya en pantalla completa, otra pantalla completa encima, otro elemento, desmontar); VIVO-1G2B-03, 04 y 05 ampliados. N-01 a N-03, aceptados. "Se toca" (11), la selección (36, 63, unión 96), la lista cerrada vacía y los textos de los documentos, sin cambio.
+- Pasa a la verificación del manager.
+
+## Verificación de la corrección de la enmienda de 01g2b por el manager (2026-12-01): APROBADO PARA EL HUMANO
+
+- `revision.md`, "## Verificación de la corrección — enmienda de arranque de 01g2b (2026-12-01)" (líneas 6593 a 6635): 6635 líneas, SHA-256 `95384df736b532e94a39aa0972ae0eb4777ebcce84d57a957c60b6b489ff1c80`. Sin suites ni Vitest.
+- Plan: 4858 líneas, SHA-256 `6523a92a328c1cec6a70f1a8784a0d9980010b746a503e841fecc5d135b8e1f0`; 16 hunks frente a `9c4260bc…7d43` (la línea de Estado y 15 dentro de §E-01g2b); §E-01e2 idéntica (líneas 466 a 1091, mismo SHA-256).
+- M-01 y N-01 a N-03, cerrados. O-01, sin cambio: salir de dos pantallas completas apiladas a la vez deja el foco sin atender; en nuestra página ese estado no se alcanza. El manager revisará en el código que `WeakSet.add` y `focus()` no se llamen durante el render (N-03).
+- Se lleva al humano: la aprobación de la enmienda y la autorización de los textos de `docs/DESIGN.md` §7.35 y de `CLAUDE.md` (§E-01g2b.5).
+
+## Aprobación de la enmienda de arranque de 01g2b por el humano (2026-12-01)
+
+Por escrito (`AskUserQuestion`):
+- **La enmienda:** «Apruebo la enmienda (Recomendada)». Plan aprobado: 4858 líneas, SHA-256 `6523a92a328c1cec6a70f1a8784a0d9980010b746a503e841fecc5d135b8e1f0`. Carril normal; 11 archivos, solo frontend. Se programa después del commit de 01e2.
+- **`docs/DESIGN.md` §7.35 y `CLAUDE.md` (los cuatro textos de §E-01g2b.5):** «Autorizo los dos (Recomendada)». Los transcribe el orquestador al cierre de 01g2b, con cotejo y hash, y los verifica el manager.
+- 01g2b no tiene C-n. Queda en espera del commit de 01e2; el programador de backend sigue con la implementación de 01e2.
+
+## ENVIVO-01e2 · PARADA del programador (2026-12-01): una prueba de 01e en rojo fuera de la lista cerrada
+
+- El programador se detuvo como manda el plan, sin tocar la prueba. La implementación está escrita (los 10 archivos de "Se toca"; sin `shared/`, `frontend/`, migración ni `*.ataque`) y sus pruebas nuevas pasan una por una (VIVO-1E2-01 a 12: 6 + 6 + 18 + 6 casos). Declara `lint` y `build` del backend con exit 0.
+- **La prueba:** `backend/test/envivo-borrado-de-clase.integracion.test.ts`, «VIVO-1E15 (c): con enable_seqscan apagado, el plan de la sentencia de tomarGrabacionesDeClase llega a grabaciones por grabaciones_pkey, sin Seq Scan sobre grabaciones» (caso normal de 01e, commit `523c16d`). En la selección completa (130 archivos; «48; 49; unión: 85», porque dos archivos nuevos llaman a `crearPublicacion`) el planificador elige un `Merge Join` con un `Index Scan` de `grabaciones_pkey` sin `Index Cond`, y la aserción lo rechaza: `Tests  1 failed | 1700 passed (1701)`. Corrido solo, el archivo da 19 de 19.
+- Diagnóstico del programador: el plan depende del tamaño y de las estadísticas de `grabaciones` en la base de la corrida; el código de 01e2 no toca grabaciones ni esa sentencia.
+- Sin hacer por la PARADA: la corrida del frontend (`errores-ch3-r2.ataque`), las mutaciones y la sección del resumen.
+- Dos diferencias en las pruebas respecto del plan, declaradas: la copia vista por el alumno se lee en la lista «Recursos» (el detalle solo admite maestro y admin), y el espía de VIVO-1E2-12 es `ejecutorQueAnotaLlamadas`.
+- Copia del plan antes de la corrección por la PARADA: `envivo01/plan-antes-01e2-parada.md`, 4858 líneas, SHA-256 `6523a92a…e1f0`. Se lleva al arquitecto.
+
+## Corrección del plan por la PARADA de 01e2, escrita por el arquitecto (2026-12-01)
+
+- `plan.md`: subsección nueva §E-01e2.P (líneas 1093 a 1183), una línea de aviso en §E-01e2.6 y la línea de Estado. 4858 → 4950 líneas; SHA-256 `6523a92a…e1f0` → `23da9c896b54b1136c5818c426001b5ee2f013c469502635c3298240f414c177`. `git diff --no-index` contra `envivo01/plan-antes-01e2-parada.md`: 1 file changed, 93 insertions(+), 1 deletion(-). §E-01g2b, sin cambio según el arquitecto.
+- Diagnóstico: VIVO-1E15 (c) afirmaba una elección del planificador (el método de unión se elige por costo, que depende de las estadísticas); el `Merge Join` sobre `grabaciones_pkey` es aceptable para la regla 4 y no señala un problema de producción.
+- Remedio recomendado, (b): en el mismo caso y transacción revertida, `SET LOCAL enable_mergejoin = off` y `enable_hashjoin = off`; se conserva la aserción del `Index Cond`; se suma que no haya `SubPlan` y un control (la forma anterior con `OR` y una con el índice roto deben reprobar). Sin `ANALYZE`. Sin tocar código de producción. Riesgo residual R-41.
+- "Se toca" pasa a 11 archivos (`backend/test/envivo-borrado-de-clase.integracion.test.ts`); lista cerrada con un solo caso, VIVO-1E15 (c); la selección no cambia; sin C-n. Hermanos por grep: ninguna otra prueba afirma un método de acceso dentro de una unión.
+- Acepta las dos diferencias del programador (la lista «Recursos» para el alumno; `ejecutorQueAnotaLlamadas`, con la condición de que el resumen diga que no anota el SQL etiquetado).
+- Pasa a la verificación del manager.
+
+## Verificación de la corrección por la PARADA de 01e2 por el manager (2026-12-01): CAMBIOS REQUERIDOS (M-01)
+
+- `revision.md`, "## Verificación de la corrección del plan por la PARADA de 01e2 (2026-12-01)" (líneas 6637 a 6693; M-01 en la 6660): 6693 líneas, SHA-256 `924f3f11492a313775ddf3e037042779fcfeecb71eb0820560f5b6204e38891c`. Plan cotejado (`23da9c89…c177`, 3 hunks); §E-01g2b idéntica. No corrió nada.
+- Diagnóstico del arquitecto, correcto; sin problema de producción.
+- **M-01 (bloquea):** con `enable_seqscan`, `enable_mergejoin` y `enable_hashjoin` apagados quedan tres formas legítimas de plan (bucle anidado con `g` por dentro e `Index Cond`; `g` por fuera con `Index Scan` completo y `Join Filter`; `Bitmap Heap Scan` con `Recheck Cond`) y la aserción solo acepta la primera: puede volver a reprobar en la suite completa. Se espera comprobar la propiedad de la sentencia sin depender del orden de la unión ni del método de acceso: ningún `SubPlan`; ningún `Seq Scan` sobre `grabaciones`; `g` leída por `grabaciones_pkey`; y la condición que une `g` compara la columna `id` sola, sin conversión ni función, esté donde esté. El control debe reprobar la forma con `OR` y la de `g.id::text`. Así desaparece R-41.
+- Lo demás, bien: `SET LOCAL` no se fuga, el control sustituye a la mutación, hermanos sin el riesgo, "Se toca" 11, lista cerrada con un caso, y las dos diferencias del programador aceptadas.
+- Copia del plan antes de la corrección: `envivo01/plan-antes-01e2-parada-c1.md`, 4950 líneas, SHA-256 `23da9c896b54b1136c5818c426001b5ee2f013c469502635c3298240f414c177`. Se pide al arquitecto.
+
+## Corrección de §E-01e2.P por el arquitecto (M-01 del manager; 2026-12-01)
+
+- `plan.md`: 4950 → 4988 líneas; SHA-256 `23da9c89…c177` → `86ae1e6dd44354cbe0ea8e86f96ba42bf76e48c61c4420f5618c9d1a27f23ee9`. `git diff --no-index` contra `envivo01/plan-antes-01e2-parada-c1.md`: 1 file changed, 61 insertions(+), 23 deletions(-). §E-01e2.P ocupa las líneas 1093 a 1221.
+- M-01 aceptado: queda solo `SET LOCAL enable_seqscan = off`; sale la aserción de `Index Cond`; entra una función local `fallasDelPlan` con cinco reglas (sin `SubPlan`; sin `Seq Scan` sobre `grabaciones`; `g` leída por `grabaciones_pkey`; ninguna conversión ni función sobre su `id`; alguna condición compara `id` sola), que acepta cualquier método de unión; el control exige que la forma con `OR` dé «subplan» y la de `g.id::text` dé «conversión». R-41 desaparece.
+- Lo que puede cambiar el programador, solo en el caso «VIVO-1E15 (c)»: el título, el bloque desde `const texto = JSON.stringify(plan)` hasta el final del caso, los dos `EXPLAIN` del control y el comentario. "Se toca" 11; la selección no cambia; sin C-n; sin código de producción.
+- Pasa a la verificación del manager.
+
+## Verificación de la corrección de §E-01e2.P por el manager (2026-12-01): CAMBIOS REQUERIDOS (M-02)
+
+- `revision.md`, "## Verificación de la corrección de §E-01e2.P (2026-12-01)" (líneas 6695 a 6746; M-02 en la 6730): 6746 líneas, SHA-256 `ab0aa980b2cbbc82e4cd17ab89ed1b90dcb5a25cdde485b3181432edd844ddd8`. Plan cotejado (`86ae1e6d…3ee9`, 5 hunks); §E-01g2b idéntica. No corrió nada.
+- Bien: las reglas 4 y 5 contra el texto de PostgreSQL 17, el control determinista, solo `enable_seqscan = off`, la lista cerrada, "Se toca" (11) y la selección.
+- **M-02 (bloquea):** la regla 3, «sin la llave», no es determinista: cuando `g` se recorre entera (`Hash Join` o bucle anidado con `g` por fuera), el planificador puede leerla por otro índice de árbol B (`sesion_id`, `grabada_en_id`, `record_id`, `clave_objeto`). Se espera exigir `grabaciones_pkey` sobre `id` sola solo cuando `g` (o su `Bitmap Index Scan`) lleva condición de índice; si se recorre entera, basta con que se lea por algún índice.
+- Copia del plan antes de la corrección: `envivo01/plan-antes-01e2-parada-c2.md`, 4988 líneas, SHA-256 `86ae1e6dd44354cbe0ea8e86f96ba42bf76e48c61c4420f5618c9d1a27f23ee9`. Se pide al arquitecto.
+
+## Segunda corrección de §E-01e2.P por el arquitecto (M-02 del manager; 2026-12-01)
+
+- `plan.md`: 4988 → 5016 líneas; SHA-256 `86ae1e6d…3ee9` → `2e1f5e48d9f985cf367d905b35d33f3ee90471ea8e75cb85176f0fe03947e295`. `git diff --no-index` contra `envivo01/plan-antes-01e2-parada-c2.md`: 1 file changed, 34 insertions(+), 6 deletions(-). §E-01e2.P ocupa las líneas 1093 a 1249.
+- M-02 aceptado: la regla 3 exige `grabaciones_pkey` solo donde `g` (o su `Bitmap Index Scan`) lleva condición de índice; si `g` se recorre entera, basta cualquier índice. Tabla nueva con las cinco reglas contra seis formas legítimas y las dos del control. El título del caso cambia en la lista cerrada. Lo demás, sin cambio.
+- Pasa a la verificación del manager.
+
+## Verificación de la segunda corrección de §E-01e2.P por el manager (2026-12-01): APROBADO PARA EL HUMANO
+
+- `revision.md`, "## Verificación de la segunda corrección de §E-01e2.P (2026-12-01)" (líneas 6748 a 6782): 6782 líneas, SHA-256 `5417747b9db92483ff50b6736b66fbccd31aff42bb9ea180b8019e6b754a2a41`. No corrió nada.
+- Plan: 5016 líneas, SHA-256 `2e1f5e48d9f985cf367d905b35d33f3ee90471ea8e75cb85176f0fe03947e295`; 5 hunks (línea de Estado y 4 dentro de §E-01e2.P); §E-01g2b idéntica. M-02 cerrado; la regla 3 es determinista; la tabla de las cinco reglas coincide con su análisis.
+- Se lleva al humano la autorización para que el programador cambie el caso VIVO-1E15 (c), porque el archivo no estaba en "Se toca" del plan aprobado.
+
+## Autorización del humano por la PARADA de 01e2 (2026-12-01)
+
+- Por escrito (`AskUserQuestion`): «Autorizo el cambio (Recomendada)». Queda aprobada la corrección del plan §E-01e2.P: plan vigente 5016 líneas, SHA-256 `2e1f5e48d9f985cf367d905b35d33f3ee90471ea8e75cb85176f0fe03947e295`. El programador cambia solo el caso VIVO-1E15 (c) de `backend/test/envivo-borrado-de-clase.integracion.test.ts`, como dice la lista cerrada de §E-01e2.P; "Se toca" de 01e2 pasa a 11 archivos. Se reanuda al programador.
+
+## ENVIVO-01e2 · Implementación terminada por el programador (2026-12-01)
+
+- `resumen-programador.md`, "## ENVIVO-01e2 · Implementación (2026-12-01)" (líneas 4302 a 4431). 11 archivos de "Se toca"; sin `shared/`, `frontend/`, migración, `*.ataque` ni código de producción fuera del plan.
+- VIVO-1E15 (c) cambiado como dicta §E-01e2.P (`fallasDelPlan` con las cinco reglas y los dos controles; el diff solo toca el caso). VIVO-1E2-11 ajustado con la precisión del arquitecto (`403 SIN_ACCESO_A_LA_CLASE` en la lista y `403 ROL_NO_PERMITIDO` en el detalle).
+- Declara: backend `lint` y `build` exit 0; selección «48; 49; unión: 85» con 130 archivos y 1701 casos en verde; `40P01` y `23503` en 0; frontend `errores-ch3-r2.ataque` 85 de 85; 36 casos VIVO-1E2; cinco mutaciones detectadas y restauradas idénticas. Sin desviaciones. Nota de ejecución: la selección se corrió con `.` (source) porque en Git Bash `rg` es una función que un `bash` hijo no ve.
+- **Servidores de desarrollo encendidos, ajenos a los agentes:** el programador encontró la API, el worker y Vite corriendo (los del humano, de la comprobación de 01g2) y no los tocó. No son una suite; las corridas de 01e2 se hicieron con ellos encendidos y así queda declarado.
+- Pasa a la verificación del manager antes de la ronda 1 del tester.
+
+## ENVIVO-01e2 · Verificación del resumen por el manager (2026-12-01): APROBADO para la ronda 1
+
+- `revision.md`, "## Verificación del resumen — ENVIVO-01e2 (2026-12-01)" (líneas 6784 a 6872; puntos de ataque en la 6859): 6872 líneas, SHA-256 `bca4547725ffcd73edab57ed1a022bd8e4780ea600cf4b7529b2b973024337ee`.
+- Cifras propias iguales a las del resumen: backend `lint` y `build` exit 0; selección «48; 49; unión: 85» con 130 archivos y 1701 casos; PA-07 en 0 (`40P01`, `deadlock detected`, `P2028`, `"23503"`, `foreign key constraint`; 3 «Error no controlado», los `ZodError` conocidos de las pruebas de archivos); frontend `errores-ch3-r2.ataque` 85 de 85; 36 casos VIVO-1E2.
+- "Se toca": exactamente los 11; "No se toca" intacto frente a `523c16d` (`AGENTS.md` en `0f4948a7…5422`); 348 `*.ataque` sin cambio; el diff de `envivo-borrado-de-clase` solo dentro del caso VIVO-1E15 (c) (líneas 760 a 928); «quién toma qué» coincide con `publicaciones.ts`; ningún SQL etiquetado dentro de un ciclo; `Omit<DatosDeLaCopia, "claseId">` en `recursos-compartidos.ts:79`; reglas 1, 4, 5 y 6 cumplidas.
+- Servidores de desarrollo del humano encendidos (API, worker y Vite): nadie los tocó; declarado.
+- Nota para las próximas enmiendas: el comando de la selección se pega tal cual en Bash o se ejecuta con `.`, porque en Git Bash `rg` es una función que un `bash` hijo no ve.
+- Pasa a la ronda 1 del tester.
+
+## ENVIVO-01e2 · Ronda 1 del tester (2026-12-01): ROTO (T-48, media)
+
+- `reporte-tester.md`, "## ENVIVO-01e2 · Ronda 1 (2026-12-01)". Archivo nuevo `backend/test/recursos-01e2-r1.ataque.test.ts` (5 casos, SHA-256 `137f061e1dcea763b7fd8a1b7771a2a0af9a2a0cf6b9010f30eaf8f3e2ffa004`, cotejado); 349 `*.ataque` con él.
+- **T-48 (media):** duplicar una clase vinculada mientras su origen publica deja al duplicado sin el adjunto, en silencio. Duplicar comprueba que no haya archivos en copia y después lee; publicar y duplicar toman la vinculada en `FOR SHARE` (compatibles) y no se esperan; la copia del recurso entra a la vinculada con su archivo «en copia»; duplicar lo copia apuntando a un archivo sin objeto, y el worker, si procesa antes la copia del duplicado, descarta el archivo sin reintentar ni avisar. Caso: ATQ-1E2-01 (`fuentesEnCopia: [1 id]`, `descartadasPorElWorker: 1`). El original y la copia de la vinculada quedan intactos. Viene de un hueco del plan: §E-01e2.3 trata «publicar y duplicar» como inocuo; duplicar está en "No se toca".
+- Resistió: 21 vinculadas por 5 adjuntos (lotes de 100 y 5; 22 `MATERIAL_CREADO` solo con ids), el vínculo que aparece y desaparece, y el maestro con llaves de más. Una mutación en `muro.ts` (sin lotes), detectada y restaurada (`ecbe2ec6…130a`, cotejado).
+- Cifras del tester: selección «48; 50; unión: 86»; `Test Files  1 failed | 130 passed (131)`, `Tests  1 failed | 1705 passed (1706)`; PA-07 en 0; `lint` exit 0. No tocó los servidores del humano.
+- Copia del plan antes de la corrección por T-48: `envivo01/plan-antes-01e2-t48.md`, 5016 líneas, SHA-256 `2e1f5e48…e295`. Se lleva al arquitecto (el remedio toca el plan y quizá un archivo de "No se toca").
+
+## Corrección del plan por T-48, escrita por el arquitecto (2026-12-01)
+
+- `plan.md`: subsección nueva §E-01e2.T (líneas 1250 a 1360), tres notas de una línea dentro de §E-01e2 y la línea de Estado. 5016 → 5127 líneas; SHA-256 `2e1f5e48…e295` → `90648bc42f1a979fc7b9fe6e4cf8338ad1f2128c4b51ad0feb6e9203b14a3cef`. `git diff --no-index` contra `envivo01/plan-antes-01e2-t48.md`: 1 file changed, 115 insertions(+), 4 deletions(-).
+- Diagnóstico: T-48 es real; §E-01e2.3 daba por inocuo «publicar y duplicar». Tabla de hermanos con diez operaciones: solo duplicar una vinculada queda insegura.
+- Remedio recomendado, (a): `tomarClasesParaCopiar` (`publicaciones.ts`) pasa de `FOR SHARE` a `FOR NO KEY UPDATE`. Cierra la ventana en los dos órdenes (si publicar va primero, duplicar espera y su comprobación responde `409 CLASE_CON_COPIAS_EN_CURSO`, que ya existe). La publicación va en serie con otra publicación del mismo origen, con el registro de grabaciones y con duplicar; sin ciclos. R-33 crece. Descartadas (b), (c) y (d) por tocar código de ADMIN-01 o solo estrechar la ventana.
+- "Se toca" sigue en 11; "No se toca" sin cambio; lista cerrada igual. Cambia VIVO-1E2-09 («van en serie»); nuevas VIVO-1E2-13 (publicar y duplicar en los dos órdenes, con mutación) y VIVO-1E2-14 (publicar y el registro). **C-49**, para el tester: ATQ-1E2-01 lanza la publicación sin esperarla dentro del gancho de duplicar (ancla en la línea 136). La selección no cambia.
+- Sin decisión del humano, según el arquitecto. Pasa a la verificación del manager.
+
+## Interrupción por el límite de uso y reanudación (2026-12-01, 17:01)
+
+- El manager se detuvo por el límite de uso de 5 horas mientras verificaba la corrección del plan por T-48, sin haber escrito su sección. El humano pidió analizar el estado y continuar.
+- Estado comprobado por el orquestador: rama `feat/envivo-02-grabaciones-y-recurrentes`, último commit `523c16d`; el árbol es el esperado (los 11 archivos de 01e2, la `*.ataque` nueva del tester, `AGENTS.md` y `docs/trabajo/…`). Hashes sin cambio: `plan.md` `90648bc4…3cef` (5127 líneas), `revision.md` `bca45477…37ee` (6872 líneas), `reporte-tester.md` `b57b7ca7…0977`, `resumen-programador.md` `221cd866…254f`, `AGENTS.md` `0f4948a7…5422`, `recursos-01e2-r1.ataque.test.ts` `137f061e…a004`, `publicaciones.ts` `74567a68…`, `muro.ts` `ecbe2ec6…130a`. Ningún proceso de Vitest vivo; los servidores de desarrollo del humano ya no están encendidos.
+- Se reanuda al manager con la misma verificación.
+
+## Verificación de la corrección del plan por T-48 por el manager (2026-12-01): APROBADO
+
+- `revision.md`, "## Verificación de la corrección del plan por T-48 — ENVIVO-01e2 (2026-12-01)" (líneas 6874 a 6941): 6941 líneas, SHA-256 `3a78f191b807874dcb4f38e6d60a4a508138085079dafda0019294407eecf295`. Sin suites.
+- Plan cotejado: 5127 líneas, `90648bc42f1a979fc7b9fe6e4cf8338ad1f2128c4b51ad0feb6e9203b14a3cef`; 5 hunks (Estado, líneas 586, 652 y 689, y §E-01e2.T); §E-01g2b idéntica.
+- `FOR NO KEY UPDATE` choca con el `FOR SHARE` de duplicar (`duplicado-de-clase.ts:67`) y la comprobación M-02 corre después de tomar la fila: la ventana se cierra en los dos órdenes. No choca con el `FOR KEY SHARE` de las llaves foráneas; el camino sin copias no cambia; sin ascensos ni ciclos. Quedan en serie con la publicación: otra publicación, el registro de grabaciones, duplicar y unirse con código. R-33 crece de forma proporcional. Hermanos: solo duplicar tiene el patrón; el descarte silencioso del worker no puede volver por otro camino. (b), (c) y (d), bien descartadas. VIVO-1E2-09, 13 y 14, correctas. **C-49 aceptado.**
+- No bloquean: N-01 (la tabla y R-33 no nombran unirse con código, `clases.ts:552`) y N-02 (en C-49, el gancho obtiene el `pid` de la transacción de duplicar por el mismo ejecutor; si no puede, es PARADA del tester, no una espera por tiempo).
+- Se lleva al humano la aprobación de la corrección (carril sensible; cambia el modo de bloqueo del plan aprobado y una conducta visible para el administrador).
+
+## Aprobación de la corrección del plan por T-48 por el humano (2026-12-01)
+
+- Por escrito (`AskUserQuestion`): «Apruebo la corrección (Recomendada)». Plan vigente: 5127 líneas, SHA-256 `90648bc42f1a979fc7b9fe6e4cf8338ad1f2128c4b51ad0feb6e9203b14a3cef` (§E-01e2.T). El humano quedó enterado de que duplicar una vinculada justo después de publicar en su origen puede responder el `409` que ya existe, y de que publicar puede esperar detrás de una duplicación.
+- Orden: el tester aplica C-49 a su `*.ataque`; después el programador corrige T-48; el manager verifica; ronda 2 del tester.
+
+## ENVIVO-01e2 · C-49 aplicado por el tester (2026-12-01)
+
+- `reporte-tester.md`, "## ENVIVO-01e2 · C-49 (2026-12-01)". `backend/test/recursos-01e2-r1.ataque.test.ts`: SHA-256 `137f061e…a004` → `45ea9583333494b46c494ab91650cb83dbc2ac08dffa245b9bd547e028b19bcd` (cotejado). El gancho lanza la publicación sin esperarla y vuelve por lo primero de dos: la publicación se formó detrás de la fila de V1 (`formadasDetrasDe` con el `pid` de la transacción de duplicar, leído con `ejecutorConPausa`) o terminó. Sin esperas por tiempo; a los 10 s falla una precondición. Aserciones y ATQ-1E2-02, sin cambio; dos precondiciones nuevas.
+- Corridas (solo su archivo): con el código de hoy (`FOR SHARE`), `Tests  1 failed | 4 passed (5)`, ATQ-1E2-01 falla como en la ronda 1; con el modo del remedio como mutación temporal de `publicaciones.ts` (restaurado idéntico, `74567a68…36c9`, cotejado), `Tests  5 passed (5)`. `lint` exit 0.
+- Pasa al programador para la corrección de T-48.
+
+## ENVIVO-01e2 · Corrección de T-48 por el programador (2026-12-01)
+
+- `resumen-programador.md`, "## ENVIVO-01e2 · Corrección de T-48 (2026-12-01)" (desde la línea 4433). Producción: `tomarClasesParaCopiar` pasa de `FOR SHARE` a `FOR NO KEY UPDATE` (`publicaciones.ts`, `876015c1…`). Pruebas en el archivo de carreras (`abd0e656…`; de 18 a 21 casos): VIVO-1E2-09 reescrita («van en serie»), VIVO-1E2-13 (a) y (b) y VIVO-1E2-14. "Se toca" sigue en 11. No tocó `duplicado-de-clase.ts`, el worker ni la `*.ataque` del tester (`45ea9583…9bcd`, cotejado), que pasa a verde.
+- Declara: `lint` y `build` exit 0; selección «48; 50; unión: 86»; **primera corrida `Tests  1 failed | 1708 passed (1709)`**: falló CL3a-r2-05 de `test/recursos-clases03a-r2.ataque.test.ts` (CLASES-03a), `404 PUBLICACION_NO_ENCONTRADA` donde esperaba `201` al comentar; sola pasó 3 de 3 veces; **segunda corrida completa, `Test Files  131 passed (131)`, `Tests  1709 passed (1709)`**; PA-07 en 0; frontend 85 de 85. Mutación de VIVO-1E2-13 (vuelta a `FOR SHARE`): 5 fallan (09, 13 a, 13 b, 14 y ATQ-1E2-01); restaurado idéntico.
+- Desviaciones declaradas: el párrafo de `adapters/README.md` (ya en "Se toca") que decía `FOR SHARE`; una marca para los `recordID` de las grabaciones y su limpieza en `afterAll` del archivo de carreras; y VIVO-1E2-13 (b) registra para la limpieza toda clase con ese nombre.
+- **Para el manager, a pedido del orquestador:** el rojo de CL3a-r2-05 no se da por «carga» sin diagnóstico. Un `404` sobre una publicación recién creada apunta a que otra prueba la borró (por ejemplo, una limpieza por nombre o por marca de las pruebas nuevas) o a un defecto real; se clasifica con el criterio del humano del 2026-10-02 (por el efecto y por si se reproduce en corrida limpia, no por el mecanismo).
+
+## ENVIVO-01e2 · Verificación de la corrección de T-48 por el manager (2026-12-01): APROBADO para la ronda 2
+
+- `revision.md`, "## Verificación del resumen — ENVIVO-01e2 — corrección de T-48 (2026-12-01)" (líneas 6943 a 7062): 7062 líneas, SHA-256 `f6ae5b6fdb3e0b473f28adff5e4056521e59da3379fe3f3d5c6adb633bec7a90`.
+- Cifras propias iguales: backend `lint` y `build` exit 0; selección «48; 50; unión: 86», corrida **dos veces**, las dos con `Test Files  131 passed (131)` y `Tests  1709 passed (1709)`; PA-07 en 0; frontend 85 de 85. "Se toca" 11 más la `*.ataque` del tester (`45ea9583…9bcd`); "No se toca" intacto frente a `523c16d`; `AGENTS.md` `0f4948a7…5422`. El cambio de producción es solo el modo de la toma y su comentario.
+- **Diagnóstico de CL3a-r2-05:** la salida del programador da `["200", "404 PUBLICACION_NO_ENCONTRADA", "204"]`: el borrado del propio caso respondió `204`, así que la fila existía y nadie más la borró; el `DELETE` del caso se adelantó al comentario. La prueba retiene la fila y forma detrás editar, comentar y borrar; el `UPDATE` de editar deja una versión nueva de la fila y, al despertar, comentar y borrar ya no conservan el orden de la cola. Ninguna limpieza nueva alcanza datos ajenos; ninguno de los tres caminos cambió en 01e2. No lo reprodujo con un caso dirigido. Clasificación con el criterio del humano del 2026-10-02: sin efecto sobre la persona (las dos respuestas son un orden válido), no se reproduce en corrida limpia, no es un defecto de producción. Destino propuesto: `docs/ESTADO.md` §3, pendiente de pruebas de prioridad baja (el caso debería aceptar `201` o `404` para el comentario, o partirse en dos carreras).
+- Hermanos: la tabla coincide con el código; unirse con código sin caso propio, aceptado. Las tres desviaciones del programador, aceptadas. No bloquean: `adapters/README.md` y R-33 no nombran la serie con unirse con código; la tabla no lista tres `UPDATE` que ya chocaban.
+- Pasa a la ronda 2 del tester.
+
+## ENVIVO-01e2 · Ronda 2 del tester (2026-12-01): RESISTE
+
+- `reporte-tester.md`, "## ENVIVO-01e2 · Ronda 2 (2026-12-01)". Archivo nuevo `backend/test/recursos-01e2-r2.ataque.test.ts` (9 casos, ATQ-1E2-06 a 12; SHA-256 `a197bcbde62d4c81d313d5a615b65c9faef497c348e7ba03ef70a7bbf0b8af4a`, cotejado); el de la ronda 1 sin cambio (`45ea9583…9bcd`); 350 `*.ataque` en el árbol con los dos de 01e2.
+- Sin hallazgos; T-48 cerrado. Resistió: dos duplicaciones formadas detrás de la publicación (`409` las dos, sin clase nueva ni trabajos); duplicar el origen en los dos órdenes; dos publicaciones con una duplicación en medio; la publicación detrás de una duplicación de más de 15 s (`503 SERVICIO_OCUPADO`, sin escribir ni encolar; el mismo envío da 201 después); unirse con código en los dos órdenes; anuncios, recursos del docente y comentarios sin esperar; y una ráfaga de 60 operaciones mezcladas.
+- Mutación en `publicaciones.ts` (vuelta a `FOR SHARE`): caen 8 casos; restaurado idéntico (`876015c1…c97c`, cotejado). ATQ-1E2-11 y 12 pasan en los dos modos, como se espera.
+- Cifras del tester: selección «48; 51; unión: 87»; `Test Files  132 passed (132)`, `Tests  1718 passed (1718)`; PA-07: `40P01`, `deadlock detected` y `"23503"` en 0; un `P2028` provocado a propósito por ATQ-1E2-09, traducido a `503`; `lint` exit 0. CL3a-r2-05 pasó.
+- Pasa a la revisión final del manager.
+
+## ENVIVO-01e2 · Revisión final del manager (2026-12-01): APROBADO
+
+- `revision.md`, "## Revisión final — ENVIVO-01e2 (2026-12-01)" (líneas 7064 a 7287): 7287 líneas, SHA-256 `77d5806e7f3381b2ac04be53190e738c4f0db6abea89f3b8e87837f5ab75108c`.
+- Suite completa del backend: `Test Files  352 passed (352)`, `Tests  4429 passed (4429)`; `lint` y `build` exit 0; `npx vitest list`: 352 archivos y 4429 casos (6 archivos y 53 casos más que al cierre de 01e). Frontend: `src/lib/errores-ch3-r2.ataque.test.ts`, 85 de 85; no corrió la suite completa del frontend porque 01e2 no toca `frontend/` ni `shared/` (el frontend es el del cierre de 01e, 416 archivos y 9792 casos). PA-07 limpia (10 «Error no controlado» y 5 `P2028` del inventario conocido, más el `P2028` que ATQ-1E2-09 provoca a propósito). CL3a-r2-05 pasó.
+- "No se toca" intacto frente a `523c16d`; "Se toca": los 11 más las dos `*.ataque` del tester (`45ea9583…9bcd` y `a197bcbd…af4a`); 350 `*.ataque` en el árbol. Plan: 5127 líneas, `90648bc4…3cef`.
+- Medición: 2 rondas de ataque, 0 rondas extra por hermanos, 0 de 2 resúmenes devueltos, 1 PARADA, 1 interrupción por el límite de uso. No verificado: el proveedor y el almacén real (dobles), las ventanas de T-48 con tráfico real (R-33, a DEPLOY) y `origin/main`.
+
+## Cierre de 01e2: documentos y `docs/ESTADO.md` (2026-12-01)
+
+- **Autorización del humano**, por escrito (`AskUserQuestion`): «Autorizo los tres (Recomendada)» (`docs/ARCHITECTURE-ESSENTIALS.md`, `docs/PRD.md` RN-12 y `docs/ARCHITECTURE.md` §8) y, para la parte de recursos de RF-76, «Ahora, con 01e2 (Recomendada)».
+- Script `envivo01/cierre_envivo01e2.py` (anclas únicas leídas de `revision.md`, punto 5 (a) y (b); ensayo y `--aplicar`; copias previas `envivo01/<archivo>.antes-cierre-01e2`):
+  - `docs/ESTADO.md`: 9 cambios en 7 hunks (la línea «Última actualización», el párrafo de la sección 2, dos destinos de §3, 6 filas nuevas, la sub-viñeta de §4 y la medición de §6). 1168 → 1190 líneas; SHA-256 `97d65c6e…0ab0e9` → `ff192e85152dd40a2831dbd1068ac98f56e2770ec694e1253ed733db02979b66`.
+  - `docs/ARCHITECTURE-ESSENTIALS.md`: 2 hunks (la oración de «Clases vinculadas» y la de «Archivos»). 166 líneas; `c54a7834…b35` → `e7ebe50c6600885247aa588e36603c28ac5e4c451207308ddbd7d3e9be44ee08`.
+  - `docs/PRD.md`: 2 hunks (RN-12; RF-76 con la oración nueva y el fragmento quitado). 427 líneas; `aad18001…` → `13293d05b383399b3e0f16ba5eb2750fda38d7075dd85ed7376de2a501c4d0bb`.
+  - `docs/ARCHITECTURE.md`: 2 hunks en §8 (las filas de `MATERIAL_CREADO` y de `COPIAR_OBJETOS`). 613 líneas; `afa5ac89…` → `eaf318ae0a8f6232fe4803a7ad67e062e7b2451c5c096ab976bf4580f00ae7bd`.
+- Bloque de commit entregado al humano (24 archivos; `docs/trabajo/DEPLOY-investigacion-vps.md` queda fuera).
+
+## Commit de 01e2 y arranque de 01g2b (2026-12-01)
+
+- **Commit de 01e2**, hecho por el humano y leído por el orquestador con `git log`: `fa4ea20fd2ff9cee5b31578ad22968b4680944fc` («feat(envivo): ENVIVO-01e2, recursos de aprendizaje compartidos con las clases vinculadas», 24 archivos). Árbol limpio (solo `docs/trabajo/DEPLOY-investigacion-vps.md`, ajeno).
+- **Base de "No se toca" de 01g2b:** `fa4ea20`. Plan vigente: 5127 líneas, SHA-256 `90648bc42f1a979fc7b9fe6e4cf8338ad1f2128c4b51ad0feb6e9203b14a3cef`; §E-01g2b sin cambio desde la aprobación del humano (el manager comprobó su SHA-256 en cada corrección posterior). `AGENTS.md` `0f4948a7…5422`; `CLAUDE.md` `512421c1…3ec0`; `docs/DESIGN.md` `7074b2c5…6990`.
+- 01g2b no tiene C-n: pasa directo al programador de frontend. `docs/DESIGN.md` y `CLAUDE.md` (dos de los 11 de "Se toca") los transcribe el orquestador al cierre, con la autorización que el humano ya dio; el programador toca los otros 9. Sin Docker.
+
+## ENVIVO-01g2b · PARADA del programador (2026-12-01): ATQ-CH4-33 en rojo
+
+- El programador se detuvo como manda el plan, sin tocar la prueba. Están escritos los 9 archivos que le tocan (7 de producción y las dos pruebas nuevas, 39 casos en verde); `lint` exit 0.
+- **La prueba:** `frontend/src/lib/guardas-ch4-r1.ataque.test.ts:97`, «ATQ-CH4-33: ninguna guarda negada sobre una ref que se toma (`if (!xRef.current) return`)» (`*.ataque` de CHORE-04). Rechaza `if (!entroRef.current) return` de `usePantallaCompleta` en `features/clases/hooks.ts`, porque el mismo archivo hace `entroRef.current = true` (la marca que pide M-01 de la enmienda, §E-01g2b.2). No es una guarda de doble clic, pero la regla no distingue. §E-01g2b.6 no la inventarió.
+- Selección: «36; 65; unión: 98» (el 96 del plan se calculó con 63); `Test Files  1 failed | 217 passed (218)`, `Tests  1 failed | 4927 passed (4928)`. `build`, las mutaciones, la matriz y los hashes, detenidos por la PARADA.
+- Precisión declarada sobre §E-01g2b.3: volver a montar el `RouterProvider` mismo arma un objeto `location` nuevo; dentro de la app no ocurre sin recargar. VIVO-1G2B-08 (c) prueba el remontaje dentro de la app.
+- Copia del plan antes de la corrección: `envivo01/plan-antes-01g2b-parada.md`, 5127 líneas, SHA-256 `90648bc4…3cef`. Se lleva al arquitecto.
+
+## Corrección del plan por la PARADA de 01g2b, escrita por el arquitecto (2026-12-01)
+
+- `plan.md`: subsección nueva §E-01g2b.P (líneas 466 a 534), dos notas de una línea dentro de §E-01g2b (§E-01g2b.2 y la cifra de la unión, 98, en §E-01g2b.8) y la línea de Estado. 5127 → 5196 líneas; SHA-256 `90648bc4…3cef` → `805c99b4704bc792ce598e58c40f62d2a2bbf17875e7b6aa1593bccaad3a0307`. `git diff --no-index` contra `envivo01/plan-antes-01g2b-parada.md`: 1 file changed, 72 insertions(+), 3 deletions(-).
+- Diagnóstico: ATQ-CH4-33 protege las guardas de doble clic de CHORE-04; `entroRef` cae en su expresión, no en su intención. El inventario (1) revisó las 36 lectoras por archivo y no por regla, y la marca de M-01 entró en una corrección que nadie volvió a contrastar; el método queda corregido (por cada `it`, y en cada corrección que agrega código).
+- Remedio recomendado, (i): la marca guarda el propio `iframe` (`iframeEnPantallaCompletaRef`, `HTMLIFrameElement | null`); al salir, `if (entro === null) return`. Solo cambia `hooks.ts`. Sin C-n, sin tocar la prueba de CHORE-04; "Se toca" 11; lista cerrada vacía. Descartadas: `=== false` (solo esquiva la expresión), invertir el nombre, y un C-n que debilitaría la regla. Hermanos: ninguna otra regla estática alcanza a la marca, a `pidiendoRef` ni al `WeakSet`.
+- Acepta la precisión del programador sobre §E-01g2b.3 (VIVO-1G2B-08 (c)). Sin decisión del humano. Pasa a la verificación del manager.
+
+## Verificación de la corrección por la PARADA de 01g2b por el manager (2026-12-01): APROBADO
+
+- `revision.md`, "## Verificación de la corrección del plan por la PARADA de 01g2b (2026-12-01)" (líneas 7289 a 7367): 7367 líneas, SHA-256 `0b59fb4b553d42f86528c134beeb59fcb65f0ad972ddc81f3f577dc00a9de07d`. Sin suites; el comando de la selección, sin Vitest, da «36; 65; unión: 98».
+- Plan cotejado: 5196 líneas, `805c99b4704bc792ce598e58c40f62d2a2bbf17875e7b6aa1593bccaad3a0307`; 4 hunks; §E-01e2 idéntica. `guardas-ch4-r1.ataque.test.ts` intacto frente a `fa4ea20`.
+- (i) conserva la conducta de M-01 en todos los caminos y no es una forma de esquivar la regla; comprobado en memoria con la regla literal de ATQ-CH4-33 (hoy da la falla; con (i) da `[]`). Ninguna otra regla estática alcanza a la forma nueva. La precisión sobre §E-01g2b.3 es coherente con DH-46.
+- **Sin decisión del humano:** el cambio es interno (solo `hooks.ts`, ya en "Se toca"), sin C-n, con la lista cerrada vacía y sin tocar la `*.ataque` de CHORE-04; no cambia nada de lo que el humano aprobó. El orquestador reanuda al programador con el visto bueno del manager y se lo informa al humano. Plan vigente: `805c99b4…0307`.
+- Para el programador (N-01): el comentario del gancho dice que recuerda su `iframe`; la mutación de VIVO-1G2B-05 (b) con el ancla nueva, `if (entro === null) return`. Para la medición (N-02): el método corregido del inventario (1).
+
+## ENVIVO-01g2b · Implementación terminada por el programador (2026-12-01)
+
+- `resumen-programador.md`, "## ENVIVO-01g2b · Implementación (2026-12-01)" (desde la línea 4539; la reanudación, en la 4618; la matriz, en la 4685). Los 9 archivos que le tocan de "Se toca" (7 de producción y las dos pruebas nuevas, 39 casos `VIVO-1G2B-`); `docs/DESIGN.md` y `CLAUDE.md`, sin tocar. Remedio (i) de §E-01g2b.P aplicado solo en `hooks.ts`; `guardas-ch4-r1.ataque.test.ts` sin cambio frente a `fa4ea20` (comprobado por el orquestador).
+- Declara: `lint` exit 0 (`> tsc -b`); selección «36; 65; unión: 98», `Test Files  218 passed (218)`, `Tests  4928 passed (4928)`; `build` exit 0; once mutaciones (M1 a M11), todas detectadas y restauradas idénticas. Sin desviaciones. Un ajuste declarado en su propia prueba: VIVO-1G2B-08 (c) ahora retiene la petición del detalle de la clase para que Recursos se monte de nuevo de verdad (con eso la mutación M5 tumba también ese caso).
+- Pasa a la verificación del manager antes de la ronda 1 del tester.
+
+## ENVIVO-01g2b · Verificación del resumen por el manager (2026-12-01): APROBADO para la ronda 1
+
+- `revision.md`, "## Verificación del resumen — ENVIVO-01g2b (2026-12-01)" (líneas 7369 a 7462): 7462 líneas, SHA-256 `bd6e18a4f8d727907606b66dc2b3184b7e911f6943e92c07fa70bdf00f2b138a`.
+- Cifras propias iguales: frontend `lint` exit 0; selección «36; 65; unión: 98», `Test Files  218 passed (218)`, `Tests  4928 passed (4928)`; `build` exit 0; 39 casos `VIVO-1G2B-` (19 y 20). Los 9 SHA-256 coinciden; `docs/DESIGN.md` y `CLAUDE.md` sin tocar; "No se toca" intacto frente a `fa4ea20`; 350 `*.ataque` sin cambio.
+- Código contrastado: `WeakSet.add` y `focus()` dentro del `useEffect`; `requestFullscreen()` antes del `await`, un solo aviso GR-20 y la ref suelta en el `finally`; el botón solo donde el navegador ofrece la pantalla completa, sin `disabled`, `enEspera` ni `aria-label`; regla 9 de módulos cumplida; clases sin corchetes y el orden del DOM (nota, enlace y botón, `iframe`); DH-44 a DH-46 en el código; la matriz coincide fila por fila.
+- No bloquea, N-01: a VIVO-1G2B-05 (c) le faltan dos sub-casos que pide el plan (la fila que se desmonta estando en pantalla completa, y sin vecina con el foco al `h2`); va como punto de ataque para el tester.
+- Pasa a la ronda 1 del tester (siete puntos de ataque, desde la línea de «Puntos de ataque» de esa sección).
+
+## ENVIVO-01g2b · Ronda 1 del tester (2026-12-01): RESISTE
+
+- `reporte-tester.md`, "## ENVIVO-01g2b · Ronda 1 (2026-12-01)". Archivo nuevo `frontend/src/features/clases/grabaciones-01g2b-r1.ataque.test.tsx` (13 casos, ATQ-1G2B-01 a 13; SHA-256 `f78f00cff3314f25ffffec694e92333dce983eaeee8493160259f26be548fcf5`, cotejado); 351 `*.ataque` en el árbol.
+- Sin hallazgos en los siete puntos del manager: la llegada mientras carga Recursos; la clase en error; la fila que sale estando en pantalla completa (sin vecina, el foco al `h2`; con la petición pendiente, sin aviso); el clic contra el rechazo (un solo aviso GR-20 en los cuatro casos); la memoria de llegadas (atrás y adelante, otra clase, estados con otras llaves); la tabulación y los nombres accesibles; y 9 pruebas que leen código fuera de las 36, sumadas a la corrida y en verde.
+- Tres mutaciones sobre "Se toca" (`reproductor-de-grabacion.tsx` y `hooks.ts`), detectadas y restauradas idénticas.
+- Cifras del tester: selección «36; 66; unión: 99» (su archivo entra por el grep de las pantallas); con las 9 extras, `Test Files  228 passed (228)`, `Tests  5281 passed (5281)`; `lint` exit 0. Sin navegador: el alto a 360 px, la pantalla completa real, Android, iPad e iPhone, y el desplazamiento (R-37 y R-38) quedan para la comprobación humana.
+
+## ENVIVO-01g2b · `docs/DESIGN.md` §7.35 y `CLAUDE.md` (2026-12-01)
+
+- Autorización del humano, por escrito, registrada en "Aprobación de la enmienda de arranque de 01g2b por el humano": «Autorizo los dos (Recomendada)».
+- Script `envivo01/docs_cierre_01g2b.py` (lee los textos literales de `plan.md`, §E-01g2b.5, líneas 186 a 193, con el plan en `805c99b4…0307`; anclas únicas; ensayo y `--aplicar`; copias previas `envivo01/DESIGN.md.antes-cierre-01g2b` y `envivo01/CLAUDE.md.antes-cierre-01g2b`):
+  - `docs/DESIGN.md`: 2 hunks en §7.35 (la oración del reproductor abierto y el agregado a «Ir a Recursos»). 1058 líneas; SHA-256 `7074b2c5…6990` → `c359f39548c4eb3c176832e6f335d94908b1837a9534a45f291d59d52938d3b6`.
+  - `CLAUDE.md`: 2 hunks (la fila del módulo `clases` y la línea de `lib/ruta-de-clase.ts`). 283 líneas; `512421c1…3ec0` → `177844b4818f8de4d38f9be2b7377b3a8fd6aa53bc9e72cc864853a3ea017269`.
+- Con esto están los 11 archivos de "Se toca". Pasa a la revisión final del manager.
+
+## ENVIVO-01g2b · Revisión final del manager (2026-12-01): APROBADO
+
+- `revision.md`, "## Revisión final — ENVIVO-01g2b (2026-12-01)" (líneas 7464 a 7670): 7670 líneas, SHA-256 `2e01664bd11455ea230d1165d95a6ccbe8909fd7834a0d6365f5edcca76d0443`.
+- Suite completa del frontend: `Test Files  419 passed (419)`, `Tests  9844 passed (9844)`; `lint` y `build` exit 0; `npx vitest list`: 419 archivos y 9844 casos (3 archivos y 52 casos más que al cierre de 01g2: 19 + 20 + 13). El backend no cambió y no se corrió; las tres pruebas del backend que recorren `frontend/src` (`envivo-sin-livekit`, `muro-c-r1.ataque`, `muro-c-r2.ataque`) se contrastaron solo por grep de sus patrones contra los 10 archivos nuevos o cambiados.
+- "Se toca": los 11 más la `*.ataque` del tester (`f78f00cf…fcf5`); "No se toca" intacto frente a `fa4ea20`; 351 `*.ataque` en el árbol. `docs/DESIGN.md` (`c359f395…d3b6`) y `CLAUDE.md` (`177844b4…7269`) cotejados byte a byte contra los textos de §E-01g2b.5 aplicados a la versión de `fa4ea20`.
+- Medición: 1 ronda de ataque, 0 rondas extra, 0 de 1 resúmenes devueltos, 1 PARADA, 1 vuelta de corrección en la enmienda, ninguna regla nueva. No verificado: lo que exige un navegador real (va a la comprobación humana, punto 5 (c) de esa sección) y `origin/main`.
+
+## Cierre de 01g2b: `docs/ESTADO.md` (2026-12-01)
+
+- Script `envivo01/cierre_estado_envivo01g2b.py` (anclas únicas leídas de `revision.md`, punto 5 (a); ensayo y `--aplicar`; copia previa `envivo01/ESTADO-antes-cierre-01g2b.md`): 7 cambios en 6 hunks (la línea «Última actualización», el párrafo de la sección 2, un destino de §3, 5 filas nuevas, la sub-viñeta de §4 y la medición de §6). 1190 → 1211 líneas; SHA-256 `ff192e85…9b66` → `9cedfe5d645460c4a875d93ec041bf0d4e79f648afb0ddb4e77ca99577dc51b3`.
+- Queda anotada en §3, sin decidir, la pregunta al humano sobre sumar a "Suites por ronda" del frontend las 9 pruebas que leen código y quedan fuera de las 36.
+- Bloque de commit entregado al humano (18 archivos; `docs/trabajo/DEPLOY-investigacion-vps.md` queda fuera). Después del commit, la comprobación humana de 01g2b (7 puntos) y la enmienda de arranque de 01i.
+
+## Commit de 01g2b y resultado de su comprobación humana (2026-12-01)
+
+- **Commit de 01g2b**, hecho por el humano y leído por el orquestador con `git log`: `01516fdfa2c8117bfcb07600aaacffef4a50a8ee` («feat(envivo): ENVIVO-01g2b, correcciones de la comprobación humana de «Grabaciones»», 18 archivos). Árbol limpio (solo `docs/trabajo/DEPLOY-investigacion-vps.md`, ajeno).
+- **Comprobación humana de 01g2b**, hecha por el asesor del humano en un navegador Chromium con la cuenta de maestro de prueba, y el punto 3 por el humano en el navegador de VS Code:
+  - **Pasan:** 1 (a 360 px: nota y enlace arriba, `iframe` de 418 px, la flecha muestra la presentación y reproduce), 2 (a 1280 px: 1050×590, 16:9, con nota, enlace y botón encima), 3 («Ver en pantalla completa» ocupa toda la pantalla; Esc sale y el foco sigue en el botón; el navegador del asesor no concede pantalla completa a las páginas, por eso ahí no respondía) y 7 (el estado queda en `null` y no salta a «Grabaciones»).
+  - **Sin verificar:** 4 (sin aparatos).
+  - **Fallan 5 y 6, en Chromium** (instrucción del humano: «pido que lo vea el arquitecto antes del PR»):
+    - 5, «Ir a Recursos» a 1024×768: en el momento del `focus()` el `h2` queda a la vista (top 526, `scrollHeight` 1454); un segundo después cargan las listas de recursos de arriba, `scrollHeight` pasa a 1790 y el `h2` queda en top 781 con ventana de 768, fuera de la pantalla; `scrollY` no cambia (686). A 1280×800, igual: top 857 de 800. El foco sí está en el `h2` y Tab avanza a «Ver grabación».
+    - 5 a 360 px: el `h2` queda visible (top 633) pero pegado a la barra inferior fija (top 660), que tapa la fila de la grabación.
+    - 6, F5: igual que 5 (`h2` en 781 de 768).
+    - 6, «atrás» desde Avisos: foco en el `h2`, pero `scrollY` 87 y el `h2` en top 1380.
+    - Causa probable, según el humano: `focus()` desplaza una sola vez y las consultas de arriba terminan después. Pide proponer el remedio (por ejemplo, volver a llevarlo a la vista cuando esas consultas terminen, y un margen de desplazamiento para la barra inferior en móvil).
+  - **Menores:** (a) mientras `requestFullscreen()` no resuelve, `pidiendoRef` se queda en `true` y el botón ignora los clics siguientes; en un navegador normal siempre resuelve; valorar un tiempo límite. (b) La consola avisa «Allow attribute will take precedence over 'allowfullscreen'»: el `iframe` lleva los dos atributos.
+- Es R-37 y R-38 del plan, pero en Chromium y no solo en Safari: no va a DEPLOY, va al arquitecto. Copia del plan antes de la enmienda: `envivo01/plan-antes-01g2c.md`, 5196 líneas, SHA-256 `805c99b4704bc792ce598e58c40f62d2a2bbf17875e7b6aa1593bccaad3a0307`. Base de "No se toca" de la subentrega que resulte: `01516fd`.
+
+## Enmienda de arranque de 01g2c, escrita por el arquitecto (2026-12-01)
+
+- `plan.md`: sección nueva `§E-01g2c` (líneas 14 a 342); §E-01g2b empieza en la 343, con notas mínimas en §E-01g2b.3, R-37 y R-38. 5196 → 5525 líneas; SHA-256 `805c99b4…0307` → `84ff743759f22d07d28a63fd0f72936db104c01151c8f5c06067f1b700b64bf1`. `git diff --no-index` contra `envivo01/plan-antes-01g2c.md`: 1 file changed, 332 insertions(+), 3 deletions(-). Estado declarado: LISTO.
+- Diagnóstico: no hay `ScrollRestoration` ni restablecimiento propio; `focus()` desplaza una sola vez, lo mínimo, con la página todavía corta; el anclaje de Chromium fija el primer nodo visible, no el elemento enfocado (R-37 se equivocaba); en «atrás», el navegador restaura sobre la página corta y recorta; a 360 px el desplazamiento mínimo deja el `h2` contra la barra fija.
+- Remedio recomendado: foco una sola vez con `preventScroll`, y `scrollIntoView({ block: "start" })` al empezar, en el cuadro siguiente y con cada cambio de altura (`ResizeObserver`); la llegada termina con lo primero de: la persona actúa, el foco sale del `h2`, las consultas de Recursos de esa clase quedan en 0 (con un último desplazamiento) o el bloque se desmonta; `scroll-mt-5` en el `h2`; sin animación. Cumple DH-46 sin cambiarla. R-43: si el navegador restaurara después del fin de la llegada.
+- Menores: (a) la guarda se suelta también con `fullscreenerror` y `fullscreenchange`, sin temporizador (DH-48 a); (b) `allowFullScreen` se queda y se registra (DH-49 a).
+- "Se toca": 8 archivos (5 de `features/clases`, dos pruebas nuevas y `docs/DESIGN.md`); lista cerrada vacía, sin C-n; `VIVO-1G2C-01` a `10`; selección con tres grupos (36, las de las pantallas y ganchos, y las 9 lectoras fuera de las 36), unión estimada 106; carril normal; comprobación humana de 7 puntos con las medidas del asesor. Texto de `docs/DESIGN.md` §7.35 por autorizar. `CLAUDE.md` no cambia.
+- Pasa a la revisión del manager (modo plan).
+
+## Revisión de la enmienda de arranque de 01g2c por el manager (2026-12-01): CAMBIOS REQUERIDOS (M-01 y M-02)
+
+- `revision.md`, "## Revisión de la enmienda de arranque de 01g2c — ENVIVO-01 (2026-12-01)" (líneas 7672 a 7801): 7801 líneas, SHA-256 `abff3d31381c469bd048a96007284a05425a3e603a35ddef67920011af56ee66`. Plan cotejado: 5525 líneas, `84ff743759f22d07d28a63fd0f72936db104c01151c8f5c06067f1b700b64bf1`; 4 hunks. Sin suites.
+- Diagnóstico del arquitecto, correcto contra `01516fd`: sin restauración propia; la ventana es lo que se desplaza; la barra superior no es fija; bajo 768 px la barra inferior queda a 80 px del borde.
+- **M-01 (bloquea):** el fin «por la carga» puede terminar la llegada antes de que la página deje de crecer: Recursos carga en cascada (temas y después cada lista) y entre las dos etapas la cuenta de consultas queda en 0; hay crecimiento sin consulta (imágenes de adjuntos, fuentes); y no está definido cómo lee el efecto la cuenta. Se espera un fin robusto o ningún fin por la carga, con justificación, la señal definida y casos con mutación.
+- **M-02 (bloquea):** con `StrictMode` (`main.tsx`), la primera pasada marca la llegada y arranca el sostén, la limpieza lo termina y la segunda pasada sale: en desarrollo, donde comprueba el humano, el sostén quedaría apagado. VIVO-1G2C-08 lo fija al revés.
+- No bloquean: N-01 (el título arriba a 20 px es fiel a DH-46; decirle al humano lo que verá), N-02 (R-43 puede quedarse como riesgo), N-03 (DH-48 (a) debe decir que no cambia lo del navegador del asesor; los eventos son del documento y sueltan la guarda de otra fila), N-04 (arrastrar la barra de desplazamiento no da `pointerdown` en todos los navegadores; `capture` y `passive`), N-05 (el `ResizeObserver` dispara una vez al empezar) y N-06 (la selección da «36; 66; 9; unión: 107»).
+- Copia del plan antes de la corrección: `envivo01/plan-antes-01g2c-c1.md`, 5525 líneas, SHA-256 `84ff7437…64bf1`. Se pide al arquitecto.
+
+## Corrección de la enmienda de 01g2c por el arquitecto (2026-12-01)
+
+- `plan.md`: 5525 → 5611 líneas; SHA-256 `84ff7437…64bf1` → `215bfc45df2318e16b01bbc9a9581ebefc2c5e814edc6dffafa78953c7bd2d9d`. `git diff --no-index` contra `envivo01/plan-antes-01g2c-c1.md`: 1 file changed, 165 insertions(+), 79 deletions(-). §E-01g2c ocupa las líneas 14 a 428 (§E-01g2c.R, 386 a 428).
+- M-01 aceptado: sin fin «por la carga» ni «por quietud»; el título se sostiene con un `ResizeObserver` sobre `document.body`, que solo actúa cuando cambia la altura, hasta que la persona actúa (`pointerdown`, `wheel`, `touchstart`, `keydown`), el foco pasa a otro elemento o el bloque se desmonta. Sin `useIsFetching`: `lib.ts` sale y **"Se toca" queda en 7**. R-44 (arrastrar la barra de desplazamiento) y R-45 (lector de pantalla en modo de lectura).
+- M-02 aceptado: el estado de la llegada vive en un `WeakMap` del módulo por objeto `location` (`{ enfocada, terminada }`); la limpieza del efecto no la termina; `StrictMode` y un remontaje antes de que la persona actúe retoman el sostén sin volver a enfocar (VIVO-1G2C-07).
+- N-01 a N-06, aceptados: N-03, la guarda solo la sueltan los eventos de su `iframe` (VIVO-1G2C-10) y DH-48 (a) dice que no cambia el caso del asesor; N-04, escuchas con `capture` y `passive`, sin escuchar `scroll`; N-06, la selección da «36; 66; 9; unión: 107» hoy.
+- Texto de `docs/DESIGN.md` §7.35 ajustado. Pasa a la verificación del manager.
+
+## Verificación de la corrección de la enmienda de 01g2c por el manager (2026-12-01): APROBADO PARA EL HUMANO
+
+- `revision.md`, "## Verificación de la corrección — enmienda de arranque de 01g2c (2026-12-01)" (líneas 7803 a 7911): 7911 líneas, SHA-256 `e712555f9dff7370b957be36d082fcd616514ac074cf7a4e78135d91d421c289`. Plan cotejado: 5611 líneas, `215bfc45df2318e16b01bbc9a9581ebefc2c5e814edc6dffafa78953c7bd2d9d`; todo dentro de §E-01g2c y la línea de Estado. Sin suites.
+- M-01 y M-02, cerrados; N-01 a N-06, atendidos. El sostén llama siempre a `scrollIntoView` (si la persona no se movió, la vista no cambia); `refetchOnWindowFocus: false` y `staleTime: 30_000` hacen que la altura casi no cambie sola fuera de la carga inicial; R-44 y R-45, riesgos aceptables sin decisión; el `ResizeObserver` no forma bucle; ninguna prueba existente cambia (lista cerrada vacía, correcta); N-03 identifica bien la fila; la selección da «36; 66; 9; unión: 107».
+- Precisiones de texto que no bloquean: **P-01** (R-44 y R-45 deben decir que la llegada sigue viva: cada cambio de altura posterior vuelve a subir el título hasta un toque, la rueda o una tecla) y **P-02** (el texto de `docs/DESIGN.md`: «cada vez que cambia la altura de la página», no «de lo que está encima»).
+- Copia del plan antes de aplicar P-01 y P-02: `envivo01/plan-antes-01g2c-p.md`, 5611 líneas, `215bfc45…2d9d`. Se piden al arquitecto mientras el humano decide.
+
+## P-01 y P-02 aplicadas por el arquitecto, y aprobación de la enmienda de 01g2c por el humano (2026-12-01)
+
+- **P-01 y P-02:** 5 ediciones de una línea, todas dentro de §E-01g2c (líneas 270, 341, 344, 383 y 418; cotejo mecánico del orquestador con `git diff --no-index -U0` contra `envivo01/plan-antes-01g2c-p.md`: 5 hunks de una línea, 5 inserciones y 5 eliminaciones). El plan sigue en 5611 líneas; SHA-256 `215bfc45…2d9d` → `4f21775b1b03529f30db062b8d3b492bad6998ba575ad1d8cc2c3d1b223358fa`. El manager confirma este cotejo en su verificación del resumen del programador.
+- **Por escrito (`AskUserQuestion`):**
+  - La enmienda: «Apruebo la enmienda (Recomendada)» (con las dos precisiones de redacción). Plan aprobado: 5611 líneas, `4f21775b…58fa`. Carril normal; 7 archivos, solo frontend. El humano quedó enterado de lo que verá (el título arriba a 20 px, el encabezado de la clase fuera de la ventana, saltos mientras cambie la altura) y de los riesgos R-44 y R-45.
+  - **DH-48:** «Soltar con los avisos del navegador (Recomendada)» (a): la guarda se suelta también con los eventos de pantalla completa de su propio `iframe`; no cambia el caso del navegador del asesor.
+  - **DH-49:** «No hacer nada (Recomendada)» (a): `allowFullScreen` se queda; se registra.
+  - **`docs/DESIGN.md` §7.35:** «Autorizo el texto (Recomendada)», con «cada vez que cambia la altura de la página» (P-02). Lo transcribe el orquestador al cierre.
+- 01g2c no tiene C-n: pasa directo al programador de frontend. Base de "No se toca": `01516fd`.
+
+## ENVIVO-01g2c · Implementación terminada por el programador (2026-12-01)
+
+- `resumen-programador.md`, "## ENVIVO-01g2c · Implementación (2026-12-01)" (desde la línea 4770). 6 archivos de `features/clases` (`hooks.ts`, `data.ts`, `components/bloque-de-grabaciones.tsx`, `components/reproductor-de-grabacion.tsx` y las pruebas nuevas `llegada-01g2c.test.tsx`, 18 casos, y `pantalla-completa-01g2c.test.tsx`, 4 casos); `docs/DESIGN.md` sin tocar; ninguna prueba existente ni `*.ataque` tocada. Sin PARADA.
+- Declara: `lint` exit 0; selección «36; 68; 9; unión: 109», `Test Files  208 passed (208)`, `Tests  4906 passed (4906)`; `build` exit 0; 22 casos `VIVO-1G2C-`; 16 mutaciones restauradas idénticas, 15 detectadas y una (F7, `destino.isConnected`) declarada redundante con su mecanismo. Sin desviaciones. El comando de la selección imprime un aviso de `tr` por su `tr '\' '/'`, sin efecto en la cifra.
+- Pasa a la verificación del manager antes de la ronda 1 del tester.
+
+## Interrupción por el límite de uso y reanudación (2026-12-02, 09:04)
+
+- El manager se detuvo el 2026-12-01 por el límite de uso de 5 horas mientras verificaba el resumen del programador de 01g2c, sin haber escrito su sección. El humano pidió analizar el estado y continuar, y escribió: «docker encedido y red de casa» (autorización de Docker y red para el 2026-12-02; 01g2c es solo frontend y no la usa).
+- Estado comprobado por el orquestador: rama `feat/envivo-02-grabaciones-y-recurrentes`, último commit `01516fd`; el árbol es el esperado (los 6 archivos de 01g2c y `docs/trabajo/…`). Hashes sin cambio: `plan.md` `4f21775b…58fa` (5611 líneas), `revision.md` `e712555f…c289` (7911 líneas), `docs/DESIGN.md` `c359f395…d3b6`, `CLAUDE.md` `177844b4…7269`, `AGENTS.md` `0f4948a7…5422`; los 6 archivos de 01g2c coinciden con los `sha256sum` del resumen del programador (`hooks.ts` `7264e2c1…`, `data.ts` `bb65b730…`, `bloque-de-grabaciones.tsx` `77bb844b…`, `reproductor-de-grabacion.tsx` `6cfec737…`, `llegada-01g2c.test.tsx` `3f1f90b1…`, `pantalla-completa-01g2c.test.tsx` `65a89261…`). Ningún proceso de Vitest vivo.
+- Se reanuda al manager con la misma verificación.
+
+## ENVIVO-01g2c · Verificación del resumen por el manager (2026-12-02): APROBADO para la ronda 1
+
+- `revision.md`, "## Verificación del resumen — ENVIVO-01g2c (2026-12-02)" (líneas 7913 a 8025): 8025 líneas, SHA-256 `b7d36cbb93bf6cf9a0cb79d6cca1579a34f6261098c274a4973f0e54aa2e7e0c`.
+- **Cotejo de P-01 y P-02, confirmado:** plan de 5611 líneas, `4f21775b…58fa`; exactamente 5 hunks de una línea dentro de §E-01g2c; las líneas 111 y 399 pueden quedarse.
+- Cifras propias iguales: frontend `lint` exit 0; selección «36; 68; 9; unión: 109», `Test Files  208 passed (208)`, `Tests  4906 passed (4906)`; `build` exit 0; 22 casos (18 y 4). Los 6 SHA-256 coinciden; `docs/DESIGN.md` sin tocar; "No se toca" intacto frente a `01516fd`; 351 `*.ataque` sin cambio.
+- Código contrastado: un solo `focus({ preventScroll: true })`; `WeakMap.set`, `focus()`, `scrollIntoView()`, escuchas y observador solo en el efecto; `limpiar` quita todo sin marcar `terminada`; sin bucle; `StrictMode` retoma sin volver a enfocar; la guarda solo se suelta con los eventos de su `iframe`; ATQ-CH4-33 y `guardas-de-doble-clic-estatico` en verde; la matriz coincide fila por fila.
+- Arbitrajes, sin bloquear: **F7**, la línea `destino.isConnected` sobra (es inalcanzable en cualquier navegador) y sale en la próxima corrección que toque `hooks.ts`; si no hay ninguna, queda y se registra en la revisión final. El `setTimeout` de 0 es legítimo y se cancela. El aviso de `tr` se corrige para las próximas rondas con `tr '\134' '/'`, sin tocar el plan ahora.
+- Pasa a la ronda 1 del tester (siete puntos de ataque).
+
+## ENVIVO-01g2c · Ronda 1 del tester (2026-12-02): RESISTE
+
+- `reporte-tester.md`, "## ENVIVO-01g2c · Ronda 1 (2026-12-02)". Archivo nuevo `frontend/src/features/clases/llegada-01g2c-r1.ataque.test.tsx` (16 casos ATQ-1G2C; SHA-256 `b8a0c83e9daef952217c4a449ee37476a9fac0a5ed8cf6969df60417f628afa5`, cotejado); 352 `*.ataque` en el árbol. `hooks.ts` restaurado tras sus mutaciones (`7264e2c1…64c0`, cotejado).
+- Sin hallazgos en los siete puntos: cada fin termina la llegada y no deja escuchas, observador ni cuadros; cambiar de pestaña o el foco en `<body>` no la terminan; tres vueltas de atrás y adelante; remontajes antes y después de que la persona actúe; la guarda con un solo GR-20 y dos filas en los cuatro órdenes; las reglas estáticas en verde.
+- Observación, no hallazgo: si un navegador lanzara `fullscreenerror` antes de rechazar la promesa, un clic en medio daría dos peticiones y dos GR-20; la especificación excluye ese orden.
+- Cinco mutaciones en `hooks.ts`, detectadas. Dos notas: (1) con `removeEventListener` sin `{ capture: true }`, las 18 pruebas del programador siguen en verde (VIVO-1G2C-04 solo mira el nombre del evento) y lo cubre ATQ-1G2C-01; (2) **quitar F7 tumba ATQ-1G2C-04**, que fuerza a mano un `activeElement` desconectado: el tester confirma que la línea sobra, pero su caso ahora la fija.
+- Cifras del tester: selección «36; 69; 9; unión: 110» (con `tr '\134' '/'`), `Test Files  209 passed (209)`, `Tests  4922 passed (4922)`; `lint` exit 0. Sin navegador: la posición real del título a 1024, 1280 y 360 px, «atrás» frente a la restauración del navegador (R-43), R-44, R-45 y la pantalla completa real quedan para la comprobación humana.
+
+## ENVIVO-01g2c · `docs/DESIGN.md` §7.35 (2026-12-02)
+
+- Autorización del humano (2026-12-01): «Autorizo el texto (Recomendada)».
+- Script `envivo01/docs_cierre_01g2c.py` (lee el texto literal de `plan.md`, §E-01g2c.5, línea 270, con el plan en `4f21775b…58fa`; ancla única «…sigue llevando al principio (ENVIVO-01g2b)»; ensayo y `--aplicar`; copia previa `envivo01/DESIGN.md.antes-cierre-01g2c`): 1 hunk; 1058 líneas; SHA-256 `c359f395…d3b6` → `c851315efbd5929b1f2729997dfa877c576d7b4f51ef74a0a9eaf0bb980c025c`.
+- Con esto están los 7 archivos de "Se toca". Pasa a la revisión final del manager.
+
+## ENVIVO-01g2c · Revisión final del manager (2026-12-02): APROBADO
+
+- `revision.md`, "## Revisión final — ENVIVO-01g2c (2026-12-02)" (líneas 8027 a 8223): 8223 líneas, SHA-256 `c12755d688b2bbd17c4bb66ba5f3f8628e038ef012e6f4793b83c58658deb305`.
+- Suite completa del frontend: `Test Files  422 passed (422)`, `Tests  9882 passed (9882)`; `lint` y `build` exit 0; `npx vitest list`: 422 archivos y 9882 casos (3 archivos y 38 casos más que al cierre de 01g2b: 18 + 4 + 16). El backend no cambió y no se corrió; sus tres pruebas que recorren `frontend/src`, contrastadas solo por grep.
+- "Se toca": los 7 más la `*.ataque` del tester (`b8a0c83e…afa5`); "No se toca" intacto frente a `01516fd`; 352 `*.ataque` en el árbol. `docs/DESIGN.md` (`c851315e…025c`) cotejado byte a byte contra el texto de §E-01g2c.5 aplicado a la versión de `01516fd`.
+- Arbitrajes: F7 y ATQ-1G2C-04 se quedan tal cual, con su fila en §3 (el día que se quite la línea, un C-n del tester); para `removeEventListener` sin `capture` basta ATQ-1G2C-01, y VIVO-1G2C-04 queda como desviación del programador y lección; el orden de `fullscreenerror`, fila sin destino; `tr '\134' '/'`, para las próximas enmiendas.
+- Medición: 1 ronda de ataque, 0 rondas extra, 0 de 1 resúmenes devueltos, 0 PARADAS, 1 vuelta de corrección en la enmienda, 1 interrupción. No verificado: la posición real del título, «atrás» frente a la restauración del navegador, el arrastre de la barra, el lector de pantalla y la pantalla completa real (comprobación humana, punto 5 (c) de esa sección), y `origin/main`.
+
+## Cierre de 01g2c: `docs/ESTADO.md` (2026-12-02)
+
+- Script `envivo01/cierre_estado_envivo01g2c.py` (anclas únicas leídas de `revision.md`, punto 5 (a); ensayo y `--aplicar`; copia previa `envivo01/ESTADO-antes-cierre-01g2c.md`): 9 cambios en 6 hunks (la línea «Última actualización», el párrafo de la sección 2, tres destinos de §3, 10 filas nuevas, la sub-viñeta de §4 y la medición de §6). 1211 → 1237 líneas; SHA-256 `9cedfe5d…51b3` → `9e3e71f9489080f2dbd09c69cd44abb294e861b57cdf17df512a18fffff9abc0`.
+- Bloque de commit entregado al humano (14 archivos; `docs/trabajo/DEPLOY-investigacion-vps.md` queda fuera). Después del commit, la comprobación humana de 01g2c (7 puntos) y la enmienda de arranque de 01i.
+
+## Commit de 01g2c y arranque de la enmienda de 01i (2026-12-02)
+
+- **Commit de 01g2c**, hecho por el humano y leído por el orquestador con `git log`: `f67daa808ec96a08aea16feab57341bb53b90743` («fix(envivo): ENVIVO-01g2c, «Ir a Recursos» sostiene «Grabaciones» a la vista», 14 archivos). Árbol limpio (solo `docs/trabajo/DEPLOY-investigacion-vps.md`, ajeno).
+- **Comprobación humana de 01g2c:** pendiente del humano (7 puntos; `revision.md`, "Revisión final — ENVIVO-01g2c", 5 (c)).
+- **Base de "No se toca" de 01i:** `f67daa8`. Copia del plan antes de la enmienda de arranque de 01i: `envivo01/plan-antes-01i.md`, 5611 líneas, SHA-256 `4f21775b1b03529f30db062b8d3b492bad6998ba575ad1d8cc2c3d1b223358fa`.
+- Docker y red para el 2026-12-02, por escrito del humano: «docker encedido y red de casa». Antes de la primera corrida del backend de hoy, el orquestador confirma con el humano que nada más corre.
+- Se pide al arquitecto la enmienda de arranque de 01i (la pantalla de vínculos y las grabaciones del administrador; solo el plan).
+
+## Enmienda de arranque de 01i, escrita por el arquitecto (2026-12-02)
+
+- `plan.md`: sección nueva `§E-01i` (líneas 14 a 506), antes de §E-01g2c; notas «(Enmienda de arranque de 01i…)» en §D-3, §D-4, §D-5, la subentrega «ENVIVO-01i», las pruebas «01f a 01i» y el punto 6 de la comprobación humana. 5611 → 6108 líneas; SHA-256 `4f21775b…58fa` → `e9f275b8da11b69f6e4f3dedc57204524bb199255790c914a638e509ac0d71ca`. `git diff --no-index` contra `envivo01/plan-antes-01i.md`: 1 file changed, 501 insertions(+), 4 deletions(-). Estado declarado: LISTO; carril normal; base `f67daa8`.
+- Declarado: solo frontend; sin `backend/`, `shared/`, migración ni PARADA (las rutas 15, 17 y 19 a 21 y el conteo con sus dos cifras ya existen). Sin corte: "Se toca" 29 archivos (20 de producción: `router.tsx`, `envivoService.ts`, 14 de `features/envivo` —9 nuevos— y 4 de `features/clases`; 5 pruebas nuevas; 1 de la lista cerrada, `features/envivo/estatico-01f.test.ts`; 1 con C-n, `styles/clases-r1.ataque.test.ts`: C-50 y C-51; y `docs/DESIGN.md` y `CLAUDE.md`).
+- Diseño: el control «Salas · Grabaciones · Clases vinculadas» en una ruta de diseño bajo `/admin/en-vivo`; la opción activa sin deslizamiento (R-50); el tamaño, el estado de la copia y «Reintentar copia» esperan al MP4 (DH-27); la frase de las grabaciones en el aviso de borrar una clase, en un párrafo aparte; editar, archivar, restaurar y borrar una clase marcan viejo `["envivo"]`.
+- Por decidir (el plan está escrito con la (a)): DH-50 (el orden de la tabla de vínculos), DH-51 (la frase de las grabaciones con las dos cifras en 0) y DH-52 (cuándo se actualizan ESSENTIALS, ARCHITECTURE y PRD). Por aprobar: los textos EI-01 a EI-33, cuatro cambios de `docs/DESIGN.md` y tres de `CLAUDE.md`. Suposiciones S-I1 a S-I3. Comprobación humana de 7 puntos, con el punto de 01e2.
+- Pasa a la revisión del manager (modo plan).
+
+## Revisión de la enmienda de arranque de 01i por el manager (2026-12-02): CAMBIOS REQUERIDOS (M-01)
+
+- `revision.md`, "## Revisión de la enmienda de arranque de 01i — ENVIVO-01 (2026-12-02)" (líneas 8225 a 8324): 8324 líneas, SHA-256 `4044ea2661514b50c38d10c1ec3bb834d0f75fb29ae346624d25032d5534a378`. Plan cotejado: 6108 líneas, `e9f275b8da11b69f6e4f3dedc57204524bb199255790c914a638e509ac0d71ca`; 8 hunks. Sin suites.
+- Correcto contra `f67daa8`: el servidor alcanza sin migración ni índice (rutas 15 y 19, y `GET /api/admin/clases` con `estado=activas` y `limite=100`); todo lo que 01d, 01e y 01e2 dejaron «para 01i» está; la ruta de diseño queda dentro de la guarda del administrador; las marcas de `["envivo"]` son proporcionales; C-50 (112 `enEspera=` hoy), C-51 y la lista cerrada, correctas; la selección da «36; 100; 10; unión: 142» (216 de 422 archivos con los dos módulos: no es casi toda la suite); S-I3 cumple la regla de textos; EI-01 a EI-33, en tono.
+- **M-01 (bloquea), S-I2:** vincular una clase que ya recibe de otra le cambia el origen sin aviso; el `upsert` lo decidió el plan de 01e para la API, no para la pantalla: es una decisión del humano. Se pide una DH: (a) confirmación en línea que nombre el origen actual, o (b) sin aviso; con (a), de dónde sale el origen actual, sus textos, su foco y su prueba.
+- No bloquean: N-01 (R-50, el control sin deslizamiento, se aparta de la regla de `DESIGN.md` §7.3: debe ser una DH con dos opciones), N-02 (las opciones de «Vincular» en orden de creación: ordenarlas por nombre o decir por qué no), N-03 (las cifras de la selección) y N-04 (decir al humano en llano el efecto de las marcas).
+- Copia del plan antes de la corrección: `envivo01/plan-antes-01i-c1.md`, 6108 líneas, `e9f275b8…71ca`. Se pide al arquitecto.
+
+## Corrección de la enmienda de 01i por el arquitecto (2026-12-02)
+
+- `plan.md`: 6108 → 6162 líneas; SHA-256 `e9f275b8…71ca` → `3c6bc181a9ef7e2f5d5e8d4fbf7f13710d36a7e014b7d3ce4b149f8b56af3d95`. `git diff --no-index` contra `envivo01/plan-antes-01i-c1.md`: 1 file changed, 81 insertions(+), 27 deletions(-). §E-01i ocupa las líneas 14 a 560 (§E-01i.R, 545 a 560).
+- M-01 aceptado: S-I2 sale y entra **DH-53**, escrita con (a): confirmación en línea dentro del formulario (`DESIGN.md` §7.14, no un diálogo) que nombra el origen actual (EI-34) o, si no se conoce (más de 100 vínculos o la lista sin cargar), pregunta sin nombrarlo (EI-35); `origenActualDe` en `lib.ts`; el foco a «No cambiar» y de vuelta a «Vincular»; VIVO-1I22 con su mutación; C-50 pasa de 118 a 119. R-52: no hay ruta para leer el vínculo de una sola clase.
+- N-01 aceptado: R-50 pasa a ser **DH-54** (el control sin deslizamiento, o con deslizamiento con sus tres formas y costos). N-02: las opciones de «Vincular» por nombre (`ordenarClasesPorNombre`; R-51 con más de 100 clases). N-03: «36; 100; 10; unión: 142». N-04: la frase en llano.
+- "Se toca" sigue en 29 con las recomendadas. Textos nuevos EI-34 a EI-37 (solo con DH-53 a). Pasa a la verificación del manager.
+
+## Verificación de la corrección de la enmienda de 01i por el manager (2026-12-02): APROBADO PARA EL HUMANO
+
+- `revision.md`, "## Verificación de la corrección — enmienda de arranque de 01i (2026-12-02)" (líneas 8326 a 8394): 8394 líneas, SHA-256 `3a679a796c72a4aa294e932db5fe32702f42335d547930c069f80def948f015f`. Plan cotejado: 6162 líneas, `3c6bc181a9ef7e2f5d5e8d4fbf7f13710d36a7e014b7d3ce4b149f8b56af3d95`; todo dentro de §E-01i y la línea de Estado. Sin suites.
+- M-01 y N-01 a N-04, cerrados. DH-53 (a): no queda otro camino para mandar la petición; el foco, correcto; el origen que nombra puede quedar viejo sin consecuencia (el `PUT` es un `upsert`); es en línea, no un diálogo; C-50 en 119 cuadra. DH-54: las opciones y sus costos, correctos contra el código. "Se toca" 29. No falta ninguna decisión.
+- Precisiones que no bloquean: P-01 (con DH-53 (b), la oración de la confirmación sale del texto (4) de `DESIGN.md`), P-02 (con DH-54 (b), el texto (1) de §7.3 no está escrito literal: el arquitecto lo escribe antes de transcribirlo) y P-03, opcional (en EI-35, «de su clase de origen actual» en lugar de «de hoy»).
+- Copia del plan antes de aplicar las precisiones que correspondan: `envivo01/plan-antes-01i-p.md`, 6162 líneas, `3c6bc181…3d95`. Se llevan al humano DH-50 a DH-54, los textos EI-01 a EI-37 y los cambios de `docs/DESIGN.md` (4) y `CLAUDE.md` (3).
+
+## Aprobación de la enmienda de arranque de 01i por el humano (2026-12-02)
+
+Por escrito (`AskUserQuestion`, dos llamadas; antes, el orquestador le mostró en el mensaje los textos EI-01 a EI-37):
+- **La enmienda y los textos EI-01 a EI-37:** «Apruebo enmienda y textos (Recomendada)», con el ajuste de redacción P-03 en EI-35 («de su clase de origen actual» en lugar de «de hoy»). Carril normal; 29 archivos, solo frontend; sin migración.
+- **DH-50:** «Por nombre, en la pantalla (Recomendada)» (a).
+- **DH-51:** «Se dice siempre (Recomendada)» (a).
+- **DH-52:** «Al cierre de ENVIVO (Recomendada)» (a): `ARCHITECTURE-ESSENTIALS.md`, `ARCHITECTURE.md` y `PRD.md` no se tocan en 01i.
+- **DH-53:** «Sí, pregunta antes (Recomendada)» (a): la confirmación en línea al cambiar de origen; EI-34 a EI-37 entran.
+- **DH-54:** «Sin deslizamiento (Recomendada)» (a): la opción activa con su propio fondo; patrón nuevo en `DESIGN.md` §7.3, como excepción registrada a la regla del deslizamiento.
+- **`docs/DESIGN.md` (4 cambios) y `CLAUDE.md` (3 cambios):** «Autorizo los dos (Recomendada)». Los transcribe el orquestador al cierre de 01i.
+- P-01 y P-02 del manager no aplican (se eligieron DH-53 (a) y DH-54 (a)). Se pide al arquitecto aplicar P-03 al plan; después, la ronda 0 del tester con los C-n de texto fijo.
+
+## Plan de 01i con las decisiones del humano, P-03 y el orden de la ronda 0 bis (2026-12-02)
+
+- El arquitecto aplicó al plan, dentro de §E-01i y la línea de Estado: las cinco DH como decididas en (a), los textos aprobados, P-03 en EI-35 («de su clase de origen actual») y, por una contradicción que encontró en los pasos, el orden correcto: **ronda 0, sin C-n; ronda 0 bis, C-50 y C-51 después del programador**, con la cifra que dé el código. El paso del programador dice ahora lo que su resumen declara: «En rojo esperado: V-06 y V-07 de `styles/clases-r1.ataque.test.ts`, pendientes de C-50 y C-51 (ronda 0 bis)», con sus cifras; cualquier otro rojo es PARADA; `estatico-01f.test.ts` (lista cerrada) queda en verde al entregar.
+- `plan.md`: 6162 → 6165 líneas; SHA-256 `3c6bc181…3d95` → `beb6b4c843749234a0734c04a58b5b7dec277bb9d38033fe0d08b790eaa7ee30`. Cotejo mecánico del orquestador con `git diff --no-index` contra `envivo01/plan-antes-01i-p.md`: 1 file changed, 17 insertions(+), 14 deletions(-), todo entre las líneas 1 y 563. El manager lo confirma en su verificación del resumen del programador. **Plan vigente de 01i: `beb6b4c843749234a0734c04a58b5b7dec277bb9d38033fe0d08b790eaa7ee30`.**
+- 01i no tiene ronda 0: pasa directo al programador de frontend. Base de "No se toca": `f67daa8`.
+
+## ENVIVO-01i · Implementación terminada por el programador (2026-12-02)
+
+- `resumen-programador.md`, "## ENVIVO-01i · Implementación (2026-12-02)" (desde la línea 4937). 26 archivos, todos de "Se toca" (comprobado por el orquestador con `git status`): 11 de producción modificados (`app/router.tsx`, `services/envivoService.ts`, 5 de `features/envivo` y 4 de `features/clases`), 9 de producción nuevos en `features/envivo`, 5 pruebas nuevas (161 casos `VIVO-1I…`: 45, 60, 23, 15 y 18) y `features/envivo/estatico-01f.test.ts` de la lista cerrada (`ESPERADOS` de 20 a 29 y el título). `docs/DESIGN.md`, `CLAUDE.md`, `AGENTS.md`, `styles/clases-r1.ataque.test.ts`, `backend/` y `shared/`, intactos frente a `f67daa8` (comprobado). Sin PARADA.
+- Declara: `lint` exit 0; selección «37; 105; 10; unión: 147», `Test Files  1 failed | 220 passed (221)`, `Tests  2 failed | 5163 passed (5165)`; `build` exit 0. **Rojo esperado, y solo ese:** V-06 y V-07 de `styles/clases-r1.ataque.test.ts`, pendientes de C-50 y C-51: 119 `enEspera=` de producción (+7: `lista-de-grabaciones-admin.tsx` 1, `dialogo-borrar-grabacion.tsx` 1, `formulario-vinculo.tsx` 3, `lista-de-vinculos.tsx` 1, `fila-de-vinculo.tsx` 1) y `dialogo-borrar-grabacion.tsx` en la lista de `data-material|data-densidad`.
+- 18 mutaciones restauradas idénticas; todas detectadas salvo M6 (la guarda de Enter con la confirmación abierta), declarada redundante con su mecanismo. Cuatro sobrevivían al principio y fortaleció sus pruebas (M9, M14, M15 y M20).
+- **Declarado por el programador:** escribió el código antes que las pruebas y usó las mutaciones para comprobar que cada caso vigila lo que dice.
+- **Desviaciones declaradas (5):** VIVO-1I17 vive en `features/clases/borrar-clase-01i.test.tsx` (ESLint no deja que una prueba de `features/envivo` importe de `features/clases`); `origenActualDe` recibe además el `origenId`; `useFocoAlCerrarElDialogo` devuelve `{ alAbrir, alCerrar }`; `TRADUCCION_DE_ERRORES_EN_VIVO` usa la constante `TEXTO_SIN_PERMISO`; «Clases vinculadas» tiene un solo gancho de aviso para sus dos lecturas. Además: `Intl.ListFormat("es")` escribe «Historia A e Historia B»; un `VINCULO_EN_CADENA` con mensaje vacío no pasa el `errorApiSchema` de `apiClient`, llega sin código y da EI-25 sin volver a pedir la tabla. Sin caso propio, para el tester: la guarda de antigüedad del aviso de recarga fallida de grabaciones y el aviso único cuando fallan a la vez las dos lecturas.
+- Pasa a la verificación del manager antes de la ronda 0 bis del tester.
+
+## ENVIVO-01i · Verificación del resumen por el manager (2026-12-02): APROBADO para la ronda 0 bis y la ronda 1
+
+- `revision.md`, "## Verificación del resumen — ENVIVO-01i (2026-12-02)" (líneas 8396 a 8529): 8529 líneas, SHA-256 `53d3086cb724bb5e06d58a31265242b22074a9f91d08c5c1530c3bfb3a4dba14`.
+- **Cotejo del plan, confirmado:** 6165 líneas, `beb6b4c8…ee30`; 17 inserciones y 14 eliminaciones entre las líneas 2 y 546 (las DH en (a), EI-35 con P-03 y el orden de los pasos).
+- Cifras propias iguales: frontend `lint` exit 0; selección «37; 105; 10; unión: 147», `Test Files  1 failed | 220 passed (221)`, `Tests  2 failed | 5163 passed (5165)`, con los dos rojos esperados (V-06 y V-07) y ningún otro; `build` exit 0; 161 casos, al menos uno por id de VIVO-1I01 a 22.
+- **Cifras para el tester:** C-50 (V-06), 119 `enEspera=` de producción (112 + 7: `lista-de-grabaciones-admin` 1, `dialogo-borrar-grabacion` 1, `formulario-vinculo` 3, `lista-de-vinculos` 1, `fila-de-vinculo` 1); C-51 (V-07), 7 rutas (las 6 de hoy más `features/envivo/components/dialogo-borrar-grabacion.tsx`, después de `dialogo-borrar-clase`).
+- Árbol: 26 de 29 de "Se toca"; "No se toca" intacto frente a `f67daa8`; 352 `*.ataque` sin cambio; el diff de `estatico-01f` solo `ESPERADOS` y el título; las pruebas de 01h y de `/admin/clases`, en verde sin tocarlas.
+- Arbitrajes: (1) el código antes que las pruebas es una desviación de proceso, a la medición, sin devolver; las marcas de «Vincular» con éxito y de «Quitar vínculo» no tienen mutación propia; (2) las cinco desviaciones del resumen, aceptadas; (3) «Historia A e Historia B» es correcto; (4) `VINCULO_EN_CADENA` con el mensaje vacío, bien resuelto (VIVO-1I11); (5) **M6: la guarda se queda y la redundancia estaba mal declarada:** hay un camino real (la confirmación abierta con `desconocido` y la lista que llega después, o `otro` que pasa a `mismo`): es un hueco de prueba; (6) las cuatro combinaciones de fallo de la recarga con dos lecturas y la guarda de antigüedad del aviso de grabaciones no tienen caso: hueco de prueba, que también se le pasó al manager en la revisión del plan.
+- Pasa al tester: ronda 0 bis (C-50 y C-51) y ronda 1 (ocho puntos de ataque).
+
+## ENVIVO-01i · Ronda 0 bis y ronda 1 del tester (2026-12-02): C-50 y C-51 aplicados; ROTO (T-49, baja)
+
+- **Ronda 0 bis:** `reporte-tester.md`, "## ENVIVO-01i · Ronda 0 bis (2026-12-02)". `frontend/src/styles/clases-r1.ataque.test.ts`: C-50 (V-06 a 119 `enEspera=`, con sus filas en `fijos`) y C-51 (V-07 con `dialogo-borrar-grabacion.tsx`, 7 rutas); el tester contó las cifras antes de escribir y coinciden con las del manager. SHA-256 `aea31ed1…cd3bd` → `4c93b7dc2c67c8741bcb39c4e483c39aa0adcb739a0465ec6cf5f37a044929f1` (cotejado). El archivo, `Tests  11 passed (11)`.
+- **Ronda 1:** "## ENVIVO-01i · Ronda 1 (2026-12-02)". Archivo nuevo `frontend/src/features/envivo/admin-01i-r1.ataque.test.tsx` (11 casos; SHA-256 `2e0cfc53e53fdb5570c7b89e6b4738e1e72ecdd086eb68c9965b29d9f9b7b68e`, cotejado); 353 `*.ataque` en el árbol.
+- **T-49 (baja):** cuando la tabla de «Clases vinculadas» y la lista de clases para vincular fallan en la misma recarga pero no al mismo tiempo, `useAvisoDeRecargaFallidaDeVinculos` avisa dos veces con el mismo id de `sonner` y el segundo aviso (S-19, solo de las clases) reemplaza al primero (EI-29, la tabla no se actualizó). §E-01i.3 pide un aviso EI-29 por fallo, con EI-29 por encima de S-19; solo se cumple si las dos fallan en el mismo render. Caso: «ATQ-1I-03 (las dos, primero los vínculos)». Sin pérdida ni daño de datos.
+- Resistió: M6 en los dos caminos reales (la mutación ahora cae); las otras cuatro combinaciones de fallo y el aviso de grabaciones al cambiar de filtro; las marcas de vincular y quitar; el doble envío de «Sí, cambiar de origen». Cinco mutaciones en `formulario-vinculo.tsx` y `hooks.ts`, detectadas y restauradas.
+- Cifras del tester: selección «37; 106; 10; unión: 148», `Test Files  1 failed | 221 passed (222)`, `Tests  1 failed | 5175 passed (5176)`; `lint` exit 0. Para la comprobación humana: si un Enter real envía el formulario desde un `select` con la confirmación abierta, y el control a 360 px.
+- T-49 es un incumplimiento del plan por el código (no un hueco del plan): pasa al programador para su corrección.
+
+## ENVIVO-01i · Corrección de T-49 por el programador (2026-12-02)
+
+- `resumen-programador.md`, "## ENVIVO-01i · Corrección de T-49 (2026-12-02)" (desde la línea 5290). Cambio de producción solo en `useAvisoDeRecargaFallidaDeVinculos` (`features/envivo/hooks.ts`): cada fallo nuevo de cualquiera de las dos lecturas da un aviso con el mismo id, y el texto sale del estado de las dos en ese momento (EI-29 mientras la tabla siga en su fallo conservado; S-19 si la tabla ya se recuperó). Nueve casos nuevos en `vinculos-01i.test.tsx` y `grabaciones-admin-01i.test.tsx` (VIVO-1I09 (g) con cinco variantes y (h), VIVO-1I22 (f) con los dos caminos reales de M6, VIVO-1I04 (f) con la guarda de antigüedad), cada uno con su mutación (N1 a N4), restauradas idénticas.
+- Corrigió en el resumen la declaración de M6: la guarda no es redundante.
+- Declara: `lint` exit 0; selección «37; 106; 10; unión: 148», `Test Files  222 passed (222)`, `Tests  5185 passed (5185)`; `build` exit 0. Las `*.ataque` del tester, sin tocar (`2e0cfc53…` y `4c93b7dc…`, cotejadas). Sin desviaciones. `StrictMode` queda sin caso propio para este mecanismo.
+- Pasa a la verificación del manager antes de la ronda 2 del tester.
+
+## ENVIVO-01i · Verificación de la corrección de T-49 por el manager (2026-12-02): APROBADO para la ronda 2
+
+- `revision.md`, "## Verificación del resumen — ENVIVO-01i — corrección de T-49 (2026-12-02)" (líneas 8531 a 8594): 8594 líneas, SHA-256 `81f9b0feef6d2437fce7295230f24694189f415fb5089a9260e0e5688e4bb073`.
+- Cifras propias iguales: `lint` exit 0; selección «37; 106; 10; unión: 148», `Test Files  222 passed (222)`, `Tests  5185 passed (5185)`, con ATQ-1I-03 en verde; `build` exit 0; los nueve casos nuevos existen.
+- Árbol: los 26 del programador más las dos `*.ataque` del tester (`admin-01i-r1`, `2e0cfc53…b68e`; `clases-r1`, `4c93b7dc…29f1`, cuyo diff toca solo V-06 y V-07); `hooks.ts` en `0c79f30b…2753`; "No se toca" intacto frente a `f67daa8`.
+- El remedio cumple §E-01i.3 en los dos órdenes y en los estados vecinos. `StrictMode` no necesita caso propio (la ref se inicializa con los contadores del montaje). Queda un solo aviso a la vista: `toast.error` con un id ya visible lo actualiza en su lugar; es el mismo mecanismo de EI-12 y de 01h. La tabla de hermanos coincide con el código. N1 a N4 vigilan lo que dicen; la declaración de M6, corregida.
+- Pasa a la ronda 2 del tester (tres puntos de ataque).
+
+## ENVIVO-01i · Ronda 2 del tester (2026-12-02): RESISTE
+
+- `reporte-tester.md`, "## ENVIVO-01i · Ronda 2 (2026-12-02)". Archivo nuevo `frontend/src/features/envivo/admin-01i-r2.ataque.test.tsx` (7 casos, ATQ-1I-07 a 13; SHA-256 `23e2439e00ce2865c9b8aa9bcb22f3546271b161d1409edcb1096d1e5b3a043b`, cotejado); los otros dos sin cambio (`2e0cfc53…b68e` y `4c93b7dc…29f1`); 354 `*.ataque` en el árbol. `hooks.ts` restaurado tras dos mutaciones (`0c79f30b…2753`, cotejado).
+- Sin hallazgos; T-49 corregido (ATQ-1I-03 en sus cinco variantes). Resistió: la secuencia larga del aviso compartido; «Ver más clases vinculadas» fallido con 101 vínculos; la vista desmontada entre dos fallos; el `404` con el diálogo abierto (un aviso, un `DELETE`, el foco a la fila que sigue); el diálogo de borrar según cuántas clases muestran la grabación y el doble clic; el control de tres opciones y el filtro con un valor desconocido; «Ver más grabaciones» durante una recarga.
+- Cifras del tester: selección «37; 107; 10; unión: 149», `Test Files  223 passed (223)`, `Tests  5192 passed (5192)`; `lint` exit 0. Para la comprobación humana: el control a 360 px y su orden de Tab, y Enter sobre un `select` con la confirmación abierta.
+
+## ENVIVO-01i · `docs/DESIGN.md` y `CLAUDE.md` (2026-12-02)
+
+- Autorización del humano (2026-12-02): «Autorizo los dos (Recomendada)».
+- Script `envivo01/docs_cierre_01i.py` (lee los textos literales de `plan.md`, §E-01i.6, líneas 505 a 517, con el plan en `beb6b4c8…ee30`; anclas únicas; ensayo y `--aplicar`; copias previas `envivo01/DESIGN.md.antes-cierre-01i` y `envivo01/CLAUDE.md.antes-cierre-01i`):
+  - `docs/DESIGN.md`: 4 hunks (§7.3, viñeta nueva al final; §7.11, el agregado a «Borrar una clase archivada, con conteo» y la viñeta nueva «Borrar una grabación» después de «Dar de baja y restringir el acceso»; §7.35, viñeta nueva al final). 1058 → 1061 líneas; SHA-256 `c851315e…025c` → `15462bdc273b706ec33d1278d61ba1433472e140078a2434e48972a4483804e9`.
+  - `CLAUDE.md`: 3 hunks (la fila de `envivo`, la de `clases` y la viñeta de `services/envivoService.ts`, con su agregado y su paréntesis). 283 líneas; `177844b4…7269` → `16599580b84da45c3d6bba3b2b16a82f9e846de604a6640847b2511385bbb1fc`.
+- Dos puntos que el orquestador lleva al manager para la revisión final: (1) la viñeta «Borrar una grabación» se insertó con la sangría de sus hermanas (dos espacios), porque el plan la pide «después de «Dar de baja y restringir el acceso»», que es una subviñeta; el texto del plan no trae sangría; (2) la viñeta de §7.3 dice «(ENVIVO-01i, propuesta)» y el humano aprobó DH-54 (a) el 2026-12-02: según `DESIGN.md` §11, la marca de una propuesta aprobada pasa a «propuesta aprobada (fecha)»; se transcribió literal y lo arbitra el manager.
+- Con esto están los 29 archivos de "Se toca". Pasa a la revisión final del manager.
+
+## Interrupción por el límite de uso y reanudación (2026-12-02, 14:26)
+
+- El manager se detuvo por el límite de uso de 5 horas en la revisión final de 01i, sin haber escrito su sección. El humano pidió analizar el estado y continuar, y escribió de nuevo: «docker encedido y red de casa» (01i es solo frontend y no la usa).
+- Estado comprobado por el orquestador: rama `feat/envivo-02-grabaciones-y-recurrentes`, último commit `f67daa8`; el árbol es el esperado (los 26 archivos del programador, las tres `*.ataque` del tester —dos nuevas y `clases-r1` con C-50 y C-51—, `docs/DESIGN.md`, `CLAUDE.md` y `docs/trabajo/…`). Hashes sin cambio: `plan.md` `beb6b4c8…ee30`, `revision.md` `81f9b0fe…b073` (8594 líneas), `docs/DESIGN.md` `15462bdc…04e9`, `CLAUDE.md` `16599580…b1fc`, `AGENTS.md` `0f4948a7…5422`, `docs/ESTADO.md` `9e3e71f9…abc0`, `features/envivo/hooks.ts` `0c79f30b…2753`, `admin-01i-r1` `2e0cfc53…b68e`, `admin-01i-r2` `23e2439e…043b`, `clases-r1` `4c93b7dc…29f1`. Ningún proceso de Vitest vivo.
+- Se reanuda al manager con la misma revisión final.
+
+## ENVIVO-01i · Revisión final del manager (2026-12-02): APROBADO
+
+- `revision.md`, "## Revisión final — ENVIVO-01i (2026-12-02)" (líneas 8596 a 8830): 8830 líneas, SHA-256 `bf095ca7891821a44afd371ec7eddfe5dcf829a34465f824d19ba973cdde0346`.
+- Suite completa del frontend: `Test Files  429 passed (429)`, `Tests  10070 passed (10070)`; `lint` y `build` exit 0; `npx vitest list`: 429 archivos y 10070 casos (7 archivos y 188 casos más que al cierre de 01g2c: 170 del programador y 18 del tester). El backend no cambió y no se corrió; sus tres pruebas que recorren `frontend/src`, contrastadas con un script de patrones contra los 29 archivos nuevos o cambiados: 0 hallazgos.
+- "Se toca": los 29 más las dos `*.ataque` nuevas (31 entradas fuera de `docs/trabajo/`); "No se toca" intacto frente a `f67daa8`; de las `*.ataque` versionadas solo cambia `clases-r1`; 354 en el árbol.
+- Documentos: `DESIGN.md` con exactamente los 4 cambios y `CLAUDE.md` igual byte a byte al texto de §E-01i.6 (salvo un espacio antes de «(su aviso…)», que la oración necesita). **Arbitraje (a):** la sangría de «Borrar una grabación» es correcta. **Arbitraje (b):** la marca de §7.3 debe cambiar por la regla de §11 de `DESIGN.md`: «(ENVIVO-01i, propuesta)» pasa a «(ENVIVO-01i, propuesta aprobada (2026-12-02))».
+- Medición: 2 rondas de ataque, 0 rondas extra, 0 de 2 resúmenes devueltos, 0 PARADAS, 1 vuelta de corrección en la enmienda, 2 interrupciones por el límite de uso en el día. No verificado: lo que pide un navegador o la base de desarrollo (comprobación humana, punto 5 (c)), las tres pruebas del backend (solo sus patrones) y `origin/main`.
+
+## Cierre de 01i: la marca de `docs/DESIGN.md` y `docs/ESTADO.md` (2026-12-02)
+
+- Script `envivo01/cierre_envivo01i.py` (anclas únicas leídas de `revision.md`; ensayo y `--aplicar`; copias previas `envivo01/DESIGN.md.antes-cierre-estado-01i` y `envivo01/ESTADO.md.antes-cierre-estado-01i`):
+  - `docs/DESIGN.md`: la marca de la viñeta nueva de §7.3, «propuesta» → «propuesta aprobada (2026-12-02)» (arbitraje (b) del manager; el humano aprobó DH-54 (a) y autorizó el texto el 2026-12-02). 1061 líneas; SHA-256 `15462bdc…04e9` → `a76d7a37e9bd6bc6f1218b9dc8389829eafbe7acbb5bf172464b676af9de03f1`. El diff contra `f67daa8` sigue en 4 hunks.
+  - `docs/ESTADO.md`: 10 cambios en 9 hunks (la línea «Última actualización», el párrafo de la sección 2, cuatro destinos de §3, 7 filas nuevas, la sub-viñeta de §4 y la medición de §6). 1237 → 1260 líneas; `9e3e71f9…abc0` → `cb2ac6e78c6d26eba184ad0cba2475616a4f76cad84b9a548a28ba9be840f88a`.
+- Bloque de commit entregado al humano (37 archivos; `docs/trabajo/DEPLOY-investigacion-vps.md` queda fuera). Después del commit: las comprobaciones humanas de 01g2c y de 01i, y la enmienda de arranque de 01d2.
+
+## Commit de 01i y arranque de la enmienda de 01d2 (2026-12-02)
+
+- **Commit de 01i**, hecho por el humano y leído por el orquestador con `git log`: `cdb1bdf15fecc54d6f6b7542aaf8656fb9588b99` («feat(envivo): ENVIVO-01i, «Grabaciones» y «Clases vinculadas» del administrador», 37 archivos). Árbol limpio (solo `docs/trabajo/DEPLOY-investigacion-vps.md`, ajeno).
+- **Decisión del humano sobre las comprobaciones en navegador, por escrito (2026-12-02):** «commit realizado, las pruebas se realizaran al hacer el PR». Las comprobaciones humanas de 01g2c (7 puntos) y de 01i (7 puntos) quedan pendientes y se hacen al preparar el PR final, junto con las que dejen las subentregas siguientes; el orquestador las reúne entonces en una sola lista. Hasta entonces, lo que ninguna prueba automática ve (la posición real de «Grabaciones» al llegar, el control a 360 px, vincular y borrar contra la base de desarrollo, la copia del adjunto por el worker) queda sin verificar.
+- **Base de "No se toca" de 01d2:** `cdb1bdf`. Copia del plan antes de la enmienda de arranque de 01d2: `envivo01/plan-antes-01d2.md`, 6165 líneas, SHA-256 `beb6b4c843749234a0734c04a58b5b7dec277bb9d38033fe0d08b790eaa7ee30`.
+- 01d2 trae la migración de PARADA-1 (`sesiones_en_vivo.cerrada_en`, su `CHECK` y un índice parcial), que **no está aprobada**: se le muestra completa al humano antes de nada. Se pide al arquitecto la enmienda de arranque (solo el plan).
+
+## Dos observaciones del humano (2026-12-02), durante la enmienda de 01d2
+
+- Literal: «algo que anoto como observacion es que al hacer click en abrir en otra pestaña preferiri que si abriera en otra pestaña y no en la misma y que al hacer una clase en vivo y finalizar para todos los usuarios sean devueltos a sus clases».
+- **(1) «Abrir en otra pestaña»:** el enlace de la grabación (`frontend/src/features/clases/components/reproductor-de-grabacion.tsx:100-102`) ya lleva `target="_blank"` y `rel="noopener noreferrer"`; en la comprobación de 01g2 el asesor lo vio abrir en una pestaña nueva. Que abra en la misma depende del navegador o de cuál control se pulsó (si fue «Entrar» o «Iniciar», `BotonEntrar` va al aula en la misma pestaña cuando el navegador bloquea la ventana nueva; K-08). El orquestador se lo pregunta al humano antes de proponer nada.
+- **(2) Al terminar la clase en vivo, todos de vuelta a sus clases:** es DH-32 (`logoutURL`), que entra en 01d2. Hoy el servidor no manda `logoutURL` (no aparece en `backend/src`). DH-32 (a) decía «a la raíz de la plataforma»; el humano pide ahora «a sus clases». Se pasa al arquitecto para que la enmienda de 01d2 lo traiga como decisión, con lo que el proveedor permite.
+
+## Respuesta del humano sobre sus observaciones y enmienda de arranque de 01d2, escrita por el arquitecto (2026-12-02)
+
+- **Respuesta del humano (`AskUserQuestion`), literal:** «Uso el exploraror de claude, al darle click a abrir en otra ventana se abre en la misma, creo que es un problema de los exploradores porque aqui en el de VSCODE si funciona el abrir otra pestaña, asi que puedes ignorar eso, resuelve lo otro de que al finalizar los tiene que devolver a la pantalla de sus clases». La observación (1) queda descartada por el humano (es del navegador); la (2) es DH-58 de la enmienda de 01d2, y su preferencia («a la pantalla de sus clases») corresponde a la opción (a), el inicio de cada quien.
+- **Enmienda de arranque de 01d2:** `plan.md`, sección nueva `§E-01d2` (líneas 22 a 547), antes de §E-01i; notas en §E-01d.5, §E-01d.8, §E9.3, §D-5 y §D-4. 6165 → 6702 líneas; SHA-256 `beb6b4c8…ee30` → `f4ecc01054967c76686575f7ccaaf161c14dabc48ff9f7e7f6fa4891be50807e`. `git diff --no-index` contra `envivo01/plan-antes-01d2.md`: 1 file changed, 540 insertions(+), 3 deletions(-).
+- **Corte por conteo (41 archivos juntos):** **01d2a**, sin migración, 25 archivos (el cupo por grupo, DH-30, y la salida del aula a `/inicio`, DH-32 con DH-58; backend, un comentario en `backend/.env.example` y 2 archivos del frontend; lista cerrada de dos pruebas de integración; C-52 en ronda 0, con su rojo esperado); **01d2b**, con la migración, 16 archivos (la clase terminada sale de «Próximas», DH-29; lista cerrada vacía y sin C-n). Sin `shared/`. Carril sensible.
+- **PARADA-1, sin aprobar:** el `migration.sql` literal en las líneas 218 a 233 y el SQL para revertir en las 257 a 259 (`sesiones_en_vivo.cerrada_en`, su `CHECK` y un índice parcial `(termina_en, id)`); carpeta `<marca de tiempo>_envivo_01d2_cerrada_en`. Mientras no se apruebe, 01d2a avanza y 01d2b espera.
+- Hallazgos del arquitecto: la raíz `/` lleva siempre a `/login`, así que la salida va a una dirección neutral `/inicio`; el proveedor acepta un solo `logoutURL` por aula; no está verificado si al terminar para todos manda a cada quien o muestra un botón (comprobación humana); la plataforma no puede cerrar la pestaña del aula; la URL sale de `URL_PUBLICA_FRONTEND`, que ya existe; recomienda `getMeetingInfo` por aula abierta en lugar de `getMeetings` (DH-56).
+- Decisiones para el humano: DH-55 (reiniciar una clase ya dada por terminada), DH-56 (`getMeetingInfo` o `getMeetings`), DH-57 (quién cuenta en el tamaño del grupo), DH-58 (adónde vuelven) y PARADA-1. Sin textos nuevos. Comprobación humana de 5 puntos, para la lista del PR final.
+- Pasa a la revisión del manager (modo plan).
+
+## Revisión de la enmienda de arranque de 01d2 por el manager (2026-12-02): CAMBIOS REQUERIDOS (M-01)
+
+- `revision.md`, "## Revisión de la enmienda de arranque de 01d2 — ENVIVO-01 (2026-12-02)" (líneas 8832 a 8916): 8916 líneas, SHA-256 `b8baf9a00c64ee08f91790a00d8f172e32933378b0f883f70b111d7288194553`. Plan cotejado: 6702 líneas, `f4ecc010…807e`; 8 hunks. Sin suites, Vitest ni Docker.
+- **La migración (PARADA-1): correcta; el manager recomienda aprobarla tal cual.** El SQL cuadra con `schema.prisma` (`Timestamptz(3)`, nombres con la convención de 01b); el `CHECK` no rompe ninguna escritura (`abierta_en` nunca vuelve a `NULL`); el índice parcial sirve a la consulta de las candidatas; las listas y «Próximas» siguen por sus índices de hoy; solo agrega y se revierte con otra migración. PostgreSQL es la 17.11 (`infra/docker-compose.yml:5`), no la 16.
+- Correcto contra `cdb1bdf`: el cierre distingue `notFound` de un error (una falla nunca cierra un aula); `SKIP LOCKED` no deja sesiones sin cerrar para siempre; sin ciclos con la tabla de bloqueos ni con T-48; el cupo sin N+1 y sin contar dos veces; `/inicio` hace falta y su patrón existe; `URL_PUBLICA_FRONTEND` ya está en `.env.example:41`; C-52 y los pasos, coherentes. Selecciones (comandos literales, sin Vitest): backend «48; 225; unión: 242» de 352 (69 %: es casi toda la suite, así que cada ronda corre la suite completa del backend, como el plan ya prevé); frontend «37; 204; unión: 235» de 429 (55 %), más `src/app`.
+- **M-01 (bloquea), en 01d2b:** la entrada de un moderador no tiene ventana de tiempo; si el maestro abre el aula antes de la hora (para probarla) y sale, el proveedor la cierra vacía y la corrida siguiente marca la clase como cerrada: sale de «Próximas» antes de empezar y, con DH-55 (a), la clase programada se pierde. Se pide que el cierre no marque clases cuya hora de inicio no ha llegado (sin cambiar el SQL), los estados vecinos con caso y mutación, y el ejemplo nuevo en DH-55.
+- No bloquean: N-01 (la versión de PostgreSQL), N-02 (la señal de «terminó» es `notFound`, no `createTime === null`), N-03 (qué pasa en producción si la API arranca sin `URL_PUBLICA_FRONTEND`, con su caso) y N-04 (S-D2 es engañoso para una clase ya terminada con la página vieja; dato para el humano).
+- Copia del plan antes de la corrección: `envivo01/plan-antes-01d2-c1.md`, 6702 líneas, `f4ecc010…807e`. Se pide al arquitecto.
+
+## Corrección de la enmienda de 01d2 por el arquitecto (2026-12-02)
+
+- `plan.md`: 6702 → 6765 líneas; SHA-256 `f4ecc010…807e` → `c2c6fbc830ba7d45aa926dc7a41689e734606c5ff8a60b4949b564949885662f`. `git diff --no-index` contra `envivo01/plan-antes-01d2-c1.md`: 1 file changed, 77 insertions(+), 14 deletions(-). §E-01d2 ocupa las líneas 24 a 610 (§E-01d2.R desde la 595).
+- **El SQL de la migración no cambió:** el bloque `migration.sql` (antes líneas 218 a 233, ahora 246 a 261) da el mismo SHA-256 (`a02a8f29237983db` y `a02a8f29237983db`, cotejado por el orquestador).
+- M-01 aceptado, con otra regla que la sugerida: las candidatas del cierre exigen además `abierta_en >= inicio` (la última entrada de un moderador fue a la hora de la clase o después); el arquitecto explica que `inicio <= corte` no bastaba (el aula probada a las 17:30 y cerrada vacía se cerraría a las 18:10 si el maestro aún no vuelve). Precio: quien abre unos minutos antes y se queda sale de «Próximas» a su hora de fin, como hoy. Seis estados vecinos con caso y mutación (VIVO-1D2B-10). DH-55 con el ejemplo nuevo.
+- N-01 (PostgreSQL 17.11), N-03 (en producción, con `BBB_URL` y sin `URL_PUBLICA_FRONTEND`, la API no arranca; VIVO-1D2A-07) y N-04 (dato para el humano), aceptados. **N-02, respondido distinto de lo pedido:** cuenta como terminada el aula con `createTime === null` en sus dos formas (`notFound` y un aula conocida que no corre); lo arbitra el manager.
+- DH-58 marcada como decidida (a) con la cita del humano. Cada ronda del backend corre la suite completa. "Se toca" y el corte, sin cambio (25 y 16). Pasa a la verificación del manager.
+
+## Verificación de la corrección de la enmienda de 01d2 por el manager (2026-12-02): CAMBIOS REQUERIDOS (M-02 y M-03)
+
+- `revision.md`, "## Verificación de la corrección — enmienda de arranque de 01d2 (2026-12-02)" (líneas 8918 a 8999): 8999 líneas, SHA-256 `54c5ed6110006c49864846930ab913221a9a68cb3c7aa028574ed1e21ea40e4e`. Plan cotejado: 6765 líneas, `c2c6fbc830ba7d45aa926dc7a41689e734606c5ff8a60b4949b564949885662f`; todo dentro de §E-01d2 y la línea de Estado. El bloque del SQL, idéntico (`a02a8f29…`); el manager sigue recomendando aprobar la migración tal cual. Sin suites.
+- M-01, cerrado en lo que pedía. N-01, N-02 (las dos formas de «terminada», aceptadas; queda un supuesto sin comprobar con el proveedor, para el PR final) y N-04, bien.
+- **M-02 (bloquea):** `abierta_en` es la última entrada de un moderador (`handlers/envivo/sesiones.ts:177-184`). Con `abierta_en >= inicio`, el maestro que abre a las 17:55 una clase de 18:00, la da y termina a las 18:30 nunca es candidata: la clase sigue en «Próximas» con «Iniciar» hasta las 19:00. Es B8 en su forma más común. Debe subir al humano como decisión, con opciones: (a) la regla de hoy; (b) que la entrada de un asistente a la hora o después marque que la clase se dio, sin migración nueva; (c) que el sondeo guarde que vio el aula corriendo después del inicio (otra columna: cambia la migración); (d) una tolerancia.
+- **M-03 (bloquea):** exigir `URL_PUBLICA_FRONTEND` en production con `BBB_URL` pone en rojo `src/config/env.test.ts` (dos casos de VIVO-1A01), `envivo-01a-r1.ataque.test.ts` (ATQ-VIVO-21) y `envivo-01a-r2.ataque.test.ts` (tres casos de ATQ-VIVO-60); ninguna está en la lista cerrada ni tiene C-n. Se espera: a la lista cerrada y con sus C-n, con el inventario (7) rehecho por grep; o que production sin la URL arranque sin `logoutURL` y avise.
+- Copia del plan antes de la corrección: `envivo01/plan-antes-01d2-c2.md`, 6765 líneas, `c2c6fbc8…662f`. Se pide al arquitecto.
+
+## Segunda corrección de la enmienda de 01d2 por el arquitecto (2026-12-02)
+
+- `plan.md`: 6765 → 6866 líneas; SHA-256 `c2c6fbc8…662f` → `bad97d733ca98cc48bcdfc1d5bdde82058f4226413f7924ca640168ce439ac21`. `git diff --no-index` contra `envivo01/plan-antes-01d2-c2.md`: 1 file changed, 126 insertions(+), 25 deletions(-). §E-01d2 ocupa las líneas 29 a 711 (§E-01d2.R desde la 677).
+- **El SQL de la migración no cambió** (ahora líneas 283 a 298; SHA-256 del bloque `a02a8f29237983db`, cotejado por el orquestador contra `a02a8f29237983db`).
+- M-02 aceptado: la regla del cierre es **DH-59**, escrita con (a): la entrada de un alumno que el proveedor deja pasar también cuenta (`marcarEntradaAlAula` escribe `abierta_en = ahora, cerrada_en = NULL`; `abierta_en` pasa a ser «la última entrada al aula»); sin migración nueva; VIVO-1D2B-10 con el estado (g) y VIVO-1D2B-11; R-59. Opciones (b), (c) —cambiaría la migración— y (d).
+- M-03 aceptado con la conducta (ii): en production, sin `URL_PUBLICA_FRONTEND`, la API arranca sin `logoutURL` y avisa con un `warn`; con la variable sin `https://`, falla. Inventario (7) rehecho (17 archivos): ninguna prueba de hoy cambia.
+- 01d2a sigue en 25 archivos (lista cerrada de dos pruebas; C-52 en ronda 0); 01d2b pasa a 18 (suma `handlers/envivo/sesiones.ts` y `salas.ts`; lista cerrada vacía, sin C-n). Pasa a la verificación del manager.
+
+## Verificación de la segunda corrección de la enmienda de 01d2 por el manager (2026-12-02): CAMBIOS REQUERIDOS (M-04 a M-06)
+
+- `revision.md`, "## Verificación de la segunda corrección — enmienda de arranque de 01d2 (2026-12-02)" (líneas 9000 a 9105): 9105 líneas, SHA-256 `794b085f44dd22c743e33b6b1cab3ae97b496e4bcc2b424001fdf2695d8cee56`. Plan cotejado: 6866 líneas, `bad97d733ca98cc48bcdfc1d5bdde82058f4226413f7924ca640168ce439ac21`; 24 hunks entre las líneas 3 y 711. El SQL de la migración, idéntico (`a02a8f29…`). Sin suites.
+- M-02 y M-03, atendidos en lo que pedían. Se cumple: el inventario (7) (17 archivos; ninguna prueba cambia con (ii)); `abierta_en` reescrita no rompe editar, cancelar, el sondeo, «Anteriores» ni el registro de 01e, y ninguna prueba fija que solo un moderador la escribe; los conteos (25 y 18), la lista cerrada vacía de 01d2b y la selección.
+- **M-04 (bloquea):** a DH-59 le falta una opción que resuelve B8 sin migración y sin escribir en la entrada: el cierre anota `abierta_en = ahora` cuando, a la hora o después, `estadoDeLaSala` muestra gente dentro de un aula abierta antes de la hora (ya devuelve `participantes` y `moderadores`). Resuelve también lo que deja R-59. Es la que el manager recomendaría si no tiene un defecto.
+- **M-05 (solo si queda (a)):** escribir en cada entrada de un alumno sobra; bastan las entradas que cambian la decisión del cierre.
+- **M-06 (bloquea):** la defensa de (ii) contradice `ARCHITECTURE.md:543` (archivos de entorno separados para la API y el worker; `URL_PUBLICA_FRONTEND` es del worker): en DEPLOY, la salida a `/inicio` podría no llegar a producción sin que nadie lo note. (ii) puede quedarse, corrigiendo el argumento y R-58, con una fila de DEPLOY en `ESTADO.md` §3; o volver a (i).
+- El riesgo de DH-59 (a) es alcanzable pero estrecho, y su resultado es el de la caída a media clase, que DH-55 ya cubre: no es M-01 por otro camino.
+- Es la tercera devolución de esta enmienda (M-01; M-02 y M-03; M-04 a M-06). Copia del plan antes de la corrección: `envivo01/plan-antes-01d2-c3.md`, 6866 líneas, `bad97d73…ac21`. Se pide al arquitecto.
+
+## Tercera corrección de la enmienda de 01d2 por el arquitecto (2026-12-02)
+
+- `plan.md`: 6866 → 6947 líneas; SHA-256 `bad97d73…ac21` → `bd4e7ae7e71ca37ca9d86fe3d33d4e37e05e1fc25adf739d056a74055db0c34b`. `git diff --no-index` contra `envivo01/plan-antes-01d2-c3.md`: 1 file changed, 181 insertions(+), 100 deletions(-). §E-01d2 ocupa las líneas 31 a 792 (§E-01d2.R desde la 716, con la tabla de las opciones contra ocho casos).
+- **El SQL de la migración no cambió, tampoco su comentario** (ahora líneas 288 a 303; SHA-256 del bloque `a02a8f29237983db`, cotejado por el orquestador contra `a02a8f29237983db`).
+- M-04 aceptado: la nueva DH-59 (a), recomendada: el cierre, en su corrida de cada 10 minutos, anota `abierta_en = ahora` en las clases que ya empezaron, se abrieron antes de su hora y muestran gente dentro (`participantes > 0`); una sola sentencia con `SKIP LOCKED` (`anotarAulasEnUso`), sin migración y sin escribir en la entrada; los handlers no se tocan. Caso que no resuelve: la clase más corta que la corrida (sale a su hora de fin, sin perder nada). VIVO-1D2B-10 y 11 reescritos; estado vecino (h); R-59 reescrito. M-05, no aplica a la recomendada (queda descrito en DH-59 (b)).
+- M-06 aceptado volviendo a la conducta (i): en production con `BBB_URL`, la API no arranca sin `URL_PUBLICA_FRONTEND` con `https://`. `config/env.test.ts` entra a la lista cerrada (los dos casos de VIVO-1A01) y C-53 y C-54, en ronda 0, agregan la variable a la constante `produccion` de `envivo-01a-r1.ataque` y `envivo-01a-r2.ataque`. R-58 reescrito y una fila de DEPLOY para `ESTADO.md`.
+- Conteos: 01d2a, 28 archivos (lista cerrada de tres pruebas; C-52, C-53 y C-54 en ronda 0; solo C-52 queda en rojo hasta implementar el cupo); 01d2b, 16 (lista cerrada vacía, sin C-n). Pasa a la verificación del manager.
+
+## Verificación de la tercera corrección de la enmienda de 01d2 por el manager (2026-12-02): CAMBIOS REQUERIDOS, solo por M-07
+
+- `revision.md`, "## Verificación de la tercera corrección — enmienda de arranque de 01d2 (2026-12-02)" (líneas 9106 a 9188): 9188 líneas, SHA-256 `90ab800d9fe005355cd9635e02042b808d84c592b7652e30a846347904df9a43`. Plan cotejado: 6947 líneas, `bd4e7ae7e71ca37ca9d86fe3d33d4e37e05e1fc25adf739d056a74055db0c34b`; todo entre las líneas 3 y 792. El SQL de la migración, con su comentario, idéntico (`a02a8f29…`). Sin suites.
+- M-04, M-05 y M-06, resueltos; **la DH-59 (a) recomendada es ya la del manager.** Confirmado: las 40 celdas de la tabla de los ocho casos; `participantes` incluye a los moderadores; `notFound` y los errores nunca anotan; anotar no cierra ni reabre; «anota y cierra en la misma corrida» no puede pasar; la regla 4 (una sola lectura por el índice parcial nuevo); C-53 y C-54 no quedan en rojo antes ni después; `env.test.ts` en la lista cerrada; en desarrollo la API arranca sin la variable (el humano no tiene que poner nada en su `.env`); conteos 28 y 16.
+- **M-07 (bloquea, solo en las pruebas de §E-01d2.5; no cambia nada de lo que decide el humano):** VIVO-1D2B-02 sigue pidiendo `esCandidataAlCierre` con la regla vieja; `decisionDelCierre` (función nueva de `core/`) no tiene prueba unitaria; la última mutación de VIVO-1D2B-10 no puede fallar; el filtro `inicio <= corte` (no preguntar al proveedor antes de la hora) se quedó sin caso.
+- Copia del plan antes de la corrección: `envivo01/plan-antes-01d2-c4.md`, 6947 líneas, `bd4e7ae7…c34b`. Se pide al arquitecto; en paralelo se llevan al humano PARADA-1 y DH-55, DH-56, DH-57 y DH-59, que no cambian con M-07.
+
+## Aprobación del plan de 01d2 y de la migración por el humano (2026-12-02)
+
+Por escrito (`AskUserQuestion`, dos llamadas; el SQL se le mostró completo en la vista previa de la opción y antes en el mensaje del orquestador):
+- **PARADA-1, la migración de 01d2b:** «Apruebo la migración (Recomendada)». SQL aprobado, literal de `plan.md` §E-01d2.3 (bloque `migration.sql`, SHA-256 del bloque `a02a8f29237983db…`, sin cambio en las cuatro revisiones): `ALTER TABLE "sesiones_en_vivo" ADD COLUMN "cerrada_en" TIMESTAMPTZ(3)`; `ADD CONSTRAINT "sesiones_en_vivo_cerrada_tras_abrir" CHECK ("cerrada_en" IS NULL OR "abierta_en" IS NOT NULL)`; `CREATE INDEX "sesiones_en_vivo_abiertas_sin_cerrar_idx" ON "sesiones_en_vivo"("termina_en", "id") WHERE "abierta_en" IS NOT NULL AND "cerrada_en" IS NULL`. El programador crea la migración con `--create-only`, **se detiene a mostrar el archivo generado** y, solo si coincide letra por letra, la aplica en la base de desarrollo local y en la desechable de las pruebas. Nada contra producción.
+- **DH-59:** «La revisión ve gente dentro (Recomendada)» (a).
+- **DH-55:** «Con «Iniciar ahora» (Recomendada)» (a).
+- **DH-56:** «Preguntar aula por aula (Recomendada)» (a): `getMeetingInfo` por aula abierta, en lugar del `getMeetings` de DH-29.
+- **DH-57:** «Todos los inscritos (Recomendada)» (a).
+- **DH-58:** (a), al inicio de cada quien, por su respuesta anterior («al finalizar los tiene que devolver a la pantalla de sus clases»).
+- **El plan de 01d2 (01d2a y 01d2b):** «Apruebo el plan (Recomendada)», carril sensible; con la corrección de M-07 (solo pruebas de 01d2b) pendiente de la verificación del manager. Se le dijo: quedarán dos pestañas al volver del aula, y en producción la API no arranca sin la dirección pública de la plataforma.
+- **Docker y red:** «Sí: Docker, red de casa, nada más corre», solo para las rondas de 01d2 del 2026-12-02.
+
+## Cuarta corrección de la enmienda de 01d2 por el arquitecto (M-07; 2026-12-02)
+
+- `plan.md`: 6947 → 6991 líneas; SHA-256 `bd4e7ae7…c34b` → `fe07e6973b877ba6fbf28463cd0baf48ebc4368b3f056cce33a16b7cf766d597`. `git diff --no-index` contra `envivo01/plan-antes-01d2-c4.md`: 1 file changed, 61 insertions(+), 17 deletions(-). §E-01d2 ocupa las líneas 31 a 836; el SQL, líneas 288 a 303, idéntico (`a02a8f29237983db`, cotejado).
+- M-07 aceptado, solo en §E-01d2.5, la fila «R» de la tabla y §E-01d2.R (más dos líneas de estado): VIVO-1D2B-02 con `decisionDelCierre` (un caso por rama y siete mutaciones); la mutación que no podía fallar de VIVO-1D2B-10, quitada; el caso «sin llamadas antes de la hora» con su mutación; VIVO-1D2B-12 nuevo (cada condición de `cerrarAulas` y `anotarAulasEnUso`). En su repaso encontró y corrigió cuatro problemas más de las pruebas. Diseño, decisiones, "Se toca" (28 y 16), listas cerradas y C-n, sin cambio.
+- Pasa a la verificación del manager.
+
+## Verificación de la cuarta corrección de la enmienda de 01d2 por el manager (2026-12-02): APROBADO
+
+- `revision.md`, "## Verificación de la cuarta corrección — enmienda de arranque de 01d2 (2026-12-02)" (líneas 9189 a 9285): 9285 líneas, SHA-256 `a5efdb45d6e34d68277a69c923ed559c97a9caa58c1bbb0d1f425a5f979adc7d`. Plan cotejado: 6991 líneas, `fe07e6973b877ba6fbf28463cd0baf48ebc4368b3f056cce33a16b7cf766d597`; 17 hunks, solo en las líneas 10, 53 y 70, §E-01d2.5 y §E-01d2.R. El SQL, idéntico (`a02a8f29…`). Sin suites.
+- M-07 cerrado en sus cuatro puntos; cada mutación de VIVO-1D2B-01 a 12 puede fallar; los cuatro problemas que el arquitecto encontró en su repaso eran reales y quedan corregidos; (c), (e) y (f) «sin guarda propia», bien declarados. Nada más cambió (diseño, "Se toca" 28 y 16, listas cerradas, C-52 a C-54, pasos, selección).
+- No bloquea: las pruebas que hacen entrar a un moderador por la ruta (VIVO-1D2B-06 (a), 10 (d) y 11) usan dos relojes (la entrada escribe `new Date()`; la prueba fija el `ahora` de la corrida): hay que alinearlos con `vi.setSystemTime` o fechar la clase respecto del reloj real. Para el programador y el tester de 01d2b.
+- **Recorrido de la enmienda:** cuatro devoluciones (M-01; M-02 y M-03; M-04 a M-06; M-07) y la quinta revisión, APROBADO. El SQL de la migración no cambió en ninguna.
+- Copia del plan antes de marcar las decisiones: `envivo01/plan-antes-01d2-dh.md`, 6991 líneas, `fe07e697…d597`. Se pide al arquitecto marcar las DH y PARADA-1 (ediciones de una línea, sin tocar el bloque del SQL); en paralelo, la ronda 0 del tester para 01d2a (C-52, C-53 y C-54), con la autorización de Docker del día.
+
+## Plan de 01d2 con las decisiones del humano marcadas (2026-12-02)
+
+- El arquitecto marcó en el plan, en dos tandas, la aprobación del plan y de la migración y las DH decididas: 14 líneas, cada una reemplazada por una sola (2, 6, 9, 53, 57, 69, 281, 653, 691, 696, 700, 713, 740 y 758), sin agregar ninguna. Cotejo mecánico del orquestador con `git diff --no-index -U0` contra `envivo01/plan-antes-01d2-dh.md`: 1 file changed, 14 insertions(+), 14 deletions(-); hunks en las líneas: 2 6 9 53 57 69 281 653 691 696 700 713 740 758 .
+- `plan.md`: 6991 líneas; SHA-256 `fe07e697…d597` → `4cd6970657c0ba1a935d6d9a0e6ae52dece457f32c3ce6153afd396d66a6518b`. El bloque del SQL, líneas 288 a 303, idéntico (`a02a8f29237983db`). Los textos de C-52, C-53 y C-54 (líneas 410, 414 y 418), sin cambio. **Plan vigente de 01d2: `4cd6970657c0ba1a935d6d9a0e6ae52dece457f32c3ce6153afd396d66a6518b`.** El manager lo confirma en su verificación del resumen de 01d2a.
+
+## ENVIVO-01d2a · Ronda 0 del tester (2026-12-02): C-52, C-53 y C-54 aplicados, sin PARADA
+
+- `reporte-tester.md`, "## ENVIVO-01d2a · Ronda 0 (2026-12-02)". Las tres anclas aparecían una vez y los tres archivos eran idénticos a `cdb1bdf`. Hashes (cotejados por el orquestador): `backend/test/envivo-01b-r1.ataque.test.ts` `57b663df…dd11` → `d8ed0cb92a54b8b7ef6098f84ede9ee270fb41006ba477d27df0973628d52590`; `backend/src/config/envivo-01a-r1.ataque.test.ts` `e07655eb…1931` → `7bb9ac328dab38b4c62906b41fa17306ce50adf6ac3d664c5e359606416e85ac`; `backend/src/config/envivo-01a-r2.ataque.test.ts` `f74850f2…980d` → `9694c1dcabf8af8447091a44e9b4f4bf0b6eea2588a6f016b5447c4aea35f001`.
+- **Dos decisiones del tester al aplicar, para que las arbitre el manager:** (1) C-52: el plan dice «sembrar 3 alumnos inscritos (grupo 3, tope 50)»; `crearEscenarioDeEnVivo` ya inscribe a dos alumnos activos (la alumna y el restringido, que cuenta por DH-57 (a)), así que agregó uno solo para que el grupo sea 3, con una precondición nueva que lo comprueba (`inscripcion.count` de activos = 3) y los casos `[4,2,200]`, `[5,2,409]` y `[2,5,200]`; (2) C-54: completó el «…» del comentario con el texto de C-53, porque el plan dice «el mismo cambio».
+- Corridas: `lint` exit 0; **suite completa del backend,** `Test Files  1 failed | 351 passed (352)`, `Tests  1 failed | 4428 passed (4429)` (los C-n no agregan casos). **Único rojo, el esperado de C-52:** ATQ-VIVO-B05b (`5/2: … expected 200 to be 409`, porque el cupo sigue en 50). C-53 y C-54, en verde. PA-07: `40P01`, `deadlock detected`, `could not serialize`, `too many clients` y `"23503"` en 0; 10 «Error no controlado» y 6 `P2028` del inventario conocido.
+- Docker con la autorización del día; nada más corría. Pasa al programador de backend para 01d2a.
+
+## ENVIVO-01d2a · PARADA del programador (2026-12-02): VIVO-1D2A-05 no se cumple como la pide el plan
+
+- El programador se detuvo como manda el plan («Si el plan no es determinista, PARADA del programador»). La implementación está escrita (22 de sus 25 archivos; faltan los dos README) y lo que corrió está en verde, **incluida ATQ-VIVO-B05b (C-52), sin tocar su prueba**. Las pruebas se escribieron en rojo antes del código.
+- **La prueba:** `backend/test/envivo-cupo-01d2.integracion.test.ts`, VIVO-1D2A-05 (prueba nueva del plan): con `enable_seqscan` apagado, exige que `contarGrupoDeLaSala` llegue a `invitaciones_de_sala` por `invitaciones_de_sala_sesion_id_idx`. PostgreSQL elige de forma estable (tres corridas) otros dos índices que también buscan por `sesion_id`: `invitaciones_de_sala_usuario_unico` y `invitaciones_de_sala_clase_unica`. Lo demás del caso se cumple (`inscripciones` y `maestros_de_clase` por su llave con condición, `usuarios` por `usuarios_pkey`, sin `Seq Scan`).
+- **Lo que el plan no previó:** `clases` se recorre por `clases_activas_idx` sin `Index Cond` (todas las clases activas, materializadas y filtradas en el bucle); el caso no afirma nada de `clases`, pero toca la regla 4.
+- Es la misma clase de problema de VIVO-1E15 (c) en 01e2 (una prueba que afirma una elección del planificador). Sin correr por la PARADA: `lint` y `build` de los dos paquetes, la suite completa del backend, la selección del frontend, las mutaciones y el resumen.
+- Declarado: `conUrlDeSalida` vive en `core/envivo/entrada.ts` (ya en "Se toca") con su caso; VIVO-1D2A-09 cubre los dos caminos del refresco.
+- Copia del plan antes de la corrección: `envivo01/plan-antes-01d2a-parada.md`, 6991 líneas, `4cd69706…518b`. Se lleva al arquitecto.
+
+## Corrección del plan por la PARADA de 01d2a, escrita por el arquitecto (2026-12-02)
+
+- `plan.md`: subsección nueva §E-01d2.P (líneas 837 a 949), más cinco líneas de una sola edición (2, 68, 110, 522 y 545). 6991 → 7104 líneas; SHA-256 `4cd69706…518b` → `9d5196c5aae09cab63047d82532cec2b88748c2017a5585061fd133d3b13faaf`. `git diff --no-index` contra `envivo01/plan-antes-01d2a-parada.md`: 1 file changed, 118 insertions(+), 5 deletions(-). El bloque del SQL de la migración, líneas 288 a 303, idéntico (`a02a8f29237983db`, cotejado); C-52 a C-54, sin cambio.
+- Diagnóstico: `invitaciones_de_sala` tiene tres índices que empiezan por `sesion_id` (el simple y los dos únicos parciales de 01b); exigir el simple era fijar una elección del planificador. `clases` sin `Index Cond` es elección del planificador con dos clases activas, no un defecto: la unión va sobre `clases_pkey` sin conversión. **La sentencia de producción no cambia.**
+- Remedio en VIVO-1D2A-05: `fallasDelPlan(plan, indices)` con seis reglas por tabla, solo con `enable_seqscan = off`, una tabla de 9 formas legítimas y dos controles (la conversión de `sesion_id` y la unión de `inscripciones` con `::text`).
+- Hermanos: VIVO-1D2B-01, punto 5 (la lectura de las aulas por cerrar por el índice parcial nuevo), reescrito con `fallasDeLaLectura` y su control, para que 01d2b no tenga la misma PARADA; `contarGrupoDeLaClase` y el punto 4, sin cambio.
+- "Se toca" (28 y 16), sin lista cerrada nueva ni C-n; lo aprobado por el humano no cambia. Pasa a la verificación del manager.
+
+## Verificación de la corrección por la PARADA de 01d2a y dos cotejos, por el manager (2026-12-02): APROBADO
+
+- `revision.md`, "## Verificación de la corrección del plan por la PARADA de 01d2a (VIVO-1D2A-05) — y dos cotejos (2026-12-02)" (líneas 9286 a 9388): 9388 líneas, SHA-256 `d4e7ed7661b0eeddd20ae0b1d8b3551bba625ff6afa7003c40d8d9f9c660e059`. Sin suites.
+- **Cotejo 1, las marcas de las decisiones: correcto** (14 hunks de una línea, de `fe07e697…` a `4cd69706…`; coinciden con la aprobación del humano, incluida la condición de PARADA-1; el SQL intacto).
+- **Cotejo 2, la ronda 0 del tester: correcto, y sus dos decisiones se aceptan** (C-52 con un solo alumno más, porque lo que decide es «(grupo 3)»; C-54 con el texto de C-53). Las tres `*.ataque` conservan los hashes del reporte.
+- **§E-01d2.P: bien.** Plan de 7104 líneas, `9d5196c5aae09cab63047d82532cec2b88748c2017a5585061fd133d3b13faaf`; cambian solo las cinco líneas declaradas y la subsección. `clases` sin `Index Cond` es una elección de costo con dos clases activas (la unión va sobre `clases_pkey`); las seis reglas dan `[]` con el plan de hoy y con todas las formas legítimas; los controles A y B reprueban en cualquier plan; VIVO-1D2B-01, punto 5, es determinista. Lo aprobado por el humano no cambia.
+- Detalle sin bloqueo: la forma 8 puede salir escrita con `i.clase_id` o `m.clase_id`; ampliar la expresión no afloja nada.
+- **Sin decisión del humano:** la corrección no cambia código de producción, ni la sentencia, ni nada de lo aprobado; VIVO-1D2A-05 es una prueba nueva del programador, dentro de "Se toca". El orquestador reanuda al programador y se lo informa al humano. **Plan vigente de 01d2: `9d5196c5…faaf`.**
+
+## ENVIVO-01d2a · Implementación terminada por el programador (2026-12-02)
+
+- `resumen-programador.md`, "## ENVIVO-01d2a · Implementación (2026-12-02)" (desde la línea 5378). Sus 25 archivos de "Se toca" (22 del backend y 3 del frontend); las tres `*.ataque` de la ronda 0, sin tocar (hashes cotejados por el orquestador). VIVO-1D2A-05 reescrito según §E-01d2.P: la sentencia de producción da `[]`, y los controles A y B reprueban como prevé el plan; `proximas.ts` no cambió por esto.
+- Declara: backend `lint` y `build` exit 0; **suite completa del backend, `Test Files  356 passed (356)`, `Tests  4446 passed (4446)`** (ATQ-VIVO-B05b en verde sin tocarla); PA-07: `40P01` y `23503` en 0, 6 `P2028` y 11 respuestas 500 del inventario conocido. Frontend: `lint` y `build` exit 0; selección «37; 205; unión: 236», `Test Files  246 passed (246)`, `Tests  6588 passed (6588)`. 17 casos `VIVO-1D2A` en el backend y 10 en el frontend. 26 mutaciones restauradas; 25 detectadas, y una (solo la primera `UNION` por `UNION ALL`) declarada como no-guarda con su mecanismo.
+- Desviaciones declaradas: los controles A y B van como SQL etiquetado de `tx.$queryRaw`, no con `Prisma.sql` (ESLint prohíbe importar el cliente generado fuera de `adapters/db`); `conUrlDeSalida` en `core/envivo/entrada.ts`; la selección del frontend se corrió con `node ../node_modules/vitest/vitest.mjs run` porque la línea de 236 archivos supera el límite de `cmd.exe` con `npx`; VIVO-1D2A-09 con dos casos; el rojo de C-52 antes de implementar es la cifra del tester, no una corrida propia.
+- Pasa a la verificación del manager antes de la ronda 1 del tester.
+
+## Interrupción por el límite semanal de uso y reanudación (2026-12-06, 18:14)
+
+- El manager se detuvo el 2026-12-02 por el límite semanal de uso mientras verificaba el resumen del programador de 01d2a, sin haber escrito su sección. El límite se restableció el 2026-12-06 a las 18:00. El humano pidió analizar el estado y continuar, y escribió: «docker encedido y red de casa» (autorización de Docker y red para el 2026-12-06).
+- Estado comprobado por el orquestador: rama `feat/envivo-02-grabaciones-y-recurrentes`, último commit `cdb1bdf`; el árbol es el esperado (los 28 archivos de 01d2a y `docs/trabajo/…`). Hashes sin cambio: `plan.md` `9d5196c5…faaf` (7104 líneas), `revision.md` `d4e7ed76…e059` (9388 líneas), `AGENTS.md` `0f4948a7…5422`, `CLAUDE.md` `16599580…b1fc`, `docs/DESIGN.md` `a76d7a37…03f1`, `docs/ESTADO.md` `cb2ac6e7…f88a`; las tres `*.ataque` de la ronda 0 con los hashes del reporte (`d8ed0cb9…`, `7bb9ac32…`, `9694c1dc…`).
+- **Ninguna suite corriendo:** no hay procesos de Vitest ni de Node del proyecto en el equipo (ni de esta copia ni de la otra copia de trabajo, `Proyecto_PlataformaEducativa-B`, en `feat/foro-01`). Los servicios de `infra/` (PostgreSQL 17.11 y MinIO) están arriba y nadie los toca.
+- Se reanuda al manager con la misma verificación, con la autorización de Docker del 2026-12-06.
+
+## ENVIVO-01d2a · Verificación del resumen por el manager (2026-12-06): APROBADO para la ronda 1
+
+- `revision.md`, "## Verificación del resumen — ENVIVO-01d2a (2026-12-06)" (líneas 9389 a 9509): 9509 líneas, SHA-256 `438d29e286a9289b2c43aad2eaf421951743c2da6ea9f2e37c285587628bf6f1`.
+- Cifras propias iguales a las del resumen: backend `lint` y `build` exit 0; **suite completa del backend, `Test Files  356 passed (356)`, `Tests  4446 passed (4446)`**; frontend `lint` y `build` exit 0; selección «37; 205; unión: 236», `Test Files  246 passed (246)`, `Tests  6588 passed (6588)`; 17 casos `VIVO-1D2A` en el backend y 10 en el frontend. PA-07 limpia (`40P01`, `deadlock detected`, `could not serialize`, `too many clients` y `23503` en 0; 6 `P2028` y 10 «Error no controlado» del inventario).
+- Árbol frente a `cdb1bdf`: exactamente los 28 de "Se toca" (22 modificados y 6 nuevos); "No se toca" intacto (`middleware/`, `adapters/auth`, `infra/`, `shared/`, `prisma/`: sin migración); la lista cerrada, solo las líneas inventariadas; `backend/.env.example`, solo el comentario de la línea 40.
+- Código contrastado: el cupo (grupo + 3 con el tope; una consulta, sin N+1 ni contar dos veces; `409 SALA_LLENA` sin el cupo en la respuesta); `logoutURL` solo con URL, sin dominios reales; production con `BBB_URL` sin la URL o sin `https:` no arranca, sin repetir el valor; el `warn` una sola vez y sin datos; `/inicio` conforme a su matriz; capas y middleware sin cambios.
+- Las seis desviaciones del programador, aceptadas. Nota para el tester: la selección del frontend se corre con `node ../node_modules/vitest/vitest.mjs run` en lugar de `npx vitest run` (límite de `cmd.exe`). Menores para la revisión final: un `if` anidado en `IrAlInicio` y dos imprecisiones del resumen.
+- Pasa a la ronda 1 del tester (ocho puntos de ataque), con Docker autorizado el 2026-12-06.
+
+## ENVIVO-01d2a · Ronda 1 del tester (2026-12-06): ROTO (T-50 y T-53, medias; T-51 y T-52, bajas)
+
+- `reporte-tester.md`, "## ENVIVO-01d2a · Ronda 1 (2026-12-06)". Tres archivos nuevos (hashes cotejados por el orquestador): `backend/src/config/salida-01d2a-r1.ataque.test.ts` (3 casos, `1ee518d428d3937bb04c7e25ccb9d668900aa7660f20dc6b5eb65d9c2cbac509`), `backend/test/cupo-01d2a-r1.ataque.test.ts` (9 casos, `5c96b5fbe7545db4604bad291bf47b1b1099a2b461728d45e3d1fe3252d2dd5b`) y `frontend/src/app/inicio-01d2a-r1.ataque.test.tsx` (5 casos, `c05beb065bfef76585ef910c4d9efe3d9dee5abb3b8d2dfec8a9f6411b2ede07`). 357 `*.ataque` en el árbol. `proximas.ts` restaurado tras sus mutaciones (`c72af35f…`, cotejado).
+- **T-50 (media):** en production con `BBB_URL`, `validarEnv` lanza `TypeError: Invalid URL` (en lugar de su mensaje de configuración inválida) cuando `URL_PUBLICA_FRONTEND` no se puede leer; el error lleva el valor en `input` y sale al log del arranque. Causa: el `superRefine` nuevo hace `new URL(...)` aunque el campo ya falló en `z.url`. Caso ATQ-1D2A-01.
+- **T-51 (baja):** la API y el worker no validan la URL con las mismas reglas (la API acepta `HTTPS://…` y un espacio delante; el worker los rechaza). Caso ATQ-1D2A-02.
+- **T-52 (baja):** con `https://usuario:clave@host`, la `logoutURL` que se firma y se manda a `create` conserva las credenciales (a `BBB_URL` esa forma se le rechaza desde 01a). Caso ATQ-1D2A-03.
+- **T-53 (media):** un alumno del grupo que vuelve a entrar puede recibir «La clase en vivo está llena»: nuestro cupo es exactamente el grupo, sin margen para asistentes; con el grupo entero dentro, quien vuelve a pulsar «Entrar» (otra pestaña o dispositivo, o una conexión anterior que el proveedor aún cuenta) recibe `409 SALA_LLENA`; en una clase de un alumno, siempre que reentre. No verificado si el proveedor cuenta dos veces al mismo usuario ni por cuánto tiempo. **Requiere una decisión del humano.** Caso ATQ-1D2A-07.
+- Resistió: la cadena de autorización corta antes de contar el grupo; los bordes del cupo; la carrera por el último lugar (conducta de DH-04); el aviso de arranque; `/inicio`; y VIVO-1D2A-05 vigila la sentencia real.
+- Cifras del tester: backend `lint` exit 0; suite completa `Test Files  2 failed | 356 passed (358)`, `Tests  4 failed | 4454 passed (4458)` (los 4 rojos son T-50 a T-53); PA-07 limpia; frontend `lint` exit 0 y selección «37; 206; unión: 237», `Tests  6593 passed (6593)`.
+- Copia del plan antes de la corrección: `envivo01/plan-antes-01d2a-t50.md`, 7104 líneas, `9d5196c5…faaf`. Se lleva al arquitecto (T-53 pide una decisión; T-51 y T-52 pueden tocar archivos fuera de "Se toca").
+
+## Corrección del plan por T-50 a T-53, escrita por el arquitecto (2026-12-06)
+
+- `plan.md`: subsección nueva §E-01d2.T (líneas 950 a 1081) y ediciones de una línea arriba de ella (Estado, la fila R, las líneas 81, 337 y 390, y R-57). 7104 → 7236 líneas; SHA-256 `9d5196c5…faaf` → `ac233bd85908db316370809fec1d0701248256d82a4e61d7a8d244c80444ec6e`. `git diff --no-index` contra `envivo01/plan-antes-01d2a-t50.md`: 1 file changed, 139 insertions(+), 7 deletions(-). El bloque del SQL de la migración, líneas 288 a 303, idéntico (`a02a8f29237983db`, cotejado).
+- **T-53 → DH-60** (decisión del humano), escrita con (a): 3 lugares de más para alumnos sobre el grupo (el cupo de asistentes pasa a `min(grupo + 3, tope)`), como los 3 de los moderadores; opciones (b) no decir «llena» a un alumno de la clase, (c) reconocer al que reentra con la lista de asistentes del proveedor (sin comprobar que traiga nuestro identificador) y (d) dejarlo. No verificado con el proveedor: si dos pestañas cuentan dos, si una reentrada reemplaza o suma, y cuánto tarda en soltar una conexión; va a la comprobación humana.
+- **T-50 a T-52,** sin decisión: una sola regla de la URL pública en `config/env.ts` (`problemaDeUrlPublicaFrontend` y `usaHttps`, puras, que nunca lanzan), compartida por la API y el worker; acepta el esquema en mayúsculas; rechaza blancos, consulta, fragmento y credenciales, sin repetir el valor; el refinamiento del objeto no corre sobre un campo ya inválido. Hermano encontrado: el refinamiento de `BBB_URL` (`env.ts:207`) también lanza en production con un valor ilegible; lleva la misma guarda.
+- **Entra a "Se toca" `backend/src/config/correo.ts`, que estaba en "No se toca": requiere la autorización del humano.** 01d2a pasa de 28 a 29 archivos. Pruebas nuevas VIVO-1D2A-10 a 14. C-55 y C-56 (ronda 1 bis), solo con DH-60 (a).
+- Pasa a la verificación del manager; después se llevan al humano DH-60 y la autorización de `correo.ts`.
+
+## Verificación de la corrección por T-50 a T-53 por el manager (2026-12-06): APROBADO PARA EL HUMANO, con M-08 para la ronda 1 bis
+
+- `revision.md`, "## Verificación de la corrección del plan por T-50 a T-53 — ENVIVO-01d2a (2026-12-06)" (líneas 9510 a 9618): 9618 líneas, SHA-256 `316f751dbadac4af78d16fc9276ac45182e830202c1e2232e93a9016a59dd0ca`. Plan cotejado: 7236 líneas, `ac233bd85908db316370809fec1d0701248256d82a4e61d7a8d244c80444ec6e`; el SQL de la migración, idéntico. Sin suites.
+- **DH-60:** las opciones son honestas y (a) es también la recomendación del manager. El 3 no está medido (se copió del margen de los moderadores; R-60, lo mide la comprobación humana). Nadie de fuera ocupa los lugares de más (el middleware corta antes de contar). De lo aprobado solo cambia el ejemplo de DH-57: de 23 a 26 lugares.
+- **T-50 a T-52:** la regla única es correcta; `validarEnv` ya no puede lanzar por ningún camino (también el hermano de `BBB_URL`); ninguna prueba existente del worker ni de la API fija lo contrario (la lista cerrada vacía de `correo.ts` es correcta); no toca la regla 12 ni `adapters/`. **Recomienda autorizar `backend/src/config/correo.ts`.**
+- **M-08 (bloquea solo la ronda 1 bis):** las anclas de C-56 no son únicas en `backend/test/cupo-01d2a-r1.ataque.test.ts` (`toEqual([3])` aparece 4 veces y `conAsistentes(d, sesion.meetingId, 2)`, 2); se pide un ancla única por cambio o el alcance por bloque de cada `it`, y el texto literal de los comentarios nuevos. Falta declarar el rojo esperado (ATQ-1D2A-07) si el paso 2 avanza antes de DH-60.
+- Desviación del manager, para la medición: en su verificación del resumen no vio T-50 ni T-53, que estaban a la vista en el diff.
+- Copia del plan antes de la corrección de M-08: `envivo01/plan-antes-01d2a-m08.md`, 7236 líneas, `ac233bd8…ec6e`. Se pide M-08 al arquitecto y, en paralelo, DH-60 y la autorización de `correo.ts` al humano.
+
+## Decisiones del humano sobre T-50 a T-53 y corrección de M-08 (2026-12-06)
+
+- **Por escrito (`AskUserQuestion`):**
+  - **DH-60 (T-53):** «3 lugares de más para alumnos (Recomendada)» (a): el cupo de asistentes es `min(grupo + 3, tope)`; se le dijo que el 3 no está medido y que se comprueba con el proveedor real en el PR.
+  - **`backend/src/config/correo.ts`** (estaba en "No se toca"): «Autorizo tocar correo.ts (Recomendada)»: solo la validación de `URL_PUBLICA_FRONTEND`, para que use la regla única; 01d2a pasa a 29 archivos.
+- **M-08, corregido por el arquitecto** en §E-01d2.T (punto 4, los C-n, y punto 6, los pasos): cada cambio de C-55 y C-56 con su bloque (`it(` a `it(`), su ancla única dentro del bloque y el antes y el después, línea por línea; el rojo esperado por momento (4 hoy; 10 tras la ronda 1 bis; 0 tras el programador en una vuelta); y los pasos para una sola vuelta. `plan.md`: 7236 → 7297 líneas; SHA-256 `ac233bd8…ec6e` → `84aaa6cdc677898e883d080fa49c8001db8be6a2e702727427e571ebc2f58c64`. `git diff --no-index` contra `envivo01/plan-antes-01d2a-m08.md`: 1 file changed, 82 insertions(+), 21 deletions(-). El SQL de la migración, líneas 288 a 303, idéntico (`a02a8f29237983db`).
+- Copia del plan antes de marcar las decisiones: `envivo01/plan-antes-01d2a-dh60.md`. Se pide al arquitecto marcar DH-60 (a) y la autorización de `correo.ts`; después, la verificación del manager (M-08 y las marcas) y la ronda 1 bis del tester.
+
+## Plan de 01d2a con DH-60 y la autorización de `correo.ts` marcadas (2026-12-06)
+
+- El arquitecto marcó la decisión y la autorización con 9 ediciones de una línea, sin agregar ninguna. Cotejo mecánico del orquestador con `git diff --no-index -U0` contra `envivo01/plan-antes-01d2a-dh60.md`: 1 file changed, 9 insertions(+), 9 deletions(-); hunks en las líneas: 2 337 390 954,3 978 1047 1132 .
+- `plan.md`: 7297 líneas; SHA-256 `84aaa6cd…8c64` → `7ed6bc13ae8616bf3f6dbe95704dd1285e99ab47ac33c45e1093a3dd42b0d1ba`. El bloque del SQL de la migración, idéntico (`a02a8f29237983db`). **Plan vigente de 01d2: `7ed6bc13ae8616bf3f6dbe95704dd1285e99ab47ac33c45e1093a3dd42b0d1ba`.**
+- Pasa al manager: la verificación de M-08 (las anclas y los textos de C-55 y C-56) y de estas marcas; con su visto bueno, la ronda 1 bis del tester.
+
+## Verificación de M-08 y de las marcas de DH-60 por el manager (2026-12-06): APROBADO para la ronda 1 bis
+
+- `revision.md`, "## Verificación de la corrección de M-08 y de las marcas de DH-60 — ENVIVO-01d2a (2026-12-06)" (líneas 9619 a 9673): 9673 líneas, SHA-256 `e0f93e1ff97d558219b3d8b2ccb5521ecc3f890adf99d903c2b12ee2da1fff23`. Sin suites.
+- Plan vigente cotejado: 7297 líneas, `7ed6bc13ae8616bf3f6dbe95704dd1285e99ab47ac33c45e1093a3dd42b0d1ba`; M-08 solo en las líneas 1053 a 1142; las 9 marcas, una línea por otra; el SQL de la migración, idéntico.
+- Cada ancla y cada línea «Antes» de C-55 y de los seis bloques de C-56 aparece exactamente una vez dentro de su bloque (contadas con un programa sobre los archivos de hoy). Las cifras son las de `min(grupo + 3, tope)` y el borde sigue siendo «uno más no entra». El rojo esperado tras la ronda 1 bis, exacto: 10 casos (ATQ-1D2A-01, 02 y 03; ATQ-VIVO-B05b; ATQ-1D2A-05a, 05b, 05c, 05d, 06 y 07). Las marcas dicen lo que el humano contestó.
+- Pasa a la ronda 1 bis del tester (C-55 y C-56).
+
+## ENVIVO-01d2a · Ronda 1 bis del tester (2026-12-06): C-55 y C-56 aplicados, sin PARADA
+
+- `reporte-tester.md`, "## ENVIVO-01d2a · Ronda 1 bis (2026-12-06)". Aplicados por programa, bloque por bloque, con la definición del punto 4 de §E-01d2.T; ninguna ancla falló. Hashes (cotejados por el orquestador): `backend/test/envivo-01b-r1.ataque.test.ts` (C-55) `d8ed0cb9…2590` → `87204107c99302d3199d22dc774b2e7934686184b6934bc9337d90eaa9cd1c78`; `backend/test/cupo-01d2a-r1.ataque.test.ts` (C-56) `5c96b5fb…dd5b` → `fa1ee3855e19398b001253f6fbe7cb2e58a089c294f31b86d61a2d8e05ff6a56`; `salida-01d2a-r1.ataque.test.ts`, sin tocar (`1ee518d4…c509`).
+- Corridas: `lint` exit 0; suite completa del backend `Test Files  3 failed | 355 passed (358)`, `Tests  10 failed | 4448 passed (4458)`; PA-07 limpia. **Los 10 rojos son exactamente los esperados:** ATQ-1D2A-01, 02 y 03 (T-50 a T-52); ATQ-VIVO-B05b; y ATQ-1D2A-05a, 05b, 05c, 05d, 06 y 07 (las cifras del cupo de hoy).
+- Pasa al programador: T-50 a T-53 en una sola vuelta.
+
+## ENVIVO-01d2a · Corrección de T-50 a T-53 por el programador (2026-12-06)
+
+- `resumen-programador.md`, "## ENVIVO-01d2a · Corrección de T-50 a T-53 (2026-12-06)" (desde la línea 5604). Una sola vuelta. T-50: la regla única en el campo y la guarda en el refinamiento del objeto (también en el de `BBB_URL`). T-51: `problemaDeUrlPublicaFrontend` y `usaHttps` en `config/env.ts`, que importa `config/correo.ts` (autorizado por el humano). T-52: la regla rechaza credenciales. T-53, con DH-60 (a): `cupoDeLaSesion = min(grupo + MARGEN_DE_ASISTENTES, tope)`, con el margen en 3.
+- Lista cerrada, solo las líneas inventariadas: `envivo-entrada.integracion.test.ts` (`:83`, `:100`, `:209` y `:220`) y `envivo-salas.integracion.test.ts` (`:412`, `:433` y `:496`).
+- Declara: backend `lint` y `build` exit 0; **suite completa del backend, `Test Files  358 passed (358)`, `Tests  4465 passed (4465)`**: los 10 rojos esperados pasan a verde sin tocarlos y no hay otro rojo; PA-07: `40P01` y `23503` en 0. Las tres `*.ataque` conservan sus hashes (`87204107…`, `fa1ee385…`, `1ee518d4…`; cotejados por el orquestador). Mutaciones restauradas; dos sueltas no reprueban (quitar solo el `@`, o solo `username`/`password`: cada comprobación cubre a la otra, y juntas sí reprueban). El frontend no cambió.
+- Pasa a la verificación del manager antes de la ronda 2 del tester.
+
+## ENVIVO-01d2a · Verificación de la corrección de T-50 a T-53 por el manager (2026-12-06): APROBADO para la ronda 2
+
+- `revision.md`, "## Verificación del resumen — ENVIVO-01d2a — corrección de T-50 a T-53 (2026-12-06)" (líneas 9674 a 9765): 9765 líneas, SHA-256 `d71fcd05ad641c40e9d99b251756d9de2f5721c335fc6d95c34fe0ae5065a268`. Leyó línea por línea el diff de `config/env.ts`, `config/correo.ts` y `core/envivo/entrada.ts`.
+- Cifras propias iguales: backend `lint` y `build` exit 0; **suite completa `Test Files  358 passed (358)`, `Tests  4465 passed (4465)`**; PA-07 limpia. El frontend de producción no cambió desde su última verificación (mismos hashes); la suite completa del frontend, al cierre.
+- Árbol: "Se toca" 29 más las tres `*.ataque` nuevas del tester (23 modificados y 9 nuevos); "No se toca" intacto frente a `cdb1bdf`; `config/correo.ts` cambia solo en la validación de `URL_PUBLICA_FRONTEND` (el import, el campo y la línea de `usaHttps`), sin tocar el canal, los enlaces ni la regla 12; la lista cerrada, solo las siete líneas inventariadas.
+- Código: `validarEnv` no lanza por ningún camino que encontró (los valores de ATQ-1D2A-01 y otros); ningún mensaje lleva un valor; la API y el worker aceptan y rechazan lo mismo; no se rechazan URL legítimas (`http://127.0.0.1:5173`, puerto, ruta base, barra final, guiones, IPv6, `HTTPS://`); el margen de DH-60 en los cuatro lugares del cupo; `maxParticipants` sigue en cupo + 3.
+- Arbitraje de las dos mutaciones que no reprueban: la comprobación de `username`/`password` es la que sobra (unas credenciales necesitan un `@` literal); la del `@` rechaza además un `@` sin credenciales, que ninguna prueba fija. No devuelve el resumen; queda para la ronda 2 y la revisión final.
+- Pasa a la ronda 2 del tester (cuatro puntos de ataque).
+
+## ENVIVO-01d2a · Ronda 2 del tester (2026-12-06): RESISTE
+
+- `reporte-tester.md`, "## ENVIVO-01d2a · Ronda 2 (2026-12-06)". Archivos nuevos (hashes cotejados): `backend/src/config/salida-01d2a-r2.ataque.test.ts` (4 casos, `67bc072f7ee9c2a84708f74f0259d51bbfe5eb2dca0598ec9439937e857c2f0f`) y `backend/test/cupo-01d2a-r2.ataque.test.ts` (3 casos, `05fec97cd22005b3922a2a084733158653470cad725237131b0944b30f381d6a`). 359 `*.ataque` en el árbol. `correo.ts` y `env.ts` restaurados tras tres mutaciones (`5a22a7b8…` y `b5c75d1c…`, cotejados).
+- Sin hallazgos; T-50 a T-53 cerrados. Resistió: la regla de la URL con 21 valores contra la API y el worker (nada lanza, mismos errores, ningún valor repetido); la paridad por entorno; el hermano de `BBB_URL`; la `logoutURL` siempre `https` a `/inicio` sin `@`, `?`, `#` ni blancos; el margen de DH-60 (una sala con una invitada, el tope en 2, cinco moderadores dentro).
+- **Observaciones, sin prueba en rojo:** O-01, con texto crudo raro en la variable (`https://host\`, invisibles en la ruta, `https:///host`), la regla acepta y el enlace de los correos sale roto (el worker pega el texto crudo; la `logoutURL` no se afecta): dato que solo escribe el humano en la configuración; O-02, cualquier `@` se rechaza, también en la ruta; O-03, en production sin la variable el worker dice «debe empezar con https://» en vez de «obligatoria» (anterior a 01d2a); O-04, con más de 3 moderadores a la vez el límite del proveedor los cuenta y nuestra decisión no (sin verificar; familia de R-53 y R-60).
+- Cifras del tester: `lint` exit 0; **suite completa del backend, `Test Files  360 passed (360)`, `Tests  4472 passed (4472)`**; PA-07 limpia. El frontend de producción no cambió en la corrección.
+- Pasa a la revisión final del manager.
+
+## ENVIVO-01d2a · Revisión final del manager (2026-12-06): APROBADO
+
+- `revision.md`, "## Revisión final — ENVIVO-01d2a (2026-12-06)" (líneas 9767 a 10017): 10017 líneas, SHA-256 `16fb5ca3b32bd7b33b7adaa7856e0fff8d6da3c8ab528b150baf531c4a5dc2f2` (cotejado por el orquestador). Nada bloquea el commit.
+- Cifras propias del manager, una suite después de la otra, con Docker autorizado para el día: backend `lint` y `build` exit 0, **`Test Files  360 passed (360)`, `Tests  4472 passed (4472)`**; frontend `lint` y `build` exit 0, **`Test Files  431 passed (431)`, `Tests  10085 passed (10085)`** (los 429 y 10070 del cierre de 01i más `inicio-01d2.test.tsx`, 10 casos, e `inicio-01d2a-r1.ataque.test.tsx`, 5). PA-07 limpia. Corrige una cifra suya: las respuestas `500` son 11 (la del programador era correcta).
+- Árbol frente a `cdb1bdf`: 23 modificados y 11 nuevos fuera de `docs/` (los 29 de "Se toca" y las 5 `*.ataque` nuevas del tester); "No se toca" intacto; sin migración; `AGENTS.md`, `CLAUDE.md` y `docs/DESIGN.md` con los hashes registrados; 359 `*.ataque`, sin `.skip` ni `.only`.
+- Arbitraje: O-01, fila con destino DEPLOY; O-02, es la regla del plan, sin fila; O-03, fila con destino «Retiro de compatibilidad»; O-04, a la fila de R-60 (DEPLOY). Los detalles menores (el `if` anidado de `IrAlInicio`, el comentario de `entrada.ts:8-9` y la comprobación de `username` y `password`, que sobra) van a la limpieza final de ENVIVO; ninguno se corrige antes del commit.
+- Otros documentos: ninguno se adelanta (DH-52 (a)); ESSENTIALS, ARCHITECTURE, PRD y la viñeta de `app/` de `CLAUDE.md`, al cierre de ENVIVO.
+- La comprobación humana de 01d2a (4 puntos; sección 7 de la revisión) se suma a la lista del PR final, con las de 01g2c y 01i (decisión del humano del 2026-12-02).
+- **`docs/ESTADO.md`, cierre de 01d2a transcrito por el orquestador** con los textos literales de la sección 5 de la revisión, por anclas únicas (`cierre_estado_envivo01d2a.py` en el scratchpad; copia previa `ESTADO-antes-cierre-01d2a.md`; ensayo y después `--aplicar`): 14 cambios (11 reemplazos en las líneas 5, 244, 601, 602, 618, 645 y 655; 8 filas nuevas de §3; una sub-viñeta de §4; el bloque de medición de §6). Cotejo: `git diff -U0` con 9 hunks, 31 líneas agregadas y 7 quitadas. De 1260 líneas (`cb2ac6e7…f88a`) a **1284 líneas, SHA-256 `aacca832688e49f3452636a6a1606f4010d320597518add7a9c8f1425edd7f58`**.
+- Sigue: el commit de 01d2a (del humano) y después 01d2b, con la migración de PARADA-1 ya aprobada (el programador muestra el archivo generado antes de aplicarla).
+
+## ENVIVO-01d2a · Commit y arranque de 01d2b (2026-12-06)
+
+- El humano, literal: «commit realizado, docker encendido y red de casa». Commit de 01d2a, leído con `git log`: **`5f9a698`** (`feat(envivo): ENVIVO-01d2a, el cupo de cada aula por su grupo y la salida del aula a /inicio`; 40 archivos). Es la base de "No se toca" de 01d2b. El árbol queda limpio, salvo `docs/trabajo/DEPLOY-investigacion-vps.md`, ajeno y sin seguimiento.
+- Docker y red: autorizados para hoy, 2026-12-06 («docker encendido y red de casa»); no se extiende a otro día. Antes de invocar al programador, el orquestador comprobó que no hay otra suite corriendo (en Docker, solo los dos contenedores de `infra/`; ningún contenedor de Testcontainers).
+- `plan.md` sin cambio: 7297 líneas, SHA-256 `7ed6bc13ae8616bf3f6dbe95704dd1285e99ab47ac33c45e1093a3dd42b0d1ba`. 01d2b no tiene C-n ni ronda 0: arranca el programador de backend.
+- **PARADA-1, con la condición del humano del 2026-12-02:** el programador cambia `schema.prisma`, crea la migración con `npx prisma migrate dev --create-only --name envivo_01d2_cerrada_en`, deja en `migration.sql` el texto literal de §E-01d2.3 (líneas 288 a 303 del plan) y **se detiene a mostrar el archivo**. Solo si coincide letra por letra se aplica, en la base de desarrollo local y en la desechable de las pruebas; nunca contra producción.
+
+## ENVIVO-01d2b · PARADA-1: la migración creada, sin aplicar (2026-12-06)
+
+- El programador cambió `backend/prisma/schema.prisma` (la línea `cerradaEn` después de `abiertaEn` y los dos comentarios, con los textos del plan; 7 líneas agregadas y 2 quitadas) y creó la migración con `npx prisma migrate dev --create-only --name envivo_01d2_cerrada_en` (exit 0, contra la base de desarrollo local; sin aviso de desviación ni preguntas; lo que Prisma generó era solo el `ADD COLUMN "cerrada_en"`). Carpeta: `backend/prisma/migrations/20261207022732_envivo_01d2_cerrada_en/` (la marca de tiempo es UTC). Se detuvo sin aplicar nada: ni `migrate dev`, ni `validate`, ni `generate`, ni código, ni pruebas.
+- **Cotejo del orquestador, propio:** `cmp` del `migration.sql` contra las líneas 289 a 302 de `plan.md` (el SQL de §E-01d2.3, sin las dos cercas de código): **idéntico byte a byte**; 14 líneas, 840 bytes, sin `\r`, con salto de línea al final; SHA-256 `149d3c1f6bba339de864080e666572552895a4d49c5e808d278eac2ea856591a`. El `a02a8f29237983db…` registrado antes es el del bloque con sus cercas (líneas 288 a 303), que sigue igual.
+- Sigue: la confirmación escrita del humano para aplicar (`npx prisma migrate dev`, en la base de desarrollo local y, por las pruebas, en la desechable de Testcontainers; nunca contra producción).
+- **Confirmación del humano (2026-12-06), literal:** «Sí, aplícala (Recomendada)», a la pregunta de si se aplica con `npx prisma migrate dev` en la base de desarrollo local (y en la desechable de las pruebas), nunca contra producción, con el SQL a la vista y el cotejo byte a byte. El programador sigue con `migrate dev`, `validate`, `generate` y el resto de 01d2b (las pruebas en rojo primero).
+
+## ENVIVO-01d2b · Implementación por el programador (2026-12-06)
+
+- `resumen-programador.md`, "## ENVIVO-01d2b · Implementación (2026-12-06)" (desde la línea 5756; el archivo queda en 5927 líneas). Terminó a las 20:59, sin procesos en segundo plano.
+- La migración: `npx prisma migrate dev` aplicó solo `20261207022732_envivo_01d2_cerrada_en` en la base de desarrollo local, sin crear otra, sin aviso de desviación y sin preguntas; el `migration.sql` conserva su SHA-256 `149d3c1f…591a` (cotejado por el orquestador después de la entrega). `npx prisma validate` y `npx prisma generate`, bien.
+- Declara: las pruebas en rojo primero (`39 failed | 4 passed (43)`; las 4 que ya pasaban, explicadas); `lint` y `build` exit 0; la selección del plan da 48, 236 y unión 253 de 364 archivos (69,5 %), así que corrió la suite completa: **`Test Files  364 passed (364)`, `Tests  4515 passed (4515)`**; PA-07 con las cifras de 01d2a (`40P01`, `deadlock detected`, `23503` y `55P03` en 0; 6 `P2028`; 10 de nivel 50; 11 respuestas 500). 43 casos `VIVO-1D2B` en 4 archivos nuevos (9, 4, 27 y 3). 34 mutaciones, todas reprueban y quedaron restauradas.
+- Desviaciones declaradas: el segundo parámetro opcional de `procesarCierreDeAulas` (el repositorio, como el sondeo); cuatro nombres que el plan no da (`AULAS_POR_PAGINA_DEL_CIERRE`, `corteDelCierre`, `filtroDelMomento` y `DependenciasDelConsumidorDeEnVivo`); y un caso de más en VIVO-1D2B-05 (el consumidor con `proveedorDeAula` cierra después del sondeo).
+- Cotejo del orquestador: frente a `5f9a698`, 11 modificados y 5 nuevos fuera de `docs/` (los 16 de "Se toca": `schema.prisma`, la migración, 9 de `src/` con los dos README, y 4 pruebas nuevas); "No se toca" intacto (`git diff --quiet 5f9a698` sobre `middleware`, `adapters/auth`, `adapters/queue`, `core/eventos`, `config`, `handlers`, `scripts`, `infra`, `shared`, `frontend`, `.claude` y los seis documentos protegidos); ninguna `*.ataque` cambiada; `plan.md` sin cambio.
+- Pasa a la verificación del manager antes de la ronda del tester.
+
+## ENVIVO-01d2b · Verificación del resumen por el manager (2026-12-06): APROBADO para la ronda del tester
+
+- `revision.md`, "## Verificación del resumen — ENVIVO-01d2b — implementación (2026-12-06)" (líneas 10019 a 10159): 10159 líneas, SHA-256 `2c9d624f16a1bfea9ad6dd9951590b5cb5cabf46e75324345460b18a0c31be30` (cotejado por el orquestador).
+- Cifras propias iguales a las del resumen: `lint`, `build` y `prisma validate` exit 0; la selección, 48, 236 y unión 253 de 364; **suite completa del backend `Test Files  364 passed (364)`, `Tests  4515 passed (4515)`**; 43 casos `VIVO-1D2B` (9, 4, 27 y 3); PA-07 limpia, con el inventario de 01d2a. Dos imprecisiones del resumen que no son cifras (los seis `P2028` no son todos de `tx.sesion.*`; el comentario de cabecera de `envivo-cierre-01d2` dice «hasta 2090» y las ventanas llegan a 2087): no lo devuelven.
+- Árbol: los 16 de "Se toca" (11 modificados y 5 nuevos frente a `5f9a698`); "No se toca" intacto; la migración idéntica al plan y única; el cliente generado, sin editar a mano (misma huella tras `prisma generate`).
+- Código contra el plan: `decisionDelCierre` es DH-59 (a); `leerAulasPorCerrar`, `cerrarAulas` y `anotarAulasEnUso`, los del plan; el consumidor con `proveedorDeAula` opcional y el cierre después del sondeo; las entradas de un moderador borran `cerrada_en`; las listas, el cursor y «Próximas» con la marca. Reglas 1, 4, 5, 8, 9 y 11, cumplidas. Los dos relojes: comprobado (`conRelojEn`, solo `Date`, soltado en un `finally`).
+- Desviaciones del programador: aceptadas todas. Las líneas 831 y 879 de `backend/src/adapters/README.md` ya no son ciertas leídas solas: una remisión si hay vuelta de corrección; si no, a los detalles menores de la limpieza final de ENVIVO.
+- El frontend no necesita su suite completa al cierre de 01d2b (no cambian `frontend/` ni `shared/`); `frontend/src/lib/errores-ch3-r2.ataque.test.ts`, que lee fuentes del backend, pasó sola (85 casos) y se repite al cierre.
+- Pasa a la ronda 1 del tester, con siete puntos de ataque del manager además de los de §E-01d2.5.
+
+## ENVIVO-01d2b · Ronda 1 del tester (2026-12-06): RESISTE
+
+- `reporte-tester.md`, "## ENVIVO-01d2b · Ronda 1 (2026-12-06)" (desde la línea 4942). Sin hallazgos (el próximo será T-54). Archivo nuevo (hash cotejado por el orquestador): `backend/test/cierre-01d2b-r1.ataque.test.ts`, 16 casos (ATQ-1D2B-01 a 13), SHA-256 `7b42a425f5920fe2e63fc2a671ce36737c9fe66dcf7ab6036f43414404a27db4`; cada caso en su propio año (2110 a 2124), sin reloj real.
+- Resistió los siete puntos del manager y los de §E-01d2.5: el cursor de «Anteriores» al reabrir y al cerrar entre dos páginas (clase y sala); reabrir un aula cerrada y volver a cerrarla, y «Iniciar» con el cierre en la misma corrida en los dos órdenes; el asistente con la página vieja (`409 CLASE_EN_VIVO_NO_INICIADA`, sin escribir nada); las respuestas raras del proveedor (cuentan como fallidas, no cierran, y el `warn` sale sin `meetingID`, firma, secreto ni host); los errores de la base con el reintento real de pg-boss (nada a medias ni duplicado); los bordes de DH-59 (a); dos corridas a la vez con `SKIP LOCKED`; la autorización y que ninguna respuesta lleve la marca ni el estado de pago; y la revisión estática de las reglas 1, 4, 5 y 9. Nueve mutaciones en "Se toca", todas reprueban, restauradas.
+- **Observaciones, sin prueba en rojo:** O-05, su caso 11 no vigila por sí solo `SKIP LOCKED` (lo vigilan VIVO-1D2B-06 (c), 11 y 12; redundancia declarada); O-06, las aulas que responden 503 y las de «nada» ocupan lugares del tope de 50 (ya aceptado en R-55); O-07, el cierre puede sumar hasta 250 s a la corrida (50 llamadas en serie de 5 s), cuya cola vence a los 600 s; con dos corridas a la vez los datos no se dañan, pero no se verificó con el vencimiento real de pg-boss.
+- Cifras del tester: `lint` exit 0; `prisma validate` válido; la selección, 49, 237 y unión 254 de 365; **suite completa del backend `Test Files  365 passed (365)`, `Tests  4531 passed (4531)`**; PA-07 limpia. Ninguna `*.ataque` existente en rojo. 360 `*.ataque` en el árbol. El plan y la migración, sin cambio.
+- Pasa a la revisión final del manager.
+
+## ENVIVO-01d2b · Revisión final del manager (2026-12-06): APROBADO
+
+- `revision.md`, "## Revisión final — ENVIVO-01d2b (2026-12-06)" (líneas 10161 a 10378): 10378 líneas, SHA-256 `5f222623168c908692a8b87cf0d53fb7e629113ea7d6c9139b40682366012e19` (cotejado por el orquestador). Nada bloquea el commit.
+- Cifras propias del manager, una corrida a la vez, con Docker autorizado para el día: backend `lint`, `build` y `prisma validate` exit 0; **suite completa del backend `Test Files  365 passed (365)`, `Tests  4531 passed (4531)`**; PA-07 limpia; del frontend, `src/lib/errores-ch3-r2.ataque.test.ts` (la única que lee fuentes del backend), 85 casos en verde. La suite completa del frontend no hace falta: 01d2b no toca `frontend/` ni `shared/`.
+- Árbol frente a `5f9a698`: 11 modificados y 6 nuevos fuera de `docs/` (los 16 de "Se toca" y la `*.ataque` del tester, `7b42a425…`); "No se toca" intacto; la migración, única, idéntica a la del plan (`149d3c1f…591a`) y compatible hacia atrás; 360 `*.ataque`; `plan.md` sin cambio.
+- Arbitraje: O-05, redundancia declarada, sin fila; O-06, a la fila nueva de R-55 (DEPLOY); O-07, fila nueva con destino DEPLOY (medir la duración de la corrida; si se acerca a 600 s, bajar el tope o pasar el cierre a una cola propia). Detalles menores (dos líneas de `adapters/README.md`, el comentario de `esDelMomento`, un año en un comentario de prueba y una atribución del resumen), a la limpieza final de ENVIVO; ninguno se corrige antes del commit.
+- Otros documentos: ninguno se adelanta ni se toca ninguno protegido (DH-52 (a); los textos de ARCHITECTURE §14 y §8 ya están en el plan y van al cierre de ENVIVO).
+- La comprobación humana de 01d2b son los puntos 4 y 5 de la lista de 01d2 (sección 7 de la revisión), para el PR final, con el worker encendido.
+- **`docs/ESTADO.md`, cierre de 01d2b transcrito por el orquestador** con los textos literales de la sección 5 de la revisión, por anclas únicas (`cierre_estado_envivo01d2b.py` en el scratchpad; copia previa `ESTADO-antes-cierre-01d2b.md`; ensayo y después `--aplicar`): 8 cambios (5 reemplazos en las líneas 5, 244, 601, 618 y 662; 4 filas nuevas de §3; una sub-viñeta de §4; el bloque de medición de §6). Cotejo: `git diff -U0` con 8 hunks, 25 líneas agregadas y 5 quitadas. De 1284 líneas (`aacca832…7f58`) a **1304 líneas, SHA-256 `bc43f0a192d3ca1994dc7cbc8a12f8f5a6369caf7e766a72c7de4bced428df18`**.
+- Sigue: el commit de 01d2b (del humano) y la Enmienda 10 (clases recurrentes), que es solo del plan. Copia previa del plan para esa enmienda: `envivo01/plan-antes-e10.md` (7297 líneas, SHA-256 `7ed6bc13ae8616bf3f6dbe95704dd1285e99ab47ac33c45e1093a3dd42b0d1ba`). El arquitecto la empieza mientras el humano hace el commit: solo escribe en `plan.md`, que no entra en el commit de 01d2b.
+
+## ENVIVO-01d2b · Commit, y Enmienda 10 del arquitecto (2026-12-06)
+
+- Commit de 01d2b, leído con `git log`: **`c99bb14`** (`feat(envivo): ENVIVO-01d2b, la clase en vivo terminada sale de «Próximas»`; 22 archivos). Es la base de "No se toca" de la primera subentrega de la Enmienda 10 (01ja). El árbol queda con `plan.md` modificado (la enmienda) y `docs/trabajo/DEPLOY-investigacion-vps.md`, ajeno.
+- **Enmienda 10 (clases en vivo recurrentes), escrita por el arquitecto con `Edit`, por partes:** sección `§E10` (líneas 40 a 1114 del plan; §E-01d2 empieza ahora en la 1115) y la cabecera (líneas 2 a 15). Estado declarado: LISTO; carril sensible. Corte por conteo: 36 archivos, en **01ja** (20: `shared/`, la migración, `core/`, `adapters/`, `handlers/`, sus pruebas y dos README; con **PARADA-2**: la tabla nueva `series_en_vivo` y la columna `sesiones_en_vivo.serie_id`, solo agrega; SQL literal en §E10.5) y **01jb** (16: la interfaz de `features/envivo/`, `services/envivoService.ts`, sus pruebas y `docs/DESIGN.md` §7.35). C-57.
+- Cotejo del orquestador contra la copia previa (`envivo01/plan-antes-e10.md`, `7ed6bc13…d1ba`): `git diff --no-index -U0` con 3 hunks (la línea 2 pasa a las líneas 2 a 11; las líneas 20 y 21 de antes, que cambian en su sitio; y el bloque nuevo de 1075 líneas), 1087 líneas agregadas y 3 quitadas; ninguna sección aprobada cambió. **`plan.md`: 8381 líneas, SHA-256 `e71fed3658316461b56e1e538924e35ab03ed8b710a01750f0d9987917a431f2`**, sin `\r`.
+- Decisiones que el arquitecto deja para el humano (el plan va con la (a) de cada una): DH-61 (qué crea la opción diaria), DH-62 (las clases cambiadas una por una al editar «Esta y las siguientes»), DH-63 (desde cuándo cuentan los 6 meses al editar), DH-64 (días festivos), DH-65 (el aviso de cuántas clases se crearán) y DH-66 (las clases ya abiertas dentro de lo que se cambia o cancela). DH-62 (b) y DH-63 (b) cambiarían la migración.
+- Pasa a la revisión del plan por el manager; después, las decisiones y la aprobación del humano (el plan y el SQL de PARADA-2).
+
+## Enmienda 10 · Revisión del manager (2026-12-06): CAMBIOS REQUERIDOS
+
+- `revision.md`, "## Revisión de la Enmienda 10 — ENVIVO-01 (2026-12-06)" (líneas 10380 a 10573): 10573 líneas, SHA-256 `9e5e2577c9177ca73df7bff8cd8bcf2c6c9980c67bbe871a77fd262afd860c70` (cotejado por el orquestador). Sin Docker ni suites. Su diff contra la copia previa: nada aprobado cambió (las líneas 1115 a 8381 del plan son las 31 a 7297 de la copia). El prefijo `1J…` no choca con nada.
+- **Bloquean:** M-09 (dos decisiones que cambian PARADA-2 no estaban entre las DH: `hasta` como `DATE`, la primera fecha sin hora del esquema, que se aparta de «Fechas `timestamptz` en UTC» de ESSENTIALS; y la zona horaria, que no se guarda en la serie: pasa a DH-67); M-10 (el orden de PARADA-2 no dejaba comprobar la migración: primero `schema.prisma`, después `--create-only`, el cotejo y la PARADA, y al final una comprobación de que Prisma no ve diferencias); M-11 (a la selección de 01jb le falta `frontend/src/lib/estado-por-id-estatico-ch6.test.ts`); M-12 (las frases de recuperación sin el camino de «atrás» y «adelante» del historial).
+- **No bloquean:** N-33 a N-42. Además: para DH-65 falta una opción (c), que el botón diga el número; y DH-63 (b) es la lectura literal de la decisión del humano del 2026-11-30 («como máximo 6 meses después del inicio»).
+- Orden que pide el manager: las decisiones del humano en una sola ronda (DH-61 a DH-67, la excepción de `DATE` y la opción (c) de DH-65), antes de aprobar el SQL; el plan corregido y su revisión; el SQL de PARADA-2 que corresponda a lo elegido. Ningún documento protegido necesita autorización ahora.
+- Copia previa del plan para la corrección: `envivo01/plan-antes-e10-c1.md` (8381 líneas, SHA-256 `e71fed3658316461b56e1e538924e35ab03ed8b710a01750f0d9987917a431f2`).
+- El orquestador devuelve el plan al arquitecto (M-09 a M-12 y N-33 a N-42) y, a la vez, lleva las decisiones al humano; las respuestas se le pasan al arquitecto en cuanto lleguen.
+
+## Enmienda 10 · Decisiones del humano, primera ronda, e interrupción (2026-12-06)
+
+- **Respuestas del humano por escrito (2026-12-06), las cuatro que tocan la migración de PARADA-2:**
+  - **DH-62 (a):** «También se reemplaza (Recomendada)»: «Esta y las siguientes» reemplaza también las clases de la serie cambiadas una por una. Sin columna de más.
+  - **DH-63 (a):** «Desde la clase que se edita (Recomendada)»: al editar una serie, los 6 meses se cuentan desde la clase que se edita. La pregunta decía que se aparta de la lectura literal de su decisión del 2026-11-30 (una serie puede durar más de 6 meses en total). Sin columna de más.
+  - **DH-67 (b):** «Sí, guardarla en la serie (Recomendada)»: la zona horaria con que se programó se guarda en la serie y toda edición calcula los días en esa zona. **Cambia el SQL de PARADA-2** (una columna `zona` en `series_en_vivo`).
+  - **La excepción de `DATE` (M-09):** «Sí, fecha sin hora (Recomendada)»: la fecha de fin de una serie se guarda como día de calendario; la excepción a «Fechas `timestamptz` en UTC» de ESSENTIALS se escribe al cierre de ENVIVO (DH-52 (a)).
+- **Interrupción por el límite de uso de 5 horas (se restablece a las 23:10):** el arquitecto se detuvo durante la corrección de la Enmienda 10, antes de escribir nada. Comprobación del orquestador a las 23:10: `plan.md` sigue en 8381 líneas, `e71fed36…31f2`, idéntico a la copia `envivo01/plan-antes-e10-c1.md` (`git diff --no-index` sin hunks); `revision.md` `9e5e2577…0c70` y `docs/ESTADO.md` `bc43f0a1…df18`, sin cambio; `git log`: `c99bb14`; el árbol, solo los tres documentos del encargo y el archivo ajeno de DEPLOY; en Docker, solo los dos contenedores de `infra/`. Nada a medias.
+- El humano, literal, al reanudar: «hubo una interrupcion debido el limite de tokens, analiza el estado del proyecto y continua, docker encedido y red de casa». Docker y red, solo para el 2026-12-06 (la corrección del plan no los necesita).
+- Sigue: la segunda ronda de decisiones (DH-61, DH-64, DH-65 con su opción (c) y DH-66) y reanudar al arquitecto con todas las respuestas en una sola pasada.
+
+## Enmienda 10 · Decisiones del humano, segunda ronda (2026-12-06)
+
+- **Respuestas del humano por escrito (2026-12-06):**
+  - **DH-61 (a):** «De lunes a viernes (Recomendada)»: la opción diaria es «Cada día, de lunes a viernes».
+  - **DH-64 (a):** «Cancelar «Solo esta» (Recomendada)»: los días festivos se quitan cancelando «Solo esta» desde la lista; sin campo «Excepto».
+  - **DH-65 (c):** «Línea y número en el botón (Recomendada)»: la línea que se actualiza al escribir y, además, el botón dice el número («Programar 24 clases en vivo»); sin paso de confirmación. Es la opción que sumó el manager.
+  - **DH-66 (a):** «Se conservan y se avisa (Recomendada)»: las clases ya abiertas dentro de lo que se cambia o cancela se conservan, no se crea otra en su fecha y el aviso dice cuántas.
+- **Resumen de las ocho:** DH-61 (a), DH-62 (a), DH-63 (a), DH-64 (a), DH-65 (c), DH-66 (a), DH-67 (b) y la excepción de `DATE` aceptada. Frente al plan del arquitecto cambian dos: DH-65 (del (a) al (c)) y DH-67 (la zona guardada en la serie, que cambia el SQL de PARADA-2).
+- **Falta del humano:** la aprobación por escrito del plan corregido y del SQL literal de PARADA-2 que corresponda a lo elegido, después de la revisión del manager.
+- El orquestador reanuda al arquitecto con M-09 a M-12, N-33 a N-42 y las ocho respuestas, en una sola pasada.
+
+## Enmienda 10 · Corrección del arquitecto (2026-12-06)
+
+- Una sola pasada, con `Edit`: M-09 a M-12, N-33 a N-42 y las ocho decisiones del humano, marcadas en §E10.1 con las alternativas descartadas a la vista. Estado declarado: LISTO; carril sensible. Sección nueva `§E10.R` (líneas 1282 a 1327). §E10 va ahora de la línea 43 a la 1328.
+- **El SQL de PARADA-2 (§E10.5) es uno solo, el de lo elegido:** suma `"zona" TEXT NOT NULL` y un tercer `CHECK` (`series_en_vivo_zona`, de 1 a 64 caracteres) en `series_en_vivo`; `hasta DATE`; sin las columnas de DH-62 (b) ni de DH-63 (b). El orden, el de PARADA-1 (M-10), con una comprobación al final de que Prisma no ve diferencias nuevas (`prisma migrate diff`, el mismo hash que la línea base).
+- DH-65 (c): el botón dice «Programar {n} clases en vivo» con datos válidos; no aplica a «Esta y las siguientes» («Guardar cambios»). DH-67 (b): la zona solo viaja al programar y se guarda en la serie (N-35 queda sin efecto). N-33: código nuevo `409 SESION_TERMINADA`. El conteo no cambia: 01ja, 20 archivos; 01jb, 16.
+- **Decisión nueva que deja para el humano (no bloquea ni cambia el SQL): DH-68**, la hora de «Esta y las siguientes» cuando quien edita está en otra zona que la de la serie: (a) recomendada, el formulario muestra los días y la hora en la zona de la serie, con una línea que lo dice cuando las zonas difieren; (b) mostrarlos en la zona de quien edita y convertir al enviar; (c) ofrecer solo «Solo esta» cuando difieren. El plan va con la (a).
+- Cotejo del orquestador contra la copia `envivo01/plan-antes-e10-c1.md` (`e71fed36…31f2`): `git diff --no-index -U0` con 119 hunks, 345 líneas agregadas y 131 quitadas, todos antes de la línea 1329; **de la línea 1329 en adelante, idéntico** a las líneas 1115 en adelante de esa copia y a las 31 en adelante de `plan-antes-e10.md` (misma huella `c1bd0ed0a5e2718f` en los tres). **`plan.md`: 8595 líneas, SHA-256 `05c2c2d840c24ae6ca63336cf1a905eba27f78829f4c0554a0d710011c200f09`**, sin `\r`.
+- Pasa a la verificación de la corrección por el manager.
+
+## Enmienda 10 · Verificación de la corrección por el manager (2026-12-06): APROBADO
+
+- `revision.md`, "## Verificación de la corrección — Enmienda 10 (2026-12-06)" (líneas 10575 a 10721): 10721 líneas, SHA-256 `5c14fb933b8bf2c5f239313bbc82e2b44dbf716584855044f14aaf0109e7b7f7` (cotejado por el orquestador). Revisión de plan, sin Docker ni suites.
+- M-09 a M-12 y N-33 a N-42, resueltos donde dice `§E10.R`; de la línea 1329 en adelante, el plan es idéntico a la copia; las ocho decisiones, marcadas como el humano las tomó. El SQL de PARADA-2 coincide línea por línea con el cambio de `schema.prisma`; toda consulta nueva usa su índice o la llave primaria; compatible hacia atrás (una tabla nueva y una columna que admite nulos). `npx prisma migrate diff --help` (Prisma 7.10.0) confirma las opciones de la comprobación final de M-10.
+- DH-68 sí es del humano (de poco riesgo, acotada por DH-67 (b)); la (a) es la mejor; no cambia el SQL ni el corte (20 y 16). `409 SESION_TERMINADA` no es una decisión escondida (sale de N-33).
+- No bloquean, para el programador y el tester: N-43 (la línea base de M-10 puede incluir los `CHECK` que ya existen: PARADA falsa pero segura; el programador reporta y el manager decide), N-44 (una zona que Node no reconoce responde `400`; R-64), N-45 (RE-30 muestra el nombre IANA: la opción es el nombre en español de `Intl`, con el IANA de respaldo; va con DH-68), N-46 (si falta `serie.zona` o `serie.version`, no se ofrece el alcance, sin zona por defecto) y N-47 (cuatro textos viejos del plan).
+- **El SQL literal de PARADA-2:** `plan.md`, líneas 281 a 325 (entre las cercas de las líneas 280 y 326), 45 líneas; SHA-256 del bloque `2290b164c1987f3bfab5fa601ec06cd5356552988557b1dbec922be61390fec4` (cotejado por el orquestador). `plan.md`: 8595 líneas, `05c2c2d840c24ae6ca63336cf1a905eba27f78829f4c0554a0d710011c200f09`.
+- Pasa al humano, en un solo mensaje: DH-68 con N-45, la aprobación por escrito del plan (carril sensible) y la del SQL de PARADA-2 con el bloque a la vista. Ningún documento protegido necesita autorización.
+
+## Enmienda 10 · Aprobación del humano: el plan, el SQL de PARADA-2 y DH-68 (2026-12-06)
+
+- **Respuestas del humano por escrito (2026-12-06), en una sola ronda:**
+  - **DH-68 (a):** «Los de la serie, con aviso (Recomendada)»: al editar «Esta y las siguientes» desde otra zona horaria, el formulario muestra los días y la hora en la zona de la serie y, solo cuando las zonas difieren, una línea bajo «Hora» lo aclara.
+  - **El nombre de la zona en esa línea (N-45):** «Nombre en español (Recomendada)»: el nombre que da el navegador en español y, si no lo tiene, el identificador técnico de respaldo.
+  - **El plan (carril sensible), por escrito:** «Apruebo el plan (Recomendada)», a la pregunta por la Enmienda 10 de ENVIVO (§E10: 01ja, el servidor con la migración, unos 20 archivos; 01jb, la pantalla, unos 16; con sus ocho decisiones del día). Plan aprobado: 8595 líneas, SHA-256 `05c2c2d840c24ae6ca63336cf1a905eba27f78829f4c0554a0d710011c200f09`.
+  - **PARADA-2, el SQL, por escrito:** «Apruebo el SQL (Recomendada)», con el SQL a la vista (el de `plan.md`, líneas 281 a 325; SHA-256 del bloque `2290b164c1987f3bfab5fa601ec06cd5356552988557b1dbec922be61390fec4`). **Con la misma condición de PARADA-1, dicha en la pregunta:** el programador crea la migración sin aplicarla y se detiene; el orquestador la coteja letra por letra contra ese texto y pide la confirmación del humano antes de aplicarla, solo en la base de desarrollo local (y en la desechable de las pruebas); nunca contra producción.
+- Sigue: el arquitecto marca en el plan DH-68 (a), el nombre de la zona (N-45), la aprobación y los textos viejos de N-47, sin tocar el SQL (copia previa: `envivo01/plan-antes-e10-marcas.md`, `05c2c2d8…0f09`); el manager verifica las marcas con el diff; después, la ronda 0 de 01ja (C-57, el tester) y el programador de backend. Programar y la ronda 0 necesitan Docker con la autorización del día: la de hoy vence a la medianoche.
+
+## Enmienda 10 · Marcas de la aprobación por el arquitecto (2026-12-06)
+
+- Con `Edit`, sin tocar el SQL: la cabecera (líneas 2 a 16) con el plan y el SQL aprobados por escrito y la condición de la PARADA; DH-68 «Decidida (a)»; RE-30 con el nombre de la zona en español (`nombreDeLaZona`, en `frontend/src/features/envivo/lib.ts`, con el identificador IANA de respaldo; las pruebas fijan la regla, no el literal, porque el nombre depende del ICU); N-43 en los pasos 1 y 8 de M-10; N-44 en R-64; N-46 (`ofreceElAlcance`: sin `serie.zona` o sin `serie.version` no se ofrece «Esta y las siguientes»); N-47 (los cuatro textos viejos); y una «Segunda pasada» en `§E10.R`. El conteo no cambia (01ja, 20; 01jb, 16), ni la lista cerrada, ni C-57.
+- Cotejo del orquestador contra la copia `envivo01/plan-antes-e10-marcas.md` (`05c2c2d8…0f09`): `git diff --no-index -U0` con 23 hunks, 70 líneas agregadas y 20 quitadas, todos antes de la línea 1379. **El bloque del SQL de PARADA-2, ahora en las líneas 289 a 333 (cercas en 288 y 334), conserva su SHA-256 `2290b164c1987f3bfab5fa601ec06cd5356552988557b1dbec922be61390fec4`:** es el que el humano aprobó. De la línea 1379 en adelante, idéntico a lo aprobado (huella `c1bd0ed0a5e2718f`). **`plan.md`: 8645 líneas, SHA-256 `3855a000a113dc2881d90264579fefd684f76e808da2ce8ebaa5208a5d0282ff`**, sin `\r`.
+- Pasa a la verificación de las marcas por el manager; después, la ronda 0 de 01ja.
+
+## Enmienda 10 · Verificación de las marcas por el manager (2026-12-06): APROBADO para arrancar 01ja
+
+- `revision.md`, "## Verificación de las marcas — Enmienda 10 (2026-12-06)" (líneas 10723 a 10840): 10840 líneas, SHA-256 `1c37e351dfcde4605f30295e55c060424bb6c2535e64dbca8a1266efc9550a3d` (cotejado por el orquestador). Sin Docker ni suites.
+- Sus cifras del diff coinciden con las del orquestador (23 hunks, 70 agregadas y 20 quitadas); el plan, 8645 líneas, `3855a000…82ff`; de la línea 1379 en adelante, idéntico; **el SQL de PARADA-2 (líneas 289 a 333), `2290b164…fec4`, intacto.** Cada hunk es una marca de lo decidido o una de N-43 a N-47; no cambian el alcance, el contrato, "Se toca", "No se toca", la lista cerrada, C-57, la selección ni el conteo (20 y 16). DH-68 (a) y el nombre de la zona, como el humano los decidió; `nombreDeLaZona` no tiene camino en que lance y sus pruebas no fijan un literal que dependa del ICU. VIVO-1F27 (b) acepta sus literales.
+- Observaciones nuevas, que no bloquean: N-48 (la expresión de VIVO-1F27 (b) empareja también el tramo entre dos cadenas de una misma línea: si falla en 01jb, cambia la forma del código, nunca la prueba), N-49 (en Vitest 4, sustituir `Intl.DateTimeFormat` con una flecha da «is not a constructor»: la sustitución debe ser una `function`, una `class` o una asignación restaurada en el `finally`) y N-50 (VIVO-1JB-13 y VIVO-1JB-01 tienen casos en dos archivos: el resumen trae los dos).
+- **Plan vigente y aprobado: 8645 líneas, SHA-256 `3855a000a113dc2881d90264579fefd684f76e808da2ce8ebaa5208a5d0282ff`.** Base de "No se toca" de 01ja: `c99bb14`.
+- Sigue: la ronda 0 de 01ja (C-57, el tester), dentro de la autorización de Docker del 2026-12-06, que vence a la medianoche; el programador de backend espera la autorización del humano para el 2026-12-07.
+
+## ENVIVO-01ja · Ronda 0 del tester (2026-12-06): C-57 aplicado
+
+- `reporte-tester.md`, "## ENVIVO-01ja · Ronda 0 (2026-12-06)". Terminó a las 23:39. Cada ancla apareció una sola vez y los números de línea del plan corresponden; sin PARADA.
+- C-57 en `backend/test/sesiones-y-cadena.ataque.test.ts`: el comentario literal, el título con «… y ENVIVO-01ja» y las tres entradas de la lista exacta de rutas (`DELETE …/:sesionEnVivoId/siguientes`, `POST …/series-en-vivo` y `PUT …/:sesionEnVivoId/siguientes`). `git diff --stat`: 5 líneas agregadas y 1 quitada. SHA-256: de `c9ee109b…1260` a **`5b97eeb5337f25e1bd49251b957c4f9e756591b0268d0338a95ce4c830fbbda2`** (cotejado por el orquestador).
+- Corridas del tester: `npm run lint` exit 0; el archivo, `Tests  1 failed | 34 passed (35)`: el único rojo es el esperado (la lista de 191 rutas frente a 194; faltan justo las tres de las series). El programador lo deja en verde al registrar las rutas, sin tocar el archivo.
+- Sigue: el programador de backend, pasos 1 a 3 de §E10.14 hasta PARADA-2. Toda corrida de Vitest del backend levanta Testcontainers (`globalSetup`): lo que necesite Docker después de la medianoche espera la autorización del humano para el 2026-12-07 (pedida; sin respuesta todavía).
+
+## ENVIVO-01ja · Pasos 1 a 3 del programador y PARADA-2: la migración creada, sin aplicar (2026-12-06)
+
+- El programador llegó a PARADA-2 a las 23:49; ningún comando de Prisma ni corrida de Vitest después de la medianoche. Hecho: `shared/` (`serie-en-vivo.ts` nuevo, `envivo.ts` e `index.ts`; `npm run build -w shared` exit 0), `core/envivo/series.ts` (nuevo) con `series-01j.test.ts` (rojo `7 failed | 27 passed (34)` con un esqueleto que lanza, y verde `src/core/envivo`: `9 passed`, `123 passed`) y el cambio de `vistaDeSesion`; `lint` y `build` de `shared/`, backend y frontend, exit 0.
+- Desviaciones que declara (las arbitra el manager al verificar el resumen): escribió `series.ts` antes que su prueba y obtuvo el rojo con un esqueleto restaurado; dos nombres que el plan no da en `shared/` (`esFechaDeCalendario` y `DIAS_MAXIMOS_DE_ANTICIPACION_DE_LA_SERIE`, copia del valor de `envivo.ts` para no formar un ciclo de importación, con VIVO-1JA-05 afirmando que son iguales).
+- PARADA-2, en el orden de M-10: línea base de `prisma migrate diff` con SHA-256 `e69c9f21be2b53770b13ea52bf6c4f304a9fc86b41f1e932729ec2de45574341` (una migración vacía; ninguna línea con `CONSTRAINT` o `INDEX`, N-43); `schema.prisma` con los textos del plan, `validate` y `format`; `npx prisma migrate dev --create-only --name envivo_01j_series` (exit 0, sin aviso de desviación ni preguntas). Lo que generó Prisma coincide con el literal en sentencias, tipos, reglas de borrado y orden (solo difiere el espaciado de una línea), sin la cabecera ni los tres `CHECK`, que van a mano. Carpeta: `backend/prisma/migrations/20261207054903_envivo_01j_series/`. No corrió `migrate dev`, `deploy` ni `generate`.
+- **Cotejo del orquestador, propio:** `cmp` del `migration.sql` contra las líneas 289 a 333 de `plan.md`: **idéntico byte a byte**; 45 líneas, sin `\r`, con salto de línea final; SHA-256 `2290b164c1987f3bfab5fa601ec06cd5356552988557b1dbec922be61390fec4`, el del SQL que el humano aprobó. `plan.md` (`3855a000…82ff`) y la `*.ataque` de C-57 (`5b97eeb5…bda2`), sin cambio.
+- Sigue: la confirmación escrita del humano para aplicarla (solo en la base de desarrollo local y la desechable de las pruebas; nunca contra producción) y su autorización de Docker y red para el 2026-12-07.
+- **Confirmación del humano de PARADA-2 (por escrito, al filo de la medianoche del 2026-12-06 al 2026-12-07), literal:** «Sí, aplícala (Recomendada)», a la pregunta de si se aplica con `npx prisma migrate dev` en la base de desarrollo local (y en la desechable de las pruebas), nunca contra producción, con el cotejo byte a byte a la vista.
+- **Docker y red para el 2026-12-07, literal:** «Sí: Docker encendido, red de casa» (la opción decía: Docker Desktop encendido, la red de su casa y la otra copia de trabajo sin correr pruebas; solo para el 7 de diciembre). El orquestador comprobó que en Docker solo están los dos contenedores de `infra/`.
+- El programador sigue con `migrate dev`, `validate`, `generate`, la comprobación final de M-10 y los pasos 4 a 10 de §E10.14.
+
+## ENVIVO-01ja · PARADA del programador en el paso 9 (2026-12-07): una `*.ataque` fuera del inventario en rojo
+
+- El programador aplicó la migración (`npx prisma migrate dev` aplicó solo `20261207054903_envivo_01j_series`; `migration.sql` conserva `2290b164…fec4`; la comprobación final de M-10 dio el hash de la línea base, `e69c9f21…4341`, sin coincidencias de `series_en_vivo|serie_id|zona`), y completó los pasos 1 a 8 de §E10.14. En el paso 9 se detuvo, bien: no tocó la prueba.
+- **El rojo:** `backend/test/lecturas-fx-r2.ataque.test.ts:988`, el caso «O-4: en backend/src solo se borran …», que fija la lista exacta de modelos que se borran en `backend/src`; ahora aparece `"serieEnVivo"` de más, por `tx.serieEnVivo.deleteMany(…)` de `backend/src/adapters/db/series-en-vivo.ts`, que es el borrado de la serie sin sesiones que manda §E10.8 y comprueba VIVO-1JA-20. El inventario de §E10.10 no nombraba esa prueba (es de la clase del inventario (7): una prueba que fija un conjunto exacto). SHA-256 del archivo hoy: `91c8fd3bee9363c4f6804717209a09ef247867ea99f8e212251a22e4c1ff7791`.
+- Lo que declara: selección del backend (por `node ../node_modules/vitest/vitest.mjs run`, por el límite de `cmd`), 50 lectoras, 221 de rutas y funciones, unión 238 de 370 (64,3 %): `Test Files  1 failed | 244 passed (245)`, `Tests  1 failed | 3203 passed (3204)`; el único rojo es ese (C-57 y la lista cerrada ya pasan). `lint` y `build` de `shared/`, backend y frontend, y `prisma validate`, exit 0. PA-07 sin novedad. La selección del frontend y el resumen, pendientes.
+- Propuesta del programador (no aplicada): un C-58 del tester en ese caso, que sume `"serieEnVivo"` a la lista con su comentario y «series en vivo» al título.
+- Cotejo del orquestador: el árbol es el de "Se toca" de 01ja (10 modificados y 9 nuevos, más la `*.ataque` de C-57); `plan.md` `3855a000…82ff` sin cambio; ninguna otra `*.ataque` tocada. Copia previa del plan para la corrección: `envivo01/plan-antes-e10-p.md`.
+- Pasa al arquitecto (corrección del plan, §E10.P, con C-58 línea por línea y el repaso de las hermanas); después, el manager y la ronda 0 bis del tester.
+
+## ENVIVO-01ja · Corrección del plan por la PARADA: §E10.P y C-58 (2026-12-07)
+
+- El arquitecto escribió `§E10.P` (líneas 1388 a 1496 del plan) con `Edit`. Remedio: **C-58**, del tester, en una ronda 0 bis: `backend/test/lecturas-fx-r2.ataque.test.ts`, caso O-4, suma `"serieEnVivo"` a la lista de modelos que se borran (entre `"puntajeRubrica"` y `"sesionEnVivo"`), con su comentario y «series en vivo» en el título; escrito línea por línea, con tres anclas. No cambia el código de producción, ni lo aprobado, ni el SQL de PARADA-2: el borrado de la serie sin sesiones es del diseño aprobado (§E10.4, §E10.8 y VIVO-1JA-20). No pide decisión del humano.
+- Repaso de las hermanas, por grep, con los patrones escritos en §E10.P: en el backend, solo O-4 (la selección ya corrió todos los lectores del código); en el frontend, ninguna para 01ja (`lib/errores-ch3-r2.ataque.test.ts`, que lee `shared/src`, se espera verde). Para 01jb sumó a su selección `src/styles/tokens-r1.ataque.test.ts`, que lee `DESIGN.md` con `?raw` y ningún grep de lectores reunía.
+- Cambia: "Se toca" de 01ja, 21 archivos (suma la `*.ataque` de C-58); la lista de C-n (C-57 y C-58); los inventarios (1) y (7); el paso 9 de §E10.14 (9a, la ronda 0 bis; 9b, la selección del backend; 9c, la del frontend); la cabecera.
+- Cotejo del orquestador contra `envivo01/plan-antes-e10-p.md` (`3855a000…82ff`): `git diff --no-index -U0` con 12 hunks, 130 líneas agregadas y 12 quitadas; **el SQL de PARADA-2 (líneas 289 a 333) conserva `2290b164…fec4`**; de «## §E-01d2.» en adelante (ahora desde la línea 1497), idéntico (huella `c1bd0ed0a5e2718f`). **`plan.md`: 8763 líneas, SHA-256 `3a0f891bf8161972c83df7286050bc20775b173efe79380eb7b1b76dde170523`**, sin `\r`. Las tres anclas de C-58 aparecen una sola vez en la `*.ataque` de hoy (`91c8fd3b…7791`).
+- Lección que propone para `docs/ESTADO.md` §3 (el inventario (7) también busca los conjuntos que una prueba deriva del código con una expresión regular, y en el frontend las importaciones `?raw` de un solo archivo): la escribe el manager en el cierre de 01ja.
+- Pasa a la verificación del manager; después, la ronda 0 bis del tester.
+
+## ENVIVO-01ja · Verificación de §E10.P por el manager (2026-12-07): APROBADO para la ronda 0 bis
+
+- `revision.md`, "## Verificación de la corrección del plan por la PARADA — ENVIVO-01ja (2026-12-07)" (líneas 10842 a 11002): 11002 líneas, SHA-256 `5f665eba41c66274667bc73457a5a146f541ae7b3cc9cd2f89d1e0c954e699f4` (cotejado por el orquestador). Sin suites.
+- Sus cifras del diff coinciden (12 hunks, 130 agregadas y 12 quitadas); el SQL de PARADA-2 y lo aprobado, intactos. C-58 conserva lo que O-4 protege y **no necesita decisión del humano** (la que sí la pediría es no borrar la serie vacía, que se descarta). Las tres anclas, únicas; el orden del `.sort()`, comprobado; el diff esperado de C-58, 1 línea cambiada y 6 agregadas (N-52). Con sus propios grep, ninguna hermana falta como C-n, ni en el backend ni en el frontend (para 01jb ya está `tokens-r1.ataque` en la selección).
+- Observaciones: N-51 (la mutación `deleteMany` → `updateMany` demuestra que la entrada nueva está viva; que O-4 vigila un modelo nuevo lo demostró el rojo real de la PARADA: el reporte nombra las dos así), N-53 (9b y 9c por `node ../node_modules/vitest/vitest.mjs run`, desviación aceptada) y N-54 (una precisión sobre `apiClient-ch3-r1`).
+- Desviaciones del programador: `series.ts` antes que su prueba, aceptada si el resumen trae la corrida en rojo con el esqueleto y su restauración; `DIAS_MAXIMOS_DE_ANTICIPACION_DE_LA_SERIE`, aceptada (la forma preferida, definirlo en `serie-en-vivo.ts` y reexportarlo, queda para la revisión final); el ciclo `sesiones.ts` ↔ `series.ts`, aceptado mientras solo importe funciones; `esFechaDeCalendario` y VIVO-1JA-22 (b), para la verificación del resumen.
+- **Para el humano, al cerrar 01ja (sin urgencia):** llevar la lección al inventario (7) de `AGENTS.md` (es la segunda PARADA de esta clase, tras CH3-B01 de 01g2); el texto está en la revisión.
+- **Plan vigente: 8763 líneas, SHA-256 `3a0f891bf8161972c83df7286050bc20775b173efe79380eb7b1b76dde170523`.**
+- Pasa a la ronda 0 bis del tester (C-58); después, 9b y 9c del programador y su resumen.
+
+## ENVIVO-01ja · Ronda 0 bis del tester (2026-12-07): C-58 aplicado, O-4 en verde
+
+- `reporte-tester.md`, "## ENVIVO-01ja · Ronda 0 bis (2026-12-07)" (líneas 5053 a 5081): 5081 líneas, SHA-256 `15b7b391d650fc6c6029f4ed4a478a3f0b32e162292ab2058bac3b2a7298d9dd`.
+- `backend/test/lecturas-fx-r2.ataque.test.ts`: de `91c8fd3bee9363c4f6804717209a09ef247867ea99f8e212251a22e4c1ff7791` a `e4a69853ecb02b53e91cef06f10d1ce9d6ba5565fcb99b2cccf1245db1092e78` (cotejado por el orquestador). `git diff --stat`: 7 inserciones y 1 borrado (1 línea cambiada y 6 agregadas, lo esperado por N-52); hunks `@@ -976 +976,5 @@` y `@@ -1008,0 +1013,2 @@`; leí el diff: el comentario de cuatro líneas, el título con «series en vivo, sesiones en vivo» y `"serieEnVivo",` con su comentario.
+- Corridas del tester: `npx vitest run test/lecturas-fx-r2.ataque.test.ts` → `Tests  19 passed (19)`; `npm run lint` → salida 0.
+- N-51: que O-4 vigila un modelo nuevo lo demostró el rojo real de la PARADA-3; que la entrada nueva está viva, la mutación `serieEnVivo.deleteMany` → `updateMany` en `backend/src/adapters/db/series-en-vivo.ts` (O-4 en rojo, sobra `"serieEnVivo"`), restaurada: el archivo quedó en `a656fce497a4601c6846c6b4e95290bb9ff2fa3146612e8777ab3f4a0bd43d8b`, el mismo de antes (cotejado por el orquestador).
+- Plan sin cambio (`3a0f891b…0523`). En Docker, solo los dos contenedores de `infra/`. Pasa al programador: 9b, 9c y el paso 10.
+
+## ENVIVO-01ja · Entrega del programador (2026-12-07, 00:54): pasos 9b, 9c y 10
+
+- `resumen-programador.md`, "## ENVIVO-01ja · Implementación (2026-12-07)" (desde la línea 5929): 6227 líneas, SHA-256 `a2ea8037e165c249f5d810a812349d2f94d2f5bce34a1d6f0006ba4dfa9f614d`.
+- Lo que declara: 9b, selección del backend (50 lectoras, 221 de rutas y funciones, unión 238 de 370 archivos, 64,3 %) → `Test Files  245 passed (245)`, `Tests  3204 passed (3204)`; 9c, selección del frontend (38 lectoras de todo `src/`, 22 del contrato, unión 59) → `Test Files  76 passed (76)`, `Tests  1696 passed (1696)`, con `errores-ch3-r2.ataque` en verde; `lint` y `build` de `shared/`, `backend/` y `frontend/` con salida 0; `prisma validate` válido; M-10 con el hash de la migración vacía (`e69c9f21…4341`); 86 casos `VIVO-1JA` en cinco archivos; mutaciones J1 a J12 y S1 a S6 restauradas (J7 sobrevivía: sumó un caso a VIVO-1JA-18).
+- **Para la verificación del manager (del orquestador):** la unión declarada no coincide con los archivos que corrieron (238 contra 245 en el backend; 59 contra 76 en el frontend); puede ser el filtro de Vitest por subcadena, pero el resumen debe explicarlo o corregirlo.
+- Cotejo del orquestador: el árbol tiene los 21 archivos de "Se toca" y nada en `frontend/`; la migración sigue en `2290b164…fec4`; `lecturas-fx-r2.ataque` en `e4a69853…2e78` y `sesiones-y-cadena.ataque` en `5b97eeb5…bda2` (las del tester, sin cambio); `series-en-vivo.ts` en `a656fce4…3d8b`; plan en `3a0f891b…0523`; `AGENTS.md`, `CLAUDE.md` y `docs/DESIGN.md` sin cambio. En Docker, solo los dos contenedores de `infra/`.
+- Pasa a la verificación del manager antes de la ronda 1 del tester.
+
+## ENVIVO-01ja · Verificación del resumen por el manager (2026-12-07, 01:06): ACEPTADO para la ronda 1 del tester
+
+- `revision.md`, "## Verificación del resumen del programador — ENVIVO-01ja (2026-12-07)" (líneas 11004 a 11111): 11111 líneas, SHA-256 `09a5a85f14c37362f9e01308815b8a5d046db20b41bc24c76b9b9e6814544d7f` (cotejado por el orquestador).
+- Su corrida coincide con el resumen: `lint` y `build` de los tres paquetes con salida 0; backend `Test Files  245 passed (245)`, `Tests  3204 passed (3204)`; frontend `Test Files  76 passed (76)`, `Tests  1696 passed (1696)`; 86 casos `VIVO-1JA`; los 19 hashes; el árbol contra `c99bb14`, exactamente los 21 de "Se toca".
+- La cifra que el orquestador señaló no es un descuadre: las órdenes del plan agregan directorios a la unión (`src/core/envivo`, 7 archivos: 238 + 7 = 245; `src/features/envivo` y `src/components/en-vivo`, 17: 59 + 17 = 76). El resumen de 01jb debe traer la suma.
+- Arbitrajes, todos aceptados: `series.ts` antes que su prueba; la constante de 366 días duplicada (la forma sin copia, para la revisión final); `esFechaDeCalendario`; el ciclo `sesiones.ts` ↔ `series.ts`; las dos anclas de VIVO-1JA-22 (b); (d1) con el borrado real; las tres redundancias; J7.
+- Para el tester, además de §E10.12 y N-44: ocho puntos (el ancla que se abre en medio de la ruta 23; la cola con todas las candidatas abiertas; el ancla que ya empezó y nadie abrió; `hasta` con `TZ` extremas; la hora que no existe o se repite, por HTTP; la serie más larga por HTTP; «Solo esta» a la vez que la ruta 23; y dos mutaciones: 366 → 365 y, en (d1), la cuenta de trabajos y el 403).
+- Nota del manager: en su sección escribió que no arrancó el Ryuk de su corrida; lo arrancó su corrida y se retiró solo (corregido en su informe, no en el archivo).
+
+## ENVIVO-01ja · Ronda 1 del tester (2026-12-07, 01:39): ROTO, un hallazgo medio (T-54)
+
+- `reporte-tester.md`, "## ENVIVO-01ja · Ronda 1 (2026-12-07)" (desde la línea 5083): 5310 líneas, SHA-256 `e6db5eff6d1f1b1c718c3304879e70fe9d1719a934fd2231d02334209bb5ae2b`.
+- Pruebas nuevas del tester: `backend/test/series-01ja-r1.ataque.test.ts` (32 casos, `e88e2119a6f0dec46ed3260283c9c51d6ce30aa9d74e70cd7f664c92f1c8b1bf`) y `backend/test/hasta-tz-01ja-r1.ataque.test.ts` (3 casos, `8c3702d196669ca921ffb0e36ff923ecb94308021cfe3197c222aae1300e8084`); cotejados por el orquestador. Su selección: 82 archivos, `Tests 2 failed | 1186 passed (1188)`; los dos rojos son los de T-54 (ATQ-1JA-17 (a) y (b)), a propósito. `lint` con salida 0.
+- **T-54 (media):** las rutas 23 y 24 («Esta y las siguientes») borran una clase en vivo de la serie que ya terminó sin abrirse y que quedó dentro de la cola (se llega con «Solo esta»: el ancla dura de 10:00 a 13:00, otra sesión de la serie va de 10:30 a 10:45, y a las 11:00 el ancla sigue en «Próximas» y la otra ya terminó). `borrarCandidatas` (`adapters/db/series-en-vivo.ts`) filtra por `abiertaEn: null` e `inicio >= ancla.inicio`. **El plan se contradice:** el paso 3 de §E10.4 (línea 203) describe ese filtro, y «Estados y casos límite» (línea 234) dice que una terminada se conserva y se cuenta. El remedio pasa por el arquitecto y el manager.
+- Resistieron los ocho puntos del manager, N-44 y las zonas, la regla 8, los cuerpos fuera de contrato y el acceso a un ancla de otra clase; la mutación de 366 a 365 muere en VIVO-1JA-05; otras ocho mutaciones, restauradas.
+- Observaciones: O-08 y O-09 (para 01jb: el texto del `400` cuando el ancla de una serie de una sola sesión se abre en medio; la zona se guarda sin normalizar y RE-30 podría salir sin motivo si se compara como texto), O-10 (`TZ` no llega a Node desde Git Bash en Windows; sus corridas con zona fueron desde PowerShell) y O-11.
+- **Copia del plan antes de la corrección por T-54:** `plan-antes-e10-t54.md` en el scratchpad de la sesión, 8763 líneas, SHA-256 `3a0f891bf8161972c83df7286050bc20775b173efe79380eb7b1b76dde170523`.
+- Pasa al arquitecto: resolver la contradicción del plan (y decir si pide una decisión del humano).
+
+## ENVIVO-01ja · Corrección del plan por T-54 (2026-12-07, 01:45): §E10.T
+
+- El arquitecto resolvió la contradicción con una corrección acotada, sin pregunta para el humano: manda «Estados y casos límite». Una sesión de la cola que terminó sin abrirse se conserva y se cuenta. Se sigue de lo aprobado: el texto de DH-66 del plan (§E10.1), que el humano aprobó con el plan el 2026-12-06, dice «Una clase en vivo que ya se abrió (o terminó) no se edita ni se cancela: es historia y puede tener grabación» (cotejado por el orquestador: la frase está igual en la copia previa del plan), y N-33 ya nombraba el daño. El paso 3 era una omisión del filtro.
+- Remedio: las candidatas suman `termina_en >= ahora` (el mismo borde de «Próximas»), en la misma lectura por el índice (`serie_id`, `inicio`); sin consulta nueva, sin índice nuevo y sin cambio en el SQL de PARADA-2, el esquema, `shared/`, `core/` ni el handler. Prueba nueva VIVO-1JA-27 (a) a (d), con dos mutaciones; lista cerrada de pruebas normales, vacía; sin C-n (ATQ-1JA-17 debe pasar a verde sola). "Se toca" sigue en 21 archivos (01ja) y 16 (01jb). Paso 11 nuevo en §E10.14 (11a a 11f).
+- O-08 queda como riesgo vigilado (R-71). O-09 cambia el plan de 01jb dentro de `lib.ts` y sus pruebas: `zonaDistintaDeLaDelNavegador` compara los nombres que resuelve `Intl`, no el texto guardado (VIVO-1JB-13). RE-17, RE-23 y RE-24 pasan a decir «ya se abrieron o ya terminaron».
+- **Plan: 8873 líneas, SHA-256 `4f38c9651cf0c178251f96c78ab8cdedcb054ce3a86936eed381ded853d98481`** (0 CR). Cotejo del orquestador contra la copia `plan-antes-e10-t54.md` (`3a0f891b…0523`): `git diff --no-index --stat` → 125 inserciones y 15 borrados, 19 hunks; el SQL de PARADA-2 (ahora líneas 293 a 337, cercas 292 y 338) sigue en `2290b164…fec4`; de «## §E-01d2.» (ahora línea 1607) al final, la misma huella `c1bd0ed0a5e2718f`.
+- Pasa a la verificación del manager; si aprueba, al programador (paso 11).
+
+## ENVIVO-01ja · Verificación de §E10.T por el manager (2026-12-07): APROBADO para el programador
+
+- `revision.md`, "## Verificación de la corrección del plan por T-54 — ENVIVO-01ja (2026-12-07)" (líneas 11113 a 11244): 11244 líneas, SHA-256 `dca1529a61908dadc76ac3523021840d19a42b5114660ef3f1a40b0ce4336b20` (cotejado por el orquestador). Sin suites.
+- Su diff coincide con el del orquestador (19 bloques, 125 agregadas y 15 quitadas); el SQL y lo aprobado, intactos. **Sin decisión del humano:** el filtro se sigue del texto de DH-66 del plan aprobado y de «Estados y casos límite»; RE-17, RE-23 y RE-24 caben en DH-66 (a) (solo suman «o ya terminaron»): se le informa al humano en el cierre de 01ja, sin preguntarle; si prefiere el texto corto, es un ajuste trivial en 01jb.
+- El remedio, correcto contra el código; lista cerrada vacía y sin C-n, con su propio grep.
+- Condiciones de ejecución (sin tocar el plan): **N-55**, el patrón de 11d en Git Bash da 4 archivos y no 9, porque el argumento empieza con `/` y Git Bash lo convierte en ruta; se corre con `MSYS_NO_PATHCONV=1` y el mismo literal, y se reportan las dos cifras (la unión no cambia). **N-56**, después de 11d corre solo `src/lib/errores-ch3-r2.ataque.test.ts` del frontend (lee `backend/src/adapters`), 85 casos en verde. **N-57**, para el tester: la terminada que cruza la medianoche y cae otro día local que el ancla.
+- Para la ronda 2 del tester: ATQ-1JA-17 en verde; N-57; la terminada como única sesión que queda tras cancelar; una terminada y una abierta en la misma cola; `cancelarVarios` por HTTP sin el trabajo de la terminada.
+- **Plan vigente: 8873 líneas, SHA-256 `4f38c9651cf0c178251f96c78ab8cdedcb054ce3a86936eed381ded853d98481`.** Pasa al programador (paso 11).
+
+## ENVIVO-01ja · Corrección de la ronda 1 por el programador (2026-12-07, 02:02): T-54
+
+- `resumen-programador.md`, "## ENVIVO-01ja · Corrección de la ronda 1 (2026-12-07)" (desde la línea 6229): 6370 líneas, SHA-256 `708617bdebd757c8320d484b83b09174d79ab3115404e5be4c2e907107aa28f4`.
+- Tres archivos, todos de "Se toca" (cotejados por el orquestador): `backend/src/adapters/db/series-en-vivo.ts` (`8f07e0bb6ed85762b28c74d9de9a1c5e4a7a0a7d4eb3383115826014558d1c42`; leí `borrarCandidatas`: `ahora` como parámetro y `terminaEn: { gte: ahora }` solo en el `findMany`), `backend/test/envivo-series-01j.integracion.test.ts` (`8f33c6cc42659fe1f65946ba56421ac65b9eb0d8761b57bbe021f7fb3f393fc8`; VIVO-1JA-27, 5 casos) y `backend/src/adapters/README.md` (`c33b5e5ddb05612d06e2454759345260c390a32b31dd8c6b359f36f202464db6`).
+- Lo que declara: selección del backend (50 lectoras, 223 de caminos, 9 de 11d con `MSYS_NO_PATHCONV=1` y 4 sin él, unión 240 de 372, 64,5 %; más 7 de `src/core/envivo`) → `Test Files  247 passed (247)`, `Tests  3244 passed (3244)`, con ATQ-1JA-17 (a) y (b) en verde sin tocarlas; `errores-ch3-r2.ataque` del frontend, `Tests  85 passed (85)`; `lint` y `build` del backend con salida 0; 91 casos `VIVO-1JA`; dos mutaciones (sin el filtro: 3 rojos; `gt`: 1 rojo), restauradas.
+- Sin cambio (cotejado): las cuatro `*.ataque` (`e88e2119…b1bf`, `8c3702d1…8084`, `e4a69853…2e78`, `5b97eeb5…bda2`), la migración (`2290b164…fec4`) y el plan (`4f38c965…8481`); nada en `frontend/`; el árbol, 23 entradas fuera de `docs/trabajo` (los 21 de "Se toca" y las dos `*.ataque` nuevas del tester).
+- Para el manager (del orquestador): VIVO-1JA-27 elige la zona de la serie por la hora del día en que corre (Ciudad de México o Tokio), para que el ancla y la terminada caigan «hoy»; que arbitre si una prueba cuyo escenario depende del reloj de la corrida es aceptable o si debe fijar el reloj.
+- Pasa a la verificación del manager antes de la ronda 2 del tester.
+
+## ENVIVO-01ja · Verificación de la corrección de la ronda 1 por el manager (2026-12-07, 02:15): ACEPTADO para la ronda 2
+
+- `revision.md`, "## Verificación de la corrección de la ronda 1 — ENVIVO-01ja (2026-12-07)" (líneas 11246 a 11380): 11380 líneas, SHA-256 `48b186c87e63ecd16ffa35f9181b18f7ef492c3d1152de1905234097c010f974` (cotejado por el orquestador).
+- Su corrida coincide en todo menos en el resultado de 11d: `Test Files  1 failed | 246 passed (247)`, `Tests  1 failed | 3243 passed (3244)` contra los `3244 passed` del programador. **N-58 (no bloquea):** el rojo es VIVO-1D2B-03 (`test/envivo-listas-01d2.integracion.test.ts:246`), un `500 ERROR_INTERNO` al listar las salas del administrador (`comoRolDeInvitado`, `adapters/db/salas.ts`). Según el manager es contaminación entre archivos, anterior a 01ja: dos pruebas de 01d2a (`test/cupo-01d2a-r1.ataque.test.ts:344` y `test/envivo-cupo-01d2.integracion.test.ts:285`) escriben directo en la base una sala del administrador que lo invita a él mismo, un dato que `validarInvitados` no deja escribir por la API; depende del orden de los archivos; corrida sola, `Tests  3 passed (3)`. 01ja no toca `salas.ts` ni esas pruebas.
+- **Del orquestador, sobre N-58:** por la regla del humano del 2026-10-02 (un `500` en un flujo de usuario en corrida limpia es del dominio, no un chore de pruebas), el destino depende de si ese dato se puede escribir por la API. Se pide al tester, en la ronda 2, citar la prueba que demuestra que la API rechaza al administrador como invitado (sin corregir nada). El destino lo decide el humano al cierre de 01ja; si vuelve a salir en la suite completa del cierre, se le lleva antes.
+- Arbitrajes: la zona de VIVO-1JA-27 según la hora de la corrida, aceptable (las dos ramas prueban el mismo filtro en UTC, ninguna hora queda sin zona y dos precondiciones fallan con mensaje); (c) afirma el borde del plan. La tabla de hermanos coincide con el código.
+- Para la ronda 2 del tester, además de las cinco anteriores: el borde en la ruta 23 con `ahora` fijo; (opcional) VIVO-1JA-27 con el reloj fijo a las 20:59, 21:00 y 02:59 de Ciudad de México; en la ruta 23, un `hasta` nuevo anterior a una conservada; la terminada con su trabajo ya completado o fallido.
+
+## ENVIVO-01ja · Ronda 2 del tester (2026-12-07, 02:34): RESISTE
+
+- `reporte-tester.md`, "## ENVIVO-01ja · Ronda 2 (2026-12-07)" (desde la línea 5312): 5434 líneas, SHA-256 `d9a153063b64a6ed3a7ac348a637bac5238185df9784bf8317690d0bc06d4ab4`.
+- Sin hallazgos nuevos. Su selección: 84 archivos, `Tests  1241 passed (1241)`; `lint` con salida 0; PA-07 en cero. Los nueve puntos resistieron; dos mutaciones del adaptador mueren (sin el filtro, 7 casos; `gt`, el borde), restauradas: `series-en-vivo.ts` sigue en `8f07e0bb…1c42` (cotejado).
+- Pruebas nuevas (cotejadas): `backend/test/series-01ja-r2.ataque.test.ts` (13 casos, `21148c24fa1b7342df2f44440676fd311bc24f13e3f835b5c313748c813b4d39`) y `backend/test/reloj-vivo-1ja27-01ja-r2.ataque.test.ts` (ATQ-1JA-25, `a4ce9bcb53edcf15976d2cbd793591a15ff62b0e3409fe83a95fc06ab64afd9a`; vuelve a correr VIVO-1JA-27 con el reloj fijo, sin cambiar el archivo del programador: la suite completa suma 36 casos). Las de la ronda 1, sin cambio (`e88e2119…b1bf`, `8c3702d1…8084`). Las `*.ataque` de 01ja son cuatro archivos nuevos.
+- Observaciones: **O-12** (tras la ruta 23, la serie guarda un `hasta` anterior a una sesión que sigue en ella, como manda el paso 7 de §E10.4; la ruta 24 lo lleva a la última: afecta «Se repite» y la fecha de fin propuesta en 01jb) y **O-13** (heredada de 01b: «Solo esta» no mira `termina_en`; la ruta 3 mueve al futuro una terminada de la serie y la 4 la cancela; cancelar lo permite S-E10-10, editar choca con la letra de DH-66 (a)).
+- **N-58, la respuesta del tester:** en el alta, la API rechaza al administrador como invitado (VIVO-1C03b, `backend/test/envivo-salas.integracion.test.ts:153`, `400`). En la edición ninguna prueba invita al administrador; la validación es la misma función (`comprobarInvitados`, llamada en el alta y en la edición). VIVO-1D2B-03 salió en verde en su selección.
+- Pasa a la revisión final del manager (suites completas del backend y del frontend, por `shared/`).
+
+## ENVIVO-01ja · Revisión final del manager (2026-12-07): CAMBIOS REQUERIDOS, solo por M-13
+
+- `revision.md`, "## Revisión final — ENVIVO-01ja (2026-12-07)" (líneas 11382 a 11793): 11793 líneas, SHA-256 `b39482b72752a092e5398b26bf70dc6f7c7c540976cd62b72768dccdd96c9cda` (cotejado por el orquestador).
+- Sus corridas, una a la vez: `shared/` lint y build con salida 0; backend lint, build y `prisma validate` con salida 0, M-10 en `e69c9f21…4341`, **suite completa `Test Files  374 passed (374)`, `Tests  4706 passed (4706)`** (281 s), PA-07 limpia (VIVO-1D2B-03 pasó); frontend lint y build con salida 0, **suite completa `Test Files  431 passed (431)`, `Tests  10085 passed (10085)`**. "No se toca", los 21 de "Se toca", las cuatro `*.ataque` nuevas, la migración (`2290b164…fec4`), la definición de terminado y la autorización de las tres rutas: limpios. Las ramas con zona extrema de `hasta-tz-01ja-r1.ataque` solo corren desde PowerShell (O-10): no verificadas por el manager.
+- **M-13 (bloquea):** VIVO-1JA-27 depende de la hora real (elige la zona por la hora de la corrida y arma «hoy» por HTTP con `Date.now()`); contra la regla del humano del 2026-10-07 («una prueba que depende de la hora real es hallazgo») y la regla del reloj de §E10.11. El manager lo había aceptado en su arbitraje anterior: lo corrige y lo registra como desviación suya (el orquestador lo había señalado para arbitraje). Remedio: los cinco casos con `Date` fijo, una sola zona, lejos de la medianoche, y el reloj de vuelta a su estado anterior; ATQ-1JA-25 en verde sin tocarla (si queda en rojo, PARADA); las dos mutaciones de 11b repetidas; la selección de 11d más la envoltura. Sin cambio del plan.
+- Arbitrajes: la constante de 366 días se queda (limpieza final de ENVIVO); O-13 no es de 01ja (viene de 01b), va como P-1 al humano; O-12, al tester de 01jb y a la limpieza final; N-58, el `500` no se provoca por HTTP, al dominio ENVIVO con prioridad alta antes del PR final, como P-2; P-3, la lección del inventario (7) a `AGENTS.md`. Ninguna pregunta bloquea.
+- El bloque para `docs/ESTADO.md` (sección 8), el commit (sección 9, 31 archivos) y el resumen (sección 10) se usan cuando el manager dé M-13 por aprobado.
+
+## ENVIVO-01ja · Corrección de la revisión final por el programador (2026-12-07, 03:04): M-13
+
+- `resumen-programador.md`, "## ENVIVO-01ja · Corrección de la revisión final (2026-12-07)" (desde la línea 6372): 6465 líneas, SHA-256 `c2a4f2ac4a018b17e4bd0975b2344880712aa6d166c164c1b0b5a10b6da98577`.
+- Un solo archivo, de "Se toca": `backend/test/envivo-series-01j.integracion.test.ts`, `8e6143e50315b081a3a0b5cee94dab32647030edd166d1232adb3d8380e102e2` (cotejado). VIVO-1JA-27 corre con `Date` fijo (`2027-02-10T18:00:00.000Z`, las 12:00 de Ciudad de México, única zona) y devuelve el reloj a su estado anterior. Sin cambio (cotejado): `series-en-vivo.ts` (`8f07e0bb…1c42`), las cuatro `*.ataque` de 01ja y el plan.
+- Lo que declara: el archivo solo, `Tests  35 passed (35)`; la envoltura del tester (ATQ-1JA-25) sin tocarla, `Tests  36 passed (36)` con tres relojes; la selección (50 lectoras, 224 de caminos, 10 de 11d, unión 241, más 7 de `src/core/envivo` y la envoltura) → `Test Files  249 passed (249)`, `Tests  3293 passed (3293)`; `lint` y `build` con salida 0; las dos mutaciones repetidas (3 rojos y 1 rojo), restauradas.
+- **Declarado por el programador, error de proceso:** mientras corría la selección lanzó tres veces `npx vitest list` para los conteos; no corre casos, pero puede levantar el `globalSetup` de Testcontainers: no respetó «una corrida a la vez». La corrida del manager es la que cuenta.
+- Observación suya: dentro de la envoltura, con `Date` congelado, el límite de 10 s de `esperarFormadas` (líneas 246 y 247) no vence; si una retención no se formara, el caso esperaría al `timeout` de Vitest.
+- Pasa a la verificación de M-13 por el manager.
+
+## ENVIVO-01ja · Veredicto final del manager (2026-12-07): APROBADO, y cierre en `docs/ESTADO.md`
+
+- `revision.md`, "## Verificación de M-13 y veredicto final — ENVIVO-01ja (2026-12-07)" (líneas 11795 a 11925): 11925 líneas, SHA-256 `40e21975a9c841229ff10e54391f9c5eddb6a66b55bdbbc3b2a16f998ee20077` (cotejado por el orquestador).
+- Sus corridas sobre el árbol que va al commit, una a la vez: `lint` y `build` del backend con salida 0; el archivo de VIVO-1JA-27 solo, `Tests  35 passed (35)`; la envoltura del tester, `Tests  36 passed (36)`; **la suite completa del backend, repetida: `Test Files  374 passed (374)`, `Tests  4706 passed (4706)`** (280,59 s), PA-07 limpia, VIVO-1D2B-03 en verde. La del frontend, de la revisión final (no cambió): `Test Files  431 passed (431)`, `Tests  10085 passed (10085)`. Con dos mutaciones del archivo de prueba (restaurado a `8e6143e5…`), comprobó que el reloj vuelve a su estado anterior también si el caso falla.
+- No verificado por el manager: las ramas con zona extrema de `hasta-tz-01ja-r1.ataque` (solo corren con `TZ` desde PowerShell; las corrió el tester, O-10).
+- **Cierre en `docs/ESTADO.md`**, transcrito por el orquestador con `cierre_estado_envivo01ja.py` (scratchpad; por anclas únicas, ensayo y aplicación), tal cual la sección 8 de la revisión final con los reemplazos (m1) a (m3): 6 cambios (la línea 5, §2, la fila de clases recurrentes de §3, 15 filas nuevas de §3, la sub-viñeta de §4 y la medición de §6); de 1304 a 1336 líneas, de `bc43f0a1…df18` a **`f0828e32129d40b89c96efd81c7964ebb02a45eecd323c10b43db070ecb33898`**; `git diff --stat`: 35 inserciones y 3 borrados. Copia previa: `ESTADO-antes-cierre-01ja.md` (scratchpad). Nota: el informe del manager dice 14 filas nuevas; su sección 8 trae 15 y se transcribieron las 15. Los cuatro «commit de 01ja» quedan como texto: el hash se pone en el cierre siguiente, como en 01d2a y 01d2b.
+- Para el humano, sin bloquear: P-1 (O-13: «Solo esta» sobre una clase que terminó sin abrirse), P-2 (cuándo se corrige N-58) y P-3 (la lección del inventario (7) a `AGENTS.md`); y, para su información, RE-17, RE-23 y RE-24 dicen «ya se abrieron o ya terminaron».
+- El commit de 01ja: 31 archivos (los 21 de "Se toca", las cuatro `*.ataque` nuevas, los cinco documentos del encargo y `docs/ESTADO.md`); nunca `docs/trabajo/DEPLOY-investigacion-vps.md`.
+
+## ENVIVO-01ja · Decisiones del humano al cierre (2026-12-07)
+
+- **P-1 (O-13), literal:** «Se queda como está (Recomendada)»: una clase que terminó sin abrirse se puede reprogramar o cancelar una por una con «Solo esta»; DH-66 vale para «Esta y las siguientes». Sin cambios de código; la aclaración de DH-66 se anota en el plan al arrancar 01jb.
+- **P-2 (N-58), literal:** «En la limpieza final (Recomendada)»: antes del PR final de ENVIVO, con prioridad alta: una prueba de la edición de una sala con el administrador invitado, y que las dos pruebas de 01d2a dejen de afectar a otras (en la `*.ataque`, con un C-n).
+- **P-3, literal:** «Sí, autorizo el cambio (Recomendada)»: la lección del inventario (7) va a `AGENTS.md`, "Reglas del equipo", y `AGENTS.md` entra en el commit de 01ja.
+- **`AGENTS.md`, cambiado por el orquestador con esa autorización** (`decisiones_cierre_01ja.py`, por dos anclas únicas en la línea 144; copia previa en el scratchpad): el punto (7) suma, con el texto literal de la fila del manager (`revision.md`, línea 11690), «desde ENVIVO-01ja (decisión del humano, 2026-12-07), el inventario (7) busca también los conjuntos exactos que una prueba deriva del código con una expresión regular…», y el motivo suma la PARADA-3. `git diff --stat`: 1 línea cambiada. **SHA-256 resultante: `87704967f21cbd14867121c080040cdce6702aaa3b2f99791dfe0dfba28b05cf`** (antes, `0f4948a7…5422`); desde ahora `AGENTS.md` se verifica contra este hash.
+- **`docs/ESTADO.md`**, con las tres decisiones en sus filas (O-13, N-58 y la lección) y en la medición de 01ja (cinco reemplazos por anclas únicas): 1336 líneas, **SHA-256 `2585398289d47f8f7b8cfc0be4e77120d7e44e180fc70ab3ffe951c306524c9d`**.
+- El commit de 01ja queda en 32 archivos: los 31 del manager y `AGENTS.md`.
+
+## ENVIVO-01ja · Commit (2026-12-07) y arranque de 01jb
+
+- **Commit de 01ja: `a738631`** (`feat(envivo): ENVIVO-01ja, clases en vivo recurrentes en el servidor`; 32 archivos), leído por el orquestador con `git log`. El árbol quedó limpio (solo el archivo ajeno de DEPLOY, sin seguimiento). Los cuatro «commit de 01ja» de `docs/ESTADO.md` se cambian por el hash en el cierre de 01jb.
+- **Mensaje del humano (2026-12-07), literal:** «commit realizado, docker encendido y red de casa». Docker y red autorizados para el 2026-12-07; si las rondas pasan de medianoche, se vuelve a pedir.
+- **Base de 01jb: `a738631`.** Hashes al arrancar: plan `4f38c9651cf0c178251f96c78ab8cdedcb054ce3a86936eed381ded853d98481` (copia `plan-antes-arranque-01jb.md` en el scratchpad); `AGENTS.md` `87704967f21cbd14867121c080040cdce6702aaa3b2f99791dfe0dfba28b05cf`; `CLAUDE.md` `16599580…b1fc`; `docs/DESIGN.md` `a76d7a37…03f1`; `docs/ESTADO.md` `25853982…4c9d`.
+- **`docs/DESIGN.md` §7.35 en 01jb:** está en "Se toca" (16) con su texto literal en §E10.9 del plan aprobado. Como en 01i, el programador no lo escribe: el orquestador lo transcribe al cierre de 01jb, con la autorización expresa del humano y su SHA-256 aquí.
+- Antes del programador: el arquitecto anota en el plan la aclaración de DH-66 que decidió el humano (P-1 (a)) y la base de 01jb.
+
+## ENVIVO-01jb · Notas de arranque en el plan (2026-12-07, 08:16)
+
+- El arquitecto anotó, sin enmienda (nada cambia en "Se toca", 16 archivos, ni en el SQL): la aclaración de DH-66 del humano (O-13: «Solo esta» sobre una clase que terminó sin abrirse se queda como está; DH-66 vale para «Esta y las siguientes»), en §E10.1 y §E10.4; la base de 01jb, `a738631`; un paso 0 de 01jb con el contrato de 01ja comprobado por lectura (sin diferencias; si el programador ve otra cosa, PARADA); O-12 como punto de ataque en §E10.12, con lo esperado en la interfaz (sin línea del conteo y un solo `ErrorDeCampo` con RE-28, texto que ya existía en `shared/src/serie-en-vivo.ts`); el paso 8 (`docs/DESIGN.md` §7.35 lo transcribe el orquestador al cierre, con la autorización del humano); N-55 y la suma por directorios en los resúmenes.
+- **Plan: 8900 líneas, SHA-256 `89dbfa6ba639d2962c0d89269639b1decb292ca86b9d6f15fcb0a5cdfa03fcc5`** (0 CR). Cotejo del orquestador contra `plan-antes-arranque-01jb.md` (`4f38c965…8481`): 33 inserciones y 6 borrados, 9 hunks; el SQL de PARADA-2 (ahora líneas 297 a 341) sigue en `2290b164…fec4`; de «## §E-01d2.» (línea 1634) al final, la misma huella `c1bd0ed0a5e2718f`. El manager verifica este diff con el primer resumen de 01jb.
+- Pasa al programador de frontend (01jb).
+
+## ENVIVO-01jb · Entrega del programador (2026-12-07, 09:00)
+
+- `resumen-programador.md`, "## ENVIVO-01jb · Implementación (2026-12-07)" (desde la línea 6467): 6736 líneas, SHA-256 `8b435340ff595dd4cca55663ef806aacf90b33a6e2032d9b1bdd151930275ee3`.
+- El árbol (cotejado por el orquestador): 15 archivos bajo `frontend/src/` (9 modificados y 6 nuevos), los 15 de "Se toca" sin `docs/DESIGN.md` (`a76d7a37…03f1`, sin cambio); nada en `shared/` ni en `backend/`; ninguna `*.ataque` tocada; plan en `89dbfa6b…cfc5`.
+- Lo que declara: `lint` y `build` con salida 0; la selección de §E10.10 (38 lectoras de todo `src/`, 48 de las pantallas y los ganchos, unión 78; 82 archivos con la suma por directorios) → `Test Files  82 passed (82)`, `Tests  1842 passed (1842)`; 177 casos `VIVO-1JB` en cuatro archivos; ocho mutaciones restauradas (M0 declara una redundancia: `sigueEnVuelo()`); la matriz de avisos y recargas; seis desviaciones declaradas (entre ellas, `tieneSerieGestionable` exige `esZonaValida(zona)`, el reloj en `beforeEach`/`afterEach`, la línea del conteo siempre en el DOM y dos lecturas de VIVO-1JB-20).
+- **Desviación del orquestador:** no pasé al programador la respuesta del humano a "Trabajo en paralelo" y él corrió sin pedirla (lo declaró). La respuesta existe para hoy: la autorización del 2026-12-07 («Sí: Docker encendido, red de casa») era la opción que decía que la otra copia de trabajo no corre pruebas ese día. La corrida que cuenta es la del manager.
+- Pasa a la verificación del manager (con el diff de las notas de arranque del plan).
+
+## ENVIVO-01jb · Verificación del resumen por el manager (2026-12-07): ACEPTADO para la ronda 1; el diff de arranque del plan, APROBADO
+
+- `revision.md`, "## Verificación del resumen del programador — ENVIVO-01jb (2026-12-07)" (líneas 11926 a 12123): 12123 líneas, SHA-256 `3321327916d898a67c123b086aed9c8e04a0e70aca6ca2d00a4eb867f0c1d899` (cotejado por el orquestador).
+- Su corrida coincide con el resumen: `lint` y `build` con salida 0; la selección 38/48/78, `Test Files  82 passed (82)`, `Tests  1842 passed (1842)`; 177 casos `VIVO-1JB`; los 20 ids existen. "No se toca" contra `a738631`: solo los 15 de `frontend/src/`; `AGENTS.md` en `87704967…05cf` y `DESIGN.md` en `a76d7a37…03f1`; ninguna `*.ataque` cambió. La matriz coincide con el código; las reglas de `CLAUDE.md` se cumplen; la interfaz sigue §7.35 (lo visual a 360 px, a la comprobación humana).
+- El diff del plan de arranque (9 hunks): todos notas, sin decisiones nuevas.
+- Las seis desviaciones del programador, aceptadas; la nota del plan «(`cancelRefetch: false`)» de VIVO-1JB-20 es inexacta y se corrige al cierre. La desviación del orquestador (la respuesta de "Trabajo en paralelo"), sin efecto: su corrida coincide.
+- Para el tester, primero seis puntos (el manager espera que los dos primeros fallen): (1) un error que llega después de cambiar «Repetir» o el alcance con la petición en vuelo; (2) la fila pierde la serie gestionable con «Esta y las siguientes» elegido; (3) «Solo esta» tras alternar el alcance (si pisa un cambio sin `409`, es pregunta para el plan); (4) el caso «recarga en vuelo» en las frases 1 a 3; (5) una zona desconocida; (6) el número del botón frente a la línea del conteo a medio escribir.
+
+## ENVIVO-01jb · Ronda 1 del tester (2026-12-07): ROTO, tres hallazgos (T-55 y T-56, medias; T-57, baja)
+
+- `reporte-tester.md`, "## ENVIVO-01jb · Ronda 1 (2026-12-07)" (desde la línea 5436): 5619 líneas, SHA-256 `2ec5adab1498fe81e3232dced98a6a94feb4e5747597474be4da6b333ccdc9d7`. Prueba nueva: `frontend/src/features/envivo/series-01jb-r1.ataque.test.tsx` (45 casos, ATQ-1JB-01 a 14; `14ef1f524d55dbbf41a0477469f1df1c5eb4bbaab1e858425d02b791799e0e84`, cotejado). Su selección: 83 archivos, `Tests  10 failed | 1877 passed (1887)`; los 10 rojos son de su archivo (T-55 a T-57), a propósito. `lint` con salida 0.
+- **T-55 (media):** un `400 VALIDACION` que llega después de que la persona cambió «Repetir» o el alcance con la petición en vuelo no deja ningún mensaje ni mueve el foco (`mostrarErrorDeLaSerie` aplica el error con el modo del envío, no con el que se ve). Hermano: un `SERIE_MODIFICADA` en «Solo esta» deja RE-20 en el formulario de una sola clase.
+- **T-56 (media):** si una recarga trae la serie sin zona con «Esta y las siguientes» elegido, el alcance queda guardado aunque los radios desaparezcan y se reactiva solo cuando la serie vuelve: la confirmación vuelve a «Sí, cancelar clases» y un clic cancelaría toda la cola.
+- **T-57 (baja):** cuando la recarga quita el radio que tenía el foco, el foco va al `h3` «Próximas», fuera de la fila que sigue abierta.
+- Resistieron los puntos 4, 5 y 6 del manager, O-12, O-09, el doble clic, los códigos que redirigen y los `VALIDACION` fuera de contrato en la confirmación. **O-14 (pregunta para el plan):** al alternar a «Esta y las siguientes» y volver a «Solo esta», el `PUT` lleva la versión viva con los valores viejos y pisa el cambio de otra persona sin `409`. O-15: un segundo `PUT` al cerrar y abrir la edición con la petición en vuelo (inofensivo; como en 01f).
+- El tester terminó un `python -` que él mismo había dejado colgado (PID 24556); ningún otro proceso.
+- **Copia del plan antes de la corrección:** `plan-antes-e10-u.md` (scratchpad), 8900 líneas, `89dbfa6ba639d2962c0d89269639b1decb292ca86b9d6f15fcb0a5cdfa03fcc5`.
+- Pasa al arquitecto: lo esperado en T-55 a T-57 con sus hermanos y la respuesta a O-14.
+
+## ENVIVO-01jb · Corrección del plan por la ronda 1 (2026-12-07): §E10.U
+
+- El arquitecto escribió lo esperado para T-55, T-56 y T-57 y resolvió O-14, sin pregunta para el humano (cada punto, según él, se sigue de lo aprobado): **T-55**, la regla de los `VALIDACION` fuera de contrato (el destino se decide con la vista que hay al llegar la respuesta; el campo que esa vista no pinta va al `MensajeError`; sin bloquear «Repetir» ni el alcance durante el vuelo); **T-56**, N-46 de §E10.9 (sin serie gestionable, el alcance de la edición y el de la confirmación vuelven a «Solo esta» y no se reactivan solos); **T-57**, el inventario (6) (el foco a «Entrar» o «Iniciar» de la fila, o a lo abierto de esa fila); **O-14**, T-12 de 01f (la versión es la de los valores que se ven: «Solo esta» conserva la versión con que se abrió; se quita `setVersionEditada(sesion.version)` de `handleCambiarAlcance`). O-15 queda como observación.
+- **C-59** (ronda 0 bis del tester): ATQ-1JB-04 fijaba la versión viva y el éxito; pasa a `version: 0`, `SESION_MODIFICADA` con T-34 y sin pisar el cambio. Pruebas nuevas VIVO-1JB-21 a 23; dos filas nuevas en la matriz; lista cerrada vacía; paso 11 de 01jb (11a a 11j). "Se toca" sigue en 16.
+- **Plan: 9147 líneas, SHA-256 `a8d98bbf2144a7767d425fd06a3093a687289cb45496ac3c389f13254829c045`** (0 CR). Cotejo del orquestador contra `plan-antes-e10-u.md` (`89dbfa6b…cfc5`): 249 inserciones y 2 borrados, 10 hunks; el SQL de PARADA-2 (líneas 297 a 341) sigue en `2290b164…fec4`; de «## §E-01d2.» (línea 1881) al final, la misma huella `c1bd0ed0a5e2718f`; §E10.U en la línea 1765. Pasa a la verificación del manager.
+
+## ENVIVO-01jb · Verificación de §E10.U por el manager (2026-12-07): CAMBIOS (M-14, M-15 y M-16)
+
+- `revision.md`, "## Verificación de la corrección del plan por la ronda 1 — ENVIVO-01jb (2026-12-07)" (líneas 12124 a 12269): 12269 líneas, SHA-256 `e6dfb36be9b1b37a210ebf785677e8a01dea40ab4aa0461a990b6e8047ac6445` (cotejado por el orquestador). Sin suites.
+- Su diff coincide con el del orquestador; nada aprobado cambia de sentido. **Ninguna decisión del humano escondida:** O-14 se sigue de «Edición concurrente» de ESSENTIALS y de T-12 de 01f (la línea que se quita la agregó 01jb); T-56, de N-46; T-55, de `CLAUDE.md` y de la regla (iv); `data-foco-de-lo-abierto` es un detalle de implementación (recomienda, sin bloquear, una frase sobre el foco en §7.35).
+- **M-14:** el plan se contradice cuando la vista de la respuesta pinta un campo que la del envío no pintaba (§E10.9 pide `ErrorDeCampo`; `destinoEnLaVista`, `MensajeError`); recomienda: bajo su campo solo si lo pintan las dos vistas, y el caso en VIVO-1JB-21. **M-15:** «Iniciar ahora» está en la tabla de hermanos pero ni §E10.7, ni 11d, ni VIVO-1JB-21 lo cubren. **M-16:** la recarga que pide un `SERIE_MODIFICADA` puede traer la fila sin serie gestionable y chocan dos reglas en el mismo render; recomienda que gane lo de hoy más el alcance de vuelta a «Solo esta», y el caso en VIVO-1JB-22.
+- Sin bloquear: la cita «línea 7101» (hoy 7348) y la mutación del reinicio del alcance en `formulario-sesion.tsx`. C-59: las anclas son únicas, pero el literal se lee **sin los 3 espacios de sangría** de la viñeta del plan (avisar al tester).
+- **Copia del plan antes de la corrección de M-14 a M-16:** `plan-antes-e10-u-m14.md` (scratchpad), 9147 líneas, `a8d98bbf2144a7767d425fd06a3093a687289cb45496ac3c389f13254829c045`.
+
+## ENVIVO-01jb · Corrección de §E10.U por M-14 a M-16 (2026-12-07)
+
+- El arquitecto corrigió las tres en una pasada, sin pregunta para el humano: **M-14**, un campo va bajo su `ErrorDeCampo` solo si lo pintan las dos vistas (la del envío y la que se ve); si no, al `MensajeError` (VIVO-1JB-21 (a2)). **M-15**, «Iniciar ahora» se comporta como «Programar» (su error con `enviadaEn = "programar"`; su éxito reinicia también los valores de la serie; VIVO-1JB-21 (b2)). **M-16**, un solo bloque de estado derivado: primero el conflicto pendiente (gana la conducta de hoy, más el alcance a «Solo esta»), y solo sin conflicto el reinicio de T-56 (VIVO-1JB-22 (e), con dos mutaciones más). De paso: la regla de 01f citada por su texto; la nota de la sangría de C-59; los hermanos uno por uno; y una viñeta sobre el foco sumada al texto de `DESIGN.md` §7.35 de §E10.9 (recomendación del manager; se transcribe al cierre con la autorización del humano).
+- **Plan: 9200 líneas, SHA-256 `3b3933cab2b480fa1db6febec7af7510da43181609b58f2ab57c85cd2235cd4a`** (0 CR). Cotejo del orquestador contra `plan-antes-e10-u-m14.md` (`a8d98bbf…c045`): 1 file changed, 68 insertions(+), 15 deletions(-), 19 hunks; el SQL de PARADA-2 (líneas 297 a 341), `2290b164c1987f3bfab5fa601ec06cd5356552988557b1dbec922be61390fec4`; de «## §E-01d2.» (línea 1934) al final, la huella `c1bd0ed0a5e2718f`.
+- Pasa a la verificación del manager.
+
+## ENVIVO-01jb · Verificación de M-14 a M-16 por el manager: CAMBIOS (M-17 y M-18), transcritos por el orquestador (2026-12-07)
+
+- `revision.md`, "## Verificación de M-14 a M-16 en el plan — ENVIVO-01jb (2026-12-07)" (líneas 12270 a 12339): 12339 líneas, SHA-256 `e9eedd0d4cca1c8e721df15898e2cab82c3b23bb21db24479c72eabd6778fa22`. M-14, M-15 y M-16, resueltas; quedaban dos frases con la regla anterior: **M-17** (la fila de T-55 de la matriz de §E10.11, columna «En vuelo a la vez») y **M-18** (la variante con T-39 de VIVO-1JB-22 (e)). El manager dio el texto exacto de cada reemplazo; ninguna pide decisión del humano. La viñeta del foco de §7.35 cabe en lo aprobado; al pedir la autorización de `DESIGN.md` se le dice al humano que se sumó después, con su texto.
+- **Nota de transcripción (regla "Transcripción con cotejo"):** el orquestador aplicó al plan los dos reemplazos tal cual, sin cambiar contenido, con un script por anclas únicas (cada ancla, una sola vez; los textos nuevos leídos de `revision.md`, líneas 12291 y 12303). Copia previa: `plan-antes-m17.md` (scratchpad), 9200 líneas, `3b3933cab2b480fa1db6febec7af7510da43181609b58f2ab57c85cd2235cd4a`. Cotejo: `git diff --no-index -U0` → 2 inserciones y 2 borrados, hunks `@@ -1279 +1279 @@` (M-18, VIVO-1JB-22 (e)) y `@@ -1350 +1350 @@` (M-17, la matriz); 0 CR; el SQL de PARADA-2, sin cambio.
+- **Plan resultante: 9200 líneas, SHA-256 `b2cc60b25f4f2301ceabe7ccac0ffd8079082d54bd30ddfabb6bfe5b3294d1ed`.** El manager verifica el diff.
+
+## ENVIVO-01jb · Verificación de M-17 y M-18 por el manager (2026-12-07): APROBADO para la ronda 0 bis y el programador
+
+- `revision.md`, "## Verificación de M-17 y M-18 — ENVIVO-01jb (2026-12-07)" (líneas 12339 a 12350): 12350 líneas, SHA-256 `4e4500e93a32a173a9e44424d29b4af591002ae975a0def71cb25b0c8c90466b` (cotejado). El diff de la transcripción, verificado: solo los dos hunks, con los textos literales; las frases viejas ya no aparecen; M-14 a M-18 sin contradicción en el plan. Sin suites.
+- **Plan vigente: 9200 líneas, SHA-256 `b2cc60b25f4f2301ceabe7ccac0ffd8079082d54bd30ddfabb6bfe5b3294d1ed`.**
+- Pasa a la ronda 0 bis del tester (C-59, con las anclas sin la sangría de la viñeta); después, el programador (paso 11 de 01jb).
+
+## ENVIVO-01jb · Ronda 0 bis del tester (2026-12-07): C-59 aplicado
+
+- `frontend/src/features/envivo/series-01jb-r1.ataque.test.tsx`: de `14ef1f524d55dbbf41a0477469f1df1c5eb4bbaab1e858425d02b791799e0e84` a `2e853617f6be0974c3767b58d306a98d4a1c348fb6d81e6256c055141f7a1b79` (cotejado por el orquestador). `git diff --no-index --stat` contra su copia: 6 inserciones y 4 borrados, dos bloques dentro de ATQ-1JB-04. Las dos anclas, leídas sin la sangría de la viñeta, aparecieron una vez cada una.
+- Corridas: el archivo, `Tests  11 failed | 34 passed (45)`: los 10 rojos de la ronda 1 (T-55 a T-57) y ATQ-1JB-04, el rojo nuevo y esperado (espera `version: 0` y recibe `1`, por `setVersionEditada(sesion.version)`); `npm run lint`, salida 0.
+- Reporte: `reporte-tester.md`, "## ENVIVO-01jb · Ronda 0 bis (2026-12-07)". Pasa al programador (paso 11 de 01jb).
+
+## ENVIVO-01jb · Corrección de la ronda 1 por el programador (2026-12-07)
+
+- `resumen-programador.md`, "## ENVIVO-01jb · Corrección de la ronda 1 (2026-12-07)" (desde la línea 6738): 6836 líneas, SHA-256 `289606e62e9478e9d0c9ae58af3be18172e285dca1911a92be2b905a7bb52fe6`.
+- Ocho archivos, todos de "Se toca" (`types.ts`, `lib.ts`, `hooks.ts`, `components/formulario-sesion.tsx`, `components/fila-de-sesion.tsx` y tres de sus pruebas). Lo que declara: `lint` y `build` con salida 0; la selección de 11i (38 lectoras, 51 de pantallas y funciones, unión 81; más 3 de `envivo` fuera de la unión y `tokens-r1.ataque`) → `Test Files  85 passed (85)`, `Tests  1953 passed (1953)`; el archivo del tester solo, `Tests  45 passed (45)`, sin tocarlo; 49 casos nuevos para VIVO-1JB-21 a 23; ocho mutaciones restauradas (en la 5, un primer intento dejó un bucle de renders y lo repitió quitando el bloque entero).
+- Sin cambio (cotejado): el archivo del tester (`2e853617…1b79`), el plan (`b2cc60b2…d1ed`), `docs/DESIGN.md` (`a76d7a37…03f1`); nada en `shared/` ni `backend/`.
+- Pasa a la verificación del manager antes de la ronda 2 del tester.
+
+## ENVIVO-01jb · Verificación de la corrección de la ronda 1 por el manager (2026-12-07): ACEPTADO para la ronda 2
+
+- `revision.md`, "## Verificación de la corrección de la ronda 1 — ENVIVO-01jb (2026-12-07)" (líneas 12351 a 12454): 12454 líneas, SHA-256 `ab54b9326baa930f7571eb128a1d9983098d7c4c6e552bd8b025852e081342ae` (cotejado por el orquestador).
+- Su corrida coincide con el resumen: `lint` y `build` con salida 0; la selección 38/51/81, `Test Files  85 passed (85)`, `Tests  1953 passed (1953)`; 49 casos nuevos; el archivo del tester en `2e853617…`. "No se toca" contra `a738631`, cumple.
+- El código contra el plan: el bloque de estado derivado sigue el orden de M-16 y **no puede ciclar** (cada bloque deja falsa su condición en la misma pasada); el bucle de la mutación 5 lo causó la mutación, no el código. «Iniciar ahora», O-14, T-57, la tabla de hermanos y la matriz coinciden fila por fila.
+- Sin bloquear: `lib.ts:1225` (`fuera[1] ?? ""` podría dar un `MensajeError` vacío con un error sin texto; hoy no se alcanza) y el foco en «Duración» al perderse la serie (sin caso propio).
+- Para la ronda 2, además de los seis puntos anteriores: cambiar la vista y soltar la respuesta en el mismo tic; el conflicto pendiente con las otras tres formas de perder la serie; un conflicto registrado y luego «Solo esta» antes de la recarga; el foco en «Duración»; muchas recargas seguidas con un error de campo a la vista.
+
+## ENVIVO-01jb · Ronda 2 del tester (2026-12-07, 10:46): ROTO (T-58, media; O-16 y O-17)
+- `reporte-tester.md`, «## ENVIVO-01jb · Ronda 2 (2026-12-07)» (líneas 5677 a 5820): 5820 líneas, SHA-256 `53be59afa52ab2bcdec9d819aeee2500375d086bef2e4f5f53d71f98f8a74128` (cotejado por el orquestador).
+- `frontend/src/features/envivo/series-01jb-r2.ataque.test.tsx` (nuevo, 48 casos, ATQ-1JB-15 a 25): SHA-256 `76af37c311f50350a651ee676f7435d80f09c2a103b739ab5279b397e5417e00`. `series-01jb-r1.ataque.test.tsx`, sin cambio: `2e853617f6be0974c3767b58d306a98d4a1c348fb6d81e6256c055141f7a1b79`. Los dos cotejados por el orquestador. El plan y `revision.md`, sin cambio (`b2cc60b2…1ed` y `ab54b932…42ae`).
+- Corridas del tester (frontend, una a la vez; el backend no corrió): la selección de §E10.U 38/52/82, `Test Files  1 failed | 85 passed (86)`, `Tests  3 failed | 1998 passed (2001)`; suma por directorios 82 + 3 + 1 = 86; `lint` con salida 0. Seis mutaciones sobre `formulario-sesion.tsx` (de "Se toca"), restauradas e idénticas.
+- **T-58 (media):** con el `PUT …/siguientes` en vuelo, la recarga que quita la serie (T-56) y la respuesta llegan en el mismo tic, sin un render entre las dos. Con `500`, `VALIDACION` de `dias` y `VALIDACION` de `titulo`, el formulario queda en «Solo esta» sin ningún mensaje. La respuesta lee `vistaRef` (escrita en un efecto) todavía en «siguientes» y, en el render siguiente, el reinicio de T-56 borra lo que se acababa de aplicar. Casos «ATQ-1JB-21 (c, 500)», «(c, VALIDACION de dias)» y «(c, VALIDACION de titulo)».
+- **O-16:** en el mismo tic, `SERIE_MODIFICADA` deja RE-20 por el reemplazo de M-16 y no por el «sin conflicto» de la tabla; un solo mensaje, sin daño. **O-17:** `destinoEnLaVista` puede dar un «general» vacío (`lib.ts:1226`), que la pantalla no alcanza (8 casos de interfaz lo confirman).
+- **Destino, decidido por el orquestador:** al arquitecto, no directo al programador. El hueco está en el mecanismo que el plan prescribe (§E10.7: «una ref con la vista que se ve, escrita en un efecto en cada render» y el reinicio de T-56 en el render); el programador no cambia el plan. Es la segunda ronda en ROTO: la ronda 3 es la última antes de escalar.
+- Copia del plan antes de la corrección: `scratchpad/envivo01/plan-antes-e10-v.md`, 9200 líneas, SHA-256 `b2cc60b25f4f2301ceabe7ccac0ffd8079082d54bd30ddfabb6bfe5b3294d1ed`.
+
+## ENVIVO-01jb · §E10.V, corrección del plan por la ronda 2 (arquitecto, 2026-12-07, 10:57): LISTO, sin preguntas para el humano
+- `plan.md`: 9200 → 9393 líneas, SHA-256 `6aa7a1dcc6d3be886d5a441b63842a4c946ed0b5ee24e45cb4c63341424c4801` (calculado por el orquestador; el arquitecto no tiene terminal). §E10.V en las líneas 1966 a 2125; «## §E-01d2.» pasa a la 2127.
+- Cotejo del orquestador (`git diff --no-index -U0` contra `scratchpad/envivo01/plan-antes-e10-v.md`): 11 hunks, todos dentro de §E10: `@@ -2` (cabecera), `-566` y `-570` (§E10.7), `-689` y `-697` (§E10.9), `+908` (C-60 en §E10.10), `+1295` y `+1354` (§E10.11), `+1526,28` (paso 12 de §E10.14), `+1587` (§E10.15) y `+1966,161` (§E10.V). El SQL de PARADA-2 (líneas 297 a 341) y todo desde «## §E-01d2.» quedan idénticos (huellas `2290b164c1987f3b` y `c1bd0ed0a5e2718f`).
+- **El remedio:** el destino de un error del formulario se decide en el render que lo pinta, con la vista de esa pasada y después de los reinicios de M-16 y T-56. La respuesta se guarda (`respuestaPorAplicar`) y el bloque único de estado derivado gana un paso 4. `vistaRef` y su efecto se quitan; `campoConFocoRef` pasa a estado; función pura nueva `aplicacionDeLaRespuesta`. Archivos: `types.ts`, `lib.ts` y `formulario-sesion.tsx` ("Se toca" sigue en 16).
+- **O-16:** `SERIE_MODIFICADA` en el mismo tic va por el camino de la tabla (RE-20 sin conflicto; lo escrito se conserva). Pide **C-60** del tester sobre «ATQ-1JB-21 (c, SERIE_MODIFICADA)» de `series-01jb-r2.ataque.test.tsx` (ronda 0 ter). **O-17:** a la limpieza final de ENVIVO. **El orden inverso:** se queda (lo aprobado de T-56). **`DESIGN.md` §7.35:** sin cambio.
+- Pruebas nuevas VIVO-1JB-24 y 25, con cinco mutaciones reales; lista cerrada de pruebas normales, vacía por grep; paso 12 (12a a 12g). Lo que jsdom no puede probar (el descarte de una respuesta por un envío nuevo, V.2.5) lo verifica el manager leyendo el código.
+- Sigue: la revisión del manager de §E10.V, antes de la ronda 0 ter y del programador.
+
+## ENVIVO-01jb · Revisión del manager de §E10.V (2026-12-07): CAMBIOS REQUERIDOS (M-19 y M-20); nada para el humano
+- `revision.md`, líneas 12456 a 12586: 12586 líneas, SHA-256 `aed8a71e770d40c07611fe3e11c432031104b6b2b3ad793b8403d15413295c91` (cotejado por el orquestador). El plan, sin cambio (`6aa7a1dc…4801`); su diff coincide con el cotejo del orquestador (11 hunks; el SQL y la cola, idénticos).
+- El mecanismo se aprueba: aplicar la respuesta en el render, después de M-16, T-56 y T-39, cierra las dos mitades de T-58. Sin decisión del humano (el aviso al desmontar usa los textos de hoy y la regla de 01f; O-16 es la fila de §E10.U en el mismo tic; O-17 se difiere). C-60, válido (cada ancla, una vez). La lista cerrada vacía, confirmada con su propio grep. V.2.5 se verifica leyendo el código, con condiciones.
+- **M-19:** a V.4 le falta el fallo de la lista que llega en el mismo tic que el `409` (`fallosDeLaListaRef` también se escribe en un efecto): la persona ve T-39 en lugar de T-34. Remedio, solo de texto: el caso en V.4 con la regla de T-14 ya aprobada y por qué no lleva caso propio; el código no cambia.
+- **M-20:** V.2.4 manda un efecto con `[]` cuya limpieza llama a `claseEnSoloLecturaAhora()`, nueva en cada render: `exhaustive-deps` avisará y, si se agrega la dependencia, la limpieza corre en cada confirmación (aviso más `MensajeError`). Remedio: decir cómo queda la dependencia (por ejemplo, `useClaseEnSoloLecturaAhora` estable con `useCallback`, en `hooks.ts`, que ya es de "Se toca"), VIVO-1JB-24 (a), (b) y (d) con cero avisos y una sexta mutación.
+- Detalles menores para el resumen del programador: el paso 4 limpia `errorGeneral` también con `"campos"`; el aviso del desmontaje usa la acción `"guardar"` también para «Programar».
+- Copia del plan antes de la corrección de M-19 y M-20: `scratchpad/envivo01/plan-antes-m19.md`, 9393 líneas, SHA-256 `6aa7a1dcc6d3be886d5a441b63842a4c946ed0b5ee24e45cb4c63341424c4801`. Vuelve al arquitecto.
+
+## ENVIVO-01jb · §E10.V, corrección de M-19 y M-20 (arquitecto, 2026-12-07, 11:12): LISTO, sin preguntas ni PARADA
+- `plan.md`: 9393 → 9427 líneas, SHA-256 `6cfda08891749fd692e8fe29117c6b5c928f7aaa1cc28cdf901528365bbe5bfb` (calculado por el orquestador). «## §E-01d2.» pasa a la 2161.
+- Cotejo del orquestador (`git diff --no-index -U0` contra `scratchpad/envivo01/plan-antes-m19.md`): 18 hunks, todos en el paso 12 de §E10.14 (líneas 1530 a 1555) y en §E10.V (1992 a 2160). El SQL de PARADA-2 y todo desde «## §E-01d2.» quedan idénticos (`2290b164c1987f3b` y `c1bd0ed0a5e2718f`).
+- **M-19:** el fallo de la lista en el mismo tic que el `409` queda como estado vecino en V.4, con la regla de T-14; el código no cambia y no lleva caso propio. **M-20:** `useClaseEnSoloLecturaAhora` (`hooks.ts`, de "Se toca") devuelve una función estable con `useCallback`; el efecto del desmontaje depende solo de ella; lo usa además solo `fila-de-sesion.tsx`, dentro de manejadores. VIVO-1JB-24 (a), (b) y (d) afirman cero avisos; sexta mutación real. La selección, sin cambio de cifras (38, 52, 82 y 86). "Se toca" sigue en 16; sin C-n nuevo.
+- Vuelve al manager.
+
+## ENVIVO-01jb · Verificación del manager de M-19 y M-20 (2026-12-07): §E10.V APROBADA; nada para el humano
+- `revision.md`, líneas 12588 a 12634: 12634 líneas, SHA-256 `0f6c830b925f5e5c55a646c68f29160cbe2b9765ecf70b502990acc41b521c2f` (cotejado por el orquestador). El plan vigente: 9427 líneas, `6cfda08891749fd692e8fe29117c6b5c928f7aaa1cc28cdf901528365bbe5bfb`.
+- Su diff coincide con el cotejo del orquestador (18 hunks; el SQL y la cola, idénticos). M-19 y M-20, cerrados: la limpieza corre solo al desmontar (`key={claseId}` en `en-vivo-view.tsx:94`; `queryClient` único); el gancho lo usan solo `formulario-sesion.tsx` y `fila-de-sesion.tsx`; la sexta mutación hace caer (a); la selección sigue en 38, 52, 82 y 86.
+- Detalles menores, sin enmienda: V.10 (1) no nombra `hooks.ts` (las tres pruebas que lo leen no se rompen y entran en la selección; el programador lo confirma en su resumen); `fila-de-sesion.tsx:134` llama al gancho en una flecha que se pasa como prop, no en un manejador (sin conducta nueva).
+- Sigue: ronda 0 ter del tester (solo C-60; se esperan 4 rojos en `series-01jb-r2.ataque`) y después el programador con el paso 12 (12b a 12g).
+
+## ENVIVO-01jb · Ronda 0 ter del tester (2026-12-07, 11:16): C-60 aplicado, sin PARADA
+- `frontend/src/features/envivo/series-01jb-r2.ataque.test.tsx`: `76af37c3…7e00` → SHA-256 `c0dc2574d2dcd6e8e457773925e40ff0becde778b22fae2483a21d9e07a2bc99` (48 casos, 1304 líneas; cotejado por el orquestador). `series-01jb-r1.ataque.test.tsx`, sin cambio (`2e853617…1b79`). El plan, sin cambio (`6cfda088…5bfb`).
+- `reporte-tester.md`, «## ENVIVO-01jb · Ronda 0 ter (2026-12-07)» desde la línea 5822: 5873 líneas, SHA-256 `de12c1f31a11e4522e767739c09f803d28404dcd182a3a456a28312a675f9754`.
+- Corrida de su archivo: `Tests  4 failed | 44 passed (48)`; los 4 rojos esperados del paso 12a (los 3 de T-58 y «(c, SERIE_MODIFICADA)», con `expected 'Álgebra 21' to be 'Mi cola'`). `lint`, salida 0.
+- Sigue: el programador de frontend con el paso 12 (12b a 12g). Los archivos que toca (`types.ts`, `lib.ts`, `hooks.ts`, `formulario-sesion.tsx` y las pruebas `lib-01j`, `formulario-serie-01j` y `alcance-01j`) están en "Se toca" de 01jb (comprobado por el orquestador). Se le pasa la respuesta de "Trabajo en paralelo" de hoy.
+
+## ENVIVO-01jb · PARADA-4 del programador en el paso 12 (2026-12-07, 11:22): el remedio de V.2 no cierra T-58
+- El programador implementó 12b, 12c, 12c bis y 12d al pie de la letra de V.2 (`types.ts`, `lib.ts`, `hooks.ts`, `formulario-sesion.tsx`) y se detuvo: los 4 rojos esperados de `series-01jb-r2.ataque` siguen en rojo. No hizo 12e a 12g ni escribió su resumen (`resumen-programador.md` sigue en `289606e6…2fe6`).
+- Sus corridas: `npx tsc -b`, sin errores; `eslint` de los cuatro archivos, salida 0; `node ../node_modules/vitest/vitest.mjs run src/features/envivo` → `Test Files  1 failed | 31 passed (32)`, `Tests  4 failed | 992 passed (996)` (los 4 rojos de 12a; ninguna prueba normal cayó). La selección completa, `lint` y `build` no corrieron.
+- **Por qué no cierra (comprobado con una traza temporal, quitada; `cmp` idéntico):** la respuesta del `PUT` llega por microtareas y React la pinta enseguida, con la serie todavía presente; la recarga llega a los observadores por el lote de `notifyManager` de TanStack Query (`setTimeout(0)`), en un render posterior, y el reinicio de T-56 borra lo pintado. Para el formulario, el caso del tester es «el orden inverso» que V.4 dejó aprobado como «se limpia sin aviso». La premisa de V.2 (la recarga se ve antes que la respuesta) no se cumple.
+- Estado del árbol (sin commit; las `*.ataque` y el plan, sin cambio: `2e853617…`, `c0dc2574…`, `6cfda088…`): `types.ts` `b687c91d189c…`, `lib.ts` `f2cfed8f9873…`, `hooks.ts` `c7211d192b2c…`, `formulario-sesion.tsx` `100099781d8f…` (huellas de 12 caracteres). Las copias del programador de antes del paso 12 quedan en su temporal (`orig-r2-*`).
+- **Destino, decidido por el orquestador:** vuelve al arquitecto. La revisión del manager de §E10.V tampoco vio el orden real de entrega; se le pide ahora un remedio que no dependa del orden entre la respuesta y la recarga. Copia del plan: `scratchpad/envivo01/plan-antes-parada-12.md` (9427 líneas, `6cfda08891749fd692e8fe29117c6b5c928f7aaa1cc28cdf901528365bbe5bfb`).
+
+## ENVIVO-01jb · §E10.W, corrección del plan por la PARADA-4 (arquitecto, 2026-12-07, 11:32): LISTO, sin pregunta para el humano
+- `plan.md`: 9427 → 9694 líneas, SHA-256 `ecc7c75d5c6921782cea5788fc9c3eeba62a366a557c844b76d87b31fb24ad78` (calculado por el orquestador). §E10.W en las líneas 2188 a 2426; «## §E-01d2.» pasa a la 2428.
+- Cotejo del orquestador (`git diff --no-index -U0` contra `scratchpad/envivo01/plan-antes-parada-12.md`): 16 hunks (278 líneas agregadas, 11 quitadas), todos dentro de §E10: `-2`, `-566`, `-570`, `-684`, `-689`, `+909` (C-61), `-1295`, `+1356`, `+1529`, `+1561,24` (12h a 12m), cinco notas de vigencia en §E10.V (2021, 2038, 2050, 2077 y 2131) y `+2188,240` (§E10.W). El SQL de PARADA-2 y todo desde «## §E-01d2.», idénticos (`2290b164c1987f3b` y `c1bd0ed0a5e2718f`).
+- **La regla nueva:** una recarga nunca borra lo que respondió el servidor; lo vuelve a decidir en la vista que queda. Solo lo descartan la persona (un envío, «Repetir», el alcance o «Cancelar»), el éxito, o el reemplazo de M-16 y T-39. Al perder la serie se limpian solo los errores de la validación local, el conflicto y la recarga fallida. **Queda sin efecto «el orden inverso» de §E10.U y V.4** (limpiar sin aviso un mensaje del servidor), que había derivado el arquitecto, no decidido el humano.
+- **Mecanismo:** el bloque de T-56 devuelve la respuesta a la vista (`respuestaAplicada`) a `respuestaPorAplicar` y el paso 4 la vuelve a aplicar con «Solo esta»; `alcanceQuitadoPorLaRecarga` lleva el `409 SERIE_MODIFICADA` de la cola a M-16 en los dos órdenes. Se quitan `vecesRef`, `porPintarRef`, `aplicada` y los dos efectos de V.2.4 (el aviso al desmontar sale: dependía de «se pintó o no»). Solo cambian `types.ts` y `formulario-sesion.tsx`.
+- **V.3 (O-16) queda sin efecto:** `SERIE_MODIFICADA` con el alcance quitado por la recarga va a M-16. **C-61** del tester (ronda 0 cuater) deshace C-60 y afirma el foco en «Título»; tras C-61 se esperan 3 rojos. M-19 sigue; de M-20 se queda el `useCallback`. VIVO-1JB-24 reescrita con los dos órdenes y cinco mutaciones reales; lista cerrada vacía, revisada; `DESIGN.md` §7.35 sin cambio.
+- Sigue: la revisión del manager de §E10.W.
+
+## ENVIVO-01jb · Revisión del manager de §E10.W (2026-12-07): CAMBIOS REQUERIDOS (M-21 a M-24); nada para el humano
+- `revision.md`, líneas 12636 a 12816: 12816 líneas, SHA-256 `1c89fc4299fab479f25e661694ae21da2c25c733c8a73a9538bbe31a4db4b4b0` (cotejado por el orquestador). El plan, sin cambio (`ecc7c75d…ad78`); su diff coincide con el cotejo del orquestador (16 hunks).
+- Con la autorización del orquestador corrió un solo archivo, sin tocar código: `npx vitest run src/features/envivo/series-01jb-r2.ataque.test.tsx -t "ATQ-1JB-21 \(c"` → «4 failed | 1 passed | 43 skipped»; confirma la traza del programador (la respuesta llega a React antes que la recarga). Deja escrito su error: aprobó V.2 sin comprobar ese orden.
+- La regla de W.3 se aprueba y **no pide decisión del humano**: conservar el mensaje del servidor aplica la regla del humano de los `VALIDACION` fuera de contrato (2026-10-13, «nunca ninguno»); la limpieza de §E10.U la derivaron el arquitecto y el manager. Quitar el aviso al desmontar y deshacer O-16 regresan a conductas aprobadas.
+- **M-21:** una respuesta vieja reaparece tras T-39 y M-16 si después se pierde la serie, y RE-20 de M-16 se borra con una T-56 posterior. **M-22:** VIVO-1JB-24 (j) espera «ningún aviso en los dos órdenes», pero con la fila que sale y la respuesta después, el formulario ya está desmontado y avisa (VIVO-1JB-19, aprobado): la regla de W.1 se limita al formulario montado. **M-23:** las anclas de C-61 se leen sin 5 espacios, no 3 (con 3 aparecen 0 veces: PARADA del tester). **M-24:** volver a aplicar una respuesta de campos mueve el foco de la persona (contradice VIVO-1JB-22 (a) y T-57); solo la primera aplicación lo mueve.
+- Copia del plan antes de la corrección: `scratchpad/envivo01/plan-antes-m21.md`, 9694 líneas, SHA-256 `ecc7c75d5c6921782cea5788fc9c3eeba62a366a557c844b76d87b31fb24ad78`. Vuelve al arquitecto.
+
+## ENVIVO-01jb · §E10.W, corrección de M-21 a M-24 (arquitecto, 2026-12-07, 11:52): LISTO, sin pregunta ni C-n nuevo
+- `plan.md`: 9694 → 9978 líneas, SHA-256 `938f60f123cc78845034f2f372338284016205aa3a00e283ca4e93c9cf960075` (calculado por el orquestador). «## §E-01d2.» queda en la línea 2712 (el arquitecto informó 2709; sus números de línea de W.14 van 3 abajo de los reales: el bloque nuevo es `+2558,154`).
+- Cotejo del orquestador (`git diff --no-index -U0` contra `scratchpad/envivo01/plan-antes-m21.md`): 33 hunks (302 líneas agregadas, 18 quitadas), todos dentro de §E10: cabecera, §E10.7 (570), §E10.9 (684 y 692), la lista de C-n (912), la matriz (1359), el paso 12 (1566 a 1594) y §E10.W (2211 a 2711, con W.14 nueva). El SQL de PARADA-2 y todo desde «## §E-01d2.», idénticos (`2290b164c1987f3b` y `c1bd0ed0a5e2718f`).
+- **M-21:** `respuestaAplicada === null` es «esto fue reemplazado»; M-16 la pone siempre en `null`; T-39 no la toca; T-56 ya no limpia el error general (solo los de campo). **M-22:** la regla de W.1 se limita al formulario montado; (j) afirma por orden. **M-23:** las anclas de C-61, sin los 5 espacios. **M-24:** campo nuevo `yaSeAplico` de `RespuestaPorAplicar`; solo la primera aplicación mueve el foco.
+- W.14: los dos estados por nombre, las trazas en los tres órdenes (y los dos caminos de M-21) y los diez estados vecinos. Mutaciones reales: nueve corridas que deben caer y una que documenta una redundancia. Ningún caso del tester se mueve; lista cerrada vacía; la selección sigue en 38, 52, 82 y 86. `DESIGN.md` §7.35 sin cambio.
+- Vuelve al manager.
+
+## ENVIVO-01jb · Verificación del manager de M-21 a M-24 (2026-12-07): §E10.W APROBADA; nada para el humano
+- `revision.md`, líneas 12818 a 12913: 12913 líneas, SHA-256 `2fd998abf75165ba09a6ec20e23b7f886b0c368a032e5328cd731bba2f41f60c` (cotejado por el orquestador). El plan vigente: 9978 líneas, `938f60f123cc78845034f2f372338284016205aa3a00e283ca4e93c9cf960075`.
+- Su diff coincide con el cotejo del orquestador (33 hunks). Comprobado contra el código: la premisa de «T-56 ya no limpia el error general» (quién escribe `errorGeneral`, línea por línea), «T-39 no la toca» en los dos órdenes, `yaSeAplico` no deja sin foco una primera aplicación, las trazas de W.14.3 y los diez estados vecinos, las nueve mutaciones y la redundancia declarada, y las anclas de C-61 con 5 espacios (una vez cada una).
+- Detalles menores: el plan conserva texto viejo marcado «sin efecto» junto a su corrección (se lee siempre lo marcado *corregido por*); si el aviso T-17 de (l) no sale exactamente una vez, el programador lo dice en su resumen.
+- Sigue: ronda 0 cuater del tester (C-61; se esperan 3 rojos: ATQ-1JB-21 (c, 500), (c, dias) y (c, titulo)) y después el programador con 12i a 12m.
+
+## ENVIVO-01jb · Ronda 0 cuater del tester (2026-12-07): C-61 aplicado, sin PARADA
+- `frontend/src/features/envivo/series-01jb-r2.ataque.test.tsx`: `c0dc2574…bc99` → SHA-256 `a6dff3ee6bddab5f5e5a6a1c145683c7e15714afa84e16d7226143aaf9335ac2` (48 casos, 1305 líneas; cotejado por el orquestador). `series-01jb-r1.ataque.test.tsx`, sin cambio (`2e853617…1b79`). El plan, sin cambio (`938f60f1…0075`).
+- Corrida de su archivo: `Tests  3 failed | 45 passed (48)`; los 3 rojos esperados (ATQ-1JB-21 (c, 500), (c, VALIDACION de dias) y (c, VALIDACION de titulo)); «(c, SERIE_MODIFICADA)», en verde. `lint`, salida 0.
+- Sigue: el programador de frontend con 12i a 12m, sobre el árbol con el intento de V.2. Los archivos que toca (`types.ts`, `formulario-sesion.tsx` y sus pruebas) están en "Se toca" de 01jb. Se le pasa la respuesta de "Trabajo en paralelo" de hoy.
+
+## ENVIVO-01jb · Corrección de la ronda 2 por el programador (2026-12-07, 12:28): TERMINADO, sin PARADA
+- `resumen-programador.md`, «## ENVIVO-01jb · Corrección de la ronda 2 (2026-12-07)» (líneas 6838 a 7113): 7113 líneas, SHA-256 `b8aa00e02aed1e69bdb8a4c8ddd05799e6fc5c3a03d5ee0c9128806d212f4b53` (cotejado por el orquestador). El plan, sin cambio (`938f60f1…0075`). Las `*.ataque`, sin cambio (`2e853617…1b79` y `a6dff3ee…5ac2`).
+- Archivos (SHA-256, cotejados): `types.ts` `dd47941680b995c066ee7aefaf9166a79140e51fdeab60148a78674cef887f0c`; `components/formulario-sesion.tsx` `3b15d56523b239c0e4bb26c431397928ee5d5925e055071a98b3d6665cbc037f`; `alcance-01j.test.tsx` `7d92b7a099e38b03ba9e207badf54df51d9417eba6f15ea33fb56c97eae304a4` (VIVO-1JB-24, 55 casos; 146 en el archivo); `lib-01j.test.ts` `3a5277a0a6d3e27670eeaa75ddbd30c397597e937787c326576b3fee4be4a95c` (VIVO-1JB-25, 15 casos; 52 en el archivo). `lib.ts` (`f2cfed8f…a6e7`) y `hooks.ts` (`c7211d19…6db5`) quedan como en el intento de V.2. `git status`: los mismos 17 archivos de `frontend/` de antes; nada en `shared/` ni `backend/`.
+- Sus corridas (frontend, una a la vez): `npm run lint`, salida 0; `npm run build`, «✓ built in 904ms»; `npx eslint --max-warnings 0` de los cuatro archivos, sin salida; la selección de 12l, 38/52/82, `Test Files  86 passed (86)`, `Tests  2071 passed (2071)` (2001 + 55 + 15); suma por directorios 82 + 3 + 1 = 86. Diez mutaciones restauradas (`cmp`): nueve caen y una documenta la redundancia. T-17 sale una vez en (l), en los dos órdenes.
+- Sigue: la verificación del manager de este resumen, antes de la ronda 3 del tester.
+
+## ENVIVO-01jb · Verificación de la corrección de la ronda 2 por el manager (2026-12-07): ACEPTADO para la ronda 3
+- `revision.md`, «## Verificación del resumen — ENVIVO-01jb, corrección de la ronda 2 (T-58 con §E10.W) — 2026-12-07» (líneas 12914 a 13029): 13029 líneas, SHA-256 `05f1b91258aa39f42229dc566f2fa176245c0f9f9e6ebcb4dc80c36d89d966ae` (cotejado por el orquestador).
+- Su corrida coincide con el resumen: `lint` y `eslint` dirigido, salida 0; `build`, «✓ built in 832ms»; la selección 38/52/82, `Test Files  86 passed (86)`, `Tests  2071 passed (2071)`; VIVO-1JB-24, 55 casos (146 en el archivo); VIVO-1JB-25, 15 (52). Los ocho hashes coinciden. "No se toca" contra `a738631`, limpio; ninguna `*.ataque` cambió; C-61, exacto.
+- El código contra W.4 y W.14, línea por línea: coincide; sin ciclo posible; nada muerto de V.2. **Los tres órdenes de VIVO-1JB-24 son distintos de verdad:** la mutación 9 tumba solo casos A; la 3, (d, B) y (d, mismo tic); y una mutación de diagnóstico suya (D: `null ??` en T-56, restaurada idéntica) tumba solo los 7 del «mismo tic». El orden real del tester en jsdom es el A. Repitió las mutaciones 3, 6, 7, 9 y 10 (redundancia: `55 passed`, con su mecanismo).
+- Lagunas declaradas sin afirmar, a la ronda 3: el estado vecino 8 (la serie que vuelve, sin caso propio) y el 9 (la fila que sale sin vecina, con un `500` en vuelo).
+- Once puntos para la ronda 3 del tester (en `revision.md`). Es la última ronda: si sale ROTO, se escala al humano.
+
+## ENVIVO-01jb · Ronda 3 del tester (2026-12-07, 13:22): ROTO (T-59, media; O-18 y O-19). Se agotaron las tres rondas: se escala al humano
+- `reporte-tester.md`, «## ENVIVO-01jb · Ronda 3 (2026-12-07)» (desde la línea 5932): 6084 líneas, SHA-256 `a1bec9f68800a60b170d72d14f72594f7d26dd26073846ef5d671b9ad9708f8c` (cotejado por el orquestador).
+- `frontend/src/features/envivo/series-01jb-r3.ataque.test.tsx` (nuevo, 61 casos, ATQ-1JB-26 a 41): SHA-256 `d33ba43dcef0a506f85651f3e8eb6fd4565c446a71ccc6c511d6007dac621838`. `series-01jb-r1` y `series-01jb-r2`, sin cambio (`2e853617…1b79` y `a6dff3ee…5ac2`). `formulario-sesion.tsx` quedó en `3b15d565…037f` tras sus doce mutaciones (restauradas). El plan, sin cambio (`938f60f1…0075`).
+- Corridas del tester (frontend, una a la vez): r1 `45 passed`, r2 `48 passed`, r3 `1 failed | 60 passed (61)`; la selección de 12l, 38/53/83, `Test Files  1 failed | 86 passed (87)`, `Tests  1 failed | 2131 passed (2132)`; suma por directorios 83 + 3 + 1 = 87; `lint`, salida 0.
+- **El remedio de T-58 resiste** los once puntos del manager y los extras (ATQ-1JB-26 a 39 y 41, en verde).
+- **T-59 (media):** en «Solo esta», la persona escribe, pulsa «Guardar cambios» y, con el `PUT` en vuelo, elige «Esta y las siguientes»; llega `409 SESION_MODIFICADA` y T-34 se muestra sin registrar el conflicto (la tabla); una recarga posterior quita la serie; T-56 devuelve esa respuesta, el paso 4 la registra en su propia vista y M-16 reemplaza lo escrito y lleva el foco a «Título». Caso «ATQ-1JB-40 (A)». Contradice §E10.9 («nada se reemplaza solo»), W.3 (a) («un conflicto nunca se guarda como respuesta a la vista»), W.4 («T-56 no puede devolver un conflicto») y W.14.4 (2). Causa: `formulario-sesion.tsx:267` guarda toda respuesta que no *registra* un conflicto, también un `409` de otra vista. Diagnóstico del tester (JB3-D1: el paso 4 nunca guarda un destino `"conflicto"`): deja verde el caso y r1, r2, r3 y `alcance-01j` dan `300 passed (300)`.
+- **Desacuerdo para el manager:** en el orden B (la serie se pierde antes del `409`) la respuesta llega a su propia vista y reemplaza, por el mecanismo de hoy. Si A no reemplaza, A y B difieren y hace falta una excepción a W.1 (como M-22); si A reemplaza, el texto del plan es inexacto y «ATQ-1JB-40 (A)» pide un C-n.
+- **O-18:** dos descartes sin efecto observable no declarados como redundancias (JB3-M5 y JB3-M9). **O-19:** su «mismo tic» es el orden A de jsdom.
+- Sigue: el arbitraje del manager del desacuerdo (rondas agotadas) y la pregunta al humano; no se corrige nada sin su decisión.
+
+## ENVIVO-01jb · Arbitraje del manager de T-59 (2026-12-07): ESCALAR AL HUMANO; recomienda una ronda 4 acotada
+- `revision.md`, «## Arbitraje — ENVIVO-01jb, ronda 3 del tester (T-59 y O-18) — 2026-12-07» (líneas 13030 a 13199): 13199 líneas, SHA-256 `99e96603b6b9a0d32efa7845e4653bfd1681678c59191c682112260bef708b31` (cotejado por el orquestador).
+- Su corrida (un solo archivo, `-t "ATQ-1JB-40"`): `1 failed | 1 passed | 59 skipped (61)`; confirma T-59. El defecto es sobre todo del plan (W.4 especifica lo que hace la línea 267 y W.14.2 parte de una premisa falsa: «T-34 solo existe en «Solo esta»»); poco del programador; y suyo, por no cotejar la frase de W.4 con la tabla de §E10.U.
+- **Arbitraje:** en el orden A no se reemplaza (T-34 se queda con lo escrito y el foco no se mueve; nunca se manda una versión vieja; el siguiente «Guardar cambios» recibe otro `409` en su propia vista y entonces M-16 reemplaza); en B y C sí se registra y se reemplaza (T-55). W.1 necesita una segunda excepción, del tipo de M-22. La conducta se sigue de lo aprobado; **lo que es del humano es autorizar la ronda 4.**
+- **Opción (a), recomendada:** enmienda corta del arquitecto (§E10.X) y una línea en `formulario-sesion.tsx` (el paso 4 no guarda un destino `"conflicto"`; el diagnóstico JB3-D1 del tester), más casos en `alcance-01j.test.tsx`; sin C-n; ronda 4 acotada a T-59 y sus vecinos. **Opción (b):** aceptar la conducta de hoy, corregir el texto del plan en cinco lugares y un C-62 del tester; sin tocar código. **Opción (c):** la subentrega queda abierta.
+- Hermanos: de los destinos que guarda la línea 267, solo el de T-59 cambia de efecto al volver por T-56; falta un caso para los avisos que no cierran (`SIN_ACCESO_A_LA_CLASE`, `ROL_NO_PERMITIDO`), que va a la ronda 4. O-18: las dos líneas se dejan y se declaran como redundancias en el resumen.
+- Sigue: la pregunta al humano.
+
+## ENVIVO-01jb · Decisión del humano sobre T-59 (2026-12-07): ronda 4 acotada, autorizada
+- Pregunta del orquestador (con el caso, el daño y tres opciones). Respuesta del humano, literal: «Ronda 4 corta (Recomendada)». La opción decía: una cuarta ronda acotada a T-59; un cambio de una línea de código para que, en ese caso, el formulario conserve lo escrito y el mensaje de que otra persona cambió la clase, y solo reemplace los datos si la persona vuelve a pulsar «Guardar cambios»; pasa por arquitecto, manager, programador y tester, solo sobre este caso y sus vecinos.
+- La autorización vale para T-59 y sus vecinos (los hermanos del arbitraje del manager y O-18). Otro hallazgo fuera de ese alcance en la ronda 4 se vuelve a escalar.
+- Copia del plan antes de la enmienda: `scratchpad/envivo01/plan-antes-e10-x.md`, 9978 líneas, SHA-256 `938f60f123cc78845034f2f372338284016205aa3a00e283ca4e93c9cf960075`. Va al arquitecto (§E10.X).
+
+## ENVIVO-01jb · §E10.X, ronda 4 acotada a T-59 (arquitecto, 2026-12-07, 13:48): LISTO, sin pregunta ni C-n
+- `plan.md`: 9978 → 10226 líneas, SHA-256 `b160f6f4994d8856f045b3ac9c6271932fb02bc9ee34910212b108c36fa9cc4b` (calculado por el orquestador). §E10.X en las líneas 2751 a 2959; «## §E-01d2.» pasa a la 2960.
+- Cotejo del orquestador (`git diff --no-index -U0` contra `scratchpad/envivo01/plan-antes-e10-x.md`): 14 hunks (255 líneas agregadas, 7 quitadas), todos dentro de §E10: cabecera, 691 (T-57), 712 (§E10.9), 1257 (el caso espejo), 1359 (la matriz), `+1598,28` (paso 13, 13a a 13g), W.1 (2240), W.3/W.4 (2258, 2305, 2345), W.14 (2601, 2616, 2708) y `+2751,209` (§E10.X). El SQL de PARADA-2 y todo desde «## §E-01d2.», idénticos (`2290b164c1987f3b` y `c1bd0ed0a5e2718f`).
+- **El remedio:** la línea 267 de `formulario-sesion.tsx` pasa a `setRespuestaAplicada(respuestaPorAplicar.destino.tipo === "conflicto" ? null : respuestaPorAplicar)`. En el orden A, T-34 y lo escrito se quedan y el foco no se mueve; el reenvío manda `version: 0`, recibe el `409` en su propia vista y M-16 reemplaza. En B y C, M-16 reemplaza al llegar. W.1 gana una segunda excepción, del tipo de M-22.
+- VIVO-1JB-24 suma (n) (T-59 en A, B y el mismo tic) y (o) (`SIN_ACCESO_A_LA_CLASE` y `ROL_NO_PERMITIDO`); once mutaciones que deben caer (la 10 deja de ser redundancia); O-18, declarado como redundancias en el resumen; lista cerrada vacía; sin C-n; `DESIGN.md` §7.35 sin cambio. Paso 13: una línea de código y casos en `alcance-01j.test.tsx`; la selección, 38/53/83, 87 archivos, 0 rojos al terminar.
+- Sigue: la revisión del manager de §E10.X.
+
+## ENVIVO-01jb · Revisión del manager de §E10.X (2026-12-07): CAMBIOS REQUERIDOS (M-25 a M-27, solo texto); nada para el humano
+- `revision.md`, «## Revisión del plan — §E10.X, ronda 4 acotada a T-59 — 2026-12-07» (líneas 13200 a 13299): 13299 líneas, SHA-256 `1db6807304a217fad45651788f8e2a40e58fd3fe33025dea77316bc31bea8b6a` (cotejado por el orquestador). El plan, sin cambio (`b160f6f4…cc4b`); su diff coincide con el cotejo del orquestador (14 hunks).
+- Se aprueba la línea nueva, las trazas de X.3 en los tres órdenes (el reenvío con `version: 0`, el `409` en su propia vista y M-16 una sola vez), el invariante de X.2 (cotejado con la tabla de destinos) y la corrección del arquitecto a la tabla del manager (`guardarOAvisar`, 378 a 381). Ninguna prueba existente cambia de resultado.
+- **M-25:** dos frases corregidas contradicen texto vigente (691: restringir a un conflicto «mostrado sin registrar»; 712: la frase «al volver al alcance del envío…» vale para «Esta y las siguientes»). **M-26:** las mutaciones 10 y 11 vigilan lo mismo; la 10 se reemplaza por una que no debe caer y se declara como redundancia («diez que deben caer y una de redundancia»). **M-27:** el caso (n, mismo tic) acepta una salida que no es ninguna de sus dos ramas; debe exigir exactamente una de dos ramas completas, con la versión que se manda después, y fallar con mensaje si no se cumple ninguna.
+- Sin bloquear: W.14.1 (2606), el grep de X.9 con las siete pruebas de 01f, el número esperado de casos al terminar en 13d (2141, si el arquitecto lo confirma) y una marca opcional en W.3 (a).
+- Copia del plan antes de la corrección: `scratchpad/envivo01/plan-antes-m25.md`, 10226 líneas, SHA-256 `b160f6f4994d8856f045b3ac9c6271932fb02bc9ee34910212b108c36fa9cc4b`. Vuelve al arquitecto.
+
+## ENVIVO-01jb · §E10.X, corrección de M-25 a M-27 (arquitecto, 2026-12-07): LISTO, sin pregunta ni C-n
+- `plan.md`: 10226 → 10265 líneas, SHA-256 `2ebd9b90330f481af1eef6b46aedc83e2217051307f344ecee28c46aa43be7e0` (calculado por el orquestador). «## §E-01d2.» pasa a la 2999.
+- Cotejo del orquestador (`git diff --no-index -U0` contra `scratchpad/envivo01/plan-antes-m25.md`): 10 hunks (45 líneas agregadas, 6 quitadas): 691, 712, el paso 13 (1601 a 1622), W.3 (a) (2269), W.14.1 (2616) y §E10.X (2908, 2937 y 2968). El SQL de PARADA-2 y todo desde «## §E-01d2.», idénticos (`2290b164c1987f3b` y `c1bd0ed0a5e2718f`).
+- M-25: 691 restringida a un conflicto mostrado sin registrar; 712 marcada (vale para «Esta y las siguientes»). M-26: la mutación 10 nueva no debe caer y se declara como redundancia; diez que deben caer y una de redundancia; en esta ronda se corren la 8, la 10 nueva y la 11. M-27: (n, mismo tic) exige exactamente una de dos ramas completas y falla con mensaje si no se cumple ninguna. 13d: se esperan 2141 casos. La línea de producción no cambia.
+- Vuelve al manager.
+
+## ENVIVO-01jb · Verificación del manager de M-25 a M-27 (2026-12-07): §E10.X APROBADA; nada para el humano
+- `revision.md`, «## Verificación de M-25 a M-27 — §E10.X — 2026-12-07» (líneas 13300 a 13346): 13346 líneas, SHA-256 `274d9628f253af91d68e053bc8d0a8f0fe42f283758cdda5718600942eed25b8` (cotejado por el orquestador). El plan vigente: 10265 líneas, `2ebd9b90330f481af1eef6b46aedc83e2217051307f344ecee28c46aa43be7e0`.
+- Su diff coincide con el cotejo del orquestador (10 hunks). M-25, M-26 y M-27, cerrados; los cuatro detalles menores, corregidos. Detalle nuevo, sin enmienda: la mutación 10 nueva se corre también contra `series-01jb-r1`, `-r2`, `-r3.ataque` y `alcance-01j`, con la cifra en el resumen.
+- Sigue: el programador de frontend con el paso 13 (una línea en `components/formulario-sesion.tsx` y los casos (n) y (o) en `alcance-01j.test.tsx`; los dos, de "Se toca"). Se le pasa la respuesta de "Trabajo en paralelo" de hoy.
+
+## ENVIVO-01jb · Corrección de la ronda 3 por el programador (2026-12-07, 14:09): TERMINADO, sin PARADA
+- `resumen-programador.md`, «## ENVIVO-01jb · Corrección de la ronda 3 (2026-12-07)» (líneas 7115 a 7222): 7222 líneas, SHA-256 `a1e3a56928ee507ab8e12c0a6f54de757683a4451bad5c0eee860680a0322d69` (cotejado por el orquestador). El plan, sin cambio (`2ebd9b90…e7e0`). Las tres `*.ataque`, sin cambio (`2e853617…`, `a6dff3ee…`, `d33ba43d…`).
+- Archivos (SHA-256, cotejados): `components/formulario-sesion.tsx` `d0ba204613642d87bb4e0681268a6eb4a2430513770fddb5a895d95a80136ba4` (el comentario de X.2 y la línea, que Prettier partió en tres: 266 a 270); `alcance-01j.test.tsx` `442cd5bb9966ffa3bd678ec71260faa7e33428c99ca9b2da485881fb1588d241` (9 casos nuevos: 5 de (n) y 4 de (o)). `types.ts`, `lib.ts`, `hooks.ts` y `lib-01j.test.ts`, sin cambio. `git status`: los 18 archivos de `frontend/` (los 17 de antes más `series-01jb-r3.ataque`).
+- Sus corridas (frontend, una a la vez): `lint`, salida 0; `build`, «✓ built in 908ms»; `eslint --max-warnings 0` del formulario, sin salida; la selección de 12l, 38/53/83, `Test Files  87 passed (87)`, `Tests  2141 passed (2141)`; suma por directorios 83 + 3 + 1 = 87. «ATQ-1JB-40 (A)», en verde.
+- Mutaciones (restauradas, `cmp`): la 8 tumba 7 casos; la 11, 4; la 10 nueva, contra r1, r2, r3 y `alcance-01j`, `Tests  309 passed (309)` (redundancia declarada con su mecanismo). O-18, declarado.
+- **Observación del programador:** en (n, mismo tic) se dio la **rama A**, no la B/C que esperaban el plan y el manager (el caso pasa porque exige exactamente una rama completa). Su explicación, que no midió: en ese arnés la recarga retenida se suelta de forma asíncrona y el rechazo del `PUT` llega primero. Se le pide al manager conciliarlo con su mutación D.
+- Sigue: la verificación del manager de este resumen, antes de la ronda 4 del tester.
+
+## ENVIVO-01jb · Verificación de la corrección de la ronda 3 por el manager (2026-12-07): ACEPTADO para la ronda 4
+- `revision.md`, «## Verificación del resumen — ENVIVO-01jb, corrección de la ronda 3 (T-59, paso 13) — 2026-12-07» (líneas 13347 a 13456): 13456 líneas, SHA-256 `76834afde8c1c50b0da6b9eb352066eb4c2fe659d87e8221317dc23a63bb9cdf` (cotejado por el orquestador).
+- Su corrida coincide con el resumen: `lint` y `eslint`, salida 0; `build`, «✓ built in 842ms»; la selección 38/53/83, `Test Files  87 passed (87)`, `Tests  2141 passed (2141)`; la mutación 11 tumba los mismos 4 casos; la 10 nueva, `309 passed (309)`. Los diez hashes coinciden; "No se toca" contra `a738631`, limpio; la línea es la de X.2 letra por letra.
+- **Conciliación de la rama A** (medida con una traza temporal en `formulario-sesion.tsx`, de "Se toca": copia, ancla única y restauración idéntica; el archivo sigue en `d0ba2046…6ba4`, cotejado por el orquestador): (n, mismo tic) es el orden A; (d, mismo tic) y (a, mismo tic, 500) de la ronda 2 son el orden C. Lo que afirma el resumen de la ronda 2 sigue siendo cierto; fallaba la expectativa del plan y del manager. La causa que dio el programador (resumen, 7144) no se sostiene: cambia la petición (la ruta 3 frente a `…/siguientes`), no cómo se suelta la recarga; detalle menor. (n, B) cubre entera la rama B/C; el orden C para T-59 queda declarado como no producible en este arnés.
+- Siete puntos para la ronda 4 del tester (en `revision.md`).
+
+## ENVIVO-01jb · Ronda 4 del tester (2026-12-07, 14:38): RESISTE (O-20 y O-21; ningún hallazgo, ni dentro ni fuera del alcance)
+- `reporte-tester.md`, «## ENVIVO-01jb · Ronda 4 (2026-12-07)» (desde la línea 6086): 6185 líneas, SHA-256 `2511e484f24c90868900697eebafa5352c460ca9f3c17bf59b65f75a28ad6acc` (cotejado por el orquestador).
+- `frontend/src/features/envivo/series-01jb-r4.ataque.test.tsx` (nuevo, 14 casos, ATQ-1JB-42 a 48): SHA-256 `5d75e02ed5eee4d51b0c5ad9a03baa850c24e995a0a91ae5d45ae4f0266a5260`. r1, r2 y r3, sin cambio (`2e853617…1b79`, `a6dff3ee…5ac2`, `d33ba43d…1838`). `formulario-sesion.tsx`, en `d0ba2046…6ba4` tras sus tres mutaciones (restauradas). El plan, sin cambio (`2ebd9b90…e7e0`).
+- Corridas del tester (frontend, una a la vez): sus 154 casos anteriores, `154 passed (154)`; r4, `14 passed (14)` en dos corridas; la selección de 12l, 38/54/84, `Test Files  88 passed (88)`, `Tests  2155 passed (2155)`; suma por directorios 84 + 3 + 1 = 88; `lint`, salida 0.
+- **O-20:** el orden C de T-59 sale en su arnés, pero no siempre (según el orden entre macrotareas); ATQ-1JB-42 acepta exactamente una de dos ramas completas, como M-27, y no afirma C con caso propio. **O-21:** los casos de dos ramas no vigilan la línea de §E10.X (la vigilan los que solo son A: ATQ-1JB-44, 45 y 48, y (n, A)).
+- Sigue: la revisión final del manager de 01jb (suite completa del frontend, `lint` y `build`; "No se toca" contra `a738631`; el bloque de `docs/ESTADO.md`; la lista del commit y el resumen). `docs/DESIGN.md` sigue en `a76d7a37…03f1`, `docs/ESTADO.md` en `25853982…4c9d` y `AGENTS.md` en `87704967…05cf`.
+
+## ENVIVO-01jb · Revisión final del manager (2026-12-07): APROBADO
+- `revision.md`, líneas 13458 a 13802: 13802 líneas, SHA-256 `f863fe598a7acfe5abbdb4a810d3ccd12b72bf47cf3976bb8c52cbb16b6072ff` (cotejado por el orquestador).
+- Sus corridas (una suite a la vez): `lint` del frontend, salida 0; `build`, «✓ built in 832ms»; la suite completa del frontend, `Test Files  439 passed (439)`, `Tests  10558 passed (10558)`, 669.35 s (los 431 archivos de 01ja más 8 nuevos). `git diff a738631 -- shared backend infra`, vacío: la suite completa del backend no corrió. Corrió las tres pruebas del backend que leen `frontend/src` (N-59: `envivo-sin-livekit.test.ts`, `muro-c-r1.ataque` y `muro-c-r2.ataque`), con `docker ps` antes (solo los dos contenedores de `infra/`): `Test Files  3 passed (3)`, `Tests  40 passed (40)`.
+- "No se toca" contra `a738631`: solo los 15 archivos de `frontend/` de "Se toca", las 4 `*.ataque` nuevas y los 5 documentos del encargo. `docs/DESIGN.md` (`a76d7a37…03f1`), `AGENTS.md` (`87704967…05cf`), `CLAUDE.md` y `.claude/`, sin cambio.
+- O-20: ATQ-1JB-42 se queda, sin C-n (no depende de la hora real; su veredicto es determinista y cada rama es completa). O-21: bastan los casos que vigilan la línea. N-59, a lección. Pendientes con destino en su sección 7 (O-12, O-17, el comentario del `useCallback`, N-58).
+- `docs/DESIGN.md` §7.35: el texto es el de `plan.md`, líneas 799 a 808 (título y nueve viñetas); va después de la línea que empieza con «- **«En vivo» del administrador: grabaciones y clases vinculadas (ENVIVO-01i):**»; solo la novena viñeta (el foco) se sumó después de la aprobación del humano del 2026-12-06.
+- Preguntas para el humano: P-1 (autorizar la transcripción de §7.35, antes del commit), P-2 (dos lecciones a `AGENTS.md`) y P-3 (el texto de RE-17, RE-23 y RE-24).
+- Corrección del orquestador al mensaje propuesto del commit: la atribución es `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`, no la que escribió el manager.
+
+## ENVIVO-01jb · Decisiones del humano al cierre
+Respuestas del humano (2026-12-07) a las tres preguntas de la revisión final del manager (`revision.md`, sección 13), literales:
+- **P-1 (transcribir en `docs/DESIGN.md` el patrón de las series, §7.35):** «Sí, con las nueve (Recomendada)». El título y las nueve viñetas de `plan.md`, líneas 799 a 808, incluida la novena (el foco cuando una recarga quita el alcance), que se sumó el 2026-12-07.
+- **P-2 (llevar a `AGENTS.md` las dos lecciones del encargo):** «Sí, las dos (Recomendada)». La de los tres órdenes entre la respuesta de un envío y una recarga (inventario (8)) y la de las pruebas del backend que leen `frontend/src` (inventario (7), N-59). Es la autorización del humano para cambiar `AGENTS.md`, de la lista "No se toca".
+- **P-3 (los textos de RE-17, RE-23 y RE-24):** «Se queda así (Recomendada)». Los avisos de «Esta y las siguientes» no cambian.
+
+## ENVIVO-01jb · Cierre aplicado por el orquestador (2026-12-07)
+- Script `cierre_envivo01jb.py` (scratchpad de la sesión), por anclas únicas, con ensayo y después `--aplicar`; copias previas `DESIGN.md.antes-cierre-01jb`, `AGENTS.md.antes-cierre-01jb` y `ESTADO.md.antes-cierre-01jb`. En el ensayo falló una aserción del propio script (el manager rotuló «Línea 3» un ancla de `docs/ESTADO.md` que está en la línea 5); se corrigió la aserción, no el texto.
+- **`docs/DESIGN.md`:** 1061 → 1072 líneas, SHA-256 `f6fc383b27ae8c53c2282824387fdf1e2b060f41d2d46dc9b094c1973c46894e` (antes `a76d7a37…03f1`, igual que en `a738631`). `git diff -U0 a738631`: un solo hunk, `@@ -1004,0 +1005,11 @@` (una línea en blanco, el título «**Series de clases en vivo (ENVIVO-01jb).**» y las nueve viñetas, tal cual las del plan). Después de transcribir, `node ../node_modules/vitest/vitest.mjs run src/styles/tokens-r1.ataque.test.ts` desde `frontend/` (lee `DESIGN.md`): `Test Files  1 passed (1)`, `Tests  19 passed (19)`.
+- **`AGENTS.md`:** 215 líneas, SHA-256 `d6aaf3d86654924b255160dfeaf0ce449aecc24796ae99172ff279e58a5393a2` (antes `87704967…05cf`). Un solo hunk, `@@ -144 +144 @@`: el inventario (7) suma las pruebas del backend que leen `frontend/src`; el inventario (8), nuevo, los tres órdenes; y el motivo suma «la segunda de esa clase; y, para el punto (8), T-58, PARADA-4 y T-59 de ENVIVO-01jb…». **Adaptación del orquestador sobre el texto del manager (`revision.md`, sección 10):** la regla y su motivo se separaron para seguir la forma de la viñeta (las reglas numeradas primero, «Motivo:» al final) y se agregaron las fechas de la decisión; el contenido de las dos lecciones no cambió. Desde este cierre, `AGENTS.md` se verifica contra este hash.
+- **`docs/ESTADO.md`:** 1336 → 1360 líneas, SHA-256 `57d351ad2e15ff5ce423d8e52cbe14b98c85a89e0a9c9be567d24e44799e6b4a` (antes `25853982…4c9d`). El bloque del manager (`revision.md`, sección 9) con las tres decisiones integradas: hunks en 5, 244, 607, 682, 686, `+689,6` (filas de §3), `+747` (§4) y `+780,17` (medición de §6). «commit de 01ja», 5 → 0 (queda `a738631`). «commit de 01jb» aparece 6 veces como texto: el orquestador lo cambia por el hash después del commit del humano.
+- Sin cambio desde la revisión final: `plan.md` (`2ebd9b90…e7e0`), `revision.md` (`f863fe59…72ff`), `reporte-tester.md` (`2511e484…6acc`), `resumen-programador.md` (`a1e3a569…0d69`) y los 19 archivos de `frontend/` del commit.
+- El commit de 01jb lleva 27 archivos (los 15 de `frontend/` de "Se toca", las 4 `*.ataque` nuevas, `docs/DESIGN.md`, los 5 documentos del encargo, `docs/ESTADO.md` y `AGENTS.md`). `docs/trabajo/DEPLOY-investigacion-vps.md` no entra. La comprobación humana de 01jb (7 puntos) va a la lista del PR final (decisión del humano, 2026-12-02).
+- Sigue: el commit del humano; después, el orquestador lee el hash con `git log`, lo pone en `docs/ESTADO.md` y lo anota aquí.

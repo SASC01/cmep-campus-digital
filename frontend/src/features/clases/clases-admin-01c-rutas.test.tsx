@@ -116,6 +116,8 @@ const responder = (llamada: Llamada): Response => {
       entregas: 2,
       calificaciones: 2,
       archivos: 2,
+      grabacionesQueSeBorran: 0,
+      grabacionesQueSeConservan: 0,
     })
   }
   const borrar = /^\/api\/admin\/clases\/([^/]+)$/.exec(url.pathname)

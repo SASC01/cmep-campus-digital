@@ -1,12 +1,18 @@
 import { createHash } from "node:crypto"
 
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import { crearProveedorDeAulaEnMemoria } from "../../../test/proveedor-de-aula-en-memoria.js"
 import type { OpcionesDeEnVivo } from "../../config/envivo.js"
 import { AppError, esAppError } from "../../core/errores.js"
-import { crearComprobacionesBbb, crearProveedorBbb, MS_LIMITE_DE_LLAMADA } from "./bbb.js"
-import { crearProveedorDeAula } from "./index.js"
+import {
+  crearComprobacionesBbb,
+  crearProveedorBbb,
+  crearProveedorDeGrabacionesBbb,
+  MS_LIMITE_DE_LLAMADA,
+  TOPE_DE_RESPUESTA_BYTES,
+} from "./bbb.js"
+import { crearFuenteDelVideo, crearProveedorDeAula, crearProveedorDeGrabaciones } from "./index.js"
 
 // ENVIVO-01a: ninguna prueba llama al proveedor. Las respuestas son muestras XML escritas aquí y el
 // fetch es falso: registra cada llamada y devuelve la respuesta que le toca.
@@ -1233,5 +1239,309 @@ describe("adapters/live/bbb: la raíz response o root (ENVIVO-01c2, §E5.3)", ()
       expect(enviada).not.toBe("")
       expect((conFirma.cause as Error).message).toBe("BigBlueButton getMeetingInfo: FAILED")
     }
+  })
+})
+
+describe("adapters/live/bbb: el puerto de grabaciones (ENVIVO-01d, VIVO-1D02)", () => {
+  const REPRODUCTOR = "https://reproductor.prueba/playback/presentation/2.3/r-1?a=1&b=2"
+  const grabacionXml = (
+    recordId: string,
+    meetingId: string,
+    { estado = "published", formatos = "" }: { estado?: string; formatos?: string } = {},
+  ) =>
+    `<recording><recordID>${recordId}</recordID><meetingID>${meetingId}</meetingID><state>${estado}</state><startTime>1700000000000</startTime><endTime>1700000600000</endTime><playback>${formatos}</playback></recording>`
+  const presentacion = (url: string) =>
+    `<format><type>presentation</type><url>${url.replaceAll("&", "&amp;")}</url></format>`
+  const conRaiz = (raiz: string, cuerpo: string) =>
+    new Response(`<?xml version="1.0" encoding="UTF-8"?>\n<${raiz}>${cuerpo}</${raiz}>`, {
+      status: 200,
+      headers: { "content-type": "text/xml" },
+    })
+  const conGrabaciones = (raiz: string, grabaciones: string) =>
+    conRaiz(raiz, `<returncode>SUCCESS</returncode><recordings>${grabaciones}</recordings>`)
+  const SIN_GRABACIONES =
+    "<returncode>SUCCESS</returncode><recordings></recordings><messageKey>noRecordings</messageKey>"
+  const proveedorCon = (respuestas: Respuesta[], soloHttps = true) => {
+    const falso = crearFetchFalso(respuestas)
+    return {
+      ...falso,
+      proveedor: crearProveedorDeGrabacionesBbb(opciones(), { fetch: falso.fetch }, { soloHttps }),
+    }
+  }
+
+  it("VIVO-1D02a: grabacionesDeReuniones con varias, con <response> y con <root>: una sola llamada, solo las publicadas con inicio", async () => {
+    for (const raiz of ["response", "root"]) {
+      const { proveedor, llamadas } = proveedorCon([
+        conGrabaciones(
+          raiz,
+          grabacionXml("r-1", "m-1") +
+            grabacionXml("r-2", "m-2") +
+            grabacionXml("r-3", "m-2", { estado: "processing" }),
+        ),
+      ])
+
+      const grabaciones = await proveedor.grabacionesDeReuniones(["m-1", "m-2"])
+
+      expect(grabaciones, raiz).toEqual([
+        {
+          recordId: "r-1",
+          meetingId: "m-1",
+          inicio: new Date(1700000000000),
+          fin: new Date(1700000600000),
+        },
+        {
+          recordId: "r-2",
+          meetingId: "m-2",
+          inicio: new Date(1700000000000),
+          fin: new Date(1700000600000),
+        },
+      ])
+      expect(llamadas).toHaveLength(1)
+      const { url } = primeraLlamada(llamadas)
+      expect(llamadaDe(url)).toBe("getRecordings")
+      expect(parametro(url, "meetingID")).toBe("m-1,m-2")
+    }
+  })
+
+  it("VIVO-1D02b: una sola grabación (sin arreglo), ninguna (noRecordings) y una lista vacía sin llamar", async () => {
+    const { proveedor, llamadas } = proveedorCon([
+      conGrabaciones("response", grabacionXml("r-1", "m-1")),
+      xml(SIN_GRABACIONES),
+    ])
+    expect((await proveedor.grabacionesDeReuniones(["m-1"])).map((g) => g.recordId)).toEqual([
+      "r-1",
+    ])
+    expect(await proveedor.grabacionesDeReuniones(["m-9"])).toEqual([])
+    expect(await proveedor.grabacionesDeReuniones([])).toEqual([])
+    expect(llamadas).toHaveLength(2)
+  })
+
+  it("VIVO-1D02c: reproductorDe lee el formato presentation por recordID, con &amp; decodificado", async () => {
+    const { proveedor, llamadas } = proveedorCon([
+      conGrabaciones(
+        "root",
+        grabacionXml("r-1", "m-1", {
+          formatos:
+            "<format><type>podcast</type><url>https://reproductor.prueba/podcast</url></format>" +
+            presentacion(REPRODUCTOR),
+        }),
+      ),
+    ])
+
+    expect(await proveedor.reproductorDe("r-1")).toBe(REPRODUCTOR)
+    const { url } = primeraLlamada(llamadas)
+    expect(llamadaDe(url)).toBe("getRecordings")
+    expect(parametro(url, "recordID")).toBe("r-1")
+  })
+
+  it("VIVO-1D02d: sin el formato presentation o sin la grabación, null", async () => {
+    const { proveedor } = proveedorCon([
+      conGrabaciones(
+        "response",
+        grabacionXml("r-1", "m-1", {
+          formatos:
+            "<format><type>video</type><url>https://reproductor.prueba/v.mp4</url></format>",
+        }),
+      ),
+      xml(SIN_GRABACIONES),
+      conGrabaciones(
+        "response",
+        grabacionXml("r-otra", "m-1", { formatos: presentacion(REPRODUCTOR) }),
+      ),
+    ])
+    expect(await proveedor.reproductorDe("r-1")).toBeNull()
+    expect(await proveedor.reproductorDe("r-1")).toBeNull()
+    expect(await proveedor.reproductorDe("r-1")).toBeNull()
+  })
+
+  it("VIVO-1D02e: una URL del reproductor que no es https en production se rechaza (503 sin la URL); fuera de production, http pasa", async () => {
+    const http = "http://reproductor.prueba/playback/presentation/2.3/r-1"
+    for (const url of [http, "javascript:alert(1)", "no es url"]) {
+      const { proveedor } = proveedorCon([
+        conGrabaciones("response", grabacionXml("r-1", "m-1", { formatos: presentacion(url) })),
+      ])
+      const error = await capturar(proveedor.reproductorDe("r-1"))
+      expectErrorLimpio(error)
+      expect((error.cause as Error).message).toBe(
+        "BigBlueButton getRecordings: respuesta no reconocida",
+      )
+      expect(`${JSON.stringify(error)} ${(error.cause as Error).message}`).not.toContain(
+        "reproductor.prueba",
+      )
+    }
+    const { proveedor } = proveedorCon(
+      [conGrabaciones("response", grabacionXml("r-1", "m-1", { formatos: presentacion(http) }))],
+      false,
+    )
+    expect(await proveedor.reproductorDe("r-1")).toBe(http)
+  })
+
+  it("VIVO-1D02f: los fallos (red, HTTP 500, XML ilegible, FAILED) dan 503 sin la URL ni el secreto", async () => {
+    const fallos = (): Respuesta[] => [
+      () => Promise.reject(new TypeError(`fetch failed https://${HOST}/ ${SECRETO}`)),
+      new Response(`Error en https://${HOST}/`, { status: 500 }),
+      new Response(`<html>${HOST}`, { status: 200 }),
+      fallido("checksumError"),
+    ]
+    for (const operacion of ["grabacionesDeReuniones", "reproductorDe"] as const) {
+      const { proveedor } = proveedorCon(fallos())
+      for (let i = 0; i < 4; i += 1) {
+        const error = await capturar(
+          operacion === "grabacionesDeReuniones"
+            ? proveedor.grabacionesDeReuniones(["m-1"])
+            : proveedor.reproductorDe("r-1"),
+        )
+        expectErrorLimpio(error)
+      }
+    }
+  })
+
+  it("VIVO-1D02g (O-06): una respuesta de más de 4 MiB da 503 «respuesta demasiado grande» sin leerla entera", async () => {
+    const PARTE = 1024 * 1024
+    let entregadas = 0
+    const sinFin = new ReadableStream<Uint8Array>({
+      pull(controlador) {
+        entregadas += 1
+        controlador.enqueue(new Uint8Array(PARTE).fill(0x20))
+      },
+    })
+    const { proveedor } = proveedorCon([
+      new Response(sinFin, { status: 200, headers: { "content-type": "text/xml" } }),
+    ])
+
+    const error = await capturar(proveedor.grabacionesDeReuniones(["m-1"]))
+
+    expectErrorLimpio(error)
+    expect((error.cause as Error).message).toBe(
+      "BigBlueButton getRecordings: respuesta demasiado grande",
+    )
+    expect(TOPE_DE_RESPUESTA_BYTES).toBe(4 * 1024 * 1024)
+    // Se leen las partes hasta pasar el tope (5 de 1 MiB), y a lo sumo dos adelantadas por el flujo.
+    expect(entregadas).toBeGreaterThanOrEqual(5)
+    expect(entregadas).toBeLessThanOrEqual(7)
+  })
+
+  it("VIVO-1D02h (O-06): una respuesta no OK cancela su cuerpo sin leerlo", async () => {
+    const respuesta = new Response(`Error en https://${HOST}/`, { status: 502 })
+    const cuerpo = respuesta.body
+    if (cuerpo === null) throw new Error("Precondición: la respuesta tiene cuerpo")
+    const cancelar = vi.spyOn(cuerpo, "cancel")
+    const { proveedor } = proveedorCon([respuesta])
+
+    const error = await capturar(proveedor.grabacionesDeReuniones(["m-1"]))
+
+    expectErrorLimpio(error)
+    expect((error.cause as Error).message).toBe("BigBlueButton getRecordings: HTTP 502")
+    expect(cancelar).toHaveBeenCalledTimes(1)
+  })
+
+  it("VIVO-1D02i (O-06): una página del sondeo, 20 reuniones con 3 grabaciones cada una, cabe y se lee entera", async () => {
+    const meetingIds = Array.from({ length: 20 }, (_, i) => `m-${String(i)}`)
+    const grabaciones = meetingIds
+      .flatMap((meetingId) =>
+        [1, 2, 3].map((n) =>
+          grabacionXml(`r-${meetingId}-${String(n)}`, meetingId, {
+            formatos: presentacion(`${REPRODUCTOR}&meeting=${meetingId}&n=${String(n)}`),
+          }),
+        ),
+      )
+      .join("")
+    const respuesta = conGrabaciones("response", grabaciones)
+    const tamano = (await respuesta.clone().arrayBuffer()).byteLength
+    expect(tamano).toBeLessThan(1024 * 1024)
+    const { proveedor } = proveedorCon([respuesta])
+
+    expect(await proveedor.grabacionesDeReuniones(meetingIds)).toHaveLength(60)
+  })
+
+  it("VIVO-1D02j (O-14): un createTime de 0 se rechaza en create y en getMeetingInfo", async () => {
+    for (const cero of ["0", "000"]) {
+      const { fetch } = crearFetchFalso([
+        exito(`<meetingID>m</meetingID><createTime>${cero}</createTime>`),
+        exito(
+          `<meetingID>m-1</meetingID><createTime>${cero}</createTime><running>true</running><participantCount>1</participantCount><moderatorCount>1</moderatorCount>`,
+        ),
+      ])
+      const proveedor = crearProveedorBbb(opciones(), { fetch })
+      expectErrorLimpio(
+        await capturar(proveedor.abrirSala({ meetingId: "m", nombre: "n", cupo: 2 })),
+      )
+      expectErrorLimpio(await capturar(proveedor.estadoDeLaSala("m-1")))
+    }
+  })
+
+  it("VIVO-1D02k: sin la cuenta, las dos operaciones dan 503; la fuente del video por omisión no está disponible", async () => {
+    const proveedor = crearProveedorDeGrabaciones(null, { soloHttps: true })
+    expectErrorLimpio(await capturar(proveedor.grabacionesDeReuniones(["m-1"])))
+    expectErrorLimpio(await capturar(proveedor.reproductorDe("r-1")))
+    const fuente = crearFuenteDelVideo()
+    expect(fuente.disponible).toBe(false)
+    expect(await fuente.obtenerVideo("r-1")).toBeNull()
+  })
+})
+
+describe("adapters/live/bbb: lo que llega del proveedor en getRecordings (ENVIVO-01d, T-44 y sus hermanos)", () => {
+  const grabacion = (recordId: string, inicio: string, formatos = "") =>
+    `<recording><recordID>${recordId}</recordID><meetingID>m-1</meetingID><state>published</state><startTime>${inicio}</startTime><endTime>1700000600000</endTime><playback>${formatos}</playback></recording>`
+  const respuesta = (grabaciones: string) =>
+    xml(`<returncode>SUCCESS</returncode><recordings>${grabaciones}</recordings>`)
+  const presentacion = (url: string) =>
+    `<format><type>presentation</type><url>${url.replaceAll("&", "&amp;")}</url></format>`
+  const proveedorCon = (respuestas: Respuesta[], soloHttps = false) =>
+    crearProveedorDeGrabacionesBbb(
+      opciones(),
+      { fetch: crearFetchFalso(respuestas).fetch },
+      { soloHttps },
+    )
+
+  it("VIVO-1D02l (T-44): reproductorDe rechaza con 503 una URL que el esquema de salida no admite (https sin barras) y una con credenciales, en production y fuera", async () => {
+    for (const soloHttps of [true, false]) {
+      for (const url of [
+        "https:reproductor.prueba/playback/x",
+        "https://usuario:clave@reproductor.prueba/playback/x",
+        "https://usuario@reproductor.prueba/playback/x",
+      ]) {
+        const proveedor = proveedorCon(
+          [respuesta(grabacion("r-1", "1700000000000", presentacion(url)))],
+          soloHttps,
+        )
+        const error = await capturar(proveedor.reproductorDe("r-1"))
+        expectErrorLimpio(error)
+        expect((error.cause as Error).message, url).toBe(
+          "BigBlueButton getRecordings: respuesta no reconocida",
+        )
+      }
+    }
+  })
+
+  it("VIVO-1D02m (hermanos de T-44 y T-45): el adaptador entrega las publicadas tal como llegan, con un startTime que no cabe en una fecha como sin inicio; las depura y cuenta core/", async () => {
+    const proveedor = proveedorCon([
+      respuesta(
+        grabacion("r-bien", "1700000000000") +
+          grabacion("r-fecha", "99999999999999999999") +
+          grabacion("r con espacio", "1700000000000") +
+          grabacion("r,coma", "1700000000000"),
+      ),
+    ])
+    const grabaciones = await proveedor.grabacionesDeReuniones(["m-1"])
+    expect(grabaciones.map((g) => [g.recordId, g.inicio?.getTime() ?? null])).toEqual([
+      ["r-bien", 1700000000000],
+      ["r-fecha", null],
+      ["r con espacio", 1700000000000],
+      ["r,coma", 1700000000000],
+    ])
+  })
+
+  it("VIVO-1D02n (hermano de T-44): un endTime que no cabe en una fecha se lee como sin fin", async () => {
+    const proveedor = proveedorCon([
+      respuesta(
+        grabacion("r-1", "1700000000000").replace(
+          "<endTime>1700000600000</endTime>",
+          "<endTime>99999999999999999999</endTime>",
+        ),
+      ),
+    ])
+    const [unica] = await proveedor.grabacionesDeReuniones(["m-1"])
+    expect(unica?.fin).toBeNull()
   })
 })

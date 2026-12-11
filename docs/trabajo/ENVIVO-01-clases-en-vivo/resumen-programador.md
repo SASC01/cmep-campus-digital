@@ -3259,3 +3259,3964 @@ Fuera de la lista:
 - La corrida de ATQ-VIVO-71 con Docker, del manager.
 - Lo que el manager decida sobre la condición de PARADA de VIVO-1F27 (b), descrita arriba.
 - La ubicación de VIVO-1H2-04, con las de la barra.
+
+
+## ENVIVO-01d · Implementación (2026-11-30)
+
+Plan: `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md` (SHA-256 `667174de…25e7`, verificado al empezar), §E-01d. Rama `feat/envivo-02-grabaciones-y-recurrentes`, base `9271877`. Sin migración, sin dependencias nuevas, sin PARADA. Docker encendido, autorizado por el humano para las rondas de 01d; nadie más corría pruebas (dato del orquestador). Ninguna llamada al proveedor: todo con los dobles en memoria y `fetch` falso.
+
+### Pasos (§E-01d.7, "Pasos y verificación", paso 2): 7 de 7
+1. `shared/src/envivo.ts` e `index.ts`; `npm run build` de `shared/`.
+2. `core/` con pruebas: `core/envivo/grabaciones.ts`, `fuentes-de-grabaciones.ts` (los dos puertos), `core/eventos/envivo.ts`.
+3. `adapters/`: `live/bbb.ts` (puerto de grabaciones, O-06 y O-14), `live/index.ts`, `db/grabaciones.ts`, `db/index.ts`, `queue/index.ts` (`programar`) y `queue/colas.ts`.
+4. El handler `handlers/envivo/grabaciones.ts` (rutas 13, 14, 15 y 17) y `app.ts`.
+5. El worker `workers/envivo.ts` y `worker.ts` (consumidor y programación del sondeo).
+6. Los dobles (`test/proveedor-de-aula-en-memoria.ts`), `test/ayudas-envivo.ts` y las tres pruebas de integración nuevas.
+7. Las listas cerradas: la matriz de archivadas (N-04) y E6.
+
+### Archivos contra los 30 de "Se toca"
+Tocados por mí (25): 1 `shared/src/envivo.ts` · 2 `backend/src/core/envivo/grabaciones.ts` (nuevo) · 3 `…/grabaciones.test.ts` (nuevo) · 4 `…/fuentes-de-grabaciones.ts` (nuevo) · 5 `core/eventos/envivo.ts` · 6 `core/eventos/envivo.test.ts` · 7 `adapters/live/bbb.ts` · 8 `adapters/live/bbb.test.ts` (casos nuevos al final; el `import` suma `vi` y las funciones nuevas) · 9 `adapters/live/index.ts` · 10 `adapters/db/grabaciones.ts` (nuevo) · 11 `adapters/db/index.ts` · 12 `adapters/queue/index.ts` · 13 `adapters/queue/colas.ts` · 14 `handlers/envivo/grabaciones.ts` (nuevo) · 15 `app.ts` · 16 `workers/envivo.ts` (nuevo) · 18 `worker.ts` · 19 `test/proveedor-de-aula-en-memoria.ts` · 20 `test/ayudas-envivo.ts` · 21 `test/envivo-grabaciones.integracion.test.ts` (nuevo) · 22 `test/envivo-grabaciones-autorizacion.integracion.test.ts` (nuevo) · 23 `test/worker-envivo-grabaciones.integracion.test.ts` (nuevo) · 24 `test/clases-archivadas-matriz.integracion.test.ts` · 29 `shared/src/index.ts` · 30 `test/bloqueo-usuario.integracion.test.ts`.
+No tocados: 17 `workers/index.ts` (no hizo falta: el consumidor nuevo vive en `workers/envivo.ts` y `worker.ts` lo registra, como `workers/objetos.ts`); 25, 27 y 28 (C-33, C-35 y C-36, del tester, ronda 0); 26 (C-34, del tester, ronda 0 bis). Ningún archivo fuera de la lista; `git status` lo muestra.
+
+### Verificación (comando exacto y última línea)
+- `shared/`: `npm run build` → `> tsc -p tsconfig.json` (sin errores; exit 0).
+- `backend/`: `npm run lint` → `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (exit 0; ESLint y «All matched files use Prettier code style!» antes).
+- `backend/`: `npm run build` → `> tsc -p tsconfig.json` (exit 0).
+- `backend/`, suite de los módulos tocados y vigiladas: `npx vitest run test/envivo test/worker-envivo-grabaciones.integracion.test.ts test/clases-archivadas-matriz.integracion.test.ts test/bloqueo-usuario.integracion.test.ts test/sesiones-y-cadena.ataque.test.ts test/lecturas-fx-r2.ataque.test.ts test/lecturas-fx-r1.ataque.test.ts test/arquitectura-cuentas-r1.ataque.test.ts test/higiene-de-pruebas.integracion.test.ts test/muro-c-r1.ataque.test.ts test/temas-01a-r3.ataque.test.ts test/temas-01a-r1.ataque.test.ts test/hilo-01c-r1.ataque.test.ts test/calificaciones-estatico.test.ts test/calificaciones-estatico-01a-r1.ataque.test.ts test/foros-estatico.test.ts test/cola.integracion.test.ts test/colas-objetos.integracion.test.ts src/core/envivo src/core/eventos src/adapters/live src/config` → `Tests  1 failed | 1062 passed (1063)` (`Test Files  1 failed | 55 passed (56)`). El único rojo es C-34 (`lecturas-fx-r1.ataque.test.ts`, lista de `instantaneaUnica: true`), esperado: pide `"adapters/db/grabaciones.ts:3"`. `test/envivo` incluye `envivo-01a-r1.ataque` (ATQ-VIVO-30), `envivo-salas` (VIVO-1C34) y `envivo-sesiones` (VIVO-1B06), las vigiladas; `src/adapters/live`, las `bbb-01a-r1/r2/r3` y `bbb-01c2-r1`.
+- Los dos rojos que dejó la ronda 0 quedaron en verde: la superficie de rutas de C-33 (187) y O-4 de C-35 (15 borrados, `grabacionDeClase`).
+- `frontend/`: `npm run lint` → `> tsc -b` (exit 0; «All matched files use Prettier code style!» antes).
+- `frontend/`: `npm run build` → `✓ built in 1.12s`.
+- `frontend/`: `npx vitest run src/lib src/features/envivo src/components/en-vivo` → `Tests  800 passed (800)` (`Test Files  42 passed (42)`; incluye C-36).
+- `prisma validate`: n/a (sin cambios en el esquema).
+
+### Cifra para C-34
+`"adapters/db/grabaciones.ts:3"`: `listarGrabacionesDeClase`, `leerGrabacionDeClase` y `listarGrabacionesAdmin`, las tres en código; ningún comentario de `grabaciones.ts` nombra la opción. Lo da la corrida de arriba (`+   "adapters/db/grabaciones.ts:3",`).
+
+### Conteos (`npx vitest list src/core/envivo/grabaciones.test.ts src/core/eventos/envivo.test.ts src/adapters/live/bbb.test.ts test/envivo-grabaciones.integracion.test.ts test/envivo-grabaciones-autorizacion.integracion.test.ts test/worker-envivo-grabaciones.integracion.test.ts`, contado con `grep -ac`)
+- `src/core/envivo/grabaciones.test.ts`: 14 casos (todos VIVO-1D01, `grep -ac '> VIVO-1D01'`).
+- `src/core/eventos/envivo.test.ts`: 4 (2 de 01b y 2 nuevos, VIVO-1D08a y b).
+- `src/adapters/live/bbb.test.ts`: 82 (11 nuevos, `grep -ac '> VIVO-1D02'`).
+- `test/envivo-grabaciones.integracion.test.ts`: 12 (`grep -a 'test/envivo-grabaciones.integracion' | grep -ac .`).
+- `test/envivo-grabaciones-autorizacion.integracion.test.ts`: 40.
+- `test/worker-envivo-grabaciones.integracion.test.ts`: 6.
+- Casos con `VIVO-1D` en esos seis archivos: 85 (`grep -ac 'VIVO-1D'`).
+
+### Pruebas requeridas → archivo y título exacto
+- **VIVO-1D01** → `backend/src/core/envivo/grabaciones.test.ts`: «VIVO-1D01a: la ventana empieza 30 días antes de ahora y las páginas son de 20»; «VIVO-1D01b: la marcadora es la última sesión de una página completa; una página incompleta o vacía no tiene siguiente»; «VIVO-1D01c: solo las de una reunión nuestra, con el título de la sesión, su inicio y la duración; un recordID repetido cuenta una vez»; «VIVO-1D01d: la duración sin fin o con un fin anterior al inicio no se conoce»; «VIVO-1D01e: la clave del objeto es fija: grabaciones/{id}.mp4»; «VIVO-1D01f: pendiente y fallida con el reproductor; lista con video; borrada no se reproduce»; «VIVO-1D01g: la vista de la clase marca provisional sin copia y descargable con ella»; «VIVO-1D01h: los textos de 404 y de D-01»; «VIVO-1D01i: una URL https de otro host se admite»; «VIVO-1D01j: una URL con el host de la propia API se rechaza, con otro puerto, otro esquema o en mayúsculas» (N-01); «VIVO-1D01k: http solo fuera de production; otro protocolo o un texto que no es URL, nunca»; «VIVO-1D01l: clase, sala o sin sesión»; «VIVO-1D01m: el cursor va con su posición, los dos o ninguno; la fila debe existir y tener la misma grabadaEn»; «VIVO-1D01n: «más de un año» son las grabadas antes de 365 días; «todas» no filtra».
+- **VIVO-1D02** → `backend/src/adapters/live/bbb.test.ts`, describe «adapters/live/bbb: el puerto de grabaciones (ENVIVO-01d, VIVO-1D02)»: «VIVO-1D02a: grabacionesDeReuniones con varias, con <response> y con <root>: una sola llamada, solo las publicadas con inicio»; «VIVO-1D02b: una sola grabación (sin arreglo), ninguna (noRecordings) y una lista vacía sin llamar»; «VIVO-1D02c: reproductorDe lee el formato presentation por recordID, con &amp; decodificado»; «VIVO-1D02d: sin el formato presentation o sin la grabación, null»; «VIVO-1D02e: una URL del reproductor que no es https en production se rechaza (503 sin la URL); fuera de production, http pasa»; «VIVO-1D02f: los fallos (red, HTTP 500, XML ilegible, FAILED) dan 503 sin la URL ni el secreto»; «VIVO-1D02g (O-06): una respuesta de más de 4 MiB da 503 «respuesta demasiado grande» sin leerla entera»; «VIVO-1D02h (O-06): una respuesta no OK cancela su cuerpo sin leerlo»; «VIVO-1D02i (O-06): una página del sondeo, 20 reuniones con 3 grabaciones cada una, cabe y se lee entera»; «VIVO-1D02j (O-14): un createTime de 0 se rechaza en create y en getMeetingInfo»; «VIVO-1D02k: sin la cuenta, las dos operaciones dan 503; la fuente del video por omisión no está disponible».
+- **VIVO-1D03** → `backend/test/envivo-grabaciones.integracion.test.ts`: «VIVO-1D03: crea en pendiente con su clave fija y las referencias de la clase y de sus vinculadas (activas y archivadas); una de sala, sin referencias; otra corrida no duplica; una reunión ajena se ignora»; «VIVO-1D03: una lápida no se vuelve a registrar ni recupera sus referencias».
+- **VIVO-1D04** → mismo archivo: «VIVO-1D04: solo las de esa clase, sin las borradas, de la más reciente a la más antigua, de 20 en 20 con la marcadora; provisional y descargable».
+- **VIVO-1D05** → mismo archivo: «VIVO-1D05: una pendiente y una fallida, con el reproductor del doble y Cache-Control no-store»; «VIVO-1D05: sin el formato, 409 D-01; con el origen de la API, 409 D-01 (N-01); el proveedor caído, 503»; «VIVO-1D05: una lista (armada en la prueba) responde video con la URL prefirmada de nuestro almacén, sin preguntar al proveedor»; «VIVO-1D05 (M-02): con el log de la API capturado, ni la URL del reproductor ni el recordID aparecen en ninguna línea, en las respuestas 200, 409 y 503».
+- **VIVO-1D06** → mismo archivo: «VIVO-1D06: la lista del admin con sus clases, las de sala y las sin sesión, con su marcadora y el filtro de más de un año»; «VIVO-1D06: borrar sin confirmar es 409, con otro valor 400; con confirmar deja la lápida, quita las referencias, ya no aparece en la 13 ni en la 15, no toca el proveedor (DH-28 a) y otra vez es 404».
+- **VIVO-1D07** → `backend/test/worker-envivo-grabaciones.integracion.test.ts`: «VIVO-1D07: una sesión abierta hace 2 días con una grabación publicada queda registrada; una abierta hace 31 días no se pregunta»; «VIVO-1D07: con 45 sesiones, tres páginas y tres llamadas (20, 20 y 5)»; «VIVO-1D07 (M-02): el proveedor caído en una página: esa página no registra, el trabajo termina sin error con un solo warn limpio, y las otras páginas sí se registran»; «VIVO-1D07 (M-02): una falla de la base se propaga: el trabajo falla y pg-boss lo reintenta hasta su cola de fallidos»; «VIVO-1D07: con la fuente «no disponible» no se encola ninguna copia; con una disponible, una por cada pendiente, también las de hace más de 30 días».
+- **VIVO-1D08** → mismo archivo: «VIVO-1D08: SONDEO_GRABACIONES existe con su política (una corrida a la vez, 3 reintentos, su cola de fallidos) y el worker la programa con su cron»; y `backend/src/core/eventos/envivo.test.ts`: «VIVO-1D08a: SONDEO_GRABACIONES, su cola de fallidos y su cron cada 10 minutos; COPIAR_GRABACION»; «VIVO-1D08b: el sondeo no lleva datos y la copia lleva solo el id de la grabación».
+- **VIVO-1D09** → `backend/test/envivo-grabaciones.integracion.test.ts`: «VIVO-1D09 (a): el borrado retiene la clase y el registro se forma detrás; los dos terminan sin error y la grabación queda sin sesión ni referencias; el sondeo siguiente no la duplica ni pregunta por su reunión»; «VIVO-1D09 (b): el registro retiene su FOR SHARE de la clase y el borrado se forma detrás; los dos terminan y la grabación queda con sesion_id nulo».
+- **VIVO-1D10** → mismo archivo: «VIVO-1D10: cada encolar de handlers/envivo/grabaciones.ts y workers/envivo.ts lleva el sql de su transacción».
+- **VIVO-1D20 a VIVO-1D29** → `backend/test/envivo-grabaciones-autorizacion.integracion.test.ts`. Rutas 13 (GET y HEAD) y 14 (POST), un caso por ruta y actor: «VIVO-1D20 ruta {13|14} (…): sin token, 401 NO_AUTENTICADO» (3); «VIVO-1D21 … maestro de la clase con el cambio de contraseña pendiente, 403 CAMBIO_DE_CONTRASENA_REQUERIDO» (3); «VIVO-1D22 … alumno inscrito con acceso restringido, 403 ACCESO_RESTRINGIDO» (3); «VIVO-1D23 … clase ajena e inexistente, 403 SIN_ACCESO_A_LA_CLASE con el mismo cuerpo» (3); «VIVO-1D24 … clase archivada (lectura), {estudiante|maestro|admin}» (9); «VIVO-1D25 … {actor} con acceso responde con éxito y sin campos prohibidos» (9); «VIVO-1D26 ruta 14: una grabación de otra clase o de una sala por la ruta de esta clase, 404 GRABACION_NO_ENCONTRADA sin preguntar al proveedor» (1). Rutas 15 (GET y HEAD) y 17 (DELETE): «VIVO-1D27 ruta {15|17} (…): sin token 401; cambio de contraseña pendiente 403; alumno restringido 403 ACCESO_RESTRINGIDO» (3); «VIVO-1D28 … el estudiante y el maestro de la clase, 403 ROL_NO_PERMITIDO» (3); «VIVO-1D29 … el admin responde con éxito y sin campos prohibidos» (3). Cifras por `grep -ac "> VIVO-1D2n ruta"` sobre la misma lista. La comprobación de cuerpos (`sinCamposProhibidos`) usa `palabrasProhibidasEn` de `ayudas-envivo.ts` (estadoPago, accesoRestringido, meetingId, recordId, clave, checksum, BBB_SECRET…) y además busca el recordID de la fila, `grabaciones/`, `tamano` y `estado"` fuera de la URL del reproductor (R-25).
+
+### Mutaciones (todas en archivos de "Se toca"; copia previa en el scratchpad, un solo cambio en un ancla única, corrida, restauración desde la copia y `cmp -s`: las 14 quedaron idénticas)
+| # | Archivo y ancla | Cambio | Resultado |
+|---|---|---|---|
+| M1 | `adapters/db/grabaciones.ts`, `ORDER BY id\n    FOR SHARE` | sin `FOR SHARE` (M-03) | VIVO-1D09 (a) y (b) en rojo: `40P01 deadlock detected` |
+| M2 | ídem, `const segunda = await leerSesionesPorMeetingId(tx, meetingIds)` | `const segunda = primera` (sin M-04) | VIVO-1D09 (a) en rojo: violación de `grabaciones_sesion_id_fkey` |
+| M3 | `core/envivo/grabaciones.ts`, la comparación del host | siempre admitida (sin N-01) | VIVO-1D01j y VIVO-1D05 (409 por el origen de la API) en rojo |
+| M4 | `adapters/live/bbb.ts`, `if (total > TOPE_DE_RESPUESTA_BYTES) {` | nunca corta | VIVO-1D02g en rojo |
+| M5 | ídem, `await respuesta.body?.cancel()…` | quitado | VIVO-1D02h en rojo |
+| M6 | ídem, `&& /[1-9]/u.test(crudo)` | quitado (O-14) | VIVO-1D02j en rojo |
+| M7 | `workers/envivo.ts`, `if (!esFallaDelProveedor(error)) throw error` | quitado (traga todo) | La primera versión del caso «una falla de la base se propaga» **pasó** (su falla estaba fuera del `try`); lo reescribí para que la base falle al registrar, dentro del bloque, y con la misma mutación (M7b) queda en rojo |
+| M8 | ídem, `if (deps.fuenteDelVideo.disponible) {` | `… \|\| true` | VIVO-1D07 «no disponible» y el de 2 días (copiasEncoladas 0) en rojo |
+| M9 | `adapters/db/grabaciones.ts`, `where: { claseId, grabacionId, ...SIN_LAPIDAS },` | sin `claseId` | VIVO-1D26 en rojo |
+| M10 | `handlers/envivo/grabaciones.ts`, la guarda de `confirmar` | nunca exige | VIVO-1D06 (borrar) en rojo |
+| M11 | `workers/envivo.ts`, la misma línea de M7 | `throw error` siempre (sin la excepción de M-02) | VIVO-1D07 (M-02) del proveedor caído en rojo |
+| M12 | ídem, `reuniones: pagina.length,` | suma los meetingID al aviso | VIVO-1D07 (M-02) del proveedor caído en rojo |
+| M13 | `handlers/envivo/grabaciones.ts`, tras `reproductorDe` | `request.log.info` con el recordID | VIVO-1D05 (M-02, log) en rojo |
+Comandos: `bash <scratchpad>/mutar.sh <nombre> <archivo> <ancla> <reemplazo> <pruebas>`; cada corrida, solo el archivo de pruebas de la mutación.
+
+### Las rutas nuevas × cada error (en lugar de la matriz de avisos; sin interfaz en 01d)
+| Ruta | Caso | Estado | Código | Mensaje |
+|---|---|---|---|---|
+| 13, 14 | sin token / cambio pendiente / restringido / clase ajena o inexistente | 401 / 403 / 403 / 403 | `NO_AUTENTICADO` / `CAMBIO_DE_CONTRASENA_REQUERIDO` / `ACCESO_RESTRINGIDO` / `SIN_ACCESO_A_LA_CLASE` | los de la cadena, sin cambio |
+| 13, 14 | clase archivada, alumno | 409 | `CLASE_ARCHIVADA` | el de ADMIN-01 (maestro y admin: 200) |
+| 13 | cursor sin posición, con otra posición, de otra clase o de una lápida | 400 | `VALIDACION` | «cursor: no es válido» |
+| 13 | `limite` fuera de 1 a 100 | 400 | `VALIDACION` | «limite: debe ser un número entero de 1 a 100» |
+| 14 | `:grabacionId` no es uuid | 400 | `VALIDACION` | «grabacionId: grabacionId: debe ser un identificador válido» (C-36) |
+| 14 | de otra clase, de una sala, lápida o inexistente (sin preguntar al proveedor) | 404 | `GRABACION_NO_ENCONTRADA` | «Esa grabación ya no existe.» |
+| 14 | el proveedor ya no la lista o no tiene `presentation`; o su URL es del host de la API (N-01) | 409 | `GRABACION_NO_DISPONIBLE` | «No pudimos abrir esta grabación: el proveedor ya no la tiene.» (D-01) |
+| 14 | el proveedor cae, tarda, responde ilegible, demasiado grande, o una URL que no es https en production | 503 | `ENVIVO_NO_DISPONIBLE` | «Las clases en vivo no están disponibles en este momento. Inténtalo de nuevo en unos minutos.» |
+| 14 | `lista` sin almacén configurado | 503 | `ALMACEN_NO_CONFIGURADO` | el de los archivos |
+| 15, 17 | sin token / cambio pendiente / restringido / estudiante o maestro | 401 / 403 / 403 / 403 | `NO_AUTENTICADO` / `CAMBIO_DE_CONTRASENA_REQUERIDO` / `ACCESO_RESTRINGIDO` / `ROL_NO_PERMITIDO` | los de la cadena |
+| 15 | `antiguedad` fuera de la lista | 400 | `VALIDACION` | «antiguedad: debe ser todas o mas-de-un-ano» |
+| 15 | cursor sin posición, con otra posición, de una lápida o que no cumple el filtro | 400 | `VALIDACION` | «cursor: no es válido» |
+| 17 | sin `confirmar` | 409 | `CONFIRMACION_REQUERIDA` | «Confirma el borrado de la grabación.» (**texto nuevo, ver abajo**) |
+| 17 | `confirmar` con otro valor | 400 | `VALIDACION` | «confirmar: no es válido» |
+| 17 | lápida o inexistente | 404 | `GRABACION_NO_ENCONTRADA` | «Esa grabación ya no existe.» |
+| todas | transacción vencida esperando un bloqueo | 503 | `SERVICIO_OCUPADO` | el de `enTransaccion` |
+La 14 responde siempre `Cache-Control: no-store`; ningún handler nuevo registra nada, y ningún `AppError` lleva la URL ni el recordID.
+
+### El sondeo × cada falla
+| Falla | Qué se registra | Qué se reintenta | Qué queda en el log |
+|---|---|---|---|
+| 503 `ENVIVO_NO_DISPONIBLE` del proveedor en una página (red, tiempo, HTTP, XML, más de 4 MiB, FAILED, o sin cuenta) | esa página, nada; las demás páginas sí | nada (la corrida siguiente, a los 10 minutos, vuelve a preguntar) | un `warn` por página: `{ evento: "sondeo_de_grabaciones_fallido", llamada: "getRecordings", reuniones: n, causa }`, con la causa que limpió el adaptador («BigBlueButton getRecordings: HTTP 500»…) o `null`; sin URL, secreto, firma, meetingID ni recordID |
+| La base falla (leer la página, registrar, encolar copias) | lo de las páginas ya confirmadas queda; la página en curso se revierte entera | el trabajo: 3 reintentos con espera exponencial y después `SONDEO_GRABACIONES_FALLIDO` (sin consumidor; retención de 7 días) | el error de pg-boss del trabajo |
+| Error de programación (por ejemplo, un id que no cabe en `getRecordings`) | ídem | ídem | ídem |
+| La clase de la sesión se borra a la vez (VIVO-1D09) | la grabación con `sesion_id` nulo y sin referencias (un solo resultado en los dos órdenes) | nada | nada |
+| Sin errores | `{ evento: "sondeo_de_grabaciones", paginas, fallidas, registradas, copiasEncoladas }` en `info` | — | solo cifras |
+
+### Desviaciones y decisiones de implementación (para que el manager las arbitre)
+1. **Texto nuevo sin aprobar:** `409 CONFIRMACION_REQUERIDA` de la ruta 17 dice «Confirma el borrado de la grabación.». El plan reutiliza el código de ADMIN-01 pero no fija el texto (el de ADMIN-01 habla de la clase). Queda en `core/envivo/grabaciones.ts` (`errorConfirmacionDeBorradoRequerida`) para que el humano lo apruebe o lo cambie.
+2. **Una URL del reproductor que no es https en production** (VIVO-1D02e): el adaptador la rechaza con `503 ENVIVO_NO_DISPONIBLE` («respuesta no reconocida»), no con `null` (que la ruta 14 traduciría a D-01, «el proveedor ya no la tiene», que no es lo que pasa). El handler vuelve a comprobar el protocolo y el host con `urlDelReproductorAdmitida` (N-01). `soloHttps` llega al adaptador como opción de `crearProveedorDeGrabaciones` desde `app.ts` y `worker.ts` (`NODE_ENV === "production"`); `config/` no se tocó.
+3. **N-01 compara el host, no el origen:** se rechaza una URL cuyo hostname es el de la petición (`request.host` sin puerto), con cualquier esquema y puerto; es más estricto que comparar el origen y no depende de `trustProxy`.
+4. **Colas:** además de `SONDEO_GRABACIONES` (política `singleton`, 3 reintentos, `expireInSeconds` 600, retención de 1 día) y `COPIAR_GRABACION`, sumé `SONDEO_GRABACIONES_FALLIDO` (sin consumidor), porque §E-01d.1 dice que lo que se propaga «lo manda a fallidos». `COPIAR_GRABACION` queda sin cola de fallidos ni consumidor hasta la subentrega del adaptador del MP4 (anotado en `colas.ts`). `OpcionDeCola` suma `policy?: "singleton"`.
+5. **N-05 adelantado:** el id del trabajo de `COPIAR_GRABACION` ya es el de la grabación, así el sondeo no la encola dos veces mientras espera. No cambia nada con la fuente «no disponible».
+6. **El registro escribe las referencias solo de las grabaciones que crea** (`createManyAndReturn` con `skipDuplicates`); una corrida que encuentra la grabación ya registrada no vuelve a poner referencias. El `INSERT … SELECT … ON CONFLICT DO NOTHING` es uno por página.
+7. **La ventana del sondeo tiene tope superior** (`abierta_en <= ahora`), además del inferior de 30 días; con el reloj real no cambia nada y deja a las pruebas aislar su ventana con un reloj fijo.
+8. **Solo cuentan las grabaciones `published` con `startTime`** (`grabacionesDeReuniones`); `grabada_en` no admite nulo.
+9. **`registrarGrabaciones` lleva `timeout` de 15 s** (espera, como mucho, la fila de una clase que se borra); el comentario de READ COMMITTED que pidió el manager va en la función.
+10. **`ayudas-envivo.ts`:** `conGancho` pasa al gancho el objeto envuelto (para leer el pid de la transacción en `ejecutorConPausa`, la pausa de VIVO-1D09) y liga los métodos del cliente al objeto real (`bind`): sin eso, `$queryRaw` dentro de una transacción envuelta fallaba con un `TypeError` de Prisma. Las pruebas que ya lo usaban (`envivo-salas`, `envivo-01c-r2`) siguen en verde.
+11. **VIVO-1D09 (b):** «el doble del proveedor demora la escritura dentro de la transacción» lo hice con la pausa del adaptador de la base (`ejecutorConPausa("grabacion.createManyAndReturn", …)`): el registro llama al proveedor fuera de la transacción, así que el doble no puede retenerla. El borrado definitivo se llama directo (`borrarClaseDefinitivamente`), porque la ruta arma su propio ejecutor; termina sin error, que es el 200/204 del plan.
+12. **VIVO-1D05 (log):** construye una segunda app con `LOG_LEVEL: "trace"` dentro de la captura y no la cierra (su `onClose` detendría la cola y la conexión que comparte con la app del archivo).
+
+### Hermanos y estados vecinos (de lo implementado)
+- Lectura con tope (O-06): aplica a toda llamada de `pedir` (`create`, `getMeetingInfo`, `getRecordings`, `deleteRecordings`, `version`, `getMeetings`), no solo a `getRecordings`; la cancelación del cuerpo no OK, también.
+- `createTime > 0` (O-14): `abrirSala` y `estadoDeLaSala` comparten `createTimeDe`; los dos tienen caso (VIVO-1D02j).
+- Rechazo de la URL del reproductor: protocolo en el adaptador y en el handler; host de la API solo en el handler (el adaptador no lo conoce).
+- 404 sin preguntar al proveedor: otra clase, sala, lápida e id inexistente (VIVO-1D26) y lápida tras el borrado (VIVO-1D06).
+- Las listas 13 y 15: la fila del cursor se comprueba con la misma regla que filtra la página (lápidas fuera en las dos; en la 15, también la antigüedad).
+
+### Pendiente o fuera de alcance
+- C-34 (ronda 0 bis, del tester): `"adapters/db/grabaciones.ts:3"`.
+- El texto de `CONFIRMACION_REQUERIDA` de la ruta 17 (punto 1).
+- `COPIAR_GRABACION_FALLIDO` y el consumidor de la copia: con la subentrega del adaptador del MP4 (DH-27 a).
+- `encolarCopiasDePendientes` recorre las pendientes de 100 en 100 por la llave primaria filtrando `estado`; sin índice por estado. Solo corre con la fuente del MP4 disponible (nunca en 01d); si en esa subentrega crece, se propone el índice entonces.
+- Las suites completas de los dos paquetes: del manager al cerrar.
+
+
+## ENVIVO-01d · Corrección de T-44 (2026-11-30)
+
+Fuente: `reporte-tester.md`, "## ENVIVO-01d · Ronda 1 (2026-11-30)". `backend/test/grabaciones-01d-r1.ataque.test.ts` no se tocó. Sin PARADA: todo cabe en "Se toca", y no hay textos nuevos ni cambios en `shared/`.
+
+### T-44 · corregido
+**Remedio: un solo criterio para la URL del reproductor.** Es `urlDelReproductorValida(url, { soloHttps })`, en `backend/src/core/envivo/grabaciones.ts`.
+- **Primera condición:** la URL, tal cual se entregará, pasa el mismo esquema de salida de la ruta 14 (`reproduccionDeGrabacionSchema.safeParse({ tipo: "reproductor", url })`, de `@campus/shared`).
+- **Después:** el analizador de WHATWG, sin credenciales, y https (http solo fuera de production).
+- **Quién lo usa:**
+  - El adaptador (`bbb.ts`, `reproductorDe`), que es quien recibe el dato del proveedor: si no pasa, `503 ENVIVO_NO_DISPONIBLE` («respuesta no reconocida»).
+  - La ruta 14, por `urlDelReproductorAdmitida`, que llama a la misma función y le suma N-01 (el host de la API): `409 GRABACION_NO_DISPONIBLE`.
+
+Por qué vive en `core/`:
+- Lo necesitan dos capas: el adaptador (el proveedor real) y el handler (N-01, y cualquier otro adaptador o doble).
+- `core/` puede importar el esquema de `shared/`, así que el criterio parte del mismo validador de la salida. Toda URL que se admite pasa la validación de la respuesta, y la respuesta ya no puede fallar por un dato externo.
+- No hizo falta exportar nada nuevo de `shared/`: se reutiliza `reproduccionDeGrabacionSchema`, que ya se exporta.
+
+Mutación sobre el remedio: quité la línea del esquema de `urlDelReproductorValida`. ATQ-1D-01 «https sin barras» vuelve a dar 500 (rojo), junto con VIVO-1D01o, VIVO-1D01p y VIVO-1D02l. Tabla completa abajo.
+
+### Hermanos y estados vecinos
+| # | Qué | ¿Le aplica el remedio? | ¿Se aplicó? |
+|---|---|---|---|
+| 1 | Ruta 14, `tipo: "reproductor"`, `url` del proveedor | Sí (el hallazgo) | Sí: un solo criterio en el adaptador y en el handler |
+| 2 | Ruta 14, `tipo: "video"`, `url` | No: la firma nuestro almacén con `STORAGE_ENDPOINT` (configuración validada), no el proveedor; es el mismo camino que la descarga de archivos (`descargaRespuestaSchema`) desde CLASES-d | No |
+| 3 | Ruta 14, `expiraEn` | No: la calcula el servidor (`Date.now() + VIGENCIA`), ISO siempre válida | No |
+| 4 | Ruta 13, `grabadaEn`, `duracionSegundos`, `titulo`, `provisional` y `descargable` | No viene del proveedor en la petición: sale de la base, escrita solo por el registro con las reglas de `core/`; `titulo` es el de la sesión, `duracionSegundos` nunca es negativa (`duracionEnSegundos`) y las banderas salen del enum | No. La entrada que podía traer una fecha imposible es el registro (fila 7) y ahí se cerró |
+| 5 | Ruta 15, `origen`, `clases` y lo mismo que la 13 | No: `origen` se calcula del enum y `clases` son filas de la base (uuid y nombre) | No |
+| 6 | Sondeo, `recordID` | Sí. Un recordID que `getRecordings` no admite de vuelta (con espacios o comas: `exigirIds`) se registraría y después la ruta 14 lanzaría un `Error` de programación (500) al pedirlo | Sí: `grabacionesDeReuniones` solo devuelve grabaciones con un recordID de la forma que exige `exigirIds` (el mismo `ID_SIN_SEPARADORES`); VIVO-1D02m |
+| 7 | Sondeo, `startTime` y `endTime` | Sí. Un número de dígitos que no cabe en una fecha (`Invalid Date`) haría fallar la escritura del registro; el error se propaga y trabaría el sondeo en cada corrida | Sí: `fecha()` de `bbb.ts` lee un `Invalid Date` como sin fecha. Sin inicio, la grabación no se devuelve; sin fin, la duración queda nula. Casos VIVO-1D02m y n. Vale también para `listarGrabaciones` del script, que comparte la función |
+| 8 | Sondeo, tamaños | No aplica en 01d: no se registra ningún tamaño (llega con la copia del MP4) | No |
+| 9 | Otras URL de `getRecordings` (los demás formatos) | No: el puerto no las entrega; solo las lee el script de comprobaciones, que no responde por la API | No |
+| 10 | El enlace de entrada de 01a (`enlaceDeEntrada`, `entradaAlAulaSchema`) | No comparte la función: el enlace se firma en local con `BBB_URL` de la configuración (validada en `config/env.ts`, http o https), no lo da el proveedor | No (y `bbb.ts` de 01a sigue igual en esa parte) |
+| 11 | (a) del tester: una URL del reproductor con credenciales (`usuario:clave@`, solo usuario o solo clave) | Sí: acabaría en el iframe y en un enlace | Sí, rechazada dentro del mismo criterio: 503 desde el adaptador real; 409 si la entrega otro adaptador o un doble y la detecta la ruta. Casos VIVO-1D01p y VIVO-1D02l |
+| 12 | (b) del tester: el 404 de la ruta 14 sin `Cache-Control: no-store` | Procede: la ruta ya lo pone en el 200, el 409 y el 503, y así toda respuesta de la ruta es igual | Sí: el encabezado va antes de la búsqueda. Lo fija VIVO-1D26 (la aserción nueva) |
+| 13 | Estados vecinos de la URL en la ruta 14: el proveedor no la lista (`null`), lista sin `presentation`, una URL vacía, un texto que no es URL, `javascript:`/`data:`/`ftp:`, http en production, el host de la API, https sin barras, credenciales, y el proveedor caído | Los mismos dos destinos, sin 500: 409 (`null`, o lo que rechaza la ruta) o 503 (lo que rechaza el adaptador, o el proveedor caído) | Sí. ATQ-1D-01 (7 variantes), VIVO-1D05, VIVO-1D02d/e/l y VIVO-1D01i a p |
+
+### Archivos (todos de "Se toca")
+- `backend/src/core/envivo/grabaciones.ts`: el criterio.
+- `backend/src/core/envivo/grabaciones.test.ts`: VIVO-1D01o y p.
+- `backend/src/adapters/live/bbb.ts`: `reproductorDe` usa el criterio; `fecha()` y el filtro del recordID.
+- `backend/src/adapters/live/bbb.test.ts`: VIVO-1D02l, m y n.
+- `backend/src/handlers/envivo/grabaciones.ts`: el encabezado antes del 404.
+- `backend/test/envivo-grabaciones-autorizacion.integracion.test.ts`: la aserción del encabezado en VIVO-1D26.
+
+### Casos nuevos (títulos exactos)
+- `src/core/envivo/grabaciones.test.ts`:
+  - «VIVO-1D01o: toda URL que el criterio admite pasa el esquema de salida de la ruta 14, tal cual, en production y fuera»
+  - «VIVO-1D01p: https sin barras y las credenciales se rechazan; la ruta 14 usa el mismo criterio»
+- `src/adapters/live/bbb.test.ts`:
+  - «VIVO-1D02l (T-44): reproductorDe rechaza con 503 una URL que el esquema de salida no admite (https sin barras) y una con credenciales, en production y fuera»
+  - «VIVO-1D02m (hermanos de T-44): el sondeo no recibe una grabación con un startTime que no cabe en una fecha ni una con un recordID que getRecordings no admitiría de vuelta»
+  - «VIVO-1D02n (hermano de T-44): un endTime que no cabe en una fecha se lee como sin fin»
+
+### Mutaciones
+Hice las seis con `mutar.sh` del scratchpad: copia previa, ancla única, restauración desde la copia y `cmp -s`. Las seis dieron «restaurado idéntico».
+
+| Archivo | Cambio | Resultado |
+|---|---|---|
+| `core/envivo/grabaciones.ts` | sin la línea del esquema de salida | `Tests  4 failed`: ATQ-1D-01 (https sin barras), VIVO-1D01o, VIVO-1D01p y VIVO-1D02l |
+| ídem | sin el rechazo de credenciales | `Tests  2 failed`: VIVO-1D01p y VIVO-1D02l |
+| `adapters/live/bbb.ts` | el adaptador sin aplicar el criterio a una URL que se lee | `Tests  2 failed`: VIVO-1D02e y VIVO-1D02l |
+| ídem | `fecha()` sin descartar `Invalid Date` | `Tests  2 failed`: VIVO-1D02m y n |
+| ídem | sin el filtro del recordID | `Tests  1 failed`: VIVO-1D02m |
+| `handlers/envivo/grabaciones.ts` | el encabezado otra vez después de la búsqueda | `Tests  1 failed`: VIVO-1D26 |
+
+### Verificación (comando exacto y última línea)
+- `shared/`: no se tocó (no se corre `build`). `frontend/`: n/a por lo mismo.
+- `backend/`, `npm run lint` → `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (exit 0).
+- `backend/`, `npm run build` → `> tsc -p tsconfig.json` (exit 0).
+- `backend/`, la selección de antes más el ataque: `npx vitest run test/grabaciones-01d-r1.ataque.test.ts test/envivo test/worker-envivo-grabaciones.integracion.test.ts test/clases-archivadas-matriz.integracion.test.ts test/bloqueo-usuario.integracion.test.ts test/sesiones-y-cadena.ataque.test.ts test/lecturas-fx-r2.ataque.test.ts test/lecturas-fx-r1.ataque.test.ts test/arquitectura-cuentas-r1.ataque.test.ts test/higiene-de-pruebas.integracion.test.ts test/muro-c-r1.ataque.test.ts test/temas-01a-r3.ataque.test.ts test/temas-01a-r1.ataque.test.ts test/hilo-01c-r1.ataque.test.ts test/calificaciones-estatico.test.ts test/calificaciones-estatico-01a-r1.ataque.test.ts test/foros-estatico.test.ts test/cola.integracion.test.ts test/colas-objetos.integracion.test.ts src/core/envivo src/core/eventos src/adapters/live src/config` → `Tests  1089 passed (1089)` (`Test Files  57 passed (57)`).
+  - Son los 1084 del tester más mis 5 casos nuevos.
+  - C-34 ya está aplicada y en verde.
+  - `"Error no controlado"` en la salida: 0 (`grep -c`).
+
+
+## ENVIVO-01d · Corrección de T-45 (2026-11-30)
+
+Fuentes:
+- `reporte-tester.md`, "## ENVIVO-01d · Ronda 2 (2026-11-30)".
+- `backend/test/grabaciones-01d-r2.ataque.test.ts` (ATQ-1D-10), que no se tocó. Su SHA-256 sigue siendo `50f749bc…db51`, y el de r1, `9d11a043…851d`.
+- `revision.md`, N-01 de la verificación de T-44.
+
+Sin PARADA: todo cupo en "Se toca", sin migración, sin textos de interfaz y sin tocar `shared/`. Leí `schema.prisma` y la migración de 01b solo para consultarlas.
+
+**La reanudación tras el corte por el límite de uso:**
+- No había ninguna mutación en curso. Me detuve mientras escribía pruebas, no a media mutación.
+- Las copias `copia-*` del scratchpad son de mutaciones ya terminadas, todas restauradas y comprobadas con `cmp` en su momento. No restauré nada.
+- Releí los cuatro archivos. La única marca del corte era un `import` sin usar en `grabaciones.test.ts`; `npm run lint` lo marcó y lo quité. Después, el lint quedó en verde.
+
+### T-45 · corregido
+**La regla:** ningún dato de una grabación que venga del proveedor puede trabar el sondeo ni impedir que se registren las demás. Se decide en `core/` antes de escribir, con una función pura, `depurarGrabacionesDelProveedor(listadas, meetingIdsPedidos?)` en `backend/src/core/envivo/grabaciones.ts`:
+- lo que no cabe en una columna que admite nulo se **normaliza a nulo**;
+- lo que no cabe en una columna obligatoria **descarta la grabación** y se cuenta.
+
+**Dónde se aplica:**
+- El sondeo (`workers/envivo.ts`) la aplica a cada página con las reuniones que pidió. Si descartó alguna, deja un `warn` por página con **solo la cifra**: `{ evento: "grabaciones_descartadas", descartadas: n }` (N-01). La cifra se suma también al resultado de la corrida (`descartadas`, en el `info` final).
+- `registrarGrabaciones` (`adapters/db/grabaciones.ts`) la vuelve a aplicar, para quien lo llame directo.
+- El adaptador (`bbb.ts`) ya no filtra en silencio: entrega las grabaciones publicadas tal como llegan, y es `core/` quien depura y cuenta.
+
+**Una sola regla para la forma del id:** `FORMA_DE_ID_DEL_PROVEEDOR` vive en `core/`, y `exigirIds` del adaptador la importa. Así, lo que se pide al proveedor y lo que se registra siguen el mismo criterio.
+
+**Los errores de la base se propagan:**
+- El registro quedó fuera del `try` que atrapa el 503 del proveedor.
+- No hay ningún `try/catch` alrededor del registro.
+- Lo que falla después de depurar se propaga y pg-boss reintenta.
+
+**El tipo del puerto cambia:** en `GrabacionDelProveedor`, `inicio` pasa a `Date | null`. Así lo que llega del proveedor nunca se presenta como ya válido. `GrabacionAceptada` es la grabación depurada.
+
+### Matriz: campo × dato imposible
+Columnas tomadas de la migración de 01b y de `schema.prisma`.
+
+| Columna (tipo) | Viene de | Dato imposible | Hoy (antes) | Con el remedio | ¿Aplica? / ¿Se aplicó? |
+|---|---|---|---|---|---|
+| `grabaciones.id` (uuid) | nuestro `randomUUID` | — | — | — | No aplica |
+| `record_id` (text, NOT NULL, único) | proveedor | vacío; con `\u0000` (PostgreSQL lo rechaza en text); con separadores; de más de 256 (podría no caber en el índice único) | el adaptador real filtraba la forma sin contar; con otro adaptador o el doble llegaba a la escritura y la tumbaba | se descarta y se cuenta (`FORMA_DE_ID_DEL_PROVEEDOR`, la misma de `exigirIds`) | Sí / sí |
+| `record_id` repetido en la misma respuesta | proveedor | — | una sola grabación (`grabacionesParaRegistrar`) | igual | Ya cubierto (ATQ-1D-07, VIVO-1D01c) |
+| `record_id` ya registrado, para otra sesión o ya lápida | proveedor | — | `skipDuplicates`: no crea nada ni referencias | igual | Ya cubierto (VIVO-1D03, ATQ-1D-06) |
+| `sesion_id` (uuid, FK con SET NULL) | nuestra segunda lectura (M-04) | — | — | — | Ya cubierto (VIVO-1D09) |
+| `meetingID` (no se escribe; sirve para buscar la sesión) | proveedor | con `\u0000` (tumbaría la consulta de las sesiones); de una reunión que no se pidió | con `\u0000`, falla de la base; una ajena se ignoraba | se descarta y se cuenta (la forma, y en el sondeo la lista de la página) | Sí / sí |
+| `titulo` (text, NOT NULL) | la sesión nuestra (validada hasta 120) | — | — | — | No aplica |
+| `grabada_en` (timestamptz(3), NOT NULL) | proveedor (`startTime`) | sin dato, `Invalid Date`, negativa, después de 9999 (fuera del ISO de cuatro cifras), y hasta 275760 en JS | `Invalid Date` lo descartaba en silencio el adaptador real; lo demás llegaba a la escritura | `fechaGuardable`: si no es guardable, se descarta la grabación y se cuenta; los bordes (0 y el último instante de 9999) se aceptan | Sí / sí |
+| `duracion_segundos` (integer, nulo) | `endTime − startTime` | más de 2 147 483 647 s (T-45); negativa (fin antes del inicio); fin no guardable | T-45: fallaba la escritura de toda la página en cada corrida | nula: `duracionEnSegundos` con el tope de INTEGER, y un fin no guardable se lee como sin fin | Sí / sí (el hallazgo) |
+| `tamano` (bigint, nulo) | — | — | no se escribe en 01d | — | No aplica (llega con la copia del MP4) |
+| `clave_objeto` (text, único) | nuestra (`grabaciones/{id}.mp4`) | — | — | — | No aplica |
+| `estado` (enum) | nuestro (`pendiente`) | — | — | — | No aplica |
+| `CHECK grabaciones_lista_con_tamano` | — | — | `pendiente` lo cumple siempre | — | Ya cubierto |
+| `grabaciones_de_clase.clase_id` (uuid, FK) | las clases tomadas con `FOR SHARE` | — | — | — | Ya cubierto (M-03 y M-04) |
+| `grabaciones_de_clase.grabacion_id` y `grabada_en` | la grabación recién creada (su misma fecha) | — | — | — | Cubierto por la fila de `grabada_en` |
+
+### Estados vecinos del mecanismo
+Todo lo fija «VIVO-1D07 (T-45): una mala entre buenas…», con 45 sesiones en tres páginas:
+
+| Estado | Qué pasa |
+|---|---|
+| Primera página: dos malas entre 20 buenas (un recordID con espacio y otro con `\u0000`), más una con una duración que no cabe | Se registran las 20 buenas y la larga (con duración nula); `warn` con `descartadas: 2` |
+| Página intermedia: todas malas (sin inicio) | No se registra nada de esa página; `warn` con `descartadas: 20`. La corrida sigue a la página siguiente, sin `fallidas` |
+| Última página: una ajena (de una reunión que no se pidió) entre buenas | Se registran las 5 buenas; `warn` con `descartadas: 1` |
+| Una sola mala entre buenas | Como la primera y la última página |
+| Todas malas | Como la intermedia |
+| La misma grabación mala en dos corridas seguidas | La segunda registra 0, no crea filas nuevas (mismo conteo) y repite los tres avisos con las mismas cifras. Son avisos de un evento propio (`grabaciones_descartadas`), distinto del de una falla del proveedor (`sondeo_de_grabaciones_fallido`), así que no la ocultan: el resultado de la corrida lleva `fallidas` y `descartadas` por separado. No hay registro a medias, porque cada página es una sola transacción |
+| Una falla de la base después de depurar | Se propaga (caso «VIVO-1D07 (T-45): una falla de la base después de depurar se propaga (no se traga)»). Ya estaba fijado por «VIVO-1D07 (M-02): una falla de la base se propaga…» |
+| Quien llama a `registrarGrabaciones` directo | También depura («VIVO-1D03 (T-45): registrar directo también depura») |
+
+### Casos nuevos (títulos exactos)
+- `src/core/envivo/grabaciones.test.ts`:
+  - «VIVO-1D01q: se descartan, y se cuentan, las de un inicio que no es una fecha guardable (nulo, inválido, negativo, después de 9999) o de un id fuera de la forma (vacío, con \u0000, con separadores, de 257)»
+  - «VIVO-1D01r: con la lista de la página, la de una reunión que no se pidió se descarta; sin ella, no»
+  - «VIVO-1D01s: se aceptan los bordes: inicio 0, el último instante de 9999 y un recordID de 256 con . y :»
+  - «VIVO-1D01t: un fin que no es guardable se lee como sin fin; una duración negativa o que no cabe en INTEGER es nula; la que cabe justo se conserva»
+  - «VIVO-1D01u: fechaGuardable y la forma del id son las que usa el adaptador (una sola regla)»
+- `test/worker-envivo-grabaciones.integracion.test.ts`:
+  - «VIVO-1D07 (T-45): una mala entre buenas en la primera página, todas malas en la intermedia y una ajena en la última; lo bueno se registra, lo que no cabe se normaliza, lo demás se descarta con un warn por página solo con la cifra; la segunda corrida no registra a medias ni repite filas»
+  - «VIVO-1D07 (T-45): una falla de la base después de depurar se propaga (no se traga)»
+- `test/envivo-grabaciones.integracion.test.ts`:
+  - «VIVO-1D03 (T-45): con una grabación sin inicio, una con un recordID con \u0000 y una con una duración que no cabe en INTEGER, registra la buena y la larga (con duración nula), sin error»
+- **Casos míos ajustados:**
+  - «VIVO-1D02m», que se renombró: ahora afirma que el adaptador entrega las publicadas tal como llegan, con el `startTime` imposible como sin inicio.
+  - El resultado esperado del primer caso de VIVO-1D07, que suma `descartadas: 0`.
+
+### Mutaciones
+Hice las siete con `mutar.sh` del scratchpad: copia previa, ancla única, restauración desde la copia y `cmp -s`. Las siete dieron «restaurado idéntico». Corregí el resumen del script para leer con `grep -a`: la salida lleva el `\u0000` de una prueba.
+
+| Archivo y cambio | Resultado |
+|---|---|
+| `core/envivo/grabaciones.ts`: sin el tope de INTEGER en la duración | `Tests  4 failed`: **ATQ-1D-10 (duración enorme)**, VIVO-1D01t, VIVO-1D07 (T-45) y VIVO-1D03 (T-45) |
+| ídem: sin el tope de la fecha (año 9999) | `Tests  2 failed`: VIVO-1D01q y t |
+| ídem: sin la forma del id | `Tests  3 failed`: VIVO-1D01q, VIVO-1D07 (T-45) y VIVO-1D03 (T-45) |
+| `workers/envivo.ts`: el aviso nunca sale | `Tests  1 failed`: VIVO-1D07 (T-45) |
+| ídem: el registro con `.catch(() => ({ registradas: 0 }))` (se traga la base) | `Tests  2 failed`: VIVO-1D07 (M-02) y VIVO-1D07 (T-45) de la falla de la base |
+| ídem: sin la lista de reuniones pedidas | `Tests  1 failed`: VIVO-1D07 (T-45) |
+| `adapters/db/grabaciones.ts`: `registrarGrabaciones` sin depurar | `Tests  1 failed`: VIVO-1D03 (T-45) |
+
+### Verificación (comando exacto y última línea)
+- `shared/` y `frontend/`: no se tocaron (n/a).
+- `backend/`, `npm run lint` → `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (exit 0).
+- `backend/`, `npm run build` → `> tsc -p tsconfig.json` (exit 0).
+- `backend/`, la selección de antes más los dos ataques: `npx vitest run test/grabaciones-01d-r2.ataque.test.ts test/grabaciones-01d-r1.ataque.test.ts test/envivo test/worker-envivo-grabaciones.integracion.test.ts test/clases-archivadas-matriz.integracion.test.ts test/bloqueo-usuario.integracion.test.ts test/sesiones-y-cadena.ataque.test.ts test/lecturas-fx-r2.ataque.test.ts test/lecturas-fx-r1.ataque.test.ts test/arquitectura-cuentas-r1.ataque.test.ts test/higiene-de-pruebas.integracion.test.ts test/muro-c-r1.ataque.test.ts test/temas-01a-r3.ataque.test.ts test/temas-01a-r1.ataque.test.ts test/hilo-01c-r1.ataque.test.ts test/calificaciones-estatico.test.ts test/calificaciones-estatico-01a-r1.ataque.test.ts test/foros-estatico.test.ts test/cola.integracion.test.ts test/colas-objetos.integracion.test.ts src/core/envivo src/core/eventos src/adapters/live src/config` → `Tests  1117 passed (1117)` (`Test Files  58 passed (58)`).
+  - Son los 1109 del tester más mis 8 casos nuevos.
+  - `"Error no controlado"`: 0 (`grep -ac`).
+- **Procesos:** al terminar no queda ninguno mío en segundo plano. Lo comprobé con `Get-CimInstance Win32_Process`: solo aparecía la propia consulta.
+
+### Archivos de esta corrección (todos de "Se toca")
+- `backend/src/core/envivo/grabaciones.ts` y `grabaciones.test.ts`
+- `backend/src/core/envivo/fuentes-de-grabaciones.ts`
+- `backend/src/adapters/live/bbb.ts` y `bbb.test.ts`
+- `backend/src/adapters/db/grabaciones.ts`
+- `backend/src/workers/envivo.ts`
+- `backend/test/worker-envivo-grabaciones.integracion.test.ts`
+- `backend/test/envivo-grabaciones.integracion.test.ts`
+
+
+## ENVIVO-01g2 · Implementación (2026-11-30)
+
+**Estado:** terminado tras la PARADA (resuelta; ver "ENVIVO-01g2 · Reanudación tras la PARADA" más abajo). La nota de la PARADA queda como historial.
+
+Plan: `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md` (3067 líneas, SHA-256 `2a6ba36c1da5e793adc9d309596d4a437fff5037817f55e69382be970558cdd9`), §E-01g2. Rama `feat/envivo-02-grabaciones-y-recurrentes`, base de "No se toca" `2d0cb34`.
+- Decisiones aplicadas: GR-01 a GR-18 tal cual (GR-19 y GR-20 no se usan), DH-33 a DH-38 en (a).
+- No toqué `backend/`, `shared/`, `docs/DESIGN.md`, `CLAUDE.md`, ningún `.env*` ni ningún `*.ataque`.
+- Las URL de las pruebas son de dominios reservados (`reproductor.prueba` y `almacen.prueba`).
+
+### Lo que se hizo, por pasos de §E-01g2.7 (3)
+1. **`services/envivoService.ts`:** `CLAVE_PREFIJO_DE_GRABACIONES`, `claveGrabacionesDeClase(claseId)` (`["envivo", "grabaciones", "clase", id]`) y `CLAVE_REPRODUCCION_DE_GRABACION` (`["envivo", "reproduccion"]`).
+2. **`features/clases/types.ts`, `data.ts` y `lib.ts`,** con `traduccion-01g2.test.ts` escrita primero.
+   - La corrí en rojo antes de `lib.ts`. Solo guardé las cinco primeras líneas de esa salida: VIVO-1G2-16 (a) a (d) y 17 (a) fallaban porque las funciones no existían. No tengo la línea de conteo de esa corrida.
+   - Con `lib.ts` quedó `Tests  3 failed | 16 passed (19)`: los tres de VIVO-1G2-18 que esperan los componentes.
+   - `types.ts`: los tres tipos de `shared/` reexportados, y `CursorDeGrabaciones`, `PaginaDeGrabaciones`, `EstadoDeLasGrabaciones` y `ReproduccionAbierta`.
+   - `data.ts`: `LIMITE_GRABACIONES`, `CAMPOS_DE_CURSOR_DE_GRABACIONES`, `TEXTOS_GRABACIONES` (GR-01 a GR-16), `ATRIBUTOS_DEL_REPRODUCTOR` con el comentario de qué rompe cada uno, `CODIGOS_QUE_RENUEVAN_LAS_GRABACIONES` y `TRADUCCION_DE_LA_REPRODUCCION`. También `grabacionNoEncontrada` en `MENSAJES_ERROR_CLASES_GENERALES`, `GRABACION_NO_ENCONTRADA` en `MENSAJES_POR_CODIGO_DE_CLASES` y `grabacionId` en `textosPorCampo` de `TRADUCCION_DE_ERRORES_CLASES`.
+   - `lib.ts`: las funciones de §E-01g2.1, y `esFalloDeRedOServidorDeProximas` renombrada `esFalloDeRedOServidor` (privada).
+3. **`features/clases/hooks.ts`:** `useGrabacionesDeLaClase`, `useReproducirGrabacion` (`gcTime: 0`, sin `onError`), `useReproduccionEnVuelo(ruta)` y `renovarGrabacionesTrasLaReproduccion`.
+4. **Los tres componentes y `recursos-view.tsx`,** con `grabaciones-01g2.test.tsx` y `reproductor-01g2.test.tsx`.
+   - `grabaciones-01g2.test.tsx` corrió en rojo antes de los componentes: `Tests  25 failed (25)`.
+   - `reproductor-01g2.test.tsx` lo escribí antes de los componentes, pero **no lo corrí en rojo** antes de crearlos. Sin el bloque, cada caso falla en `filaLista`. Las guardas y los remedios que vigila se comprueban con las mutaciones de abajo.
+   - `RecursosDeLaClase` pinta `<BloqueDeGrabaciones claseId={claseId} />` después de los dos bloques, sin `key`.
+5. **Lista cerrada de `recursos-03d.test.tsx`:**
+   - CL3-D01 estaba en rojo por `GET …/grabaciones?limite=20` en `inesperadas`.
+   - Agregué la rama exacta del plan, con su comentario. Prettier la partió en varias líneas; ninguna aserción cambió.
+   - Copia previa en el scratchpad (`recursos-03d.antes`).
+6. **`features/envivo/data.ts` y `en-vivo-view.tsx`:**
+   - GR-17 y GR-18 en `TEXTOS_EN_VIVO` (`notaDeGrabaciones` e `irARecursos`).
+   - La nota y el `Link` a `${baseDeClase(perspectiva, claseId)}/recursos` van en la `Card` de arriba, para todos y también en una clase archivada.
+   - El comentario «Los campos que pinta el formulario de una sala.» pasó a quedar encima de `CAMPOS_PINTADOS_DE_LA_SALA`, sin cambiar valores.
+7. **Lista cerrada de `estatico-01f.test.ts`:** `sinInterfaces` y `textosSueltosEnJsx` literales del plan, (b) los usa y el caso nuevo «VIVO-1F27 (b, control)…».
+   - Copia previa en `estatico-01f.antes`.
+   - Un primer intento con un script de Python dejó los `\n` de las expresiones como saltos de línea reales. Lo restauré desde la copia (`git diff --quiet` sin cambios) y lo volví a aplicar con un script que usa cadenas crudas.
+   - `ESPERADOS` y la precondición no cambian.
+8. **`caminos-01g2.test.tsx`:** lo escribí después del código, porque el paso 3 lo pone al final. Lo vigilan las mutaciones.
+
+### Desviaciones y precisiones
+- **VIVO-1G2-10 (c) visita primero la otra clase.** Sin su detalle en la caché, `ClaseLayout` pinta «Cargando», la vista de Recursos se monta de nuevo y el foco cae en `<body>`. Lo vi en la primera corrida: el foco quedó en `<body>`.
+  - Lo mismo le pasa hoy a `BloqueDeRecursos`, que no es de este encargo.
+  - Con el detalle en la caché, la vista se conserva (es lo que describe el plan) y el foco va al h2.
+  - El plan no dice si la clase de destino ya se había visitado. Lo dejo como observación para el manager, no como remedio: arreglar el caso sin caché tocaría `ClaseLayout`, que está en "No se toca".
+- **El aviso de recarga** usa la condición literal del plan: `hayFilas && !esErrorDeCursor && !errorQuitaLaVista && !esClaseArchivada && !errorQueRedirigeElCliente`.
+  - Con filas y un `VALIDACION` que no es de un cursor ni de `claseId` (por ejemplo, `limite`), `estadoDeLasGrabaciones` da «error» y aparecen la nota y el aviso a la vez.
+  - Ese `VALIDACION` no lo puede provocar la interfaz (el límite es una constante).
+  - Lo anoto para el tester; no lo cambié porque el plan fija la condición.
+- **«Ver grabación» lleva `data-ver-grabacion`.** El bloque busca con ese atributo el botón de la vecina, como `[data-mover]` en Recursos.
+
+### Verificación hasta la PARADA (desde `frontend/`, una corrida a la vez)
+- lint: `npm run lint` terminó con código 0. Última línea: `> tsc -b`.
+- build: `npm run build` terminó con código 0. Última línea: `✓ built in 871ms`.
+- test: `npx vitest run src/features/clases src/features/envivo src/features/tareas src/components/en-vivo src/services src/lib src/app src/styles/clases-r1.ataque.test.ts` dio `Test Files  2 failed | 295 passed (297)` y `Tests  2 failed | 6779 passed (6781)`.
+  - **V-06** (`styles/clases-r1.ataque.test.ts`) está en rojo como se esperaba: `expected [ …(112) ] to have a length of 110 but got 112`. El reparto es `bloque-de-grabaciones.tsx` 1, `fila-de-grabacion.tsx` 1 y `reproductor-de-grabacion.tsx` 0 (`grep -c "enEspera="` en cada archivo). Para C-40 son 112.
+  - **CH3-B01** (`features/clases/errores-ch3.test.ts`) es la PARADA.
+- C-39 (`features/tareas/entregas-01d-r1.ataque.test.tsx`) queda en verde con `reproductor-de-grabacion.tsx`: un solo `_blank` y `target="_blank"` seguido de `rel="noopener noreferrer"`.
+- No quedan procesos en segundo plano: las tres esperas y la suite terminaron (notificaciones recibidas) y `ps` no muestra `vitest`.
+
+### PARADA: `errores-ch3.test.ts` en rojo
+- **Archivo y caso:** `frontend/src/features/clases/errores-ch3.test.ts`, «CH3-B01: mensajeDeErrorClases recorre la tabla, da el genérico ante un código con mensaje del servidor sin texto visible, conserva los textos fijos y quita las rutas dobles; avisoDeFalloAlSubir de clases también recorre la tabla».
+- **Por qué falla:** la línea 97 afirma `Object.keys(MENSAJES_POR_CODIGO_DE_CLASES).sort()` igual a `Object.keys(TEXTOS_FIJOS_DE_SIEMPRE).sort()`, una lista cerrada de 13 códigos (líneas 45 a 62). §E-01g2.1 pide sumar `GRABACION_NO_ENCONTRADA` a `MENSAJES_POR_CODIGO_DE_CLASES`, así que ahora son 14 (`+ "GRABACION_NO_ENCONTRADA"`). La prueba no está en la lista cerrada de §E-01g2.3 ni entre los C-n. Lo mismo pasó con `RECURSO_NO_ENCONTRADO` y `DUDA_NO_ENCONTRADA` en sus encargos: sus entradas llevan las marcas «Enmienda 12, E12-1/E12-2».
+- **No lo resolví.** El código quedó como dice el plan.
+- **Opciones para el arquitecto:**
+  - (a) Que la lista cerrada sume `errores-ch3.test.ts` con el cambio exacto: en `TEXTOS_FIJOS_DE_SIEMPRE`, después de `RESPUESTA_NO_ENCONTRADA`, la entrada `GRABACION_NO_ENCONTRADA: "Esa grabación ya no existe.",` con su comentario de ENVIVO-01g2.
+  - (b) No sumar el código a la traducción general del módulo. Solo lo traduciría `TRADUCCION_DE_LA_REPRODUCCION`, pero el plan pide las dos, y VIVO-1G2-16 (e) lo afirma.
+- **Sin correr, por la PARADA:**
+  - las mutaciones (§E-01g2.6: cada guarda comprobada quitándola);
+  - la matriz completa de avisos y recargas con el caso de cada celda;
+  - las cifras de `npx vitest list`.
+  Los entrego al reanudar.
+
+
+### ENVIVO-01g2 · Reanudación tras la PARADA (2026-11-30)
+
+**Cómo se resolvió la PARADA.**
+- El arquitecto corrigió el plan, el manager lo verificó y el humano lo aprobó («Apruebo la corrección (Recomendada)»).
+- Plan vigente: 3093 líneas, SHA-256 `730f5dd3a601ab502d7e30fee9c9d364f36ba4fb528402fef8d482d79fc3072e`, comprobado con `sha256sum`.
+- Se aplicaron tres cambios:
+  1. **`errores-ch3.test.ts` entra a la lista cerrada (número 23).** El ancla `  RESPUESTA_NO_ENCONTRADA: "Esa respuesta ya no existe.",` aparecía una sola vez. Debajo van, literales, las dos líneas de comentario y `GRABACION_NO_ENCONTRADA: "Esa grabación ya no existe.",`. Ninguna aserción cambia; copia previa en `errores-ch3.antes`. `git diff --stat` da 3 inserciones.
+  2. **(ii) El aviso de recarga** pasa a `estado === "datos" && !errorQueRedirigeElCliente(grabaciones.error)`, con el `estado` de `estadoDeLasGrabaciones`. Se quitan del bloque los imports que ya no usa. El caso nuevo de VIVO-1G2-02 (VALIDACION de `limite`) lo vi en rojo con la condición vieja (`Tests  1 failed | 2 passed | 51 skipped (54)`) y en verde con la nueva.
+  3. **(i) VIVO-1G2-10:**
+     - El caso (c) siembra con `setQueryData` el detalle de la otra clase (`claveClaseDetalle`) y afirma el foco en el h2.
+     - El caso nuevo (d), sin sembrar, afirma que al volver el reproductor está cerrado y que no sale ninguna petición de reproducción. No afirma el foco.
+- **Además**, por las mutaciones, sumé dos casos para que dos guardas que no vigilaba nadie queden vigiladas (detalle en "Mutaciones"):
+  - VIVO-1G2-11 (j): dos errores seguidos con la renovación en vuelo dan una sola renovación.
+  - VIVO-1G2-12 (iframe sin focusin): el foco entra al iframe sin `focusin`, como con un iframe de otro origen.
+
+### Pruebas requeridas → archivo y título exacto
+
+Todas están en `frontend/src/features/clases/`, salvo la (b, control), que está en `features/envivo`.
+
+- **VIVO-1G2-01** (`grabaciones-01g2.test.tsx`):
+  - «VIVO-1G2-01 (%s): después de los dos bloques de Recursos, en el orden del servidor, con el título en h3, la fecha y la duración (omitida sin duración), sin primary nueva» (estudiante, maestro, admin).
+  - «VIVO-1G2-01 (%s, clase archivada): el bloque se ve igual y «Ver grabación» abre el reproductor» (maestro, admin).
+- **VIVO-1G2-02** (`grabaciones-01g2.test.tsx`):
+  - «(cargando): GR-03 mientras llega la lista»
+  - «(vacío): GR-02»
+  - «(primera carga, %s): GR-04 en el bloque, sin role=alert ni aviso, y el resto de Recursos sigue» (500, red)
+  - «(primera carga, %s): «No tienes acceso a esta clase.»» (403 y VALIDACION de claseId)
+  - «(primera carga, 409 CLASE_ARCHIVADA, alumno): el texto de la clase archivada»
+  - «(primera carga, un código que redirige): ni nota ni aviso»
+  - «(con filas, un código que redirige): las filas siguen, sin aviso ni foco movido»
+  - «(con filas, recarga fallida por %s): las filas siguen y un aviso con el id de Recursos» (red, 500)
+  - «(con filas, SIN_ACCESO): la nota en lugar de las filas, sin aviso»
+  - «(con filas, VALIDACION de limite, observación (ii)): GR-04 en lugar de las filas y ningún aviso»
+- **VIVO-1G2-03** (`grabaciones-01g2.test.tsx`):
+  - «(a): pide con cursor y cursorGrabadaEn de la última página y limite=20; une las filas y lleva el foco a la primera nueva»
+  - «(b): una fila repetida entre páginas aparece una vez (la primera)»
+  - «(c): en espera mientras la lista se recarga; doble clic ⇒ una petición»
+  - «(d): un fallo por red: las filas siguen, un aviso y el botón a la vista para repetir»
+  - «(e, %s vencido): GR-05 en lugar de la lista, sin «Ver más»» (cursor, cursorGrabadaEn)
+- **VIVO-1G2-04** (`reproductor-01g2.test.tsx`): «VIVO-1G2-04: un POST sin cuerpo; el iframe con su URL y sus atributos; GR-12 y el enlace a la vista; ocultar quita todo sin pedir nada; volver a abrir hace otro POST».
+- **VIVO-1G2-05** (`reproductor-01g2.test.tsx`): «VIVO-1G2-05: sin mutaciones en la caché, la URL fuera de la caché de consultas y del almacenamiento, y en ningún aviso, title ni aria-*». Espera la caché de mutaciones con `waitFor`, como pide la revisión.
+- **VIVO-1G2-06** (`reproductor-01g2.test.tsx`): «VIVO-1G2-06: abrir la segunda no cierra la primera; con las dos en vuelo y respuestas cruzadas, cada una llega a su fila; cada una se oculta sola».
+- **VIVO-1G2-07** (`reproductor-01g2.test.tsx`):
+  - «(a): dos clics seguidos en «Ver grabación» ⇒ un POST»
+  - «(b): con la fila montada de nuevo mientras el POST vuela (ir a «Avisos» y volver), «Ver grabación» está en espera y no pide otra vez hasta que llega»
+- **VIVO-1G2-08** (`reproductor-01g2.test.tsx`):
+  - «(%s): un aviso con su texto aunque el servidor mande otro, el botón fuera de la espera, sin reproductor, el foco en el botón y la fila se queda» (409 GRABACION_NO_DISPONIBLE, 503 ENVIVO_NO_DISPONIBLE, 503 ALMACEN_NO_CONFIGURADO, 409 CLASE_ARCHIVADA, 403 SIN_ACCESO_A_LA_CLASE, 500)
+  - «(red): GR-14»
+  - «(%s): ningún aviso» (ACCESO_RESTRINGIDO, CAMBIO_DE_CONTRASENA_REQUERIDO, NO_AUTENTICADO)
+- **VIVO-1G2-09** (`reproductor-01g2.test.tsx`):
+  - «(%s): un aviso, la lista se pide una vez más, la fila sale y el foco va al «Ver grabación» de la siguiente» (404, VALIDACION de grabacionId)
+  - «(la última): el foco va al «Ver grabación» de la anterior»
+  - «(la única): el foco va al h2 «Grabaciones», nunca a <body>»
+- **VIVO-1G2-10** (`reproductor-01g2.test.tsx`):
+  - «(a): «Ver grabación» y se va a «Avisos» antes de la respuesta ⇒ ni aviso ni reproductor»
+  - «(b): con un 404 en esas condiciones, ni aviso y la lista queda vieja (al volver se pide)»
+  - «(c): con un reproductor abierto, saltar a «Recursos» de otra clase y volver ⇒ cerrado; con el foco dentro del bloque al saltar ⇒ al h2 «Grabaciones»» (con el detalle sembrado)
+  - «(d, sin sembrar el detalle): al volver, el reproductor está cerrado y no sale ninguna petición de reproducción»
+- **VIVO-1G2-11** (`reproductor-01g2.test.tsx`):
+  - «(a): <video controls preload=metadata> con su src y aria-label GR-16, sin GR-12 ni enlace»
+  - «(b): error a los 42 s mientras se reproducía ⇒ otro POST, la URL nueva, currentTime en 42 y play()»
+  - «(c): en pausa ⇒ el mismo segundo sin play()»
+  - «(d): play() rechazado ⇒ queda en pausa, sin aviso»
+  - «(e): un segundo error antes de playing ⇒ GR-14, el reproductor cerrado, «Ver grabación» y el foco en el botón»
+  - «(f): un error después de playing ⇒ se renueva otra vez (no es seguido)»
+  - «(g): la renovación que responde tipo reproductor ⇒ el iframe»
+  - «(h): la renovación con 404 ⇒ el aviso, el reproductor cerrado y la fila fuera»
+  - «(j): dos errores seguidos con la renovación en vuelo ⇒ una sola renovación (la misma guarda)»
+  - «(i): con la fila desmontada, ninguna renovación»
+- **VIVO-1G2-12** (`reproductor-01g2.test.tsx`):
+  - «(botón): el foco va al «Ver grabación» de la vecina»
+  - «(enlace): con el foco en «Abrir en otra pestaña», al «Ver grabación» de la vecina»
+  - «(iframe): con el foco en el iframe (y blur de window), al «Ver grabación» de la vecina»
+  - «(iframe sin focusin): el foco entra al iframe sin focusin en la página (otro origen) y la ventana pierde el foco; al salir la fila, al «Ver grabación» de la vecina»
+  - «(la única): sin vecinas, al h2»
+  - «(nota): el bloque reemplazado por la nota con el foco dentro ⇒ al h2»
+- **VIVO-1G2-13** (`caminos-01g2.test.tsx`): «VIVO-1G2-13 (%s): con filas a la vista en los bloques y en las grabaciones, avisos a la vista: %s» (falla un bloque de recursos, fallan las grabaciones, fallan los dos, ninguno). Afirma un solo id de aviso (`recarga-fallida-de-recursos`) en los tres primeros y ninguno en el cuarto.
+- **VIVO-1G2-14** (`caminos-01g2.test.tsx`):
+  - «(%s, camino %s): la lista se vuelve a pedir y el texto desaparece» (GR-04 y sinAcceso × a, b, c, d)
+  - «(GR-05, camino %s): la lista vuelve desde la primera página y «Ver más» reaparece» (a a d)
+  - «(%s, camino %s): «Ver grabación» otra vez hace otro POST y abre el reproductor» (GR-14, GR-15 y archivos × a, b)
+  - «(GR-14, camino c, rama video): tras el cierre por el doble fallo, «Ver grabación» otra vez hace otro POST»
+  - «(GR-12): el enlace está a la vista con el reproductor, con la URL de la ruta 14, target=_blank y rel=noopener noreferrer»
+- **VIVO-1G2-15** (`caminos-01g2.test.tsx`): «VIVO-1G2-15 (%s, archivada: %s): GR-17 y el enlace GR-18 a Recursos de la misma perspectiva, donde está el h2 «Grabaciones»» (las tres perspectivas activas; maestro y admin archivadas). En el admin, el enlace queda dentro del contexto opaco y denso.
+- **VIVO-1G2-16** (`traduccion-01g2.test.ts`), casos (a) a (e):
+  - (a): «Ver grabación» da el texto fijo de cada código aunque el servidor mande otro o nada visible.
+  - (b): los tres que redirigen dan `null`.
+  - (c): recorre `ENTRADAS_FUERA_DE_CONTRATO` y los `VALIDACION` de los ids.
+  - (d): la lista, con GR-05, sinAcceso y GR-04.
+  - (e): `TRADUCCION_DE_ERRORES_CLASES` con `GRABACION_NO_ENCONTRADA` y `grabacionId`.
+- **VIVO-1G2-17** (`traduccion-01g2.test.ts`), casos (a) a (g): la duración, el detalle, las rutas, la página siguiente, `estadoDeLasGrabaciones`, `renuevaLasGrabaciones` y las claves.
+- **VIVO-1G2-18** (`traduccion-01g2.test.ts`), casos (a) a (g): los archivos nuevos existen; no se importa de `@/features/envivo`; un solo `_blank` con su `rel`; el `sandbox` exacto sale de `ATRIBUTOS_DEL_REPRODUCTOR`; no hay `sacarDeLaCacheAlAsentar`; ningún texto suelto en JSX; ni almacenamiento ni `console.`.
+- **VIVO-1G2-19** (`grabaciones-01g2.test.tsx`):
+  - «(a): 403 ACCESO_RESTRINGIDO en la ruta 13: ni nota ni aviso; apiClient lleva a la pantalla de acceso restringido»
+  - «(b): en /admin/clases/:id/recursos cada control y encabezado del bloque (también el iframe y el enlace) queda dentro del contexto opaco y denso»
+- **Lista cerrada:** `features/envivo/estatico-01f.test.ts`, «VIVO-1F27 (b, control): la regla ignora el cuerpo de una interfaz de Props y sigue viendo un texto suelto en JSX»; `recursos-03d.test.tsx`, CL3-D01 en verde; `errores-ch3.test.ts`, CH3-B01 en verde.
+
+### Matriz de avisos y recargas (§E-01g2.2), con el caso de cada celda
+
+Los casos se nombran por su id; los títulos están arriba. "G" es `grabaciones-01g2`, "R" es `reproductor-01g2`, "C" es `caminos-01g2` y "T" es `traduccion-01g2`.
+
+| Disparador | Qué se renueva | Qué se anuncia (un solo mensaje) | Foco | Casos |
+|---|---|---|---|---|
+| Lista, primera carga, 5xx o red | nada (reintento de providers) | GR-04 como nota, sin `alert` ni aviso | no se mueve | G 02 (primera carga, 500/red) |
+| Lista, primera carga, 403 `SIN_ACCESO` o `VALIDACION` de `claseId` | — | nota sinAcceso | — | G 02 (403, VALIDACION de claseId) |
+| Lista, primera carga, 409 `CLASE_ARCHIVADA` (alumno) | el detalle de la clase (`useDetalleViejoAnteClaseArchivada`, sin código nuevo) | nota con el texto de la clase archivada | — | G 02 (409 CLASE_ARCHIVADA) |
+| Lista, primera carga, código que redirige | — | ni nota ni aviso (se ve «Cargando…» mientras `apiClient` saca a la persona) | — | G 02 (código que redirige), G 19 (a) |
+| Lista, recarga con filas, 5xx o red | — | las filas siguen y **un** aviso «No pudimos actualizar Recursos…» con `recarga-fallida-de-recursos` | no se mueve | G 02 (recarga fallida por red/500); C 13 (cuatro combinaciones: un aviso a la vista) |
+| Lista, recarga con filas, SIN_ACCESO / `VALIDACION` de claseId / CLASE_ARCHIVADA | — | la nota en lugar de las filas, sin aviso | al h2 si estaba dentro | G 02 (con filas, SIN_ACCESO); R 12 (nota) |
+| Lista, recarga con filas, `VALIDACION` fuera de contrato (`limite`) | — | GR-04 en lugar de las filas, sin aviso (observación (ii)) | al h2 si estaba dentro | G 02 (VALIDACION de limite) |
+| Lista, recarga con filas, código que redirige | — | las filas siguen, sin aviso | no se mueve | G 02 (con filas, código que redirige) |
+| Lista en vuelo a la vez | `cancelRefetch: false`: ni duplica ni cancela | — | — | G 03 (c); M22 |
+| Lista con la vista desmontada | queda vieja al salir en error (garantía escrita; la librería ya la invalida) | sin aviso | — | C 14 (camino b) |
+| «Ver más», red | — | las filas siguen, el mismo aviso; «Ver más» a la vista para repetir | no se mueve | G 03 (d) |
+| «Ver más», cursor o `cursorGrabadaEn` vencido | — | GR-05 en lugar de la lista, sin «Ver más» y sin aviso | al h2 si estaba dentro | G 03 (e); C 14 (GR-05, caminos a–d) |
+| «Ver más», doble clic | — | una petición (`enEspera={isFetching}` y `cancelRefetch: false`) | la primera fila nueva o el h2 | G 03 (a), (c) |
+| «Ver grabación», éxito | — | — (el reproductor se abre) | se queda en el botón | R 04 |
+| «Ver grabación», 409 `GRABACION_NO_DISPONIBLE` | — | aviso D-01; la fila se queda | botón | R 08 |
+| «Ver grabación», 503 `ENVIVO_NO_DISPONIBLE` / `ALMACEN_*` / otro 5xx / red | — | GR-15 / archivos / GR-14 / GR-14 | botón | R 08 (503, 503 ALMACEN, 500, red); C 14 (GR-14, GR-15 y archivos, caminos a–c) |
+| «Ver grabación», 409 `CLASE_ARCHIVADA` / 403 `SIN_ACCESO` | el detalle ante `CLASE_ARCHIVADA` (gancho existente) | el texto de la clase archivada / sinAcceso; no recarga la lista | botón | R 08 |
+| «Ver grabación», 404 o `VALIDACION` de `grabacionId` | la lista de la clase, **una** vez (`invalidateQueries`, `cancelRefetch: false`) | aviso «Esa grabación ya no existe.» y la fila sale | al «Ver grabación» de la siguiente, de la anterior o al h2 | R 09 |
+| «Ver grabación», código que redirige | — | ningún aviso | — | R 08 (ACCESO_RESTRINGIDO, CAMBIO_DE_CONTRASENA_REQUERIDO, NO_AUTENTICADO) |
+| «Ver grabación» en vuelo a la vez (doble clic o la fila montada de nuevo) | — | un POST (la guarda con ref y la caché por ruta; con la fila montada de nuevo, `enEspera`) | — | R 07 (a), (b) |
+| Dos filas abiertas (DH-38 a) | — | cada respuesta en su fila, aunque lleguen en otro orden | — | R 06 |
+| «Ver grabación» con la vista desmontada | con 404, la lista queda vieja y se pide al volver | ni aviso ni reproductor | — | R 10 (a), (b) |
+| Salto de clase con el reproductor abierto | — | el reproductor se cierra (la fila se monta de nuevo) | al h2 con el detalle en caché; sin caché, sin afirmar el foco (va a `ESTADO.md`) | R 10 (c), (d) |
+| Renovación del video (error del `<video>`) | otra URL; se retoma el segundo y `play()` si seguía | sin aviso | — | R 11 (b), (c), (d), (f) |
+| Renovación, 404 | la lista | «Esa grabación ya no existe.»; el reproductor se cierra y la fila sale | vecina o h2 | R 11 (h) |
+| Renovación que responde `tipo: "reproductor"` | — | el iframe con GR-12 y el enlace | — | R 11 (g) |
+| Doble fallo seguido del video | — | GR-14; el reproductor se cierra | al botón | R 11 (e); C 14 (GR-14, camino c) |
+| Renovación en vuelo a la vez | — | una sola renovación (la misma guarda) | — | R 11 (j) |
+| Renovación con la fila desmontada | — | ninguna petición | — | R 11 (i) |
+| «Abrir en otra pestaña» | sin petición | — | — | R 04; C 14 (GR-12) |
+
+**El foco cuando una fila sale.** El bloque recuerda la fila con `useFilaEnFoco("data-grabacion-id")`, y también con `blur` de `window` si el foco está en un iframe de una fila del bloque. La escucha se quita al desmontar el bloque y no anota filas de otro bloque (N-02). Casos:
+- La fila sale con el foco en su botón, en su enlace o en su iframe: va al «Ver grabación» de la vecina (R 12 botón, enlace, iframe e iframe sin focusin; R 09).
+- Sin vecinas, va al h2 (R 09 la única; R 12 la única).
+- La nota reemplaza la lista: va al h2 (R 12 nota).
+- Cambio de clase: va al h2 (R 10 c).
+- Si la fila sigue pero el control desapareció (el doble fallo), la fila lleva el foco a su botón (R 11 e).
+
+**Cómo comprobé que la URL no queda en la caché.** VIVO-1G2-05, con `waitFor`, afirma tres cosas después de abrir:
+- `getMutationCache().findAll({ mutationKey: ["envivo", "reproduccion"] })` queda vacío.
+- El `JSON.stringify` de los datos de todas las consultas no contiene la URL ni el dominio.
+- `localStorage` y `sessionStorage` siguen vacíos, y ningún aviso, `title` ni `aria-*` lleva el dominio.
+
+VIVO-1G2-04 afirma además que, tras «Ocultar grabación», ningún atributo de ningún elemento lleva la URL. M04 (sin `reset()`) y M05 (sin `gcTime: 0`) hacen fallar VIVO-1G2-05. La ruta 14 es una mutación: no entra a la caché de consultas.
+
+### Mutaciones
+
+Todas las corrí con `mutar-01g2.py` del scratchpad. Cada una sigue estos pasos: comprobar que el ancla aparece exactamente una vez (si no, no corre), hacer una copia previa (`copia-01g2.bak`), aplicar un solo reemplazo, correr `vitest run <pruebas> -t <filtro>` con `node ../node_modules/vitest/vitest.mjs`, restaurar desde la copia y comparar byte a byte (`filecmp.cmp(shallow=False)`, equivalente a `cmp`). Todas quedaron «restaurado idéntico» y todas son archivos de "Se toca". La tabla da la corrida final de cada una.
+
+| Id | Archivo | Mutación | Resultado |
+|---|---|---|---|
+| M01 | `fila-de-grabacion.tsx` | «Ver grabación» sin la guarda con ref (queda la de la caché) | `Tests  2 passed | 35 skipped (37)`: **sobrevive** (ver redundancias) |
+| M02 | ídem | sin la guarda de la caché (queda la ref) | `Tests  2 passed | 35 skipped (37)`: **sobrevive** (ver redundancias) |
+| M01b | ídem | sin las dos guardas | `Tests  1 failed | 1 passed | 36 skipped (38)`: VIVO-1G2-07 (a) |
+| M03 | ídem | la renovación sin su guarda | `Tests  1 failed | 9 passed | 28 skipped (38)`: VIVO-1G2-11 (j) |
+| M04 | ídem | sin `reproducir.reset()` en el `finally` de «Ver grabación» | `Tests  1 failed | 36 skipped (37)`: VIVO-1G2-05 |
+| M05 | `hooks.ts` | sin `gcTime: 0` | `Tests  1 failed | 36 skipped (37)`: VIVO-1G2-05 |
+| M06 | `fila-de-grabacion.tsx` | sin `if (!montado.current) return false` en el aviso | `Tests  1 failed | 3 passed | 33 skipped (37)`: VIVO-1G2-10 (b) |
+| M07 | ídem | `if (abierta.renovada)` → `if (false)` | `Tests  1 failed | 9 passed | 28 skipped (38)`: VIVO-1G2-11 (e) |
+| M08 | ídem | `playing` no reinicia `renovada` | `Tests  1 failed | 9 passed | 28 skipped (38)`: VIVO-1G2-11 (f) |
+| M09 | ídem | sin el foco al botón tras el cierre por un fallo | `Tests  1 failed | 9 passed | 28 skipped (38)`: VIVO-1G2-11 (e) |
+| M10 | `reproductor-de-grabacion.tsx` | sin `currentTime = inicioEn` | `Tests  2 failed | 8 passed | 28 skipped (38)`: VIVO-1G2-11 (b), (c) |
+| M11 | ídem | sin `if (!reproduccion.seguir) return` | `Tests  1 failed | 9 passed | 28 skipped (38)`: VIVO-1G2-11 (c) |
+| M12 | `hooks.ts` | `renovarGrabacionesTrasLaReproduccion` no invalida | `Tests  5 failed | 3 passed | 30 skipped (38)`: VIVO-1G2-09 (los cuatro) y 10 |
+| M13 | `lib.ts` | `renuevaLasGrabaciones` sin el `VALIDACION` de `grabacionId` | `Tests  2 failed | 9 passed | 46 skipped (57)`: VIVO-1G2-17 (f), 09 (VALIDACION) |
+| M14 | `bloque-de-grabaciones.tsx` | sin el foco al botón de la vecina | `Tests  6 failed | 3 passed | 29 skipped (38)`: VIVO-1G2-09 y 12 |
+| M15 | ídem | sin el foco al h2 al cambiar de clase | `Tests  1 failed | 3 passed | 34 skipped (38)`: VIVO-1G2-10 (c) |
+| M16 | ídem | sin anotar la fila en el `blur` de `window` | `Tests  1 failed | 5 passed | 33 skipped (39)`: VIVO-1G2-12 (iframe sin focusin). Antes de ese caso sobrevivía: jsdom dispara `focusin` al enfocar un iframe |
+| M17 | ídem | sin `if (ids?.includes(idEnFoco) === true) return` | `Tests  15 passed | 23 skipped (38)`: **sobrevive** (ver redundancias) |
+| M18 | ídem | el aviso sin `!errorQueRedirigeElCliente` | `Tests  1 failed | 12 passed | 13 skipped (26)`: VIVO-1G2-02 (con filas, código que redirige) |
+| M19 | ídem | el aviso con la condición vieja (hay filas) | `Tests  2 failed | 11 passed | 13 skipped (26)`: VIVO-1G2-02 (SIN_ACCESO; VALIDACION de limite) |
+| M20 | ídem | sin `useRecargarAlPulsarLaSeccion` | `Tests  8 failed | 18 passed | 42 skipped (68)`: VIVO-1G2-12 y 14 (camino a) |
+| M21 | ídem | sin `useMarcarViejaSiQuedoEnError` | `Tests  20 passed | 9 skipped (29)`: **sobrevive** (ver redundancias) |
+| M22 | ídem | «Ver más» sin `cancelRefetch: false` | `Tests  1 failed | 5 passed | 20 skipped (26)`: VIVO-1G2-03 (c) |
+| M23 | ídem | `enEspera={isFetchingNextPage}` | `Tests  1 failed | 5 passed | 20 skipped (26)`: VIVO-1G2-03 (c) |
+| M24 | ídem | filas sin `unirPaginasSinRepetidas` | `Tests  1 failed | 5 passed | 20 skipped (26)`: VIVO-1G2-03 (b) |
+| M25 | `lib.ts` | `estadoDeLasGrabaciones` sin `!esFalloDeRedOServidor` | `Tests  2 failed | 18 passed | 25 skipped (45)`: VIVO-1G2-17 (e), 02 (limite) |
+| M26 | ídem | sin la rama de `errorQuitaLaVista` | `Tests  20 passed | 25 skipped (45)`: **sobrevive** (ver redundancias) |
+| M27 | ídem | sin la rama del cursor vencido | `Tests  13 passed | 32 skipped (45)`: **sobrevive** (ver redundancias) |
+| M28 | ídem | la nota sin GR-05 | `Tests  3 failed | 8 passed | 34 skipped (45)`: VIVO-1G2-16 (d), 03 (e) ×2 |
+| M29 | ídem | `mensajeDeReproduccion` sin el `null` de lo que redirige | `Tests  4 failed | 11 passed | 43 skipped (58)`: VIVO-1G2-16 (b), 08 ×3 |
+| M30 | ídem | la duración nula dice «0 minutos» | `Tests  4 failed | 8 passed | 33 skipped (45)`: VIVO-1G2-01 ×3, 17 (b) |
+| M31 | `features/envivo/estatico-01f.test.ts` | la regla sin `sinInterfaces` | `Tests  1 failed | 8 passed (9)`: VIVO-1F27 (b, control) |
+
+**Redundancias declaradas, cada una con su mecanismo:**
+- **M01 y M02.** Cada guarda de «Ver grabación» cubre a la otra en los dos caminos que se pueden probar.
+  - Con el doble clic, `mutateAsync` registra la mutación en la caché en el mismo tic, así que `sigueEnVuelo()` ya la ve.
+  - Con la fila montada de nuevo, `useIsMutating` da `enEspera` desde el primer render, y el `Button` en espera no dispara su acción.
+  - Sin las dos, VIVO-1G2-07 (a) falla (M01b). Las dos quedan, como pide CLAUDE.md (la ref por el render tardío y la caché por el control montado de nuevo).
+- **M17.** El efecto de la fila corre antes que el del bloque (los efectos de los hijos van primero). Cuando la fila sigue, ella ya llevó el foco a su botón y `focoPerdido` es falso, así que el bloque no hace nada. La línea es una defensa explícita.
+- **M21.** Con TanStack Query 5.103.2, una consulta que quedó en error ya queda invalidada, como dice CLAUDE.md de `useMarcarViejaSiQuedoEnError`: es una garantía escrita.
+- **M26 y M27.** En `estadoDeLasGrabaciones`, `SIN_ACCESO` (403), un `VALIDACION` de `claseId` (400) y el cursor vencido (400) no son fallos de la red ni del servidor. La rama siguiente (`!esFalloDeRedOServidor`) ya les da «error». Las dos ramas quedan porque el plan las nombra y dicen por qué.
+
+### Verificación (desde `frontend/`, una corrida a la vez)
+- lint: `npm run lint` terminó con código 0. Última línea: `> tsc -b`.
+- build: `npm run build` terminó con código 0. Última línea: `✓ built in 825ms`.
+- test: `npx vitest run src/features/clases src/features/envivo src/features/tareas src/components/en-vivo src/services src/lib src/app src/styles/clases-r1.ataque.test.ts` dio `Test Files  1 failed | 296 passed (297)` y `Tests  1 failed | 6784 passed (6785)`.
+  - El único rojo es **V-06**: `expected [ …(112) ] to have a length of 110 but got 112`.
+  - **Cifra para C-40: 112.** Reparto (`grep -c "enEspera="` en cada archivo): `bloque-de-grabaciones.tsx` 1, `fila-de-grabacion.tsx` 1, `reproductor-de-grabacion.tsx` 0.
+- C-39 (`features/tareas/entregas-01d-r1.ataque.test.tsx`) en verde. CH3-B01, CL3-D01 y VIVO-1F27 en verde.
+- No quedan procesos en segundo plano: la suite y las esperas terminaron (notificaciones recibidas) y `ps` no muestra `vitest` ni `node`.
+
+**Conteos.**
+- `npx vitest list src/features/clases/traduccion-01g2.test.ts src/features/clases/grabaciones-01g2.test.tsx src/features/clases/reproductor-01g2.test.tsx src/features/clases/caminos-01g2.test.tsx 2>/dev/null | grep -ac "VIVO-1G2-"` → `113`.
+- Por archivo, con `grep -ac "<archivo>-01g2"` sobre la misma lista: `traduccion` 19, `grabaciones` 26, `reproductor` 39, `caminos` 29.
+- `npx vitest list src/features/envivo/estatico-01f.test.ts 2>/dev/null | grep -ac "b, control"` → `1`.
+
+### Archivos tocados contra "Se toca" (23)
+
+| # | Archivo | Estado |
+|---|---|---|
+| 1 | `frontend/src/services/envivoService.ts` | modificado |
+| 2 | `frontend/src/features/clases/types.ts` | modificado |
+| 3 | `frontend/src/features/clases/data.ts` | modificado |
+| 4 | `frontend/src/features/clases/lib.ts` | modificado |
+| 5 | `frontend/src/features/clases/hooks.ts` | modificado |
+| 6 | `frontend/src/features/clases/components/bloque-de-grabaciones.tsx` | nuevo |
+| 7 | `frontend/src/features/clases/components/fila-de-grabacion.tsx` | nuevo |
+| 8 | `frontend/src/features/clases/components/reproductor-de-grabacion.tsx` | nuevo |
+| 9 | `frontend/src/features/clases/recursos-view.tsx` | modificado |
+| 10 | `frontend/src/features/envivo/en-vivo-view.tsx` | modificado |
+| 11 | `frontend/src/features/envivo/data.ts` | modificado |
+| 12 | `frontend/src/features/clases/grabaciones-01g2.test.tsx` | nuevo |
+| 13 | `frontend/src/features/clases/reproductor-01g2.test.tsx` | nuevo |
+| 14 | `frontend/src/features/clases/caminos-01g2.test.tsx` | nuevo |
+| 15 | `frontend/src/features/clases/traduccion-01g2.test.ts` | nuevo |
+| 16 | `frontend/src/features/clases/recursos-03d.test.tsx` | modificado (lista cerrada) |
+| 17 | `frontend/src/features/envivo/estatico-01f.test.ts` | modificado (lista cerrada) |
+| 18 a 21 | C-37 a C-40 | del tester; no los toqué |
+| 22 | `docs/DESIGN.md` | no lo toqué (lo transcribe el orquestador) |
+| 23 | `frontend/src/features/clases/errores-ch3.test.ts` | modificado (lista cerrada, PARADA resuelta) |
+
+- `git status --short frontend backend shared` muestra solo estos y los tres C-n del tester (C-37, C-38 y C-39, que ya venían cambiados).
+- No hay nada en `backend/` ni en `shared/`.
+- No toqué ningún `*.ataque` ni ningún `.env*`.
+
+### Pendiente o fuera de alcance
+- C-40 (112) y los ataques del tester.
+- La comprobación humana de §E-01g2.7.
+- `DESIGN.md` y `CLAUDE.md` al cierre.
+- La fila de `ESTADO.md` del foco en `<body>` al saltar a una clase sin su detalle en caché: es de `ClaseLayout`, en "No se toca".
+
+
+## ENVIVO-01g2 · Corrección de T-46 (2026-11-30)
+
+Plan vigente: 3183 líneas, SHA-256 `6a19fb2ca488f672f018c0deb9767888615e7edf9c22e1be050b0fc14a80dc10` (comprobado con `sha256sum`). Aplica §E-01g2.3, números 17, 24 y 25, y el inventario (1) de §E-01g2.4. Reporte: `reporte-tester.md`, "## ENVIVO-01g2 · Ronda 1 (2026-11-30)" y "## ENVIVO-01g2 · C-41 (2026-11-30)".
+
+### T-46: corregido
+1. **Archivo nuevo `frontend/src/test/textos-sueltos-en-jsx.ts` (número 24).** Es la función literal del plan: `ts.createSourceFile(…, ts.ScriptKind.TSX)` y los nodos `JsxText` con al menos una letra (`/\p{L}/u`), sin los blancos de los extremos.
+   - Prettier dejó la línea de `createSourceFile` en una sola pieza.
+   - No nombra `fetch(` ni `_blank`, ni siquiera en comentarios. No tiene `-[`, `url`, `window.open(`, mutaciones, `.message` ni la expresión de ruta, y no importa de `features/`.
+   - No hay dependencias nuevas: `typescript` ya estaba.
+2. **`frontend/src/features/envivo/estatico-01f.test.ts` (número 17, lista cerrada).** Hice copia previa en `estatico-01f.t46.antes` y apliqué los cambios del plan:
+   - (i) Quité `sinInterfaces` y la `textosSueltosEnJsx` local, con sus comentarios. `sinComentarios` se queda.
+   - (ii) Agregué `import { textosSueltosEnJsx } from "@/test/textos-sueltos-en-jsx"` con el comentario literal del plan.
+   - (iii) En (b), `enJsx` usa `textosSueltosEnJsx(ruta, texto)` escrito en una sola pieza (línea 86). La regla de los atributos, su `sinComentarios`, el título de (b), `ESPERADOS` y la precondición no cambian.
+   - (iv) Los ocho casos de control del plan van en un `it.each`, «VIVO-1F27 (b, control, caso %s): la regla lee los textos del JSX con el analizador de TypeScript». Del 1 al 6 terminan con el componente de varias líneas (`<div>`, `<p>Texto suelto</p>`, `</div>`) y esperan `["Texto suelto"]`; el 7 espera `["Hola"]` y el 8, `[]`.
+   - Agregué el caso «VIVO-1F27 (b, control): src/test/textos-sueltos-en-jsx.ts solo lo importan pruebas»: ningún archivo de producción de `src/`, salvo el propio módulo, nombra `textos-sueltos-en-jsx`.
+3. **La regla nueva no encuentra ningún texto suelto en los 20 archivos reales de `DE_01F`.** VIVO-1F27 (b) está en verde y no hubo PARADA.
+4. **C-41 (`estatico-01g2-r1.ataque.test.ts`) no lo toqué.** Ahora importa el módulo nuevo y sus tres casos ATQ-1G2-04 están en verde: «(interfaz en una sola línea)», «(llave de cierre sangrada)» y «(control)». Lo vi con `npx vitest run src/features/envivo/estatico-01g2-r1.ataque.test.ts src/features/envivo/estatico-01f.test.ts --reporter=verbose`.
+
+### Mutaciones del plan
+Las corrí con `mutar-t46.py` del scratchpad. Cada una comprueba que el ancla aparece una sola vez, guarda una copia previa (`copia-t46.bak`), hace un solo reemplazo, corre `estatico-01f.test.ts` y `estatico-01g2-r1.ataque.test.ts`, restaura desde la copia y compara byte a byte. Las dos quedaron «restaurado idéntico». Una primera pasada con `mutar.sh` (restaura con `cmp`, con filtro `-t "VIVO-1F27 \(b|ATQ-1G2-04"`) dio `Tests  7 failed | 6 passed | 7 skipped (20)` y `Tests  10 failed | 3 passed | 7 skipped (20)`, las dos «restaurado idéntico».
+
+| Mutación | Resultado | Casos que fallan |
+|---|---|---|
+| Quitar el filtro de letras (`ts.isJsxText(nodo) && /\p{L}/u.test(nodo.text)` → `ts.isJsxText(nodo)`) | `Tests  7 failed | 13 passed (20)` | VIVO-1F27 (b) y los casos de control 1 a 6 (por los `JsxText` de solo blancos) |
+| `ts.ScriptKind.TSX` → `ts.ScriptKind.TS` | `Tests  10 failed | 10 passed (20)` | los casos de control 1 a 7 y los tres ATQ-1G2-04 (sin JSX no hay `JsxText`) |
+
+El caso 8 pasa con las dos mutaciones porque espera `[]`.
+
+### Hermanos y estados vecinos de T-46
+
+Son las reglas estáticas mías, de 01f o de 01h que usan expresiones sobre el texto fuente para saltarse declaraciones o partes del código. Las reviso una por una:
+
+| Regla | ¿Tiene la misma debilidad? | ¿Qué hice? |
+|---|---|---|
+| `features/clases/traduccion-01g2.test.ts`, VIVO-1G2-18 (f) (mía, de 01g2) | **Sí.** Usaba la misma expresión que vaciaba interfaces (`^(?:export\s+)?interface\s+\w+[^{\n]*\{[\s\S]*?^\}`) y la de `>…<`. | **Corregida** (el archivo está en "Se toca", número 15): ahora usa `textosSueltosEnJsx(ruta, …)` de `@/test/textos-sueltos-en-jsx`. Copia previa en `traduccion-01g2.t46.antes`. Para comprobarlo, cambié en `reproductor-de-grabacion.tsx` `{TEXTOS_GRABACIONES.siNoCarga}` por un texto suelto: `Tests  1 failed | 6 passed | 12 skipped (19)` y «restaurado idéntico». |
+| `estatico-01f.test.ts` VIVO-1F27 (a), «los tipos solo en types.ts» | **No.** No vacía nada: busca declaraciones con `^\s*(?:export\s+)?(interface\|type)\s+(\w+)\s*(?:=\|<\|\{\|extends)`. Un `type X,` dentro de un import de varias líneas no la dispara, porque detrás del nombre viene `,`. | Nada. |
+| `estatico-01f.test.ts` VIVO-1F27 (b), atributos (`aria-label`, `title`, `placeholder`, `alt` con comillas) | **No.** No se salta declaraciones; solo aplica `sinComentarios`. | Nada. |
+| `estatico-01f.test.ts` VIVO-1F27 (b), frases en `lib.ts` y `hooks.ts` | **No** se salta declaraciones. | Nada. |
+| `sinComentarios` de `estatico-01f.test.ts`, que usan (a) y (c) a (g) | **En parte, un vecino:** borra desde `//` hasta el final de la línea salvo detrás de `:`, comillas o acento grave. Un `//` dentro de una expresión regular o de un texto que no empieza así (por ejemplo, `"a //b"`) taparía el resto de esa línea. No es la debilidad de T-46 (no se traga el componente siguiente, solo una línea), y hoy no tapa nada: las reglas (a) a (g) siguen en verde. | No la toqué: el plan dice que `sinComentarios` se queda. **Fila para `ESTADO.md` §3 (propuesta):** «ENVIVO-01g2 (T-46, vecino): `sinComentarios` de `estatico-01f.test.ts` puede tapar el resto de una línea si un `//` cae dentro de una cadena o de una expresión regular que no va detrás de `:` ni de comillas; leer los comentarios con el analizador de TypeScript, como los textos del JSX | el retiro de compatibilidad e higiene antes de DEPLOY». |
+| `estatico-01f.test.ts` VIVO-1F27 (e), «ninguna `.url` en el DOM» (`/\{[^}]*\.url\s*\}/`) y (c), (d), (f), (g) | **No.** Buscan patrones; no se saltan bloques. | Nada. |
+| Las estáticas de 01h dentro de `estatico-01f.test.ts` | Son las mismas reglas (a) a (g): sin otra debilidad. | Nada. |
+| Las reglas de los `*.ataque` (por ejemplo, `features/clases/estatico-r1.ataque`, `entregas-01d-r1`) | No son mías. `estatico-r1.ataque` ya usa el analizador de TypeScript. | No las toqué. |
+
+Un `grep -rln "p{L}\[^<>" src` sobre `.ts` y `.tsx` encontró solo `traduccion-01g2.test.ts` antes de corregirla. Tras la corrección, ningún archivo de `src/` usa ya la expresión de `>…<` ni la que vacía interfaces.
+
+### Verificación (desde `frontend/`, una corrida a la vez, sin Docker)
+- lint: `npm run lint` terminó con código 0. Última línea: `> tsc -b`.
+- build: `npm run build` terminó con código 0. Última línea: `✓ built in 1.33s`.
+- test: `npx vitest run src/features/clases src/features/envivo src/features/tareas src/components/en-vivo src/services src/lib src/app src/test src/styles/clases-r1.ataque.test.ts`: `Test Files  299 passed (299)` y `Tests  6800 passed (6800)`. V-06 ya está en verde con C-40 del tester (112).
+- Casos de control, contados con `npx vitest list src/features/envivo/estatico-01f.test.ts 2>/dev/null | grep -ac "b, control"`: `9` (los ocho del `it.each` más el de «solo lo importan pruebas»).
+- No quedan procesos en segundo plano: la suite y las esperas terminaron con su notificación, y `ps` no muestra `vitest` ni `node`.
+
+### Archivos de esta corrección
+- Nuevo: `frontend/src/test/textos-sueltos-en-jsx.ts` (número 24).
+- Modificados:
+  - `frontend/src/features/envivo/estatico-01f.test.ts` (número 17, lista cerrada).
+  - `frontend/src/features/clases/traduccion-01g2.test.ts` (número 15, el hermano de T-46).
+- Todos están en "Se toca". No toqué ningún `*.ataque`, incluido `estatico-01g2-r1.ataque.test.ts` (C-41), ni nada de `backend/`, `shared/` ni `.env*`.
+- Desviaciones: ninguna. La corrección del hermano en `traduccion-01g2.test.ts` es el remedio de T-46 aplicado a un archivo que también está en "Se toca"; lo dejo anotado para el manager.
+- Pendiente: la fila propuesta para `ESTADO.md` sobre `sinComentarios` (ver «Hermanos y estados vecinos de T-46»).
+
+
+## ENVIVO-01g2 · Corrección de M-01 (2026-11-30)
+
+M-01 de `revision.md` («Revisión final — ENVIVO-01g2»): la regla V-17 de `components/layout/estatico-r1.ataque.test.ts:256` no admite «Ocultar» en ningún `.tsx` de producción, tampoco en comentarios. El comentario de mi `fila-de-grabacion.tsx:30` lo nombraba.
+
+**El diff**, una línea en `frontend/src/features/clases/components/fila-de-grabacion.tsx`; copia previa en `fila.m01.antes`:
+```
+-// reproductor debajo; el mismo botón dice «Ocultar grabación» y lo cierra sin pedir nada, con el foco en
++// reproductor debajo; el mismo botón dice TEXTOS_GRABACIONES.ocultar y lo cierra sin pedir nada, con el foco en
+```
+Nada más cambió en el archivo. La prueba del tester no la toqué.
+
+### Hermanos: las pruebas que leen todo `src/`
+
+Las busqué con `grep -l "import.meta.glob"` en `components/layout`, `components/ui`, `features/calificaciones` y `styles`, y las contrasté contra los archivos nuevos y cambiados de 01g2:
+- `features/clases`: `bloque-de-grabaciones.tsx`, `fila-de-grabacion.tsx`, `reproductor-de-grabacion.tsx`, `recursos-view.tsx`, `data.ts`, `lib.ts`, `hooks.ts` y `types.ts`;
+- `features/envivo`: `en-vivo-view.tsx` y `data.ts`;
+- `services/envivoService.ts` y `src/test/textos-sueltos-en-jsx.ts`.
+
+| Prueba y regla | Qué busca | ¿Algo de 01g2 la toca? |
+|---|---|---|
+| `layout/estatico-r1.ataque` V-17 | `Ocultar`, `type="password"` y `"password"` en `.tsx` | Solo el comentario de M-01, ya corregido. «Ocultar grabación» vive en `features/clases/data.ts:993`, un `.ts`, como los demás «Ocultar …» que ya estaban en ese archivo. `password`: nada. |
+| `layout/estatico-r1.ataque`, pie y enlaces | textos de `ENLACES_DEL_COLEGIO`, `href` con `#` o `javascript:`, URL escritas a mano en un componente | No. Ningún `http(s)://` en los archivos de 01g2; el `href` del enlace sale de la respuesta de la ruta 14. |
+| `layout/estatico-r1.ataque`, el año del pie | un año de cuatro cifras en el código del marco | No: las fechas que aparecen están en comentarios de `data.ts` y `hooks.ts`, fuera del marco y escritas antes de 01g2. |
+| `layout/estatico-r1.ataque`, fondo y V-16 | fondo sólido de página; `fixed`; `data-fondo` | No: ningún `bg-` de página ni `fixed`. |
+| `layout/estatico-r1.ataque` V-15 y los valores arbitrarios | `@keyframes`, `will-change`, `animate-`, `-[` | No. |
+| `ui/desplazamiento-posicionado-h6` H6-1 | `overflow-x-auto`, `overflow-auto` u `overflow-x-scroll` sin `relative` | No: el contenedor del iframe usa `overflow-hidden`. |
+| `styles/clases-r1.ataque` V-02 a V-07 y V-13 | colores sueltos, escalas por defecto, `rounded-lg`, `ring-`, vidrio, texto rojo, `disabled`, `enEspera` | Ninguna clase por defecto (`text-sm`, `rounded-lg`, `shadow-md`…) ni texto rojo. V-06 cuenta 112, como fija C-40. El único `text-danger` es de `CLASES_DEL_CUADRO_DE_ENTREGA` (ENTREGAS-01), que ya estaba. |
+| `calificaciones/estatico-01d`, `estatico-01d-r1` y `estatico-02b` | reglas del módulo `features/calificaciones`, de `components/foco`, de `lib/xlsx.ts` y de `descargaService` | No: 01g2 no toca esos archivos. La que mira todo `src/` (que nadie en producción importe el lector de xlsx de prueba) tampoco aplica. |
+| `src/test/textos-sueltos-en-jsx.ts` frente a todas | `fetch(`, `_blank`, `-[`, `url`, `Ocultar` | No nombra ninguno. |
+
+Todas las reglas de la tabla están dentro de la selección de abajo y la corrida queda en verde (ver «Verificación»). No hizo falta tocar nada fuera de "Se toca".
+
+### Verificación (desde `frontend/`, una corrida a la vez)
+- lint: `npm run lint` terminó con código 0. Última línea: `> tsc -b`.
+- test: `npx vitest run src/features/clases src/features/envivo src/features/tareas src/features/calificaciones src/components src/services src/lib src/app src/test src/styles` dio `Test Files  359 passed (359)` y `Tests  7857 passed (7857)`, con V-17 en verde.
+- No corrí la suite completa: la repite el manager.
+- No quedan procesos en segundo plano: la suite y las esperas terminaron con su notificación.
+
+
+## ENVIVO-01e · Implementación (2026-12-01)
+
+**Contexto:**
+- Plan: `plan.md` (SHA-256 `84126df8…01a91f5`, verificado al empezar), §E-01e.
+- Base de "No se toca": `e615c70`.
+- Decisiones del humano: DH-39 (a), DH-40 (a) (sin recursos compartidos) y DH-28 (a).
+- Textos: VC-01 y VC-02, tal como se aprobaron.
+
+**Sin PARADA:**
+- sin migración, índice ni dependencia;
+- ningún archivo fuera de "Se toca";
+- ninguna prueba normal fuera de las listas cerradas en rojo. El único rojo es C-43, el esperado.
+
+Docker y la red de casa los autorizó el humano para las rondas de 01e de hoy. Corrí una suite a la vez. Ninguna llamada al proveedor.
+
+### Pasos (§E-01e.8, paso 3): todos
+1. `shared/` y su `build`.
+2. `core/envivo/vinculos.ts` y `grabaciones.ts`, con sus pruebas.
+3. `adapters/db/grabaciones.ts`, `vinculos.ts`, `borrado-de-clase.ts` e `index.ts`.
+4. `handlers/envivo/vinculos.ts`, `handlers/clases/gestion.ts` y `app.ts`.
+5. Las ayudas y las tres pruebas de integración nuevas.
+6. Las cinco listas cerradas.
+7. Las mutaciones.
+
+### Archivos contra los 30 de "Se toca"
+**Tocados por mí (23):**
+- `shared/`: 1 `src/envivo.ts`, 2 `src/clases.ts`, 3 `src/index.ts`.
+- `backend/src/core/envivo/`: 4 `vinculos.ts` (nuevo), 5 `vinculos.test.ts` (nuevo), 6 `grabaciones.ts`, 7 `grabaciones.test.ts`.
+- `backend/src/adapters/db/`: 8 `vinculos.ts` (nuevo), 9 `grabaciones.ts`, 10 `borrado-de-clase.ts`, 11 `index.ts`.
+- `backend/src/handlers/`: 12 `envivo/vinculos.ts` (nuevo), 13 `clases/gestion.ts`.
+- `backend/src/`: 14 `app.ts`.
+- `backend/test/`: 15 `ayudas-envivo.ts`, y nuevos 16 `envivo-vinculos.integracion.test.ts`, 17 `envivo-vinculos-autorizacion.integracion.test.ts` y 18 `envivo-borrado-de-clase.integracion.test.ts`.
+- Listas cerradas en `backend/test/`: 19 `borrado-de-clase.integracion.test.ts`, 20 `envivo-grabaciones.integracion.test.ts` (i a iii, solo lo indicado), 21 `clases-archivadas-matriz.integracion.test.ts`.
+- Listas cerradas en `frontend/src/features/clases/`: 22 `clases-admin-01c.test.tsx` y 23 `clases-admin-01c-rutas.test.tsx`. Prettier expandió en varias líneas los objetos de una línea a los que se sumaron los campos; ninguna frase esperada cambió.
+
+**No tocados:** los C-42 a C-48 (24 a 30), del tester.
+
+**Ningún otro archivo:** `git status --short -- backend shared frontend` lo muestra. `vinculos.ts` (adaptador) no tiene SQL etiquetado.
+
+### Verificación (Git Bash; comando y última línea; una corrida a la vez)
+- **`shared/`:** `npm run build` → `> tsc -p tsconfig.json` (exit 0).
+- **`backend/`, `npm run lint`:** → `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (exit 0; «All matched files use Prettier code style!»).
+- **`backend/`, `npm run build`:** → `> tsc -p tsconfig.json` (exit 0).
+- **`backend/`, la selección literal de §E-01e.8:**
+  - Comando: `lectores=$(rg -l -g '*.test.ts' --glob '!**/.env' --glob '!**/.env.*' 'readFileSync|readdirSync|readdir\(|readFile\(|import\.meta\.glob|printRoutes' src test) && [ -n "$lectores" ] && echo "pruebas que leen el código: …" && npx vitest run test/envivo test/borrado test/clases-archivadas-matriz.integracion.test.ts test/duplicado-de-clase.integracion.test.ts test/foros-admin-01.integracion.test.ts test/foros-01a-r1-tipo-y-validacion.ataque.test.ts test/foros-01b-r1-borrado-carreras.ataque.test.ts src/core/envivo $lectores`.
+  - Resultado: `pruebas que leen el código: 48`, `Test Files  1 failed | 72 passed (73)` y `Tests  1 failed | 1012 passed (1013)`.
+  - El único rojo es **C-43**.
+  - Los tres rojos que dejó la ronda 0 están en verde:
+    - la superficie de rutas (191);
+    - O-4 (`claseVinculada`);
+    - ADM-T1B04 (el conteo con sus 7 campos).
+  - En la salida, con `grep -ac`: `"Error no controlado"` 0, `40P01` 0 y `23503` 0.
+- **`frontend/`, `npm run lint`:** → `> tsc -b` (exit 0).
+- **`frontend/`, `npm run build`:** → `✓ built in 1.18s`.
+- **`frontend/`, la selección literal:**
+  - Comando: `lectores=$(rg -l -g '*.test.{ts,tsx}' --glob '!**/.env' --glob '!**/.env.*' 'import\.meta\.glob[^"]*"/src/\*\*' src) && [ -n "$lectores" ] && … && npx vitest run src/features/clases $lectores`.
+  - Resultado: `pruebas que leen todo src/: 36` y `Tests  3860 passed (3860)` (`Test Files  171 passed (171)`).
+- **Cifras del grep:** 48 en el backend y 36 en el frontend, las mismas del plan.
+- **`prisma validate`:** n/a.
+
+### Cifra para C-43
+- Línea: `"adapters/db/vinculos.ts:1"` (`listarVinculos`).
+- Así lo dice la corrida: `+   "adapters/db/vinculos.ts:1",`.
+- `borrado-de-clase.ts:1` y `grabaciones.ts:3` no cambian: la clasificación recibe la transacción del conteo.
+
+### Conteos
+Salen de `npx vitest list src/core/envivo/vinculos.test.ts src/core/envivo/grabaciones.test.ts test/envivo-vinculos.integracion.test.ts test/envivo-vinculos-autorizacion.integracion.test.ts test/envivo-borrado-de-clase.integracion.test.ts`, contados con `grep -ac`:
+
+| Archivo | Casos | De ellos, nuevos |
+|---|---|---|
+| `vinculos.test` | 4 | 4 |
+| `grabaciones.test` | 24 | 3 (VIVO-1E02) |
+| `envivo-vinculos` | 8 | 8 |
+| `envivo-vinculos-autorizacion` | 25 | 25 |
+| `envivo-borrado-de-clase` | 19 | 19 |
+| Total con `VIVO-1E` | 59 | — |
+
+### Pruebas requeridas → archivo y título exacto
+- **VIVO-1E01** → `backend/src/core/envivo/vinculos.test.ts`:
+  - «VIVO-1E01a: sin ningún impedimento, null»
+  - «VIVO-1E01b: cada caso con su código, su estado y su texto»
+  - «VIVO-1E01c: el orden de precedencia: la misma clase, el origen inexistente, archivado, que recibe de otra y la que ya es origen»
+  - «VIVO-1E01d: quitar un vínculo que no existe da 404 VINCULO_NO_ENCONTRADO (VC-02); uno que existe, null»
+- **VIVO-1E02** → `backend/src/core/envivo/grabaciones.test.ts`:
+  - «VIVO-1E02a: grabacionesDelBorrado: propia, compartida, de una sesión sin referencia, recibida que otra aún muestra o que ya no, lápida ignorada y una lista que da su clave»
+  - «VIVO-1E02b: destinoDeUnaSesionPerdida: con vinculadas tomadas, pendiente con ellas; con vinculadas sin tomar o sin vinculadas, lápida»
+  - «VIVO-1E02c: vinculadasSinTomar, sin repetidas; INTENTOS_DEL_REGISTRO y el error sin datos»
+- **VIVO-1E03** → `backend/test/envivo-vinculos.integracion.test.ts`:
+  - «VIVO-1E03: la que recibe obtiene las referencias del origen (pendiente, lista y fallida, nunca una lápida) con su grabada_en; repetir no duplica; cambiar de origen conserva lo de antes y suma lo nuevo; la respuesta trae nombres y archivada»
+  - «VIVO-1E03: los cinco errores de decidirVinculo, con su código y su texto, sin escribir»
+  - «VIVO-1E03: la que recibe, archivada entre el sexto paso y la transacción: 409 CLASE_ARCHIVADA, sin escribir»
+- **VIVO-1E04** → ídem: «VIVO-1E04: 204; lo recibido se conserva; una grabación nueva del origen ya no llega; sin vínculo, 404 VC-02; con la que recibe archivada, 204»
+- **VIVO-1E05** → ídem:
+  - «VIVO-1E05: con 45 vínculos, páginas de 1, 20 y 100 sin repetidos ni saltos, en orden de clase_id, con nombres y archivada»
+  - «VIVO-1E05: limite 0 y 101 dan 400; un cursor de un vínculo ya quitado sigue sin error»
+- **VIVO-1E06** → ídem: «VIVO-1E06: una grabación nueva de una sesión del origen llega a sus vinculadas activas y archivadas; una de una sesión de la vinculada no llega al origen»
+- **VIVO-1E07** → `backend/test/envivo-borrado-de-clase.integracion.test.ts`:
+  - «VIVO-1E07 (a): el registro retiene su FOR SHARE del origen y el PUT se forma detrás; la vinculada muestra la grabación una vez»
+  - «VIVO-1E07 (b): el PUT retiene el origen y el registro se forma detrás; hay un reintento y la vinculada queda tomada en el segundo intento»
+  - «VIVO-1E07: tres vínculos nuevos seguidos en los tres intentos agotan el reintento: REGISTRO_SIN_CONVERGER sin escribir nada, y el sondeo lo propaga»
+- **VIVO-1E08** → ídem:
+  - «VIVO-1E08 (a): el borrado de su clase llega primero: la grabación queda pendiente, sin sesión, solo en la vinculada»
+  - «VIVO-1E08 (b): el registro llega primero: el mismo resultado»
+  - El caso sin vinculada son los dos de VIVO-1D09 (lista cerrada, número 20), ahora con `comprobarLapida`.
+- **VIVO-1E09** → ídem: «VIVO-1E09: el conteo dice 3 y 2; después, tres lápidas fuera de la ruta 15, dos conservadas en sus clases, la clave de la lista en BORRAR_OBJETOS, sus clases en vivo canceladas y ninguna llamada al proveedor»
+- **VIVO-1E10** → ídem: «VIVO-1E10: borrar definitivamente la vinculada no toca el origen»
+- **VIVO-1E11** → ídem:
+  - «VIVO-1E11: si el borrado del origen llega primero, el PUT da 404 CLASE_DE_ORIGEN_NO_ENCONTRADA»
+  - «VIVO-1E11: si el borrado de la que recibe llega primero, vincular da 403 SIN_ACCESO_A_LA_CLASE»
+  - «VIVO-1E11: si el PUT llega primero, el borrado del origen conserva lo copiado»
+  - «VIVO-1E11: un cambio de origen mientras la cascada borra el vínculo viejo no pierde el nuevo»
+- **VIVO-1E12** → ídem:
+  - «VIVO-1E12 (a): el registro llega primero: la vinculada recibe la grabación y quitar da 204»
+  - «VIVO-1E12 (b): quitar llega primero: la vinculada no recibe la grabación y el registro no falla»
+- **VIVO-1E13** → `backend/test/envivo-vinculos-autorizacion.integracion.test.ts`: 24 casos con títulos «VIVO-1E13 ruta {19|20|21} (…): …», uno por ruta (GET, HEAD, PUT, DELETE) y actor. Son:
+  - sin token, 401;
+  - cambio de contraseña pendiente, 403;
+  - alumno restringido, 403;
+  - el estudiante y el maestro (también el de la clase), 403 `ROL_NO_PERMITIDO`;
+  - en las rutas 20 y 21, la clase inexistente, con el mismo cuerpo, y el `:claseId` mal formado, 400;
+  - la que recibe archivada;
+  - el admin con éxito y sin campos prohibidos.
+  - Además: «VIVO-1E13 conteo del borrado: solo el admin, con las dos cifras de grabaciones».
+- **VIVO-1E14** → `envivo-vinculos.integracion.test.ts`: «VIVO-1E14: origenId mal formado, un cuerpo que no es objeto, un cursor mal formado y un limite fuera de rango dan 400; ninguno escribe»
+- **VIVO-1E15** → `envivo-borrado-de-clase.integracion.test.ts`:
+  - «VIVO-1E15 (a): dos borrados de X y de Y que comparten una grabación lista, X primero: lápida sin referencias, su clave una vez, sin 40P01»
+  - «VIVO-1E15 (a): el mismo, Y primero»
+  - «VIVO-1E15 (a): con dos grabaciones compartidas, en los dos órdenes, tampoco hay ciclo»
+  - «VIVO-1E15 (b): la ruta 17 llega primero y el borrado de la clase de la sesión termina; una sola lápida sin referencias»
+  - «VIVO-1E15 (b): el borrado llega primero y la ruta 17 da 204 y deja la lápida»
+  - «VIVO-1E15 (c): con enable_seqscan apagado, el plan de la sentencia de tomarGrabacionesDeClase llega a grabaciones por grabaciones_pkey, sin Seq Scan sobre grabaciones»
+
+### Mutaciones
+Todas en "Se toca", con `mutar.sh` del scratchpad: copia previa, ancla única, restauración desde la copia y `cmp -s`. Todas dieron «restaurado idéntico».
+
+| Archivo y cambio | Resultado |
+|---|---|
+| `borrado-de-clase.ts`: sin `tomarGrabacionesDeClase` | `Tests  5 failed`: VIVO-1E15 (a) ×3 y (b) ×2; la segunda operación ya no espera la fila de G |
+| `grabaciones.ts`: sin el `throw` del reintento | `Tests  2 failed`: VIVO-1E07 (b) y el de los tres intentos |
+| `core/grabaciones.ts`: `destinoDeUnaSesionPerdida` siempre lápida | `Tests  1 failed`: VIVO-1E08 (a) |
+| `vinculos.ts`: sin la traducción a 404 del origen | `Tests  2 failed`: VIVO-1E11 (404) y VIVO-1E03 (errores) |
+| `vinculos.ts`: sin `copiarReferenciasDeOrigen` | `Tests  2 failed`: VIVO-1E03 y VIVO-1E04 |
+| `grabaciones.ts`: la copia sin `g.estado <> 'borrada'` | `Tests  1 failed`: VIVO-1E03 |
+| `vinculos.ts`: quitar sin `bloquearClase` | `Tests  2 failed`: VIVO-1E12 (a) y (b) |
+| `vinculos.ts`: sin el 409 de la que recibe archivada | `Tests  1 failed`: VIVO-1E03 (archivada en medio) |
+| `grabaciones.ts`: sin las compartidas (clasifica todo como propio) | `Tests  5 failed`: VIVO-1E08 (b), 1E09, 1E10, 1E11 y 1E15 (b) |
+| `borrado-de-clase.ts`: sin la clave de la lista | `Tests  4 failed`: VIVO-1E09 y 1E15 (a) ×3 |
+| `borrado-de-clase.ts`: sin `cancelarClasesEnVivo` | `Tests  1 failed`: VIVO-1E09 |
+| `grabaciones.ts`: la forma anterior (el `OR` de dos `IN`), con el caso (c) **tal como lo dicta el plan** | **Pasó** (`Tests  19 passed`). Con `enable_seqscan` apagado, el planificador recorre `grabaciones_pkey` entero con un `Filter` (`ANY (id = (hashed SubPlan 1))` …). Por eso el plan nombra el índice y no tiene ningún `Seq Scan`: las dos aserciones del plan no distinguen las formas |
+| Lo mismo, con el caso (c) **reforzado** | `Tests  1 failed`: VIVO-1E15 (c). Afirmación sumada: el nodo de `g` usa `grabaciones_pkey` **con un `Index Cond`**. La forma correcta (semiunión) lo cumple; el recorrido completo con filtro no |
+
+**Una guarda sin prueba que la vigile:** el orden de id de las dos clases en `vincularClase` (el `.sort()`). Ninguna prueba cruza dos `PUT` en sentidos opuestos. Sin el orden, solo se ve como un `40P01` ocasional. Queda para los ataques (el plan ya lo nombra: «cadenas por los dos lados a la vez»).
+
+### Rutas nuevas × cada error
+| Ruta | Caso | Estado | Código | Mensaje |
+|---|---|---|---|---|
+| 19, 20, 21 | sin token | 401 | `NO_AUTENTICADO` | el de la cadena |
+| 19, 20, 21 | cambio de contraseña pendiente | 403 | `CAMBIO_DE_CONTRASENA_REQUERIDO` | el de la cadena |
+| 19, 20, 21 | alumno restringido | 403 | `ACCESO_RESTRINGIDO` | el de la cadena |
+| 19, 20, 21 | estudiante o maestro | 403 | `ROL_NO_PERMITIDO` | el de la cadena |
+| 20, 21 | clase inexistente (el mismo cuerpo) | 403 | `SIN_ACCESO_A_LA_CLASE` | «No tienes acceso a esta clase.» |
+| 20, 21 | `:claseId` mal formado | 400 | `VALIDACION` | el de la cadena |
+| 20 | la que recibe archivada (en el sexto paso o en medio) | 409 | `CLASE_ARCHIVADA` | «Esta clase está archivada: solo se puede consultar.» |
+| 20 | `origenId` igual a la clase, con cualquier capitalización | 409 | `VINCULO_A_SI_MISMA` | VC-01 |
+| 20 | origen inexistente, borrado en medio o una sala | 404 | `CLASE_DE_ORIGEN_NO_ENCONTRADA` | «No encontramos esa clase de origen.» |
+| 20 | origen archivado | 409 | `CLASE_DE_ORIGEN_ARCHIVADA` | «La clase de origen está archivada.» |
+| 20 | el origen recibe de otra | 409 | `VINCULO_EN_CADENA` | «Esa clase ya recibe de otra clase: no puede ser clase de origen.» |
+| 20 | la que recibe ya es origen | 409 | `VINCULO_EN_CADENA` | «Esta clase ya es clase de origen de otra: no puede recibir.» |
+| 20 | `origenId` mal formado o ausente | 400 | `VALIDACION` | «origenId: no es válido» |
+| 20 | cuerpo que no es objeto | 400 | `VALIDACION` | «cuerpo: debe ser un objeto JSON» |
+| 21 | sin vínculo | 404 | `VINCULO_NO_ENCONTRADO` | VC-02 |
+| 21 | la que recibe archivada | 204 | — | (abierta, `gestion`) |
+| 19 | `cursor` mal formado | 400 | `VALIDACION` | «cursor: no es válido» |
+| 19 | `limite` 0, 101 o no numérico | 400 | `VALIDACION` | «limite: debe ser un número entero de 1 a 100» |
+| todas | transacción vencida esperando un bloqueo | 503 | `SERVICIO_OCUPADO` | el de `enTransaccion` |
+
+### Carreras × resultado
+Cada carrera usa `formadasDetrasDe` sobre la fila y `ejecutorConPausa`. En ninguna hubo `40P01`, `23503` ni 500.
+
+| Carrera | Orden | Resultado |
+|---|---|---|
+| Registro × `PUT` V→O (1E07) | el registro primero | el `PUT` espera O; la copia ve G; V muestra G una vez |
+| Registro × `PUT` V→O (1E07) | el `PUT` primero | el registro espera O, ve V sin tomar y reintenta una vez (2 transacciones); V muestra G |
+| Registro con un vínculo nuevo en cada intento (1E07) | — | `REGISTRO_SIN_CONVERGER` tras 3 intentos (6 lecturas de vinculadas), nada escrito; el sondeo lo propaga |
+| Registro × borrado de O, con vinculada V (1E08) | cualquiera de los dos primero | G `pendiente`, sin sesión, referencia solo en V; ruta 15: `sin-sesion`, `clases: [V]` |
+| Registro × borrado de O, sin vinculada (1D09) | cualquiera de los dos primero | lápida, sin sesión ni referencias, ausente de la ruta 15 |
+| `PUT` × borrado del origen (1E11) | el borrado primero | 404 `CLASE_DE_ORIGEN_NO_ENCONTRADA` |
+| `PUT` × borrado de la que recibe (1E11) | el borrado primero | 403 `SIN_ACCESO_A_LA_CLASE` |
+| `PUT` × borrado del origen (1E11) | el `PUT` primero (en serie, porque las archivadas no se vinculan) | V conserva lo copiado |
+| Cambio de origen × cascada del borrado del origen viejo (1E11) | — | la cascada espera la fila del vínculo; queda V→O2 |
+| Quitar × registro (1E12) | el registro primero | V recibe G; quitar da 204 |
+| Quitar × registro (1E12) | quitar primero | V no recibe G; el registro no reintenta |
+| Borrado de X × borrado de Y, con G compartida (1E15 a) | cualquiera de los dos primero, con una y con dos compartidas | G lápida, sin referencias; la clave de la `lista` una sola vez |
+| Ruta 17 × borrado de la clase de la sesión de G, con G compartida (1E15 b) | cualquiera de las dos primero | una sola lápida sin referencias; la ruta 17 da 204 |
+
+### Decisiones para el manager
+1. **VIVO-1E15 (c), la sentencia:** el adaptador exporta el fragmento, `sentenciaParaTomarGrabacionesDeClase(claseId): Prisma.Sql`, en `adapters/db/grabaciones.ts`. `tomarGrabacionesDeClase` lo ejecuta, y la prueba lo anida en `EXPLAIN (FORMAT JSON) ${…}` dentro de una transacción que se revierte con una marca (`timeout` 15 s, como PR-B05).
+2. **VIVO-1E15 (c) se reforzó (arriba):** con el `OR`, `enable_seqscan = off` no deja un `Seq Scan`, sino un recorrido completo del índice con filtro. La aserción sumada pide que el nodo de `g` use `grabaciones_pkey` con un `Index Cond`. La prueba del plan sigue intacta; solo se le agregó esta aserción.
+3. **El reintento:** como dice el plan, con una marca privada (`ReintentoDelRegistro`), lo único que atrapa el ciclo, a lo más 3 intentos. Después, `AppError` `REGISTRO_SIN_CONVERGER` 500, sin ids. `registrarGrabaciones` sigue en `READ COMMITTED`: el comentario de la función lo explica, también para la segunda lectura de las vinculadas.
+4. **La sesión que desaparece:** las vinculadas que se usan son las de la **primera** lectura que siguen tomadas (§E-01e.3). La vinculada de una sesión que existe sale de la segunda lectura.
+5. **`clasificarGrabacionesDeClase`:** lee el estado y la clave de **toda** la unión, por llave primaria, no solo de las no compartidas. Así una lápida con referencia de otra clase (R-29) no se cuenta como «se conserva». Sigue siendo una sola lectura por índice.
+6. **Las lápidas del borrado:** `volverLapidas` (`updateMany` con `estado: borrada` y `tamano: null`) vive en `grabaciones.ts`, con la clasificación. `borrado-de-clase.ts` solo la llama.
+7. **El orden de los pasos del borrado:**
+   - primero los que ya existían: la clase `FOR UPDATE`, `decidirBorrado`, las claves de archivos y los recordatorios;
+   - después: paso 0 (`tomarGrabacionesDeClase`), clasificar, lápidas y las sesiones con trabajo;
+   - al final, los callbacks: recordatorios, clases en vivo y las claves de archivos más las de las lápidas `lista`, en un solo `encolarBorrados`;
+   - cierra con la cascada.
+8. **VIVO-1E03, la archivada «en medio», y VIVO-1E11, el borrado de la que recibe:** llaman al adaptador directo, como si el sexto paso ya hubiera pasado. Por HTTP el sexto paso las filtra antes: en una archivada, la ruta 20 está cerrada.
+9. **VIVO-1E11, «si el PUT llega primero»:** queda en serie (vincular, archivar el origen y borrar). Una clase archivada no se vincula y el borrado exige una archivada, así que esas dos operaciones no pueden correr a la vez con éxito.
+10. **VIVO-1E07 (b) cuenta el reintento** con `ejecutorQueCuentaTransacciones` (un intento = una transacción): 2.
+11. **Las ayudas nuevas** en `ayudas-envivo.ts`:
+    - `crearVinculoDePrueba`, que es la de 01d con otro nombre;
+    - `ejecutorConGanchoRepetido`, `ejecutorQueCuentaTransacciones` y `callbacksDelBorradoQueGuardan`;
+    - `referenciasDeGrabacion`, `estadoDeGrabacion`, `urlVinculo` y `urlVinculos`.
+
+### Pendiente
+- C-43: `"adapters/db/vinculos.ts:1"`.
+- La guarda del orden de id en `vincularClase` sin prueba propia (arriba).
+- Las suites completas de los dos paquetes: las corre el manager.
+
+
+## ENVIVO-01e · Corrección de T-47 (2026-12-01)
+
+Fuentes:
+- `reporte-tester.md`, "## ENVIVO-01e · Ronda 1 (2026-12-01)".
+- `backend/test/borrado-01e-r1.ataque.test.ts`, que no toqué.
+- El plan corregido: 3778 líneas, SHA-256 `ed7e61bc…68d22b12` (verificado). Releí §E-01e.3, §E-01e.4, la fila T, VIVO-1E02, VIVO-1E08 y VIVO-1E12.
+- `revision.md`, "## Verificación de la corrección por T-47".
+
+Sin PARADA:
+- todo cupo en "Se toca";
+- sin migración, sin tocar `shared/` y sin tocar ninguna `*.ataque`;
+- como `shared/` no cambió, no corrí el frontend.
+
+### T-47 · corregido (DH-42 a)
+**La regla:** con las clases tomadas, la relectura es la verdad. Si la sesión ya no está en la relectura, la grabación nace como lápida (`borrada`, sin sesión ni referencias), aunque la primera lectura le diera vinculadas.
+
+Cómo quedó:
+- **`core/envivo/grabaciones.ts`:** `destinoDeUnaSesionPerdida` se conserva (lo elegí así), pero **sin parámetros**, y siempre da `{ estado: "borrada", clases: [] }`. Ya no puede recibir datos de la primera lectura. Su comentario explica el porqué.
+- **`adapters/db/grabaciones.ts`:** `intentarRegistro` la llama sin argumentos. El reparto de una sesión que existe ya salía solo de la relectura (sesión, clase y vínculos leídos después de tomar las clases).
+- Nada se borra del proveedor.
+- VIVO-1D09 queda como estaba y sigue en verde.
+
+### Hermanos y estados vecinos
+Cada decisión que se toma después de los bloqueos, una por una:
+
+| Decisión | Dato que usa | ¿Usa la relectura? | ¿Se aplicó? |
+|---|---|---|---|
+| A quién va una grabación de una sesión que existe (el reparto normal) | la sesión, su clase y las vinculadas de la relectura | Sí | Ya lo hacía |
+| A quién va una grabación de una sesión que ya no existe | ninguno: nace lápida | Sí (la relectura dice que no existe) | **Sí, el remedio** |
+| El reintento por un vínculo nuevo | las vinculadas de la relectura contra las tomadas | Sí | Ya lo hacía |
+| Qué grabaciones se registran (`grabacionesParaRegistrar`, «la reunión es nuestra») | la primera lectura | No, y está bien (§E-01e.3): solo decide que la reunión fue nuestra, que no cambia; el destino lo decide la relectura | Sin cambio |
+| El conjunto que toma `tomarClasesParaRegistrar` | la primera lectura, por necesidad (hay que saber qué tomar) | No; si crece, el reintento lo corrige y nunca decide un destino | Sin cambio |
+| El título de la grabación | la sesión de la primera lectura (`grabacionesParaRegistrar`) | No, pero no cambia nada: si la sesión desapareció, nace lápida; si existe, es el mismo título | Sin cambio |
+| La copia al vincular (`copiarReferenciasDeOrigen`) y las reglas de cadena | sentencias después de `bloquearClase` de las dos clases | Sí (no hay primera lectura) | Ya lo hacía |
+| Quitar | `deleteMany` después de `bloquearClase` | Sí | Ya lo hacía |
+| La clasificación del borrado | sentencias después de tomar la clase y sus grabaciones | Sí | Ya lo hacía |
+| La ruta 17 | `updateMany` condicionado y `deleteMany` en la misma transacción | Sí (decide con la fila tomada) | Ya lo hacía |
+| El conteo | instantánea única, sin bloqueos, solo para el aviso | No decide nada | Sin cambio |
+
+**Los tres órdenes de llegada** (G, una grabación de una sesión del origen O):
+
+| Orden | Con una vinculada V | Sin vinculadas | Lo fija |
+|---|---|---|---|
+| 1. El registro primero | G con referencias en O y V; el borrado la conserva por V: `pendiente`, sin sesión, solo en V (ruta 15: `clases: [V]`) | lápida (el borrado) | VIVO-1E08 (b); VIVO-1D09 (b) |
+| 2. El borrado de O primero | **nace lápida**, sin referencias; V no la recibe; no sale en la ruta 15 | lápida | VIVO-1E08 (a); VIVO-1D09 (a) |
+| 3. Quitar o cambiar el vínculo, y el borrado de O, en medio | lápida; V no la recibe | — | ATQ-1E-20 y ATQ-1E-22 |
+| 3′. Quitar en medio, sin borrado (control) | G solo en O | — | ATQ-1E-21 |
+| Registro y quitar, sin borrado | el registro primero: V la recibe y la conserva; quitar primero: V no la recibe | — | VIVO-1E12 (a) y (b) |
+
+### Pruebas que cambiaron (archivo y título exacto)
+- **`src/core/envivo/grabaciones.test.ts`:** «VIVO-1E02b (T-47): destinoDeUnaSesionPerdida: sin sesión en la relectura, siempre lápida, sin referencias; no recibe datos de la primera lectura». Reemplaza al VIVO-1E02b anterior.
+- **`test/envivo-borrado-de-clase.integracion.test.ts`:**
+  - «VIVO-1E08 (a) (T-47, DH-42 a): el borrado de su clase llega primero: la grabación nace como lápida, sin referencias; la vinculada no la recibe y no sale en la ruta 15»
+  - «VIVO-1E08 (b): el registro llega primero: la grabación queda pendiente, sin sesión, con referencia solo en la vinculada, y la ruta 15 la muestra con clases [V]»
+- **VIVO-1E12:** sin cambio. El plan deja sus variantes de T-47 a ATQ-1E-20 y ATQ-1E-22, tal como están.
+
+### Mutaciones
+Las dos, en "Se toca", con copia previa, ancla única, restauración y `cmp -s`; las dos dieron «restaurado idéntico».
+
+| Archivo y cambio | Resultado |
+|---|---|
+| `adapters/db/grabaciones.ts`: la sesión perdida vuelve a repartir por la primera lectura (vinculadas de la primera lectura que siguen tomadas) | `Tests  3 failed`: **ATQ-1E-20**, **ATQ-1E-22** y VIVO-1E08 (a) |
+| `core/envivo/grabaciones.ts`: `destinoDeUnaSesionPerdida` da `pendiente` | `Tests  3 failed`: VIVO-1E02b, VIVO-1E08 (a) y VIVO-1D09 (a) |
+
+### Verificación (Git Bash; comando y última línea; una corrida a la vez)
+- `backend/`, `npm run lint` → `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (exit 0; «All matched files use Prettier code style!»).
+- `backend/`, `npm run build` → `> tsc -p tsconfig.json` (exit 0).
+- **`backend/`, la selección literal de §E-01e.8 más los dos ataques de la ronda 1:**
+  - Comando: `lectores=$(rg -l -g '*.test.ts' --glob '!**/.env' --glob '!**/.env.*' 'readFileSync|readdirSync|readdir\(|readFile\(|import\.meta\.glob|printRoutes' src test) && [ -n "$lectores" ] && echo "pruebas que leen el código: …" && npx vitest run test/envivo test/borrado test/clases-archivadas-matriz.integracion.test.ts test/duplicado-de-clase.integracion.test.ts test/foros-admin-01.integracion.test.ts test/foros-01a-r1-tipo-y-validacion.ataque.test.ts test/foros-01b-r1-borrado-carreras.ataque.test.ts src/core/envivo test/vinculos-01e-r1.ataque.test.ts test/borrado-01e-r1.ataque.test.ts $lectores`.
+  - Resultado: `pruebas que leen el código: 48`, `Test Files  75 passed (75)` y `Tests  1037 passed (1037)`.
+  - C-43 ya está aplicada y en verde.
+  - En la salida, con `grep -ac`: `"Error no controlado"` 0, `40P01` 0 y `23503` 0.
+- `shared/` y `frontend/`: n/a (no se tocaron).
+- **Procesos en segundo plano:** ninguno mío al terminar.
+
+### Archivos de esta corrección (todos de "Se toca")
+- `backend/src/core/envivo/grabaciones.ts` y `grabaciones.test.ts`
+- `backend/src/adapters/db/grabaciones.ts`
+- `backend/test/envivo-borrado-de-clase.integracion.test.ts`
+
+## ENVIVO-01e2 · Implementación (2026-12-01)
+
+```
+Plan: docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md (SHA-256 2e1f5e48d9f985cf367d905b35d33f3ee90471ea8e75cb85176f0fe03947e295; §E-01e2 y §E-01e2.P)
+Pasos completados: todos los de §E-01e2 (core, adapter, handler, ayudas, pruebas, README) y la corrección de §E-01e2.P
+Estado: TERMINADO
+```
+
+### La PARADA y su resolución
+- **PARADA (primera pasada):** en la selección de §E-01e2.8, paso 4, VIVO-1E15 (c) (de 01e, en `envivo-borrado-de-clase.integracion.test.ts`) salió en rojo (`Tests  1 failed | 1700 passed (1701)`); sola pasaba. Con más filas en `grabaciones`, el planificador eligió un `Merge Join` con `Merge Cond: (g.id = "ANY_subquery".grabacion_id)` que recorre `grabaciones_pkey` entero sin `Index Cond`, y el caso afirmaba un `Index Cond` sobre g.
+- **Resolución:** §E-01e2.P (corrección del plan verificada por el manager y autorizada por el humano: «Autorizo el cambio»). Solo cambió ese caso: el título nuevo; el bloque desde `const texto = JSON.stringify(plan)` hasta el final, que ahora es `fallasDelPlan` local con las cinco reglas («subplan», «secuencial», «sin la llave», «conversión», «sin la unión por id») y `expect(fallasDelPlan(plan), …).toEqual([])`; los dos `EXPLAIN (FORMAT JSON)` de control (la forma con OR y la de `g.id::text IN … UNION …`, con `FOR NO KEY UPDATE OF g`) dentro de la misma transacción revertida; y el comentario que cita §E-01e2.P. No cambió el escenario, `sentenciaParaTomarGrabacionesDeClase(objetivo)`, `SET LOCAL enable_seqscan = off` (sin `enable_mergejoin`, `enable_hashjoin` ni `ANALYZE`), la transacción con `REVERTIR`, `timeout: 15_000` ni `maxWait: 15_000`, ni el resto del archivo (`diff` contra la copia previa: solo hunks entre las líneas 760 y 927, todos dentro del caso). Ningún código de producción.
+- **Comprobación de las reglas sobre el plan de la PARADA:** con el JSON que imprimió la corrida roja (guardado de su salida), `fallasDelPlan` devuelve `[]`: el `Index Scan` de g sin `Index Cond` es legítimo y la `Merge Cond` `(g.id = …)` cumple «sin la unión por id». No hubo que ampliar ninguna expresión.
+- **Controles:** en la corrida del archivo solo (`npx vitest run test/envivo-borrado-de-clase.integracion.test.ts -t "VIVO-1E15"` → `Tests  6 passed | 13 skipped (19)`) y en la selección, la forma con OR da «subplan» y la de `id::text` da «conversión».
+- **VIVO-1E2-11 (precisión aceptada):** el alumno del origen fuera de V1 recibe `403 SIN_ACCESO_A_LA_CLASE` en la lista «Recursos» de V1 y `403 ROL_NO_PERMITIDO` en el detalle de la copia (el detalle es solo de maestro y administrador). El caso afirma exactamente eso, ya sin el ciclo que aceptaba los dos códigos.
+
+### Archivos (los 11 de "Se toca"; `sha256sum` desde la raíz)
+```
+ac68d0c05625c618fb204b0c4949c55e3ba12f90892496446afeff7eb535d7de  backend/src/core/envivo/recursos-compartidos.ts (nuevo)
+d039379785fb96b5edb34f54f11995d9962271862712b608d098be79c785515d  backend/src/core/envivo/recursos-compartidos.test.ts (nuevo)
+74567a68ccd900f9dd496749dd229868dbffd2af56b18e0169739b33d9ab36c9  backend/src/adapters/db/publicaciones.ts
+ecbe2ec67a6e80de7bc39bf795d308057aeab60b342a2c7eadc670081eca130a  backend/src/handlers/clases/muro.ts
+1521e345675adbce71683142ab69d5710f6127e46e6b0bc7fa0483992e9b1ca6  backend/test/ayudas-envivo.ts (solo agregados)
+911ec18504bb0ec48c6210db73e2ff8f2fcf2abf4d4766a8c6caad949142d3b8  backend/test/envivo-recursos-compartidos.integracion.test.ts (nuevo)
+e6bed8a705836f7be979d5ab17be3bfdde5e86670367b8e1e1aa3f650b87f6a5  backend/test/envivo-recursos-compartidos-carreras.integracion.test.ts (nuevo)
+d3459b709f54ec421f2514c90bd657cf6f230ff962f4503fa0ee6c16dd1acd28  backend/test/envivo-recursos-compartidos-autorizacion.integracion.test.ts (nuevo)
+c779e428567f0d26b850147333e93c11ca933f2bc5a9793bee20055b41a1580f  backend/src/adapters/README.md
+c158a0c8dc25c06453b7f34b669638cab26c798a969adcf754534a152f502752  backend/src/handlers/README.md
+0033ec38bdb110e30c706ff47c3e8e47bddf4e0985eb5a9f73504df62ca3285d  backend/test/envivo-borrado-de-clase.integracion.test.ts (solo VIVO-1E15 (c), §E-01e2.P)
+```
+`git status --short` no muestra otro archivo de los paquetes cambiado por mí. Los de `docs/`, `AGENTS.md` y `DEPLOY-investigacion-vps.md` son del orquestador.
+
+### Quién toma qué (leído del código)
+| Camino | Qué toma, en qué orden | Archivo |
+|---|---|---|
+| Publicar un recurso de aprendizaje (`tipo` material, bloque aprendizaje) | Primero lee las vinculadas del origen. Toma origen + vinculadas `FOR SHARE` en **una** sentencia (`tomarClasesParaCopiar`, `ORDER BY id`); sin origen, `403 SIN_ACCESO_A_LA_CLASE`. Relee las vinculadas; si hay una sin tomar, reintenta (máx. 3; después, `500 PUBLICACION_SIN_CONVERGER`). Reciben solo las de la relectura tomadas y no archivadas. El tema del original, con `bloquearTemaParaUsar` | `adapters/db/publicaciones.ts` |
+| Publicar cualquier otra cosa (anuncio, recurso del docente) | Ninguna clase; una sola transacción, como antes | `adapters/db/publicaciones.ts` |
+| Vincular (PUT V→O) | `bloquearClase` (`FOR NO KEY UPDATE`) de V y O en orden de id | `adapters/db/vinculos.ts` |
+| Quitar el vínculo | `bloquearClase` de la que recibe; no toma el origen | `adapters/db/vinculos.ts` |
+| Archivar o restaurar | `UPDATE` de la fila de la clase (choca con `FOR SHARE`) | `adapters/db/clases-archivadas.ts` |
+| Borrado definitivo | La clase `FOR UPDATE`; después `tomarGrabacionesDeClase` (`FOR NO KEY UPDATE OF g`) | `adapters/db/borrado-de-clase.ts`, `adapters/db/grabaciones.ts` |
+| Registrar grabaciones (sondeo) | Clases de las sesiones + vinculadas `FOR SHARE` (`tomarClasesParaRegistrar`), con relectura | `adapters/db/grabaciones.ts` |
+
+Dos publicaciones no se excluyen entre sí con `FOR SHARE` (VIVO-1E2-09, dos publicaciones a la vez). `FOR SHARE` sí choca con el `FOR NO KEY UPDATE` del vínculo, con el `UPDATE` del archivado y con el `FOR UPDATE` del borrado, que se forman detrás o delante (VIVO-1E2-07, 08 y 09).
+
+### Pruebas requeridas: archivo y título exacto
+- **VIVO-1E2-01**, en `backend/src/core/envivo/recursos-compartidos.test.ts`:
+  - «VIVO-1E2-01a: una copia por receptora con el autor, el título y el texto del original, bloque aprendizaje, versión 0 y creadoEn = ahora»
+  - «VIVO-1E2-01b: el tema por claveDeNombre (capitalización, acento, dos espacios o un invisible siguen coincidiendo); sin coincidencia, o con el original sin tema, null»
+  - «VIVO-1E2-01c: por cada (receptora, adjunto), un archivo confirmado con copiaDe, la clave de su clase, el subidoPor del original y creadoEn creciente en el orden (creadoEn, id) del original; los ids son distintos»
+  - «VIVO-1E2-01d: sin receptoras, el plan va vacío»
+- **VIVO-1E2-02**, en el mismo archivo:
+  - «VIVO-1E2-02a: vinculadasQueReciben: solo las de la relectura tomadas y no archivadas, en orden de id y sin repetidas»
+  - «VIVO-1E2-02b: errorPublicacionSinConverger: código, 500 y el texto RC-01; INTENTOS_AL_PUBLICAR es 3»
+- **VIVO-1E2-03**, en `backend/test/envivo-recursos-compartidos.integracion.test.ts`: «VIVO-1E2-03: cada vinculada activa recibe su copia con el tema que coincide y sus archivos en copia; la archivada no; los trabajos llevan solo ids; la copia se ve en la vinculada y su adjunto se descarga al terminar la copia»
+- **VIVO-1E2-04**, en el mismo archivo: «VIVO-1E2-04: un recurso del docente, un anuncio, un recurso en una clase sin vinculadas y uno en V1 no copian nada; las llaves de más en el cuerpo no cambian el resultado»
+- **VIVO-1E2-05**, en el mismo archivo:
+  - «VIVO-1E2-05: editar, mover o borrar el original no cambia la copia; borrar el original con la copia en curso no la impide; los comentarios son de cada clase; el maestro de V1 no toca la copia y el admin sí»
+  - «VIVO-1E2-05: quitar el vínculo o cambiar de origen conserva la copia; vincular no copia lo ya publicado; una archivada no recibe ni recupera al restaurarse (DH-43 a), y después sí recibe»
+- **VIVO-1E2-06**, en el mismo archivo: «VIVO-1E2-06: con la copia de objetos en curso, borrar el origen o la vinculada da 409; después, borrar el origen deja la copia en V1 y solo lleva claves del origen; borrar V1 solo lleva las suyas»
+- **VIVO-1E2-07**, en `backend/test/envivo-recursos-compartidos-carreras.integracion.test.ts`:
+  - «VIVO-1E2-07 (a): el PUT V→O retiene sus filas y la publicación se forma detrás: reintenta una vez y V recibe la copia»
+  - «VIVO-1E2-07 (b): la publicación retiene sus clases y el PUT se forma detrás: V no recibe la copia»
+- **VIVO-1E2-08**, en el mismo archivo:
+  - «VIVO-1E2-08: quitar el vínculo primero: V1 no recibe; publicar primero: V1 la recibe y la conserva»
+  - «VIVO-1E2-08: cambiar el origen de V1 primero: no recibe; publicar primero: la recibe»
+  - «VIVO-1E2-08: archivar V1 primero: no recibe; publicar primero: la recibe»
+  - «VIVO-1E2-08: restaurar V3 primero: la recibe; publicar primero: no la recibe (DH-43 a)»
+- **VIVO-1E2-09**, en el mismo archivo:
+  - «VIVO-1E2-09 (a): el origen se archiva y se borra antes de la toma: 403 SIN_ACCESO_A_LA_CLASE, sin filas ni trabajos»
+  - «VIVO-1E2-09 (b): con el origen archivado y un adjunto, la publicación retiene el origen y el borrado se forma detrás: 409 CLASE_CON_COPIAS_EN_CURSO»
+  - «VIVO-1E2-09 (b, control sin adjunto): sin copia_de el borrado sigue; el origen se borra y la copia de V1 queda intacta»
+  - «VIVO-1E2-09: publicar y el borrado definitivo de V3 (archivada), en los dos órdenes: sin error y sin copia»
+  - «VIVO-1E2-09: dos publicaciones a la vez en el origen no se esperan y dejan dos copias en V1»
+  - Los seis casos del tema de la vinculada, uno por título:
+    - «VIVO-1E2-09 (tema de la vinculada): crear el tema, primero»
+    - «VIVO-1E2-09 (tema de la vinculada): crear el tema, después»
+    - «VIVO-1E2-09 (tema de la vinculada): renombrar el tema, primero»
+    - «VIVO-1E2-09 (tema de la vinculada): renombrar el tema, después»
+    - «VIVO-1E2-09 (tema de la vinculada): borrar el tema, primero»
+    - «VIVO-1E2-09 (tema de la vinculada): borrar el tema, después»
+- **VIVO-1E2-10**, en el mismo archivo: «VIVO-1E2-10: un vínculo nuevo en cada intento: 500 PUBLICACION_SIN_CONVERGER sin publicación, copias, archivos confirmados ni trabajos; un envío posterior con los mismos archivos publica»
+- **VIVO-1E2-11**, en `backend/test/envivo-recursos-compartidos-autorizacion.integracion.test.ts`:
+  - «VIVO-1E2-11: un estudiante que intenta publicar en el origen: 403 ROL_NO_PERMITIDO, sin copias»
+  - «VIVO-1E2-11: el maestro de V1 publicando en el origen: 403 SIN_ACCESO_A_LA_CLASE»
+  - «VIVO-1E2-11: un alumno del origen fuera de V1 pidiendo «Recursos» (403 SIN_ACCESO_A_LA_CLASE) y el detalle de la copia (403 ROL_NO_PERMITIDO)»
+  - «VIVO-1E2-11: un alumno restringido de V1: 403 ACCESO_RESTRINGIDO»
+  - «VIVO-1E2-11: el maestro de V1 editando, moviendo y borrando la copia: 403, y la copia sigue»
+  - «VIVO-1E2-11: los cuerpos de publicar, «Recursos» y el detalle de la copia no llevan datos de pago, correos ni claves»
+- **VIVO-1E2-12**, en `backend/test/envivo-recursos-compartidos.integracion.test.ts`: «VIVO-1E2-12: las mismas llamadas con 1, 2 y 5 vinculadas y con 1 y 5 adjuntos».
+  - **Condición de la diferencia aceptada:** `ejecutorQueAnotaLlamadas` anota cada `modelo.metodo` de Prisma, pero **no** anota el SQL etiquetado.
+  - En este camino hay dos sentencias etiquetadas fijas: `tomarClasesParaCopiar` y el `bloquearTemaParaUsar` del origen. Ninguna de las dos está dentro de un ciclo.
+- **§E-01e2.P**, en `backend/test/envivo-borrado-de-clase.integracion.test.ts`: «VIVO-1E15 (c): con enable_seqscan apagado, la sentencia de tomarGrabacionesDeClase es una semiunión sin SubPlan que lee grabaciones por índice (por grabaciones_pkey donde la une con una condición de índice) y la une por id sin conversión, con cualquier método de unión; la forma con OR y la de id::text no pasan la misma comprobación»
+
+### Conteos
+- Casos VIVO-1E2: **36**, con `npx vitest list src/core/envivo/recursos-compartidos.test.ts test/envivo-recursos-compartidos.integracion.test.ts test/envivo-recursos-compartidos-carreras.integracion.test.ts test/envivo-recursos-compartidos-autorizacion.integracion.test.ts | grep -a -c "VIVO-1E2"`. Se reparten así:
+  - 6 de core;
+  - 6 de la integración;
+  - 18 de las carreras;
+  - 6 de la autorización.
+- La selección imprime: `pruebas que leen el código: 48; pruebas de publicar: 49; unión: 85`. Las de publicar son 47 de antes más los 2 archivos nuevos que llaman a `crearPublicacion` o a `/publicaciones`.
+
+### Verificación (Git Bash, una corrida a la vez; Docker autorizado hoy en la red de casa)
+- **lint**, `cd backend && npm run lint`: salida 0. Última línea: `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`.
+- **build**, `cd backend && npm run build`: salida 0. Última línea: `> tsc -p tsconfig.json`.
+- **Selección literal** de §E-01e2.8, paso 4 (plan, línea 1012), ejecutada desde `backend/`:
+  - Se ejecutó en el mismo shell (`. sel.sh`), porque en Git Bash `rg` es una función del shell y un `bash` hijo no la ve.
+  - Imprime `pruebas que leen el código: 48; pruebas de publicar: 49; unión: 85`, y después `Test Files  130 passed (130)` · `Tests  1701 passed (1701)` (`Duration  126.74s`).
+  - Errores `40P01` o `23503`: 0.
+  - Hay 3 «Error no controlado»: son los `ZodError` deliberados de la URL del almacén, los mismos que en la primera pasada.
+- **Frontend, solo:** `cd frontend && npx vitest run src/lib/errores-ch3-r2.ataque.test.ts`. Resultado: `Test Files  1 passed (1)` · `Tests  85 passed (85)`.
+
+### Mutaciones
+Hechas con `mutar.sh`: copia previa, ancla única, corrida, restauración desde la copia y `cmp`. Todas, en archivos de "Se toca".
+
+| Mutación | Archivo y ancla | Resultado | Restauración |
+|---|---|---|---|
+| Sin reintento | `publicaciones.ts`: `throw new ReintentoDeLaPublicacion()` cambiado por `void 0` | `Tests  2 failed \| 16 passed (18)`: VIVO-1E2-07 (a) y VIVO-1E2-10 | idéntico (cmp) |
+| Sin el 403 del origen | `publicaciones.ts`: `if (!tomadas.has(datos.claseId)) throw sinAccesoALaClase()` cambiado por `void 0` | `Tests  1 failed \| 17 passed (18)`: VIVO-1E2-09 (a) | idéntico (cmp) |
+| Sin el filtro de archivada | `recursos-compartidos.ts`: `tomadas.get(claseId)?.archivada === false` cambiado por `tomadas.has(claseId)` | `Tests  7 failed \| 23 passed (30)`: VIVO-1E2-08 (2), 03, 04, 05, 06 y 02a | idéntico (cmp) |
+| Decidir sin la toma ni la relectura | `publicaciones.ts`: `const receptoras = vinculadasQueReciben(relectura, tomadas)` cambiado por `[...new Set(primera.map((v) => v.claseId))].sort()` | `Tests  9 failed \| 15 passed (24)`: VIVO-1E2-08 (4), 09, 03, 04, 05 y 06 | idéntico (cmp) |
+| `createMany` por receptora en un ciclo | `publicaciones.ts`: `await tx.publicacion.createMany({ data: plan.publicaciones })` cambiado por un `for` con `createMany({ data: [p] })` | `Tests  1 failed \| 5 passed (6)`: VIVO-1E2-12 | idéntico (cmp) |
+
+La sentencia de `grabaciones.ts` es de "No se toca" en 01e2, así que no se mutó. Lo que la vigila son los dos controles de VIVO-1E15 (c): con la forma con OR la comprobación da «subplan», y con la de `id::text`, «conversión».
+
+### Desviaciones del plan
+Ninguna. Una nota de ejecución: la selección se corrió con `.` (source) en lugar de `bash`, sin cambiar su texto, por lo de `rg` de arriba.
+
+### Pendiente o fuera de alcance
+- Ninguno nuevo.
+
+## ENVIVO-01e2 · Corrección de T-48 (2026-12-01)
+
+```
+Plan: docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md (SHA-256 90648bc42f1a979fc7b9fe6e4cf8338ad1f2128c4b51ad0feb6e9203b14a3cef; manda §E-01e2.T)
+Hallazgo: T-48, corregido
+Estado: TERMINADO
+```
+
+### El cambio
+- **Producción**, una sola palabra de `tomarClasesParaCopiar` (`backend/src/adapters/db/publicaciones.ts`): `FOR SHARE` pasa a `FOR NO KEY UPDATE`. Su comentario ahora explica T-48: con `FOR NO KEY UPDATE`, o la publicación espera a que duplicar confirme, o duplicar espera y responde `409`. También dice que otra publicación y el registro van en serie.
+- No se tocaron `duplicado-de-clase.ts`, el worker de objetos ni nada de ADMIN-01.
+- **`backend/src/adapters/README.md`** (número 9 de "Se toca"): el párrafo de `db/publicaciones.ts` dice ahora `FOR NO KEY UPDATE` y explica por qué.
+- **Pruebas**, todas en `backend/test/envivo-recursos-compartidos-carreras.integracion.test.ts` (número 7):
+  - VIVO-1E2-09 «dos publicaciones» se reescribe con `formadasDetrasDe`.
+  - Se agregan VIVO-1E2-13 (a) y (b) y VIVO-1E2-14.
+  - El encabezado del archivo nombra los casos nuevos.
+  - Se agrega la marca `carreras-1e2-…` para el `recordID` de las grabaciones, con `borrarGrabacionesDePrueba(marca)` al inicio de `afterAll`.
+- **"Se toca" sigue en 11.** `backend/test/recursos-01e2-r1.ataque.test.ts`, del tester, no lo toqué: su `sha256sum` sigue siendo `45ea9583333494b46c494ab91650cb83dbc2ac08dffa245b9bd547e028b19bcd`.
+
+### Pruebas: archivo y título exacto
+Todas están en `backend/test/envivo-recursos-compartidos-carreras.integracion.test.ts`, salvo ATQ-1E2-01.
+- **VIVO-1E2-09, reescrita:** «VIVO-1E2-09: dos publicaciones a la vez en el origen van en serie: la segunda se forma detrás de la fila de una clase que la primera retiene, y las dos dejan su copia en V1, sin 40P01».
+  - La primera publicación se pausa en `publicacion.create`, después de la toma. La segunda se lanza y se da por formada solo cuando `formadasDetrasDe(pid)` la ve esperando; el caso afirma que no terminó.
+  - Al soltar, las dos dejan su copia en V1 y en V2.
+- **VIVO-1E2-13 (a):** «VIVO-1E2-13 (a): duplicar retiene V1 después de su comprobación de copias en curso y la publicación se forma detrás: el duplicado no tiene la copia nueva ni copia desde un archivo en copia; al soltar, V1 recibe su copia».
+  - Duplicar se pausa en `archivo.findFirst`, como ATQ-1E2-01, y la publicación va con un adjunto.
+- **VIVO-1E2-13 (b):** «VIVO-1E2-13 (b): la publicación retiene sus clases y duplicar se forma detrás: 409 CLASE_CON_COPIAS_EN_CURSO, sin clase nueva ni trabajos».
+  - La publicación se pausa en `publicacion.createMany`, antes de `alGuardar`.
+  - El caso afirma que duplicar se formó detrás, el `409`, ninguna clase con ese nombre, ningún `encolarCopias` y la copia en V1.
+- **VIVO-1E2-14:** «VIVO-1E2-14: el registro retiene el origen y la publicación se forma detrás; la publicación retiene el origen y el registro se forma detrás; en los dos, la publicación deja sus copias y el registro sus referencias, sin 40P01».
+  - El registro se pausa en `grabacion.createManyAndReturn`, después de su toma; la publicación, en `publicacion.create`.
+  - En los dos órdenes, el registro devuelve `{ registradas: 1 }` con referencias que contienen origen, V1 y V2, y la publicación deja sus copias.
+- **ATQ-1E2-01**, del tester (`backend/test/recursos-01e2-r1.ataque.test.ts`): «ATQ-1E2-01: la copia del duplicado nunca sale de un archivo que todavía se está copiando (o duplicar responde 409 CLASE_CON_COPIAS_EN_CURSO)». Pasa a verde sin tocarla.
+
+Un 40P01 o un 23503 no es `AppError`: haría fallar el caso al esperar su promesa (`codigoDelError` lo vuelve a lanzar). Cada transacción de la prueba vive dentro de la del adaptador (15 s la publicación, 30 s duplicar), con una espera máxima de 10 s (`esperarFormada`), sin esperas por tiempo ciegas.
+
+### Conteos
+`npx vitest list test/envivo-recursos-compartidos-carreras.integracion.test.ts test/recursos-01e2-r1.ataque.test.ts`, contado con `grep -a -c` sobre el nombre de cada archivo: 21 casos en el de carreras (eran 18; suman 13 (a), 13 (b) y 14) y 5 en la `*.ataque` del tester.
+
+### Hermanos y estados vecinos (las operaciones que toman esas clases)
+| Operación | Su modo sobre la clase | ¿El modo nuevo le cambia algo? | ¿Probado? |
+|---|---|---|---|
+| Otra publicación del mismo origen | `FOR NO KEY UPDATE` (antes, `FOR SHARE`) | Sí: van en serie; las dos dejan su copia | VIVO-1E2-09 «dos publicaciones» |
+| Registro de grabaciones | `FOR SHARE` (`tomarClasesParaRegistrar`) | Sí: en serie sobre las clases que comparten, con el mismo resultado | VIVO-1E2-14, en los dos órdenes |
+| Duplicar la vinculada | `FOR SHARE` de la original (ADMIN-01) | Sí, es T-48: en serie; o el duplicado no ve la copia, o responde `409` | VIVO-1E2-13 (a) y (b), y ATQ-1E2-01 |
+| Duplicar el origen | `FOR SHARE` | Sí, va en serie. No había fallo: los archivos que se confirman en el origen son subidas nuevas con objeto | No tiene caso propio; es el mismo mecanismo que VIVO-1E2-13 sobre otra fila |
+| Unirse con código (`clases.ts:552`, N-01) | `FOR SHARE` de la clase por su código | Sí, solo espera: un alumno que se une a una clase que esta publicación tiene tomada espera a que confirme (antes no esperaba). El resultado no cambia, porque la inscripción no decide copias | No probado: solo cambia la espera, hasta 15 s |
+| Vincular (PUT V→O) | `bloquearClase` (`FOR NO KEY UPDATE`) | No: ya chocaba con `FOR SHARE` | VIVO-1E2-07 (a) y (b), en verde |
+| Quitar el vínculo | `bloquearClase` de la que recibe | No | VIVO-1E2-08 «quitar», en verde |
+| Archivar o restaurar | `UPDATE` de la fila | No | VIVO-1E2-08 «archivar» y «restaurar», en verde |
+| Borrado definitivo | `FOR UPDATE` | No | VIVO-1E2-09 (a), (b), (b, control) y V3, en verde |
+| Temas de la vinculada | `bloquearClase` en V1 | No | VIVO-1E2-09 (tema de la vinculada), los seis casos en verde |
+| Inserciones con llave foránea hacia `clases` (temas, comentarios, inscripciones, archivos y las copias mismas) | `FOR KEY SHARE` | No: es compatible con `FOR NO KEY UPDATE`, igual que con `FOR SHARE` | Indirecto: las copias insertan con esa llave en todas las carreras verdes |
+| Camino sin copias (maestro; recurso del docente; anuncio) | No toma ninguna clase | No | VIVO-1E2-04 y ATQ-1E2-05, en verde |
+
+**Estados vecinos del mismo mecanismo:** quién llega primero (los dos órdenes en 13, 14 y en las dos publicaciones); con adjunto y sin adjunto (13 con adjunto; 09 (b) y su control; las dos publicaciones, sin adjunto); el reintento con un vínculo nuevo (VIVO-1E2-07 (a) y 10, en verde); y el origen que desaparece antes de la toma (09 (a), en verde).
+
+### Mutación de VIVO-1E2-13
+Hecha con `mutar.sh`: copia previa, ancla única, restauración desde la copia y `cmp`.
+- **El cambio:** en `src/adapters/db/publicaciones.ts`, la línea `    FOR NO KEY UPDATE\`` pasa a `    FOR SHARE\``. El ancla aparece una vez.
+- **Corrida:** `test/envivo-recursos-compartidos-carreras.integracion.test.ts` y `test/recursos-01e2-r1.ataque.test.ts`.
+- **Resultado:** `Tests  5 failed | 21 passed (26)`. Fallan:
+  - VIVO-1E2-09 «dos publicaciones»: «La segunda publicación esperó la fila de una clase».
+  - VIVO-1E2-13 (a): «La publicación esperó la fila de V1».
+  - VIVO-1E2-13 (b): «Duplicar esperó la fila de V1».
+  - VIVO-1E2-14: «La publicación esperó la fila del origen».
+  - ATQ-1E2-01: «el duplicado copia desde un archivo de V1 cuyo objeto todavía no existe».
+- **Restauración:** idéntica (`cmp`).
+- **Ajuste antes de la versión final:** en la primera corrida de la mutación, VIVO-1E2-13 (b) dejaba una clase duplicada sin registrar y el `afterAll` del archivo fallaba (`clases_maestro_id_fkey`). El caso ahora:
+  - registra en `idsClases` toda clase con su nombre antes de afirmar;
+  - guarda si duplicar esperó, en lugar de afirmarlo dentro de la pausa.
+  
+  Con ese ajuste, la mutación solo reprueba los cinco casos de arriba.
+
+### Verificación (Git Bash, una corrida a la vez)
+- **lint**, `cd backend && npm run lint`: salida 0. Última línea: `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`.
+- **build**, `cd backend && npm run build`: salida 0. Última línea: `> tsc -p tsconfig.json`.
+- **Selección literal** de §E-01e2.8, paso 4 (plan, línea 1012), ejecutada con `.` desde `backend/`. Imprime `pruebas que leen el código: 48; pruebas de publicar: 50; unión: 86`.
+  - **Primera corrida:** `Tests  1 failed | 1708 passed (1709)`.
+    - Falló una `*.ataque` de CLASES-03a: «CL3a-r2-05: editar con un adjunto nuevo, comentar y borrar, formados en ese orden sobre el recurso: 200, 201 y 204, sin deadlock ni huérfanos». Recibió `404 PUBLICACION_NO_ENCONTRADA` en lugar de `201` al comentar.
+    - Su recurso es del docente: no pasa por `tomarClasesParaCopiar` ni toma ninguna clase.
+    - Sola, `npx vitest run test/recursos-clases03a-r2.ataque.test.ts` dio `Tests  8 passed (8)` tres veces seguidas.
+    - No la toqué. Es intermitente bajo carga y no la causa este cambio.
+  - **Segunda corrida completa:** `Test Files  131 passed (131)` · `Tests  1709 passed (1709)` (`Duration  183.53s`).
+- **PA-07**, sobre la segunda corrida (`grep -a -c -w`): `40P01` 0, `23503` 0, `P2028` 0.
+  - Un `grep -c '23503'` sin `-w` cuenta 2, que son marcas de tiempo del log (`"time":1796167235036`).
+  - Hay 3 respuestas 500: son los 3 `ZodError` deliberados de la URL del almacén (`…/archivos/…/descarga`), los mismos de las corridas anteriores. Ningún 500 viene de publicar.
+- **Frontend, solo:** `cd frontend && npx vitest run src/lib/errores-ch3-r2.ataque.test.ts`. Resultado: `Test Files  1 passed (1)` · `Tests  85 passed (85)`.
+
+### `sha256sum` de lo que cambió
+```
+876015c120533f9400cd5073dcf67f545cdf6504d08e8f799eaa121c6019c97c  backend/src/adapters/db/publicaciones.ts
+abd0e656e4dbf5af424312c17d6aa72fa43291b83eda3daf1aa3d4184fbbbd44  backend/test/envivo-recursos-compartidos-carreras.integracion.test.ts
+c7b55ba2c68165c060752b08b741cde72412ee1b10c487ddb4752da580260eb8  backend/src/adapters/README.md
+```
+Sin cambios: `backend/test/recursos-01e2-r1.ataque.test.ts`, `45ea9583333494b46c494ab91650cb83dbc2ac08dffa245b9bd547e028b19bcd`.
+
+### Desviaciones
+- **README:** además de lo que nombra §E-01e2.T, actualicé `backend/src/adapters/README.md`, que ya era de "Se toca". Su párrafo decía `FOR SHARE` y habría quedado falso.
+- **Pruebas de soporte:** la marca y la limpieza de grabaciones en el archivo de carreras, que VIVO-1E2-14 necesita.
+- Nada más.
+
+### Pendiente o fuera de alcance
+- **CL3a-r2-05** (CLASES-03a) falló una vez bajo la carga de la selección y pasa sola. Lo anoto para el manager.
+
+
+## ENVIVO-01g2b · Implementación (2026-12-01)
+
+Plan: `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md` (5127 líneas, SHA-256 `90648bc42f1a979fc7b9fe6e4cf8338ad1f2128c4b51ad0feb6e9203b14a3cef`, comprobado con `sha256sum`), §E-01g2b completa, con §E-01g2b.R, que manda.
+- Base de "No se toca": `fa4ea20`.
+- Rama: `feat/envivo-02-grabaciones-y-recurrentes`.
+- Decisiones: DH-44 a DH-47 (a). GR-19 y GR-20 aprobados.
+- Hice copias previas de los siete archivos de producción en el scratchpad (`programador-01g2b/*.base`).
+
+### Lo que se hizo, en el orden de §E-01g2b.8 (pasos, 3)
+1. **`frontend/src/lib/ruta-de-clase.ts`:** `export type EstadoHaciaGrabaciones = { seccion: "grabaciones" }`, `ESTADO_HACIA_GRABACIONES` y `vaHaciaGrabaciones(estado: unknown)`. Esta última es cierta solo para un objeto cuyo `seccion` es `"grabaciones"`.
+2. **`features/clases/data.ts`:** en `TEXTOS_GRABACIONES`, `pantallaCompleta` (GR-19) y `pantallaCompletaFallida` (GR-20), literales.
+3. **`features/clases/lib.ts`:** `pantallaCompletaDisponible(documento)`, que pide `fullscreenEnabled === true` y que `documentElement.requestFullscreen` sea una función.
+4. **`features/clases/hooks.ts`:**
+   - `usePantallaCompleta(iframeRef, botonRef)` (M-01), con `entroRef`. Escucha `fullscreenchange` en `document` y lee `document.fullscreenElement ?? null`.
+     - Si el elemento es su `iframe`, marca que entró.
+     - Si había entrado y ya no lo es, olvida la entrada y, solo con `null` y el foco perdido, enfoca su botón.
+     - La escucha se quita al desmontar.
+   - `useIrAGrabacionesAlLlegar(encabezadoRef)`, con un `WeakSet<object>` de módulo (`llegadasAtendidas`) cuya llave es el objeto `location`. Marca la llegada y enfoca en un `useEffect` sobre `[location, encabezadoRef]`, nunca en el render (N-03).
+   - Sin tipos declarados: solo anotaciones de parámetros (`RefObject<…>`), como los demás ganchos del archivo.
+5. **`components/reproductor-de-grabacion.tsx`:**
+   - Llama `usePantallaCompleta` al principio, antes de elegir la rama.
+   - En la rama del proveedor, el orden del DOM dentro del `div` con `id` es: la nota GR-12; una línea `flex flex-wrap items-center gap-2` con el enlace (sin cambios, un solo `_blank`) y, si `pantallaCompletaDisponible(document)`, el `Button` `ghost` `sm` `type="button"` con `Maximize` (`aria-hidden`), GR-19 y el título en `sr-only`; y al final el contenedor del `iframe`, con `max-sm:aspect-auto max-sm:h-105 max-sm:max-h-svh`.
+   - `handlePantallaCompleta` sigue este orden:
+     1. guarda síncrona (`pidiendoRef` o `(document.fullscreenElement ?? null) !== null`);
+     2. sin `iframe`, no hace nada;
+     3. toma la ref;
+     4. dentro del `try`, la llamada `iframe.requestFullscreen()` antes de cualquier `await`;
+     5. en el `catch`, un aviso GR-20 solo si sigue montado (`useMontado`);
+     6. el `finally` suelta la ref.
+   - El botón no lleva `enEspera` ni `disabled`. La rama `video` no cambia. Los atributos del `iframe` (`ATRIBUTOS_DEL_REPRODUCTOR`) tampoco.
+6. **`components/bloque-de-grabaciones.tsx`:** llama `useIrAGrabacionesAlLlegar(encabezadoRef)`.
+7. **`features/envivo/en-vivo-view.tsx`:** el `Link` de «Ir a Recursos» suma `state={ESTADO_HACIA_GRABACIONES}`. El `href` no cambia.
+8. **Las dos pruebas nuevas**, escritas antes que el código de producción (salvo `ruta-de-clase.ts`, que es el primer paso del plan) y vistas en rojo:
+   - `reproductor-01g2b.test.tsx`: `Tests  16 failed | 3 passed (19)`. Los tres que ya pasaban fijan lo que no debe aparecer: la rama `video` sin nota, enlace ni botón; sin `fullscreenEnabled` verdadero, sin botón; y la pantalla completa de otro elemento.
+   - `caminos-01g2b.test.tsx`: falla la importación de `useIrAGrabacionesAlLlegar` y fallan todos los casos de vista (18 `×` en la salida).
+
+No toqué `docs/DESIGN.md` ni `CLAUDE.md`: los transcribe el orquestador.
+
+### Una observación del plan y cómo la probé (sin desviarme)
+- §E-01g2b.3 dice que «cualquier remontaje bajo el mismo estado del router ve el mismo objeto `location`».
+- Lo vi falso en un caso: si se monta de nuevo el `RouterProvider` mismo (con otra `key`), su `Router` arma otro objeto `location` con un `useMemo`, y la llegada se atiende otra vez. En la primera versión de VIVO-1G2B-08 (c) el foco volvió al `h2`.
+- **Dentro de la app**, un remontaje de Recursos o del bloque bajo el mismo `Router` sí ve el mismo objeto.
+- Por eso VIVO-1G2B-08 (c) prueba el remontaje así: con `resetQueries` del detalle de la clase, `ClaseLayout` pinta «Cargando» y Recursos se monta de nuevo sin navegar. VIVO-1G2B-10 (b) lo prueba con un componente que monta dos veces el gancho.
+- La app nunca monta de nuevo su `RouterProvider` sin recargar la página, y al recargar la llegada se atiende, como aprobó el humano. No cambia el código; queda como precisión del texto de §E-01g2b.3 para el arquitecto.
+
+### Estado: PARADA (una `*.ataque` existente en rojo) — resuelta (ver «Reanudación tras la PARADA» abajo)
+- **La selección de §E-01g2b.8 (pasos, 4)**, pegada tal cual en la herramienta Bash desde `frontend/`, imprimió `pruebas que leen todo src/: 36; pruebas de las pantallas: 65; unión: 98`.
+  - Las dos pruebas nuevas entraron por el patrón de las pantallas (`grep -c 01g2b` sobre esa lista da `2`).
+  - La unión es 98, no 96: las 36 y las 65 se solapan en 3, así que 36 + 65 − 3 = 98. El 96 de §E-01g2b.8 es la cuenta con 63, antes de sumar las dos nuevas.
+  - Resultado: `Test Files  1 failed | 217 passed (218)` y `Tests  1 failed | 4927 passed (4928)`.
+- **Archivo y caso:** `frontend/src/lib/guardas-ch4-r1.ataque.test.ts:97`, «ATQ-CH4-33: ninguna guarda negada sobre una ref que se toma (`if (!xRef.current) return`)».
+- **Salida:**
+  ```
+  AssertionError: expected [ Array(1) ] to deeply equal []
+  + [
+  +   "/src/features/clases/hooks.ts: if (!entroRef.current) return",
+  + ]
+   ❯ src/lib/guardas-ch4-r1.ataque.test.ts:105:21
+  ```
+- **Por qué falla:**
+  - La regla busca `if (!xRef.current) return` sobre una ref a la que el mismo archivo asigna algo distinto de `false` o `null`.
+  - Mi `usePantallaCompleta` (M-01 de §E-01g2b.2) tiene `if (!entroRef.current) return` y también `entroRef.current = true`, que es la marca de entrada que pide el plan.
+  - No es una guarda de doble clic: es la memoria de «este reproductor entró». Pero la regla, escrita para las guardas de CHORE-04, no lo distingue.
+  - §E-01g2b.6 no la inventarió entre las vigiladas que lo nuevo podía romper (nombra `lib/guardas-ch4-r1.ataque` solo por «el botón no es una mutación ni un `refetch`»).
+- **No lo resolví.** El código quedó como dice el plan. Ninguna `*.ataque` cambió.
+- **Opciones para el arquitecto (no apliqué ninguna):**
+  - (a) Escribir la misma decisión sin la forma negada, por ejemplo `if (entroRef.current === false) return` o con la condición positiva en un solo `if`. Cambia solo la forma de la línea en `hooks.ts`, pero esquiva la expresión de la regla, así que lo debe decidir el plan.
+  - (b) Un C-n del tester que sume a ATQ-CH4-33 una excepción literal para `entroRef` en `features/clases/hooks.ts`, con su motivo (no es una guarda de un envío).
+- **Lo que no corrí por la PARADA:**
+  - `npm run build`;
+  - las mutaciones de las guardas (el script `mutar.py` del scratchpad está listo, con M1 a M11);
+  - la matriz y los `sha256sum` finales.
+  Los entrego al reanudar.
+- **Hasta aquí:**
+  - `npm run lint` terminó con código 0; última línea `> tsc -b`.
+  - Las dos pruebas nuevas pasan: `Tests  39 passed (39)` contando las dos juntas. Con 08 (c) ya corregida, la corrida de ese caso dio `Tests  1 passed | 19 skipped (20)`.
+- No quedan procesos en segundo plano: la selección y sus esperas terminaron con su notificación.
+
+
+### ENVIVO-01g2b · Reanudación tras la PARADA (2026-12-01)
+
+**Cómo se resolvió la PARADA.** El plan suma §E-01g2b.P: 5196 líneas, SHA-256 `805c99b4704bc792ce598e58c40f62d2a2bbf17875e7b6aa1593bccaad3a0307`, comprobado. La verificó el manager y la aprobó el humano. Se aplicó el remedio (i):
+- En `usePantallaCompleta` (`features/clases/hooks.ts`), la marca deja de ser un booleano. Ahora guarda el propio `iframe`: `const iframeEnPantallaCompletaRef = useRef<HTMLIFrameElement | null>(null)`.
+- Al entrar, `iframeEnPantallaCompletaRef.current = iframe`.
+- Al salir, `const entro = iframeEnPantallaCompletaRef.current`, `if (entro === null) return` y `iframeEnPantallaCompletaRef.current = null`. Lo demás no cambia.
+- N-01 del manager: el comentario del gancho dice ahora que cada reproductor recuerda qué `iframe` suyo entró.
+- Copia previa en `hooks.antes-P`. Solo cambió `hooks.ts`.
+- No toqué la prueba de CHORE-04 ni hubo C-n. Las opciones (a) y (b) de la PARADA quedaron descartadas y no se usan.
+- Con el cambio, `npx vitest run src/lib/guardas-ch4-r1.ataque.test.ts src/features/clases/reproductor-01g2b.test.tsx` dio `Tests  25 passed (25)`. ATQ-CH4-33 queda en verde sin haberla tocado.
+
+### Pruebas requeridas → archivo y título exacto
+
+Todas están en `frontend/src/features/clases/`.
+
+**VIVO-1G2B-01** (`reproductor-01g2b.test.tsx`):
+- «VIVO-1G2B-01 (a): la nota GR-12, «Abrir en otra pestaña» y el botón van antes del iframe; aria-controls sigue nombrando el div exterior»
+- «VIVO-1G2B-01 (b): la rama video no tiene nota, enlace ni botón»
+- «VIVO-1G2B-01 (c, estática): el contenedor del iframe lleva aspect-video y, bajo 640 px, h-105 sin pasar del alto visible; el video sigue en 16:9»
+
+**VIVO-1G2B-02** (`reproductor-01g2b.test.tsx`):
+- «VIVO-1G2B-02 (a): pantallaCompletaDisponible pide fullscreenEnabled verdadero y requestFullscreen función»
+- «VIVO-1G2B-02 (b): sin la API no hay botón; con ella está, con el título en su nombre, sin disabled ni aria-disabled»
+- «VIVO-1G2B-02 (c): sin fullscreenEnabled verdadero, tampoco»
+- «VIVO-1G2B-02 (d, %s, clase archivada): el botón aparece igual» (maestro, admin). En el admin, dentro del contexto opaco y denso.
+
+**VIVO-1G2B-03** (`reproductor-01g2b.test.tsx`):
+- «VIVO-1G2B-03 (a): una llamada, sobre el iframe de esa fila y sin esperar; un segundo clic con la promesa pendiente no llama otra vez»
+- «VIVO-1G2B-03 (b): con document.fullscreenElement puesto (también el iframe de otra fila), no llama»
+- «VIVO-1G2B-03 (c, N-02): sin document.fullscreenElement definido (undefined), el clic sí llama»
+
+**VIVO-1G2B-04** (`reproductor-01g2b.test.tsx`):
+- «VIVO-1G2B-04 (a): un aviso GR-20, el foco en el botón, el enlace a la vista y repetir vuelve a llamar»
+- «VIVO-1G2B-04 (a, desmontada): desmontar antes del rechazo no da ningún aviso»
+- «VIVO-1G2B-04 (b, M-01): con dos filas abiertas, el rechazo en la segunda da un solo aviso, el foco sigue en su botón y la primera no cambia»
+
+**VIVO-1G2B-05** (`reproductor-01g2b.test.tsx`):
+- «VIVO-1G2B-05 (a): con el foco perdido, al salir va a su botón; con el foco en el iframe no se mueve; desmontada, nada»
+- «VIVO-1G2B-05 (b, %s): solo el reproductor que entró lleva el foco a su botón; el otro nunca lo recibe; sin entrada, nadie lo mueve» (primero la 1 y después la 2, y al revés)
+- «VIVO-1G2B-05 (c): si la fila sale de la lista estando en pantalla completa, con otra abierta, el foco va al «Ver grabación» de la vecina; el botón de la otra abierta no lo recibe»
+- «VIVO-1G2B-05 (d): la pantalla completa de otro elemento no hace que ningún reproductor mueva el foco»
+
+**VIVO-1G2B-06** (`caminos-01g2b.test.tsx`):
+- «VIVO-1G2B-06: vaHaciaGrabaciones solo es cierta para un objeto con seccion «grabaciones»; ESTADO_HACIA_GRABACIONES es { seccion: «grabaciones» }»
+
+**VIVO-1G2B-07** (`caminos-01g2b.test.tsx`):
+- «VIVO-1G2B-07 (%s, archivada: %s): el foco va al h2 «Grabaciones»; el href no cambia y el estado de la navegación es ESTADO_HACIA_GRABACIONES» (las tres perspectivas; maestro y admin archivadas)
+- «VIVO-1G2B-07 (la lista %s): el foco va al h2 «Grabaciones»» (cargando, con datos, vacía, en error)
+
+**VIVO-1G2B-08** (`caminos-01g2b.test.tsx`):
+- «VIVO-1G2B-08 (a): atrás a «Clases en vivo» y adelante: el foco vuelve al h2»
+- «VIVO-1G2B-08 (b): de Recursos a «Avisos» y atrás: el foco vuelve al h2»
+- «VIVO-1G2B-08 (c, recargar; N-01): un router nuevo cuyo historial empieza en esa entrada, con su estado, lleva el foco al h2; un remontaje sin navegar no lo vuelve a llevar»
+
+**VIVO-1G2B-09** (`caminos-01g2b.test.tsx`):
+- «VIVO-1G2B-09 (a): pulsar «Recursos» estando ahí con el estado no lleva el foco al h2 y pide lo que pide la política de recarga (nada si todo está fresco)»
+- «VIVO-1G2B-09 (b): llegar a Recursos por la barra no mueve el foco al h2»
+- «VIVO-1G2B-09 (c): saltar a Recursos de otra clase no mueve el foco al h2»
+
+**VIVO-1G2B-10** (`caminos-01g2b.test.tsx`):
+- «VIVO-1G2B-10 (a): después de llegar y pulsar «Ver grabación», una recarga de las grabaciones o de los recursos no devuelve el foco al h2»
+- «VIVO-1G2B-10 (b): un componente que monta dos veces el gancho bajo el mismo location: el segundo montaje no enfoca»
+- «VIVO-1G2B-10 (c, N-03): bajo StrictMode, la llegada enfoca el h2 una sola vez; después de mover el foco, la segunda pasada no lo devuelve»
+
+**VIVO-1G2B-11** (`caminos-01g2b.test.tsx`):
+- «VIVO-1G2B-11: después de llegar, la location conserva su key, no hubo una navegación de reemplazo y Recursos no se recargó»
+
+### Matriz de avisos y recargas (§E-01g2b.4), contrastada con el código
+
+| Disparador | Bien | Rechazo o falla | En vuelo a la vez | Vista desmontada | Casos |
+|---|---|---|---|---|---|
+| «Ver en pantalla completa» (no pide nada a la API) | `iframe.requestFullscreen()` en el mismo turno; el `iframe` entra y el gancho lo marca | `catch`: **un** aviso GR-20; el foco sigue en el botón; el enlace sigue a la vista con la URL; repetir vuelve a llamar | dos clics: **una** llamada (la ref); con la pantalla completa de cualquier elemento puesta (también la de otra fila), ninguna; con la propiedad sin definir, sí llama (`?? null`) | `useMontado`: ningún aviso | 1G2B-03 (a), (b), (c); 04 (a), (a, desmontada) |
+| Rechazo con dos filas abiertas | — | un solo aviso, del manejador de la fila pulsada; el foco sigue en su botón; la otra no cambia | — | — | 1G2B-04 (b) |
+| `fullscreenchange` al salir (M-01) | solo el gancho cuyo `iframe` entró actúa: con el foco perdido, a **su** botón; con el foco en el `iframe`, no lo mueve | — | dos filas abiertas, en los dos órdenes: solo la que entró; una salida sin entrada no mueve nada | la escucha se quitó al desmontar; el evento no falla | 1G2B-05 (a), (b) |
+| La pantalla completa de otro elemento | ningún gancho lo marca ni mueve el foco | — | — | — | 1G2B-05 (d) |
+| La fila sale estando en pantalla completa | el gancho de esa fila ya no escucha; el bloque lleva el foco al «Ver grabación» de la vecina; la otra fila abierta no lo recibe | — | — | — | 1G2B-05 (c) |
+| Sin la API (jsdom, iPhone) o con `fullscreenEnabled` falso | el botón no se pinta (nunca `disabled`) | — | — | — | 1G2B-02 (b), (c) |
+| Llegar con «Ir a Recursos» (no pide nada) | el foco va al `h2` «Grabaciones» con el bloque en carga, con datos, vacío o en error (su nota en línea, sin aviso) | Recursos reemplazado por un mensaje: no hay `h2` (lo atiende `ClaseLayout`, sin cambios) | StrictMode: un solo enfoque (la segunda pasada del efecto ya la encuentra atendida) | un remontaje sin navegar (`resetQueries` del detalle; un componente montado dos veces) no enfoca | 1G2B-07, 08 (c), 10 (b), (c) |
+| Atrás, adelante y recargar | cada vuelta es un objeto `location` nuevo: el foco vuelve al `h2` | — | — | — | 1G2B-08 (a), (b), (c) |
+| Sin estado (pulsar «Recursos», llegar por la barra, otra clase) | el foco no va al `h2`; la recarga es la de hoy (nada si todo está fresco) | — | — | — | 1G2B-09 |
+| Después de llegar | el foco no vuelve al `h2` con una recarga; el estado nunca se limpia (misma `key`, sin `replace`, sin recarga de más) | — | — | — | 1G2B-10 (a), 11 |
+
+Ningún aviso nuevo de recarga: las consultas de Recursos y de «Grabaciones» no cambian.
+
+### Mutaciones de las guardas
+
+Las corrí con `mutar.py` del scratchpad (`programador-01g2b/`). Cada una sigue estos pasos:
+- comprueba que el ancla aparece exactamente una vez (si no, no corre);
+- guarda una copia previa (`copia.bak`) y hace un solo reemplazo;
+- corre `node ../node_modules/vitest/vitest.mjs run <prueba> -t <filtro>`;
+- restaura desde la copia y compara byte a byte (`filecmp.cmp(shallow=False)`, el equivalente de `cmp`).
+
+Todas quedaron «restaurado idéntico», todas en archivos de "Se toca".
+
+| Id | Archivo | Mutación | Resultado (la corrida final de cada una) |
+|---|---|---|---|
+| M1 | `reproductor-de-grabacion.tsx` | sin la ref del clic | `Tests  1 failed | 2 passed | 16 skipped (19)`: VIVO-1G2B-03 (a) |
+| M2 | ídem | un `await Promise.resolve()` antes de `requestFullscreen()` | `Tests  2 failed | 1 passed | 16 skipped (19)`: VIVO-1G2B-03 (a), (c) |
+| M3 | ídem | `document.fullscreenElement !== null` sin `?? null` | `Tests  1 failed | 2 passed | 16 skipped (19)`: VIVO-1G2B-03 (c) |
+| M4 | `hooks.ts` | sin la marca (`iframeEnPantallaCompletaRef`): sin `if (entro === null) return` | `Tests  3 failed | 2 passed | 14 skipped (19)`: VIVO-1G2B-05 (b) en los dos órdenes, y (d) |
+| M5 | `hooks.ts` | una ref del componente en lugar del `WeakSet` | `Tests  2 failed | 4 passed | 14 skipped (20)`: VIVO-1G2B-08 (c) y 10 (b) |
+| M6 | `lib.ts` | `pantallaCompletaDisponible` sin comprobar `requestFullscreen` | `Tests  1 failed | 4 passed | 14 skipped (19)`: VIVO-1G2B-02 (a) |
+| M7 | `reproductor-de-grabacion.tsx` | el botón siempre, sin la comprobación de la API | `Tests  2 failed | 3 passed | 14 skipped (19)`: VIVO-1G2B-02 (b), (c) |
+| M8 | ídem | el aviso aunque el reproductor esté desmontado | `Tests  1 failed | 2 passed | 16 skipped (19)`: VIVO-1G2B-04 (a, desmontada) |
+| M9 | `hooks.ts` | mover el foco aunque esté en el reproductor (sin `focoPerdido`) | `Tests  1 failed | 4 passed | 14 skipped (19)`: VIVO-1G2B-05 (a) |
+| M10 | `hooks.ts` | sin guardar el `iframe` al entrar | `Tests  3 failed | 2 passed | 14 skipped (19)`: VIVO-1G2B-05 (a) y (b) en los dos órdenes |
+| M11 | `en-vivo-view.tsx` | el enlace sin `state` | `Tests  9 failed | 11 skipped (20)`: los nueve casos de VIVO-1G2B-07 |
+
+**M5 y una corrección de mi prueba.** La primera corrida de M5 solo tumbó VIVO-1G2B-10 (b): VIVO-1G2B-08 (c) no volvía a montar Recursos de verdad.
+- `await act(() => cliente.resetQueries(…))` esperaba la recarga del detalle dentro del mismo `act`, y el estado de «Cargando» nunca llegaba a pintarse.
+- Ahora el caso retiene la petición del detalle, comprueba que el `h2` desaparece (Recursos se desmontó) y la suelta.
+- Con eso, M5 tumba los dos casos. Probé antes un `void act(…)`, que dejó en rojo los casos siguientes del archivo por un `act` superpuesto; lo cambié por un `act` síncrono.
+
+**El orden del clic.** Que la marca y el enfoque vayan en el efecto, y no en el render, lo revisa el manager en el código (§E-01g2b.8).
+
+### Verificación (desde `frontend/`, una corrida a la vez; corrida final)
+- lint: `npm run lint` terminó con código 0. Última línea: `> tsc -b`.
+- **La selección literal de §E-01g2b.8 (pasos, 4)**, pegada tal cual en la herramienta Bash, imprimió `pruebas que leen todo src/: 36; pruebas de las pantallas: 65; unión: 98`.
+  - Resultado: `Test Files  218 passed (218)` y `Tests  4928 passed (4928)`.
+  - ATQ-CH4-33 queda en verde sin haberla tocado: `git diff --quiet fa4ea20 -- frontend/src/lib/guardas-ch4-r1.ataque.test.ts` sin cambios.
+- build: `npm run build` terminó con código 0. Última línea: `✓ built in 1.33s`.
+
+**Conteos.** Con `npx vitest list src/features/clases/reproductor-01g2b.test.tsx src/features/clases/caminos-01g2b.test.tsx 2>/dev/null`:
+- `grep -ac "VIVO-1G2B-"` da `39`;
+- `grep -ac "reproductor-01g2b"` da `19`;
+- `grep -ac "caminos-01g2b"` da `20`.
+
+**`sha256sum` de los 9 archivos** (rutas desde `frontend/`):
+```
+8c2987d713da91733f2d17fb467d7ddc8eeb4603ad712d07c27b8fa4df2b77bd  src/features/clases/components/reproductor-de-grabacion.tsx
+110eb0caedd37bf34ad804d06e2dbe28da4292808446dbc06e7315f891d63aed  src/features/clases/components/bloque-de-grabaciones.tsx
+a77db8e261de53db0152bc8acbf211d893980707ad901cd7ae02ea610e888751  src/features/clases/data.ts
+7817fe6bd5254cd9f7d8d73f513812f44b0b11910e6d78529b5c4be48dc38bbe  src/features/clases/lib.ts
+9658782934f06ef48c4243098992ba5e2618576a21a10f38a0b371736beb1768  src/features/clases/hooks.ts
+ceb88eb2bd2dba223d9955207eea7a8417a89d5398a57e5c922b560404acdcc6  src/features/envivo/en-vivo-view.tsx
+f27ec073ca0a22d32a29734d5d3f3991f75b2ab2f3389687ca4b7e47aaee9d1c  src/lib/ruta-de-clase.ts
+679ad68deb21f98a0cd9889ed55c3f9df3f72f1fdef139cdeed5b788b2868c14  src/features/clases/reproductor-01g2b.test.tsx
+8d9894dd92e2fa79adcfddaca954ecd12333083e9294d032a9f9f06c96abc504  src/features/clases/caminos-01g2b.test.tsx
+```
+
+**Archivos tocados contra "Se toca".**
+- Son los 9 de arriba (números 1 a 9 de §E-01g2b.6). Los números 10 y 11, `docs/DESIGN.md` y `CLAUDE.md`, los transcribe el orquestador y no los toqué.
+- `git status --short` no muestra nada más en `frontend/`.
+- No toqué ninguna `*.ataque` ni ninguna prueba que ya existía.
+
+**Desviaciones del plan:** ninguna con el plan corregido.
+- La precisión sobre §E-01g2b.3 quedó aceptada en §E-01g2b.P.
+- La corrección de VIVO-1G2B-08 (c) está explicada en "Mutaciones": la prueba retiene el detalle para que el remontaje ocurra de verdad.
+
+**Estado: TERMINADO.** No quedan procesos en segundo plano: las corridas y sus esperas terminaron con su notificación.
+
+
+## ENVIVO-01g2c · Implementación (2026-12-01)
+
+Plan: `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md` (5611 líneas, SHA-256 `4f21775b1b03529f30db062b8d3b492bad6998ba575ad1d8cc2c3d1b223358fa`, comprobado), §E-01g2c completa, con §E-01g2c.R, que manda.
+- Base de "No se toca": `01516fd`.
+- Decisiones del humano: DH-48 (a) y DH-49 (a). `allowFullScreen` no se toca.
+- Copias previas de los cuatro archivos de producción en el scratchpad (`programador-01g2c/*.base`).
+
+### Lo que se hizo, en el orden de §E-01g2c.6 (pasos, 3)
+1. **`features/clases/data.ts`:** `EVENTOS_QUE_TERMINAN_LA_LLEGADA = ["pointerdown", "wheel", "touchstart", "keydown"] as const`, con su comentario (no se escucha `scroll`).
+2. **`features/clases/hooks.ts`**, `useIrAGrabacionesAlLlegar(encabezadoRef)`. La firma no cambia.
+   - El `WeakSet` pasa a `estadoDeLasLlegadas = new WeakMap<object, { enfocada: boolean; terminada: boolean }>()`, del módulo, con el objeto `location` como llave.
+   - **En cada pasada del efecto:**
+     1. Sin el estado `ESTADO_HACIA_GRABACIONES`, no hace nada.
+     2. Lee o crea el estado de esa `location`. Si está `terminada`, no hace nada.
+     3. Si todavía no está `enfocada`, `focus({ preventScroll: true })` una sola vez.
+     4. Empieza o retoma el sostén:
+        - `scrollIntoView({ block: "start" })` al empezar, sin `smooth`;
+        - otra vez en el cuadro siguiente, si hay `requestAnimationFrame`;
+        - y con cada aviso de un `ResizeObserver` sobre `document.body`, si existe (el primero, al observar, también).
+   - **La llegada termina** con:
+     - `pointerdown`, `wheel`, `touchstart` o `keydown` en `window`, con `{ capture: true, passive: true }`;
+     - o con el foco que sale del `h2` hacia otro elemento conectado distinto de `<body>`: por `relatedTarget` o, si es `null`, por el `activeElement` del cuadro siguiente. Si el `h2` sale del documento, no termina.
+   - **La limpieza** (desmontaje, otra `location` o la de `StrictMode`) quita las escuchas, desconecta el observador y cancela los cuadros, **sin** marcar `terminada`.
+   - **Dónde vive cada cosa:** las escuchas, el observador y los cuadros son variables locales del efecto. No hay refs del componente ni guardas negadas sobre refs.
+   - `usePantallaCompleta(iframeRef, botonRef, pidiendoRef)` (DH-48 (a), N-03) suelta la guarda en dos casos:
+     - con `fullscreenchange` cuyo `fullscreenElement` (con `?? null`) es su `iframe`, junto con la marca de entrada;
+     - con `fullscreenerror` cuyo `target` es su `iframe`.
+     - En los dos es una asignación a `false`, sin aviso. GR-20 sigue saliendo solo del `catch`. Las escuchas se quitan al desmontar.
+3. **`components/bloque-de-grabaciones.tsx`:** el `h2` suma `scroll-mt-5`. La llamada al gancho no cambia.
+4. **`components/reproductor-de-grabacion.tsx`:** pasa `pidiendoRef` al gancho. Nada más cambia: ni los atributos del `iframe` ni el manejador.
+5. **Las dos pruebas nuevas**, escritas antes que el código de producción y vistas en rojo:
+   - `llegada-01g2c.test.tsx` y `pantalla-completa-01g2c.test.tsx`, corridas juntas, dieron `Tests  18 failed | 4 passed (22)`.
+   - Los 4 que ya pasaban fijan conductas que no debían cambiar: el desmontaje, el fin por el foco, la guarda sin evento (R-42) y las dos filas.
+   - Con el código, `Tests  22 passed (22)`.
+
+No toqué `docs/DESIGN.md`; lo transcribe el orquestador.
+
+### Qué fijan las pruebas con dobles y qué no pueden ver
+- **Fijan** qué se llama, sobre qué elemento, con qué argumentos, cuándo, cuántas veces y cuándo se deja de llamar. Usan:
+  - un espía en `Element.prototype.scrollIntoView` y otro en `HTMLElement.prototype.focus`;
+  - un `ResizeObserver` falso que avisa una vez al observar, como el real (N-05), y después solo con `avisar()`;
+  - un `requestAnimationFrame` falso que avanza cuadro por cuadro;
+  - y las consultas de Recursos retenidas con promesas que la prueba suelta.
+- **No pueden ver** la disposición real: jsdom no calcula alturas ni desplaza. Si el título queda de verdad arriba, a 20 px, quién gana frente a la restauración de «atrás» y lo que pasa a 360 px lo mira la comprobación humana (puntos 1 a 7 de §E-01g2c.6).
+
+### Pruebas requeridas → archivo y título exacto
+
+Todas están en `frontend/src/features/clases/`.
+
+**VIVO-1G2C-01** (`llegada-01g2c.test.tsx`): «VIVO-1G2C-01: un focus con preventScroll sobre el h2; scrollIntoView con block start al empezar, con el primer aviso del observador y en el cuadro siguiente»
+
+**VIVO-1G2C-02** (ídem): «VIVO-1G2C-02: con los temas primero y los recursos después, cada crecimiento vuelve a llevar el título arriba, también después de los recursos, sin otro focus»
+
+**VIVO-1G2C-03** (ídem): «VIVO-1G2C-03: con todo cargado, un cambio de altura (una imagen, una fuente) vuelve a llevar el título arriba»
+
+**VIVO-1G2C-04** (ídem):
+- «VIVO-1G2C-04 (%s): termina la llegada; ningún aviso después lleva el título; las escuchas de window van con capture y passive y se quitan» (pointerdown, wheel, touchstart, keydown)
+- «VIVO-1G2C-04 (el foco a otro control): termina la llegada»
+
+**VIVO-1G2C-05** (ídem):
+- «VIVO-1G2C-05 (a): el h2 que sale del documento (un remontaje que lo quita) no la termina: al volver, el sostén sigue»
+- «VIVO-1G2C-05 (b): un scroll sin pointerdown, wheel, touchstart ni keydown no la termina»
+- «VIVO-1G2C-05 (c): una consulta de arriba que falla del todo pinta su error en línea; el aviso del observador que sigue lleva el título; ningún aviso de la llegada»
+
+**VIVO-1G2C-06** (ídem):
+- «VIVO-1G2C-06 (F5): un router nuevo con la entrada y su estado repite el ciclo, con un focus»
+- «VIVO-1G2C-06 (atrás): desde Avisos, la vuelta repite el ciclo con un focus nuevo»
+- «VIVO-1G2C-06 (desmontaje): al ir a otra sección todo se quita; nada se llama después»
+
+**VIVO-1G2C-07** (ídem):
+- «VIVO-1G2C-07 (a): bajo StrictMode, un solo focus, y después de la segunda pasada un aviso del observador sí lleva el título»
+- «VIVO-1G2C-07 (b): un remontaje del bloque antes de que la persona actúe retoma el sostén sin otro focus; uno después no retoma nada»
+
+**VIVO-1G2C-08** (ídem):
+- «VIVO-1G2C-08 (a): sin ResizeObserver ni requestAnimationFrame no falla nada y el foco va al h2»
+- «VIVO-1G2C-08 (b, estática): el h2 del bloque lleva scroll-mt-5, y hooks.ts no anima el desplazamiento»
+
+**VIVO-1G2C-09** (`pantalla-completa-01g2c.test.tsx`):
+- «VIVO-1G2C-09 (fullscreenerror): con la petición pendiente para siempre, un fullscreenerror con target en su iframe suelta la guarda; el evento no avisa»
+- «VIVO-1G2C-09 (fullscreenchange): un fullscreenchange con su iframe como fullscreenElement suelta la guarda»
+- «VIVO-1G2C-09 (sin evento, R-42): sin respuesta ni evento, la guarda sigue tomada»
+
+**VIVO-1G2C-10** (ídem): «VIVO-1G2C-10: un fullscreenerror del iframe de B no suelta la guarda de A; al rechazar las dos, un GR-20 por fila»
+
+**Conteos.** Con `npx vitest list src/features/clases/llegada-01g2c.test.tsx src/features/clases/pantalla-completa-01g2c.test.tsx 2>/dev/null`:
+- `grep -ac "VIVO-1G2C-"` da `22`;
+- `grep -ac "llegada-01g2c"` da `18`;
+- `grep -ac "pantalla-completa-01g2c"` da `4`.
+
+### Matriz de avisos y recargas (§E-01g2c.5), contrastada con el código
+
+| Disparador | Qué pasa | Avisos | Foco | En vuelo a la vez | Desmontado | Casos |
+|---|---|---|---|---|---|---|
+| La llegada, al empezar («Ir a Recursos») | `focus({ preventScroll: true })` una vez; `scrollIntoView({ block: "start" })` al empezar, con el primer aviso del observador y en el cuadro siguiente | ninguno | el `h2`, una vez | — | — | 1G2C-01 |
+| Al crecer: la cascada (los temas, después los recursos) y sin consulta (una imagen o una fuente) | cada cambio de altura vuelve a llamar a `scrollIntoView`; sin fin por la carga (M-01) | ninguno | no se mueve | — | — | 1G2C-02, 03 |
+| Fin por `pointerdown`, `wheel`, `touchstart` o `keydown` en `window` (`capture` y `passive`) | `terminada`; se quitan las escuchas, el observador y los cuadros; nada más desplaza | ninguno | donde lo puso la persona | — | — | 1G2C-04 (cada evento) |
+| Fin por el foco en otro elemento | `terminada`, igual | ninguno | en ese elemento | — | — | 1G2C-04 (el foco a otro control) |
+| Lo que no termina: el `h2` que sale del documento (un remontaje) y un `scroll` solo | la llegada sigue; tras el remontaje se retoma el sostén sin otro `focus` | ninguno | — | — | — | 1G2C-05 (a), (b) |
+| Una consulta de arriba que falla del todo | su error en línea; el siguiente cambio de altura vuelve a llevar el título | ninguno de la llegada (los de Recursos de hoy, solo en recargas) | no se mueve | — | — | 1G2C-05 (c) |
+| `StrictMode` | un solo `focus`; la segunda pasada retoma el sostén (M-02) | ninguno | el `h2`, una vez | — | — | 1G2C-07 (a) |
+| Remontaje antes y después de que la persona actúe | antes: retoma sin otro `focus`; después: no retoma nada | ninguno | — | — | — | 1G2C-07 (b) |
+| «Atrás» y F5 | otra `location`: otra llegada, con su `focus` y su sostén | ninguno | el `h2` | cada llegada tiene su estado | — | 1G2C-06 (F5), (atrás) |
+| Ir a otra sección | la limpieza quita todo, sin terminar la llegada | ninguno | — | — | nada se llama después; ningún cuadro pendiente | 1G2C-06 (desmontaje) |
+| Sin `ResizeObserver` ni `requestAnimationFrame` | solo la llamada inicial; nada falla | ninguno | el `h2` | — | — | 1G2C-08 (a) |
+| La guarda: la promesa que resuelve o rechaza | se suelta en el `finally` (sin cambios); con el rechazo, un GR-20 del `catch` | uno por petición rechazada | sin cambio | — | ningún aviso (`useMontado`, sin cambios) | VIVO-1G2B-03/04 (siguen en verde) |
+| La guarda: la promesa que nunca resuelve, con evento (`fullscreenerror` de su `iframe`, o `fullscreenchange` con su `iframe`) | se suelta; otro clic vuelve a pedir | ninguno por el evento | sin cambio | — | sin escucha | 1G2C-09 (fullscreenerror), (fullscreenchange) |
+| La guarda: la promesa que nunca resuelve, sin evento (R-42) | sigue tomada; queda «Abrir en otra pestaña» | ninguno | sin cambio | — | — | 1G2C-09 (sin evento) |
+| Dos filas: el evento de una | no suelta la guarda de la otra; al rechazar las dos, un GR-20 por fila | uno por fila | sin cambio | sí | — | 1G2C-10 |
+
+### Mutaciones
+
+Las corrí con `mutar.py` del scratchpad (`programador-01g2c/`). Cada una sigue estos pasos:
+- comprueba que el ancla aparece exactamente una vez (si no, no corre);
+- guarda una copia previa (`copia.bak`) y hace un solo reemplazo;
+- corre `node ../node_modules/vitest/vitest.mjs run <prueba> -t <filtro>`;
+- restaura desde la copia y compara byte a byte (`filecmp.cmp(shallow=False)`, el equivalente de `cmp`).
+
+Todas quedaron «restaurado idéntico», en archivos de "Se toca".
+
+| Id | Archivo | Mutación | Resultado |
+|---|---|---|---|
+| F1 | `data.ts` | sin `pointerdown` en `EVENTOS_QUE_TERMINAN_LA_LLEGADA` | `Tests  1 failed | 4 passed | 13 skipped (18)`: VIVO-1G2C-04 (pointerdown) |
+| F2 | ídem | sin `wheel` | `Tests  1 failed | 4 passed | 13 skipped (18)`: 04 (wheel) |
+| F3 | ídem | sin `touchstart` | `Tests  1 failed | 4 passed | 13 skipped (18)`: 04 (touchstart) |
+| F4 | ídem | sin `keydown` | `Tests  2 failed | 5 passed | 11 skipped (18)`: 04 (keydown) y 07 (b) |
+| F5 | `hooks.ts` | sin el fin por el foco en otro elemento | `Tests  1 failed | 4 passed | 13 skipped (18)`: 04 (el foco a otro control) |
+| F6 | ídem | las escuchas de `window` sin `passive` | `Tests  4 failed | 1 passed | 13 skipped (18)`: los cuatro de 04 por evento |
+| F7 | ídem | sin `if (!destino.isConnected) return` | `Tests  3 passed | 15 skipped (18)`: **sobrevive** (ver abajo) |
+| C1 | ídem | sin el cuadro siguiente | `Tests  1 failed | 17 skipped (18)`: 01 |
+| R1 | ídem | sin el `ResizeObserver` | `Tests  3 failed | 15 skipped (18)`: 01, 02 y 03 |
+| W1 | ídem | solo «atendida», como un `WeakSet` (`terminada \|\| enfocada`) | `Tests  2 failed | 16 skipped (18)`: 07 (a) y (b) |
+| W2 | ídem | la limpieza marca la llegada como terminada (`return terminar`) | `Tests  3 failed | 2 passed | 13 skipped (18)`: 05 (a), 07 (a) y (b) |
+| Q1 | ídem | un fin «al quedar en 0 las consultas» (el de la versión anterior del plan) | `Tests  1 failed | 17 skipped (18)`: 02 |
+| G1 | ídem | la guarda se suelta con el `fullscreenerror` de cualquier `iframe` | `Tests  1 failed | 3 skipped (4)`: 10 |
+| G2 | ídem | sin la escucha de `fullscreenerror` | `Tests  1 failed | 2 passed | 1 skipped (4)`: 09 (fullscreenerror) |
+| G3 | ídem | la entrada (`fullscreenchange` con su `iframe`) no suelta la guarda | `Tests  1 failed | 2 passed | 1 skipped (4)`: 09 (fullscreenchange) |
+
+**F7, la redundancia declarada.** La comprobación `destino.isConnected` cubre un `relatedTarget` que ya salió del documento. Cuando el `h2` mismo sale del documento, el foco nuevo es `<body>` (o `null`), y eso ya lo excluye la condición `destino === document.body`, que corre antes. jsdom tampoco dispara `focusout` al quitar del documento el elemento enfocado. Queda como defensa para un navegador que entregue un `relatedTarget` desconectado; ninguna prueba en jsdom puede provocarlo.
+
+### Verificación (desde `frontend/`, una corrida a la vez)
+- lint: `npm run lint` terminó con código 0. Última línea: `> tsc -b`.
+- **La selección literal de §E-01g2c.5**, pegada tal cual en la herramienta Bash, imprimió `pruebas que leen todo src/: 36; pruebas de las pantallas y los ganchos: 68; otras que leen código: 9; unión: 109`.
+  - Antes de esa línea, `tr` avisó `tr: warning: an unescaped backslash at end of string is not portable`, por el `tr '\\' '/'` del comando. Es solo un aviso y la cifra salió bien.
+  - Resultado: `Test Files  208 passed (208)` y `Tests  4906 passed (4906)`.
+  - Siguen en verde las pruebas de 01g2 y 01g2b sobre la llegada, el `WeakSet` y `pidiendoRef`, incluidas VIVO-1G2B-10 (c) bajo `StrictMode`, ATQ-1G2B-01, ATQ-1G2B-08 y ATQ-CH4-33.
+- build: `npm run build` terminó con código 0. Última línea: `✓ built in 2.29s`.
+
+**`sha256sum` de los 6 archivos** (rutas desde `frontend/`):
+```
+7264e2c1d6f1648524c024864873f57ca3c614ae3f6d1a2a8b3d6b3987b164c0  src/features/clases/hooks.ts
+bb65b73051e9646bab129e0266b9bde2bd5bcf7bc05cf3ba5e3f52f63eb2b468  src/features/clases/data.ts
+77bb844b765a6db5eb50f99c101f1775b4f3d5e265ab3534375119af65a3deae  src/features/clases/components/bloque-de-grabaciones.tsx
+6cfec737d7a964e4af2da0fd6e5a2f93a573fbc45ae668c0964475cdbcd9b6da  src/features/clases/components/reproductor-de-grabacion.tsx
+3f1f90b1eed2651b391e940934377e0d6b1b27732a1a41a4d12e31004388d5e0  src/features/clases/llegada-01g2c.test.tsx
+65a89261963a486a9c5a01617782c3bd92d19fbdad6b6efa0a580a2828f83661  src/features/clases/pantalla-completa-01g2c.test.tsx
+```
+
+**Archivos tocados contra "Se toca".**
+- Son los 6 de arriba (números 1, 3, 4, 5, 6 y 7 de §E-01g2c.5). El 8, `docs/DESIGN.md`, lo transcribe el orquestador. `lib.ts` ya no entra y no lo toqué.
+- `git status --short frontend` no muestra nada más.
+- No toqué ninguna `*.ataque` ni ninguna prueba existente.
+
+**Desviaciones del plan:** ninguna.
+- Sin `requestAnimationFrame`, la comprobación diferida del foco (`relatedTarget` en `null`) usa `setTimeout` de 0 como el «cuadro siguiente». El sostén no tiene cuadro siguiente sin `requestAnimationFrame`, como dice el plan.
+
+**Estado: TERMINADO.** No quedan procesos en segundo plano: las corridas y sus esperas terminaron con su notificación.
+
+## ENVIVO-01i · Implementación (2026-12-02)
+
+Plan: `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md` (6165 líneas, SHA-256 `beb6b4c843749234a0734c04a58b5b7dec277bb9d38033fe0d08b790eaa7ee30`, comprobado al empezar), §E-01i completa (líneas 14 a 563), con §E-01i.R, que manda.
+- Base de "No se toca": `f67daa8`.
+- Decisiones del humano: DH-50 a DH-54, todas (a). Textos EI-01 a EI-37 copiados literales de §E-01i.6, solo en `data.ts` (EI-33 en `features/clases/data.ts`).
+- Solo `frontend/`: sin `backend/`, `shared/`, migración ni Docker. No toqué `docs/DESIGN.md`, `CLAUDE.md` ni `styles/clases-r1.ataque.test.ts`.
+
+### Lo que se hizo, en el orden de §E-01i.5 (pasos, 3)
+1. **`services/envivoService.ts`:** las claves de §E-01i.2: `CLAVE_PREFIJO_DE_GRABACIONES_ADMIN`, `claveGrabacionesAdmin(antiguedad)`, `CLAVE_VINCULOS`, `CLAVE_CLASES_PARA_VINCULAR`, `claveBorrarGrabacion(id)`, `CLAVE_VINCULAR` y `claveQuitarVinculo(claseId)`. Solo claves.
+2. **`features/envivo/types.ts`:** reexporta de `shared/` `AntiguedadDeGrabaciones`, `ClaseDelVinculo`, `GrabacionAdmin`, `ListaDeGrabacionesAdminRespuesta`, `ListaDeVinculosRespuesta`, `OrigenDeGrabacion` y `Vinculo`. Declara los de la interfaz: `CursorDeGrabacionesAdmin`, `OpcionDeAntiguedad`, las tres `Consulta…`, `ValoresDelFormularioDeVinculo`, `AccionDeVinculo`, `ClaseParaVincular`, `OrigenActual`, `ConfirmacionDeCambio` y los tres `DestinoDelError…`.
+3. **`features/envivo/data.ts`:**
+   - EI-01 a EI-37 en `TEXTOS_EN_VIVO_ADMIN`, `TEXTOS_GRABACIONES_ADMIN`, `OPCIONES_DE_ANTIGUEDAD`, `TEXTOS_VINCULOS` y `GENERICOS_DE_VINCULOS`;
+   - las dos traducciones, `TRADUCCION_DE_ERRORES_GRABACIONES_ADMIN` y `TRADUCCION_DE_ERRORES_VINCULOS` (esta con `codigosConMensajeDelServidor: ["VINCULO_EN_CADENA"]`);
+   - las rutas, los límites (20, 100 y 100), los ids de `sonner`, los campos y los códigos de cada destino.
+   - **T-38 escrito una vez:** el texto «No tienes permiso para hacer esto.» pasó a una constante del módulo, `TEXTO_SIN_PERMISO`. La usan `TRADUCCION_DE_ERRORES_EN_VIVO` (mismo valor, mismas claves; VIVO-1G11 y VIVO-1I21 (c) en verde) y las dos traducciones nuevas.
+   - Motivo: la referencia `TRADUCCION_DE_ERRORES_EN_VIVO.mensajesPorCodigo.ROL_NO_PERMITIDO` que pide §E-01i.3 tiene tipo `string | undefined` y no compila dentro de un `Record<string, string>`.
+4. **`features/envivo/lib.ts`:**
+   - las traducciones `mensajeDeErrorDeGrabacionAdmin`, `mensajeDeConsultaDeGrabacionesAdmin`, `mensajeDeErrorDeVinculo` y `mensajeDeConsultaDeVinculos`;
+   - `estadoDeLaListaAdmin` (K-01 con los cursores de cada lista);
+   - las rutas de la API;
+   - `paginaSiguienteDeGrabacionesAdmin` y `antiguedadDeLaUrl`, que valida con el esquema de `shared/`;
+   - `textoDeDuracionDeGrabacionAdmin`, `textoDeDondeSeVe` y `cuerpoDelDialogoDeBorrar`, con `Intl.ListFormat("es", { type: "conjunction" })`;
+   - `ordenarVinculos`, `ordenarClasesPorNombre`, `clasesParaVincularDe` y `vinculosDeLasPaginas`;
+   - `origenActualDe`, `textoDeLaConfirmacionDeCambio`, `validarFormularioDeVinculo` y `eleccionVigente`;
+   - los destinos `destinoDelErrorDeVinculo`, `destinoDelErrorDeGrabacion` y `destinoDelErrorAlQuitar`, y sus predicados.
+5. **`features/envivo/hooks.ts`:**
+   - las consultas `useGrabacionesAdmin`, `useVinculos` y `useClasesParaVincular`;
+   - las mutaciones `useBorrarGrabacion`, `useVincular` y `useQuitarVinculo`, con las marcas de §E-01i.2;
+   - `useAvisoDeRecargaFallidaDeGrabaciones` y `useAvisoDeRecargaFallidaDeVinculos`;
+   - `useFocoAlCerrarElDialogo`.
+6. **La ruta de diseño:** `en-vivo-admin-layout.tsx`, `salas-view.tsx` (sin su `Card` del `h1` ni `useLocation`) y `app/router.tsx`. Corrí `npx vitest run src/features/envivo` y la suite de 01h quedó en verde. El único rojo fue la precondición de `estatico-01f` (la lista cerrada, que se cambió después, paso 9): `Tests  1 failed | 506 passed (507)`.
+7. **«Grabaciones»:**
+   - `grabaciones-admin-view.tsx`, con el filtro en `?antiguedad=`;
+   - `lista-de-grabaciones-admin.tsx`, `fila-de-grabacion-admin.tsx` y `dialogo-borrar-grabacion.tsx`.
+8. **«Clases vinculadas»:** `vinculos-view.tsx`, `formulario-vinculo.tsx` (con la confirmación de M-01), `lista-de-vinculos.tsx` y `fila-de-vinculo.tsx`.
+9. **`features/clases`:**
+   - `data.ts`: `TEXTOS_BORRAR_CLASE.grabaciones` y sus dos mitades con singular;
+   - `lib.ts`: `consecuenciaDeLasGrabaciones`;
+   - el diálogo: un segundo párrafo con el mismo `conteoVisible`;
+   - `hooks.ts`: `marcarViejoEnVivo`, que llaman `renovarTrasGestionar` (fuera del `Promise.all` que se espera) y el `onSuccess` de `useEditarClase`. Los dos usan `void` y `cancelRefetch: false`.
+10. **La lista cerrada:** en `estatico-01f.test.ts`, `ESPERADOS` pasa de 20 a 29 (los nueve nuevos, en orden alfabético) y cambia el título. Nada más.
+
+**El orden de las pruebas, dicho como fue:** escribí el código de producción de cada paso antes que su prueba. Las pruebas nuevas pasaron al primer intento salvo tres ajustes de la propia prueba (abajo). Por eso cada guarda y cada mecanismo que las pruebas dicen vigilar se comprueba con una mutación real, restaurada (tabla de mutaciones): esa es la prueba de que cada caso ve lo que dice ver.
+
+Los ajustes de prueba, todos por conducta real del código y no por relajar nada:
+- **`Intl.ListFormat` dice «Historia A e Historia B»** delante de «Hi» (la regla del español), no «y». La prueba fija lo que da `ListFormat`, que es lo que pide el plan.
+- **Un `VINCULO_EN_CADENA` con mensaje vacío no pasa el formato de error de `apiClient`** (`errorApiSchema`). Llega sin código: da EI-25, como pide el plan, pero sin la recarga de la tabla, que es de ese código.
+- **`Cargando` es un `<p>`:** la aserción de «ninguna frase» mira los textos, no el número de párrafos.
+
+### Desviaciones del plan
+1. **VIVO-1I17 vive en `features/clases/borrar-clase-01i.test.tsx`, no en `features/envivo/caminos-01i.test.tsx`.**
+   - Motivo: ESLint (`no-restricted-imports`, regla 9) impide que un archivo de `features/envivo`, también una prueba, importe `@/features/clases/hooks`, y la prueba necesita los ganchos de gestión.
+   - Los dos archivos están en "Se toca" y el contenido es el de la viñeta.
+   - `caminos-01i.test.tsx` lo dice en su encabezado.
+2. **`origenActualDe(claseId, origenId, vinculos, hayMasPaginas)` recibe además el origen elegido:** el resultado `mismo` lo necesita. El plan escribe la firma con tres argumentos. Con la lista de vínculos en error o cargando, la vista pasa `undefined`, que da `desconocido`.
+3. **`useFocoAlCerrarElDialogo(listaRef, encabezadoRef, ids)` conserva la firma y devuelve `{ alAbrir, alCerrar }`.**
+   - `alAbrir` marca la grabación del diálogo, y el gancho recuerda la última lista de ids que la tenía.
+   - `alCerrar` pide el foco para después del render.
+4. **`TEXTO_SIN_PERMISO`** en `features/envivo/data.ts` (paso 3): `TRADUCCION_DE_ERRORES_EN_VIVO` conserva sus valores y sus claves.
+5. **Un solo aviso por vista en «Clases vinculadas».** `useAvisoDeRecargaFallidaDeVinculos` cubre los dos fallos con un solo id de `sonner` (`envivo-vinculos-recarga`):
+   - el de la tabla, con EI-29 (la segunda oración);
+   - y, si solo falló la lectura de las clases con opciones a la vista (también «Cargar más clases»), S-19.
+   - No se usa `useAvisoDeClasesSinCargar` de 01h, para que nunca salgan dos avisos.
+
+### Matriz de avisos y recargas (§E-01i.3), con el caso que la fija
+R = la vista se reemplaza por el error; D = `apiClient` redirige y no se avisa.
+
+| Vista y disparador | Error que reemplaza (R) | 404 / 409 | 5xx o red | En vuelo a la vez | Vista desmontada |
+|---|---|---|---|---|---|
+| Grabaciones, primera carga | EI-11 en la tabla, sin aviso (1I02 a) | cursor: EI-13 | EI-11 (1I02 a) | — | — |
+| Grabaciones, recarga con datos | 403 → «No tienes permiso…» en la tabla (1I04 e) | cursor → EI-13, sin «Ver más» (1I04 d) | conserva + **un** EI-12 con id `envivo-grabaciones-recarga` (1I04 c) | `cancelRefetch: false` | sin aviso (`useAvisoDeRecargaFallidaDeGrabaciones` vive en la vista) |
+| «Ver más grabaciones» | otro 4xx: se reemplaza | `cursor` o `cursorGrabadaEn` → EI-13 (1I04 d) | conserva, un EI-12 y el botón (1I04 c) | `enEspera={isFetching}` | — |
+| Cambiar el filtro | otra consulta con sus estados (1I03 a) | ídem | ídem | la anterior queda en la caché; se marca vieja si quedó en error (1I15 1 d) | — |
+| Vista montada de nuevo con la lista conservada y la recarga en vuelo | — | — | la lista sigue, sin EI-11; con otro fallo, un aviso (1I16) | una recarga | — |
+| «Sí, borrar grabación» | — | 404 o VALIDACION de `grabacionId` → cierra, **un** aviso «Esa grabación ya no existe.», la fila sale y la caché se marca (1I06 a); 409 CONFIRMACION_REQUERIDA → `MensajeError` dentro (1I06 b) | EI-19 dentro, el botón sale de la espera y se puede repetir (1I06 c) | guarda con ref: una petición; «Cancelar» y Escape no cierran (1I05 b) | un aviso: EI-18 o el error (1I08 a). D: nada (1I06 d) |
+| Vínculos y clases, primera carga | tabla: EI-29; campos: S-19 en su lugar, sin «Vincular». Las cuatro combinaciones, sin aviso (1I09 f) | — | ídem | dos lecturas independientes | — |
+| Vínculos, recarga con datos | otro 4xx: se reemplaza | — | conserva + **un** EI-29 (segunda oración) (1I16) | `cancelRefetch: false` | sin aviso |
+| «Ver más clases vinculadas» | otro 4xx: se reemplaza | — | conserva, un aviso y el botón | `enEspera={isFetching}` (1I09 e) | — |
+| «Cargar más clases» | — | — | con opciones, las conserva + **un** S-19 (1I13 b) | `enEspera={isFetching}` | — |
+| «Vincular» | — | cada código en su campo con su texto fijo y su recarga (1I11 a, b); la opción que ya no está vuelve a «Elige una clase» (1I11 c) | EI-25 en el `MensajeError`; lo elegido se conserva (1I11 d) | guarda con ref: una petición (1I10 c) | un aviso: EI-26 o EI-25 (1I11 f). D: nada (1I11 e) |
+| «Vincular» a una clase que ya recibe de otra (M-01) | — | igual que «Vincular»; la confirmación se cierra con la respuesta (1I22 c) | ídem | la misma guarda: una petición; con la confirmación abierta, Enter no envía (1I22 a, b) | ídem |
+| «Sí, quitar vínculo» | — | VC-02, `SIN_ACCESO_A_LA_CLASE` o VALIDACION de `claseId` → un aviso y la fila sale (1I14 c) | un aviso EI-31 (el genérico) y la confirmación sigue (1I14 d) | guarda con ref: una petición (1I14 b) | un aviso (1I14 e) |
+| Conteo y «Sí, borrar definitivamente» (`features/clases`) | sin cambio: la matriz de ADMIN-01c; la frase nueva sigue al conteo congelado (1I19 c) | — | — | — | — |
+
+### El foco (§E-01i.3), estado por estado
+- **Cambio de opción en el control:** el foco se queda en el enlace pulsado y el `h1` es el mismo elemento (1I01 b). La mutación M12 lo confirma: con un encabezado montado de nuevo por vista, el caso falla.
+- **Diálogo de borrar:**
+  - al abrir, «Cancelar»;
+  - con «Cancelar» o Escape, al «Borrar» de esa fila (1I05 a);
+  - si la fila salió mientras el diálogo estaba abierto (una recarga), al cerrar va a la vecina (1I06 e);
+  - tras borrar, a la vecina, a la anterior y, sin filas, al `h2` (1I05 c, d);
+  - tras el 404, a la vecina (1I06 a).
+- **Una recarga quita la fila con el foco en su «Borrar»:** a la vecina (1I08 b).
+- **La lista reemplazada por su error con el foco dentro:** al `h2`. `useFocoDeLaLista` de 01f no cambia.
+- **«Quitar vínculo»:**
+  - al pedir la confirmación, «No quitar»; «No quitar» vuelve a «Quitar vínculo» (1I14 a);
+  - tras quitar, a la vecina, a la anterior y al `h2` (1I14 b).
+- **«Vincular»:**
+  - con un error de campo, el primer campo con error (1I10 a, 1I11 a);
+  - con un `MensajeError` o con éxito, «Vincular» (1I10 b, 1I22 c);
+  - con la confirmación de cambiar de origen, «No cambiar» o «No vincular» al aparecer y «Vincular» al cancelar (1I22 a, d);
+  - si una recarga quita los campos con el foco en uno, al `h2` «Vincular una clase» (1I13 d).
+- **«Ver más» y «Cargar más clases»:** `useFocoAlCargarMas`. En las opciones, como la opción no recibe foco, va al campo «Clase que recibe» y, si no existe, al `h2`.
+
+### Las claves que marca cada mutación (todas con `cancelRefetch: false`, sin `await`)
+| Mutación | Marca | Prueba |
+|---|---|---|
+| «Sí, borrar grabación»: éxito, 404 o VALIDACION de `grabacionId` | `CLAVE_PREFIJO_DE_GRABACIONES` | 1I05 c (la de una clase queda `isInvalidated` y la del administrador se pide otra vez); 1I06 a (la del administrador se pide otra vez tras el 404) |
+| «Vincular»: éxito | `CLAVE_VINCULOS` y `CLAVE_PREFIJO_DE_GRABACIONES` | 1I10 b |
+| «Vincular»: `VINCULO_EN_CADENA` | `CLAVE_VINCULOS` | 1I11 b |
+| «Vincular»: `CLASE_DE_ORIGEN_NO_ENCONTRADA`, `CLASE_DE_ORIGEN_ARCHIVADA`, `CLASE_ARCHIVADA` o `SIN_ACCESO_A_LA_CLASE` | `CLAVE_CLASES_PARA_VINCULAR`, más `CLAVE_VINCULOS` con `CLASE_ARCHIVADA` | 1I11 a (las clases se piden otra vez; con `VINCULO_A_SI_MISMA`, no) |
+| «Sí, quitar vínculo»: éxito, 404, 403 `SIN_ACCESO_A_LA_CLASE` o VALIDACION de `claseId` | `CLAVE_VINCULOS` | 1I14 b, c |
+| Archivar, restaurar o borrar una clase (`renovarTrasGestionar`) y editarla (`useEditarClase`) | `CLAVE_PREFIJO_EN_VIVO`, fuera del `Promise.all` esperado | 1I17 a y c |
+| Crear o duplicar una clase | nada de en vivo | 1I17 b |
+
+### Pruebas requeridas → archivo y título exacto
+Los títulos salen de `npx vitest list` (`lista-01i.txt` del scratchpad). Cuando una viñeta tiene muchos casos, se dan el prefijo del `it` y su forma.
+
+**`frontend/src/features/envivo/grabaciones-admin-01i.test.tsx`**
+- **VIVO-1I01:**
+  - «VIVO-1I01 (a, %s): el h1, la lista «Secciones de En vivo» con sus tres enlaces, la opción activa, «En vivo» de la barra y «Nueva sala» solo en Salas». Cinco rutas: las tres, `/ADMIN/EN-VIVO/GRABACIONES` y `/admin/en-vivo/vinculos/`.
+  - «VIVO-1I01 (b): con el teclado, al pasar a «Grabaciones» y a «Clases vinculadas» el foco sigue en el enlace pulsado y el h1 es el mismo elemento». Lo vigila M12.
+  - «VIVO-1I01 (c): los controles y encabezados viven en el contexto opaco y denso (también el diálogo) y los nombres ocultos de las celdas, dentro de un ancestro posicionado».
+  - «VIVO-1I01 (d): al volver de crear o guardar una sala, el foco va al h1 del diseño».
+- **VIVO-1I02:**
+  - «VIVO-1I02 (a): la primera carga fallida dice EI-11 en la tabla, sin aviso».
+  - «VIVO-1I02 (b): cargando y los dos vacíos».
+  - «VIVO-1I02 (c): las columnas, la fecha larga con año y hora en 24 h, la duración redondeada y «Se ve en» con una, dos y tres clases y sin clases».
+- **VIVO-1I03:**
+  - «VIVO-1I03 (a): elegir «Las de más de un año» lo escribe y lo pide; «Todas» lo quita; atrás vuelve a «Todas» sin pedir otra vez lo fresco».
+  - «VIVO-1I03 (b): un valor desconocido en la URL muestra «Todas» sin escribir nada».
+- **VIVO-1I04:**
+  - «VIVO-1I04 (a): la página siguiente lleva cursor y cursorGrabadaEn; una fila repetida aparece una vez».
+  - «VIVO-1I04 (b): sin uno de los dos cursores no hay «Ver más»».
+  - «VIVO-1I04 (c, %s): la recarga y «Ver más» fallidos conservan las filas y avisan una vez EI-12 con su id», con red y con 500.
+  - «VIVO-1I04 (d, %s): un VALIDACION de un cursor dice EI-13, sin «Ver más» ni aviso», con `cursor` y con `cursorGrabadaEn`.
+  - «VIVO-1I04 (e): un 403 en la recarga reemplaza la tabla por su error».
+- **VIVO-1I05:** de (a) a (d). Las vigilan M1, M2 y M13.
+  - «VIVO-1I05 (a): el título y el cuerpo en sus tres formas, el foco en «Cancelar»; «Cancelar» y Escape devuelven el foco al «Borrar» de esa fila».
+  - «VIVO-1I05 (b): «Sí, borrar grabación» manda un DELETE con confirmar=borrar; dos clics, una petición; en vuelo, «Cancelar» y Escape no cierran».
+  - «VIVO-1I05 (c): con éxito, EI-18, la fila sale en ese render y el foco va al «Borrar» de la vecina, a la vecina anterior y, sin filas, al h2; las listas de grabaciones quedan inválidas y la del administrador se vuelve a pedir».
+  - «VIVO-1I05 (d): borrar la última fila lleva el foco al «Borrar» de la anterior».
+- **VIVO-1I06:**
+  - «VIVO-1I06 (a, %s): el diálogo se cierra, un aviso «Esa grabación ya no existe.», la fila sale y el foco a la vecina», con un 404 con otro mensaje y con un VALIDACION de `grabacionId`. Afirma además que la lista se pide otra vez (M20).
+  - «VIVO-1I06 (b): 409 CONFIRMACION_REQUERIDA se lee dentro y el diálogo sigue».
+  - «VIVO-1I06 (c, %s): EI-19 dentro, el botón sale de la espera y repetirlo manda otra petición que termina bien».
+  - «VIVO-1I06 (d, %s %s): lo que redirige no avisa ni se pinta», con los tres códigos.
+  - «VIVO-1I06 (e): una recarga que quita la fila con el diálogo abierto; al cerrar con «Cancelar», el foco va a la vecina».
+  - «VIVO-1I06 (f): con filas nuevas arriba antes de que la del diálogo salga, la vecina sale de la última lista que la tenía». Lo vigila M14.
+- **VIVO-1I07:**
+  - «VIVO-1I07 (i) …» a «VIVO-1I07 (iv) …: un solo mensaje dentro, legible; el diálogo sigue», cinco casos.
+  - «VIVO-1I07 (v): un 500 y después un 404: un solo mensaje, el aviso del 404, con el diálogo cerrado».
+- **VIVO-1I08:**
+  - «VIVO-1I08 (a, %s): con el DELETE retenido se navega a «Salas»; al soltarlo, un aviso y nada navega», con el éxito y con un error.
+  - «VIVO-1I08 (b): una recarga que quita la fila con el foco en su «Borrar» lleva el foco a la vecina».
+  - «VIVO-1I08 (c, %s): en /admin/en-vivo/grabaciones termina donde manda la guarda por rol, sin pedir /api/admin/grabaciones».
+
+**`frontend/src/features/envivo/vinculos-01i.test.tsx`**
+- **VIVO-1I09:**
+  - «VIVO-1I09 (a): los dos h2, la nota, los campos con «Elige una clase» primero y las clases por nombre (una petición al montar)».
+  - «VIVO-1I09 (b): con más de 100 clases, «Cargar más clases» las reacomoda por nombre y conserva lo elegido».
+  - «VIVO-1I09 (c): la tabla, la insignia «Archivada» con texto y el orden sin acentos ni mayúsculas; a igualdad, por el origen».
+  - «VIVO-1I09 (d): vacío, cargando y error de la tabla».
+  - «VIVO-1I09 (e): «Ver más clases vinculadas» con cursor y limite=100».
+  - «VIVO-1I09 (f, %s): las dos primeras cargas son independientes y ninguna avisa», con las cuatro combinaciones.
+- **VIVO-1I10:**
+  - «VIVO-1I10 (a): la validación local, sin petición y con el foco en el primer campo con error».
+  - «VIVO-1I10 (b): con éxito, el PUT con { origenId }, EI-26, los campos a «Elige una clase», el foco en «Vincular», la tabla se pide otra vez y las grabaciones quedan inválidas».
+  - «VIVO-1I10 (c): dos envíos con fireEvent.submit, una petición». Lo vigila M3.
+- **VIVO-1I11:**
+  - «VIVO-1I11 (a, %s, %i): el texto fijo bajo «%s», aunque el servidor mande otro; lo elegido se conserva y el foco va al campo», cinco códigos.
+  - «VIVO-1I11 (b, VINCULO_EN_CADENA con %s): un MensajeError sobre «Vincular» y, con su código, la tabla se pide otra vez», con los dos textos y con el vacío.
+  - «VIVO-1I11 (c): la opción que ya no está en la lista renovada vuelve a «Elige una clase» y su error se queda». Lo vigila M15.
+  - «VIVO-1I11 (d, %s): EI-25 en el MensajeError, lo elegido se conserva y el botón sale de la espera».
+  - «VIVO-1I11 (e, %s %s): lo que redirige no avisa ni se pinta».
+  - «VIVO-1I11 (f, %s con la vista desmontada): un aviso y nada navega».
+- **VIVO-1I12:**
+  - «VIVO-1I12 (i) …» a «VIVO-1I12 (iv) …: un solo mensaje legible, lo elegido se conserva y el botón sale de la espera», siete casos.
+  - «VIVO-1I12 (v, %s y después la validación local): se lee solo VC-01 bajo «Clase de origen»».
+- **VIVO-1I13:**
+  - «VIVO-1I13 (a): con más de 100, «Cargar más clases» pide la página siguiente y las opciones crecen».
+  - «VIVO-1I13 (b): su fallo con opciones a la vista las conserva y avisa una vez S-19».
+  - «VIVO-1I13 (c): mientras cargan, EI-32; sin opciones, S-19 en lugar de los campos y sin «Vincular»».
+  - «VIVO-1I13 (d): si la recarga quita los campos con el foco en uno, el foco va al h2 «Vincular una clase»». Lo vigila M19.
+- **VIVO-1I14:**
+  - «VIVO-1I14 (a): la confirmación en línea con su texto y el foco en «No quitar»; «No quitar» devuelve el foco a «Quitar vínculo»».
+  - «VIVO-1I14 (b): «Sí, quitar vínculo» manda el DELETE; dos clics, una petición; con éxito, EI-31, la fila sale y el foco al «Quitar vínculo» de la vecina, a la anterior y al h2». Lo vigila M8.
+  - «VIVO-1I14 (c, %s): un aviso y la fila sale».
+  - «VIVO-1I14 (d, %s): un aviso legible y la confirmación sigue», con red, (ii) y (iii).
+  - «VIVO-1I14 (e): con la vista desmontada, un aviso».
+  - «VIVO-1I14 (f): una vinculada archivada también se quita».
+  - «VIVO-1I14 (g): con «Sí, quitar vínculo» en vuelo, «No quitar» no responde». Lo vigila M9.
+- **VIVO-1I22:**
+  - «VIVO-1I22 (a): ningún PUT; EI-34 con los tres nombres y el foco en «No cambiar»; «No cambiar» cierra y vuelve a «Vincular»; Enter no envía; cambiar un campo la cierra». Lo vigila M7, que es la conducta de DH-53 (b).
+  - «VIVO-1I22 (b): «Sí, cambiar de origen» manda un PUT con el nuevo origen; dos clics, una petición; en vuelo, «No cambiar» no responde; con éxito, EI-26 y la confirmación se cierra». Lo vigilan M4 y M5.
+  - «VIVO-1I22 (c): con un 500, la confirmación se cierra y EI-25 en el MensajeError».
+  - «VIVO-1I22 (d, origen desconocido %s): EI-35 con «Sí, vincular» y «No vincular», y el mismo resultado», con la página pendiente, con error y cargando.
+  - «VIVO-1I22 (e, %s): un PUT directo, sin confirmación», con `ninguno` y con `mismo`.
+
+**`frontend/src/features/envivo/caminos-01i.test.tsx`**
+- **VIVO-1I15:**
+  - «VIVO-1I15 (1, EI-11, %s): vuelve a pedir la lista y la frase desaparece» y «VIVO-1I15 (1, EI-13, %s): …», cuatro caminos cada una: pulsar, otra opción, historial y filtro.
+  - «VIVO-1I15 (2, EI-29, %s): vuelve a pedir la tabla y la frase desaparece», tres caminos.
+  - «VIVO-1I15 (3a, S-19 con opciones): «Cargar más clases» repite la página y las opciones crecen».
+  - «VIVO-1I15 (3, S-19 sin opciones, %s): vuelve a pedir las clases y los campos vuelven», tres caminos.
+  - «VIVO-1I15 (4a, EI-19)…», «VIVO-1I15 (4b, EI-19)…», «VIVO-1I15 (4a, EI-25)…» y «VIVO-1I15 (EI-31, %s): manda la petición otra vez y termina bien», con (4a) y (4b).
+  - «VIVO-1I15 (VC-01 y EI-24): elegir otra opción y «Vincular» manda la petición».
+- **VIVO-1I16:** «VIVO-1I16 (%s): la lista sigue sin la frase de carga; al soltarla con éxito, la nueva; con otro fallo de red, se queda y un aviso», en Grabaciones y en Clases vinculadas.
+
+**`frontend/src/features/clases/borrar-clase-01i.test.tsx`**
+- **VIVO-1I17** (está aquí por la desviación 1):
+  - «VIVO-1I17 (a, %s): deja inválidas las grabaciones del administrador y los vínculos», con archivar, restaurar, borrar definitivamente y editar. Lo vigilan M10 y M11.
+  - «VIVO-1I17 (b, %s): no marca nada de en vivo», con crear y duplicar.
+  - «VIVO-1I17 (c): con la de vínculos activa y retenida, archivar sale de la espera igual y la consulta en vuelo no se cancela».
+- **VIVO-1I19:**
+  - «VIVO-1I19 (a, %i y %i): EI-33 en su propio párrafo, después de la consecuencia, que no cambia», con 0-0, 1-0, 0-1 y 2-3. Lo vigila M16.
+  - «VIVO-1I19 (b): con el conteo cargando o fallido, ninguna de las dos frases».
+  - «VIVO-1I19 (c): tras «Sí, borrar definitivamente», el conteo congelado congela también la frase aunque el conteo se pida otra vez con otras cifras».
+- **VIVO-1I20:** «VIVO-1I20 (%i y %i): cada mitad con su singular o su plural», cinco casos, incluidos números grandes.
+
+**`frontend/src/features/envivo/lib-01i.test.ts`**
+- **VIVO-1I18**, de «VIVO-1I18 (a)» a «VIVO-1I18 (l)»:
+  - las rutas, `paginaSiguienteDeGrabacionesAdmin` y `antiguedadDeLaUrl`;
+  - la duración, «Se ve en» y el cuerpo del diálogo;
+  - los dos órdenes (N-02), `origenActualDe` con sus cuatro resultados, la validación y `eleccionVigente`;
+  - los destinos de cada código;
+  - las cuatro traducciones contra `ENTRADAS_FUERA_DE_CONTRATO`, en (j);
+  - los textos fijos y el estado de las listas, en (k);
+  - las claves y su alcance con `matchQuery`, en (l).
+- **VIVO-1I21:**
+  - «VIVO-1I21 (a): ningún archivo de 01i tiene translate-x-[ ni in-data-[».
+  - «VIVO-1I21 (b): en-vivo-admin-layout.tsx usa useMatch y no lee pathname».
+  - «VIVO-1I21 (c): TRADUCCION_DE_ERRORES_EN_VIVO y TRADUCCION_DE_ERRORES_SALAS siguen iguales».
+
+### Conteos
+- **Casos nuevos: 161.** Salen de `npx vitest list` sobre los cinco archivos nuevos, contados con `grep -ac` por archivo:
+  - `grabaciones-admin-01i`: 45
+  - `vinculos-01i`: 60
+  - `caminos-01i`: 23
+  - `lib-01i`: 15
+  - `borrar-clase-01i`: 18
+- **La selección de §E-01i.4.** Corrí el comando literal en Git Bash desde `frontend/`. Imprime «pruebas que leen todo src/: 37; pruebas de las pantallas, las rutas y las funciones que cambian: 105; otras que leen código: 10; unión: 147». Antes daba «36; 100; 10; 142». Por qué cambia:
+  - `lib-01i.test.ts` usa `import.meta.glob("/src/**…")` para VIVO-1I21: por eso 37.
+  - Los cinco archivos nuevos nombran rutas o funciones del patrón: por eso 105.
+- **Selección o suite completa.** Con los dos módulos, la corrida vio 221 archivos de prueba, menos de dos tercios de la suite. Por eso corrí la selección y no la suite completa.
+
+### Verificación (comando exacto y última línea)
+- **lint:** `npm run lint` en `frontend/`. Salió con 0; su última línea es `> tsc -b`, sin errores.
+- **selección:** el comando literal de §E-01i.4 (`… && npx vitest run src/features/envivo src/features/clases $seleccion`). Sus dos últimas líneas de resultado:
+  - `Test Files  1 failed | 220 passed (221)`
+  - `Tests  2 failed | 5163 passed (5165)`
+- **Cambio posterior a la selección:** solo corregí el título de VIVO-1I11 (a), cuyos `%s` mostraban el código HTTP en lugar del campo. Volví a correr ese archivo con `npx vitest run src/features/envivo/vinculos-01i.test.tsx` y dio `Tests  60 passed (60)`, con `eslint` y `prettier --check` limpios.
+- **build:** `npm run build` terminó con `✓ built in 865ms`.
+- **prisma validate:** n/a.
+
+### En rojo esperado
+**En rojo esperado: V-06 y V-07 de `styles/clases-r1.ataque.test.ts`, pendientes de C-50 y C-51 (ronda 0 bis).**
+- **Títulos exactos de los dos `it`:**
+  - «V-06: ningún control con `disabled` en JSX; aria-busy y aria-disabled solo en Button; 112 enEspera»
+  - «V-07: vidrio, vidrio fuerte y vidrio azul solo en la lista final del plan (igualdad exacta)»
+- **`enEspera=` de producción:** con `rg -c 'enEspera=' src --glob '!**/*.test.*'`, el total es **119**: antes eran 112, son 7 más, que es la cifra de C-50. Por archivo nuevo:
+  - `lista-de-grabaciones-admin.tsx`: 1.
+  - `dialogo-borrar-grabacion.tsx`: 1.
+  - `formulario-vinculo.tsx`: 3 («Vincular», «Cargar más clases» y el botón que confirma el cambio de origen).
+  - `lista-de-vinculos.tsx`: 1.
+  - `fila-de-vinculo.tsx`: 1.
+  - En 0: `fila-de-grabacion-admin.tsx`, `en-vivo-admin-layout.tsx`, `grabaciones-admin-view.tsx`, `vinculos-view.tsx` y `salas-view.tsx`.
+- **`data-material|data-densidad` de producción:** `rg -l` da 8 archivos:
+  - `components/layout/contenedor-rol.tsx`
+  - `features/admin/components/dialogo-dar-de-baja.tsx`
+  - `features/admin/components/dialogo-estado-pago-lote.tsx`
+  - `features/admin/components/dialogo-restringir-acceso.tsx`
+  - `features/calificaciones/gradebook-view.tsx`
+  - `features/clases/components/dialogo-borrar-clase.tsx`
+  - **`features/envivo/components/dialogo-borrar-grabacion.tsx`**, el nuevo de C-51
+  - `styles/tokens.css`
+- **Ningún otro rojo.** La última línea de la corrida es la de arriba: 2 fallidos de 5165, los de V-06 y V-07. `estatico-01f.test.ts`, la lista cerrada, queda en verde.
+
+### Mutaciones
+Una por guarda o mecanismo. Cada una: copia previa, un solo cambio en un ancla que aparece una vez, restauración desde la copia y comparación byte a byte con `filecmp`. El script es `mutar-01i.py` y la salida está en `mutaciones-01i.txt`, los dos en el scratchpad. Todas quedaron restauradas idénticas (`True`), y todas en archivos de "Se toca".
+
+| Id | Lo que se quita | Caso | Resultado |
+|---|---|---|---|
+| M1 | `dialogo-borrar-grabacion`: guarda con ref de `handleBorrar` | VIVO-1I05 (b) | falla |
+| M2 | ídem: guarda de `cerrar` en vuelo | VIVO-1I05 (b) | falla |
+| M3 | `formulario-vinculo`: guarda con ref de `handleVincular` | VIVO-1I10 (c) | falla |
+| M4 | ídem: guarda de `handleConfirmarCambio` | VIVO-1I22 (b) | falla |
+| M5 | ídem: guarda de `handleNoCambiar` | VIVO-1I22 (b) | falla |
+| M6 | ídem: `if (confirmacion !== null) return` (Enter con la confirmación abierta) | VIVO-1I22 (a) | **pasa: redundante.** Sin esa línea, el envío vuelve a calcular el origen actual con los mismos campos, da `otro` y abre la misma confirmación, sin ningún `PUT`. Se queda como guarda escrita. |
+| M7 | ídem: la confirmación (`otro` sin rama, la conducta de DH-53 (b)) | VIVO-1I22 (a) | falla |
+| M8 | `fila-de-vinculo`: guarda con ref de `handleQuitar` | VIVO-1I14 (b) | falla |
+| M9 | ídem: guarda de `handleNoQuitar` | VIVO-1I14 (g) | falla. La primera vez sobrevivió, y por eso agregué el caso (g). |
+| M10 | `clases/hooks`: la marca en `renovarTrasGestionar` | VIVO-1I17 (a, archivar) | falla |
+| M11 | ídem: la marca en `useEditarClase` | VIVO-1I17 (a, editar) | falla |
+| M12 | `en-vivo-admin-layout`: la ruta de diseño montada de nuevo en cada ruta (`key={useLocation().pathname}`) | VIVO-1I01 (b) | falla |
+| M13 | `hooks`: `alCerrar` sin pedir el foco | VIVO-1I05 (a) y VIVO-1I06 (e) | fallan las 2 |
+| M14 | ídem: sin recordar la última lista que tenía la grabación | VIVO-1I06 (f) | falla. Contra (e) sobrevivía, y por eso agregué (f). |
+| M15 | `formulario-vinculo`: sin `eleccionVigente` | VIVO-1I11 (c) | falla. Antes sobrevivía, porque el DOM ya mostraba «Elige una clase»; agregué al caso que el envío siguiente no manda el origen viejo. |
+| M16 | `dialogo-borrar-clase`: sin el párrafo de las grabaciones | VIVO-1I19 | fallan 5 |
+| M19 | `formulario-vinculo`: sin llevar el foco al h2 cuando una recarga quita los campos | VIVO-1I13 (d) | falla |
+| M20 | `hooks`: sin la marca de `useBorrarGrabacion` ante el 404 | VIVO-1I06 (a) | fallan 2. Agregué la aserción de que la lista se pide otra vez. |
+
+**Sin caso propio:**
+- La guarda de antigüedad de `useAvisoDeRecargaFallidaDeGrabaciones`: cambiar de filtro con un fallo ya visto no avisa.
+- La regla de un solo aviso de `useAvisoDeRecargaFallidaDeVinculos` cuando fallan a la vez las dos lecturas que se conservan.
+
+Ninguna prueba dice vigilarlas; quedan como pendiente para el tester.
+
+### Hermanos y estados vecinos revisados
+- **La guarda de doble envío.** Está en `handleBorrar`, `handleVincular`, `handleConfirmarCambio` y `handleQuitar`, y en los dos «No …» con la petición en vuelo. Cada una tiene su mutación, salvo M6, que es redundante.
+- **El foco cuando desaparece un control:**
+  - el diálogo: abrir, cancelar, Escape, éxito, 404, la fila que sale con el diálogo abierto y las filas que se suman antes;
+  - la recarga con el foco en una fila;
+  - la lista reemplazada por su error;
+  - la confirmación de quitar;
+  - los campos de «Vincular» que desaparecen.
+- **La vista desmontada:** borrar, vincular y quitar, cada uno con éxito y con error.
+
+### Pendiente o fuera de alcance
+- Los dos avisos sin caso propio de arriba.
+- La comprobación humana de §E-01i.5 la hace el humano; no abrí ningún navegador.
+- `docs/DESIGN.md` y `CLAUDE.md` los transcribe el orquestador. C-50 y C-51 son del tester.
+
+**Estado: TERMINADO.** No dejé procesos en segundo plano: las corridas terminaron antes de escribir este resumen.
+
+### SHA-256 de los archivos tocados (26)
+    6720485da770a1b64a860bc7b733acbc24d8f16b39721665edbb151f7c58dd94 *frontend/src/app/router.tsx
+    693ecd5e71b1bcdb3379415924d433c6f77d785a7de6e79ed17e81cecdc8e7da *frontend/src/features/clases/borrar-clase-01i.test.tsx
+    5b447079cecce8a990001bb0945f58ed67622221ddb12edeb0736a6a0d5e1f34 *frontend/src/features/clases/components/dialogo-borrar-clase.tsx
+    dd5f18aef3c61a267518f304eafbc6c1ee3d490daddd0f45760a32808ab205b0 *frontend/src/features/clases/data.ts
+    595232e2c6c488d9db69bdd579531f856b3402a7afefb398686b26a3aada86cf *frontend/src/features/clases/hooks.ts
+    4541ef90e926d24691387e9bea1233967583b4f8dc1c8515633d0a05b5f38c48 *frontend/src/features/clases/lib.ts
+    8a837133ee548e3c1eb198a725cc0326f2de7a98ad3050c59bb7df0656226385 *frontend/src/features/envivo/caminos-01i.test.tsx
+    2cfedab14a70f59be4c5a141ef185871fbb4de725209640e8a3d3eab530d2e91 *frontend/src/features/envivo/components/dialogo-borrar-grabacion.tsx
+    22bd6e5b840c5092377b90036ca83e486817472aad1c8c8a2e8d089e8bcb3128 *frontend/src/features/envivo/components/fila-de-grabacion-admin.tsx
+    ca230b5deec9a17026d4d6cf9fbdfa513b6a9733f10ff076ed28ac8ee4006d00 *frontend/src/features/envivo/components/fila-de-vinculo.tsx
+    c398c2b40e2555798de73490bc676e6b088bc8644908bdcfe53492d8c4c8b2c9 *frontend/src/features/envivo/components/formulario-vinculo.tsx
+    c9ca5c7478787b263176a0fdade049f3368eb1bc4e0982bd20e89d22b2580bd5 *frontend/src/features/envivo/components/lista-de-grabaciones-admin.tsx
+    5dec73133f3f8455bb8f4ce4dd73d13548136481140195ecc273d17ed17bd86e *frontend/src/features/envivo/components/lista-de-vinculos.tsx
+    f00d4fa57fd205b552d3eacdf47a2f8e34a14aaae72b17418dcf1851c78a37a4 *frontend/src/features/envivo/data.ts
+    a0d64b308fe5a8c15fe2b62f14b4c4d3724393f9c7d0080b983e5ea9f22b7b81 *frontend/src/features/envivo/en-vivo-admin-layout.tsx
+    be4e04ec38ef3167a9d8239bf43f65a646eec9670acfeafa9bb09004e162214d *frontend/src/features/envivo/estatico-01f.test.ts
+    af8adedb3a4dbaa70d13a876e712298d75a4794406a505ff3f41168e3b1f546d *frontend/src/features/envivo/grabaciones-admin-01i.test.tsx
+    90d005b477045ace17251d777f47a843a8e33002aa7bfcbb42f05238558a2b46 *frontend/src/features/envivo/grabaciones-admin-view.tsx
+    883701d02099677cf6cdfc36edba9b0267c28a8f45997a7c9140b55247304721 *frontend/src/features/envivo/hooks.ts
+    15b0eecf338ddc6fae4c41629d53139f99578245f5ee247ea25b19d111530ff0 *frontend/src/features/envivo/lib-01i.test.ts
+    712fb35bf045eba85f46079bc49c6d96c4e4d5aba13f0fab4c069c3db45e388d *frontend/src/features/envivo/lib.ts
+    7112bddc5a9970f3cdd90a5abb58e5be7c1599f7a678c5960f42b1f7559156b0 *frontend/src/features/envivo/salas-view.tsx
+    fdd3a254ed1530de7830c326d93f3dd00a28cf368cc4db7b079b1480cdee89d8 *frontend/src/features/envivo/types.ts
+    eb94ee6603ed33602411e7eae80b21787692907be6c21a021563d88f648fb573 *frontend/src/features/envivo/vinculos-01i.test.tsx
+    25b3aa8657d23534f979316d7ae0f994183b820421caf11d5077ca3c2f4c0542 *frontend/src/features/envivo/vinculos-view.tsx
+    080ee30c85dc0c6aca812a93df83e938f8fb497d8f0af4e353b19cf625263733 *frontend/src/services/envivoService.ts
+
+## ENVIVO-01i · Corrección de T-49 (2026-12-02)
+
+Hallazgo: T-49, del reporte del tester, ronda 1. Caso: «ATQ-1I-03 (las dos, primero los vínculos)», en `admin-01i-r1.ataque.test.tsx`. **No lo toqué:** su SHA-256 sigue en `2e0cfc53…b68e`.
+Atiendo también los arbitrajes 5 y 6 del manager, de `revision.md` (líneas 8396 a 8529). Sin cambios en el plan ni fuera de "Se toca".
+
+### T-49 · corregido
+- **Dónde:** `useAvisoDeRecargaFallidaDeVinculos`, en `features/envivo/hooks.ts`. Copia previa: `hooks-antes-t49.ts` (scratchpad).
+- **Antes:** elegía el texto según cuál fallo era el nuevo en ese render. Si el fallo de las clases llegaba en un render posterior al de la tabla, S-19 pisaba a EI-29, porque los dos usan el mismo id.
+- **Ahora:** con cada fallo nuevo de cualquiera de las dos lecturas sale **un** aviso con el mismo id, `envivo-vinculos-recarga`. El texto sale del **estado de las dos** al llegar el fallo, no del orden:
+  - EI-29 mientras la tabla siga en su fallo conservado;
+  - si no, S-19.
+- **Resultado:** EI-29 queda por encima de S-19 en cualquier orden de llegada. Si la tabla se recupera antes, el fallo posterior de las clases vuelve a decir S-19.
+
+### M6 · corrijo la declaración (arbitraje 5)
+En el resumen de la implementación declaré redundante la guarda `if (confirmacion !== null) return` de `handleVincular`. **Era falsa.** Con la confirmación abierta, lo que se sabe del origen puede cambiar, y sin la guarda un envío manda el `PUT` sin confirmar:
+- **`desconocido` que pasa a `ninguno`:** llega la tabla, y la clase no tiene vínculo;
+- **`otro` que pasa a `mismo`:** una recarga deja el vínculo con el mismo origen elegido.
+
+Ahora lo prueban VIVO-1I22 (f) y la mutación N2. El tester ya lo había mostrado en ATQ-1I-01 y ATQ-1I-02.
+
+### Pruebas nuevas (archivo y título exacto)
+**`frontend/src/features/envivo/vinculos-01i.test.tsx`:**
+- «VIVO-1I09 (g, %s): un aviso por fallo, siempre con el mismo id, y a la vista EI-29 si falló la tabla». Cinco variantes:
+  - «ninguna»: ningún aviso.
+  - «solo la tabla»: [EI-29].
+  - «solo las clases»: [S-19].
+  - «las dos, primero la tabla»: [EI-29, EI-29].
+  - «las dos, primero las clases»: [S-19, EI-29].
+  - En las cinco, cada fallo llega en su propia tanda, con compuertas, y todos los avisos usan el mismo id.
+- «VIVO-1I09 (h): falla la tabla (EI-29), se recupera y después fallan las clases: el aviso es S-19». Es el estado vecino «fallo de una y éxito posterior».
+- «VIVO-1I22 (f, desconocido que pasa a ninguno): con EI-35 abierta llega la tabla sin la clase; un envío del formulario no manda nada».
+- «VIVO-1I22 (f, otro que pasa a mismo): con EI-34 abierta, una recarga deja el vínculo con el origen elegido; un envío del formulario no manda nada».
+
+**`frontend/src/features/envivo/grabaciones-admin-01i.test.tsx`:**
+- «VIVO-1I04 (f): un fallo de recarga en «Todas» avisa una vez; ir a «Las de más de un año» y volver a «Todas» no vuelve a avisar por el fallo ya visto». Es la guarda de antigüedad (arbitraje 6).
+
+### Mutaciones
+Cada una con copia previa, un ancla que aparece una sola vez, restauración desde la copia y comparación byte a byte con `filecmp`. Script `mutar-01i.py`, salida `mutaciones-t49.txt` (los dos en el scratchpad). Todas quedaron restauradas idénticas.
+
+| Id | Lo que se cambia | Caso | Resultado |
+|---|---|---|---|
+| N1 | `hooks.ts`: el texto vuelve a salir del fallo nuevo (`const texto = nuevoEnVinculos`), como antes | VIVO-1I09 (g) | falla 1: «las dos, primero la tabla» |
+| N4 | `hooks.ts`: el texto sale de «la tabla falló alguna vez» (`vinculos.errorUpdateCount > 0`) | VIVO-1I09 (h) | falla |
+| N2 | `formulario-vinculo.tsx`: sin `if (confirmacion !== null) return` (M6) | VIVO-1I22 (f) | fallan los 2 |
+| N3 | `hooks.ts`: sin `if (previos.antiguedad !== antiguedad) return` | VIVO-1I04 (f) | falla |
+
+### Hermanos y estados vecinos
+**Avisos con id compartido o con memoria:**
+
+| Aviso | ¿Le aplica el remedio? | ¿Se aplicó? |
+|---|---|---|
+| `useAvisoDeRecargaFallidaDeVinculos`: tabla, clases y «Cargar más clases», con un id | sí: es el hallazgo | sí |
+| «Ver más clases vinculadas» fallido | sí: pasa por el mismo gancho (`errorUpdateCount` de los vínculos) | sí, por el mismo cambio |
+| «Cargar más clases» fallido con opciones (S-19) | sí: mismo gancho; dice EI-29 si la tabla sigue en su fallo, si no S-19 | sí |
+| `useAvisoDeRecargaFallidaDeGrabaciones` (EI-12, un id) | no: una sola lectura, no hay prioridad entre dos textos. Su guarda de antigüedad ahora tiene caso (VIVO-1I04 (f), N3) | n/a |
+| «Ver más grabaciones» fallido | no: mismo gancho de una lectura, con un solo texto | n/a |
+| S-19 de las clases invitables en el formulario de una sala (`useAvisoDeClasesSinCargar`, 01h, id propio) | no: una lectura y un texto. 01i no lo usa ni lo toca | n/a |
+| `useAvisoDeRecargaFallidaDeSalas` (01h) | no: las dos listas dicen el mismo texto, así que el orden no cambia lo visible | n/a |
+| Avisos de las mutaciones: borrar grabación (EI-18, «Esa grabación ya no existe.», EI-19), vincular (EI-26, EI-25), quitar (EI-31 y los de la fila) | no: uno por acción, sin id compartido ni memoria entre fallos | n/a |
+
+**Estados por los que pasa el mecanismo:**
+
+| Estado | ¿Le aplica el remedio? | ¿Se aplicó, y dónde se prueba? |
+|---|---|---|
+| Primera carga | no: sin datos no hay fallo conservado, ni aviso | VIVO-1I09 (f) |
+| Recarga, cuatro combinaciones y dos órdenes | sí | VIVO-1I09 (g), N1 |
+| Fallo de una y éxito posterior | sí: la tabla recuperada ya no tapa a S-19 | VIVO-1I09 (h), N4 |
+| Fallos seguidos | sí: un aviso por fallo con el mismo id; el texto lo decide el estado | «las dos, primero la tabla» = [EI-29, EI-29] |
+| Cambio de filtro, grabaciones | guarda de antigüedad | VIVO-1I04 (f), N3 |
+| Vista desmontada con la recarga en vuelo | sin cambio: el gancho vive en la vista y, al montarla de nuevo, un fallo ya ocurrido no avisa | VIVO-1I16 |
+| `StrictMode` | no cambia: la memoria es una `ref` que el efecto actualiza antes de comparar. El doble efecto de desarrollo no ve un `errorUpdateCount` nuevo y no avisa dos veces | sin caso propio; las pruebas no montan `StrictMode` |
+
+### Corridas (desde `frontend/`)
+- **lint:** `npm run lint` sale con 0; su última línea es `> tsc -b`.
+- **Selección literal de §E-01i.4**, con `tr '\134' '/'`:
+  - imprime «pruebas que leen todo src/: 37; pruebas de las pantallas, las rutas y las funciones que cambian: 106; otras que leen código: 10; unión: 148»;
+  - termina con `Test Files  222 passed (222)` y `Tests  5185 passed (5185)`;
+  - pasa ATQ-1I-03, sin tocarla. Los 5185 son los 5176 del tester más 9 casos nuevos.
+- **build:** `npm run build` termina con `✓ built in 905ms`.
+
+### SHA-256 de lo que cambió
+    0c79f30b0138540a533a55417b23e6dc6e31913f7546cdc40b2ebd58259d2753 *frontend/src/features/envivo/hooks.ts
+    8dae5a3ab43df2f12f49116c991b262a1014cd450b90a4daca12f08373144fe1 *frontend/src/features/envivo/vinculos-01i.test.tsx
+    25dd7b2a43fd9481d12c725dd331c7fb59bf6b399bbcb0cb14cd8e7befb7fc90 *frontend/src/features/envivo/grabaciones-admin-01i.test.tsx
+    2e0cfc53e53fdb5570c7b89e6b4738e1e72ecdd086eb68c9965b29d9f9b7b68e *frontend/src/features/envivo/admin-01i-r1.ataque.test.tsx (sin cambio, del tester)
+
+**Estado: TERMINADO.** No dejé procesos en segundo plano.
+
+## ENVIVO-01d2a · Implementación (2026-12-02)
+
+```
+Plan: docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md (SHA-256 9d5196c5aae09cab63047d82532cec2b88748c2017a5585061fd133d3b13faaf; §E-01d2 en lo de 01d2a, §E-01d2.R y §E-01d2.P)
+Pasos completados: los de §E-01d2.5, paso 2, para el programador, en su orden (las pruebas en rojo primero)
+```
+
+### La PARADA y su resolución
+- **PARADA (2026-12-02):** VIVO-1D2A-05 exigía que `invitaciones_de_sala` se leyera por `invitaciones_de_sala_sesion_id_idx`.
+  - PostgreSQL 17, con `SET LOCAL enable_seqscan = off` y sin `ANALYZE`, eligió en tres corridas los dos índices únicos parciales que también empiezan por `sesion_id` (`invitaciones_de_sala_usuario_unico` y `invitaciones_de_sala_clase_unica`).
+  - También leyó `clases` por `clases_activas_idx`, sin condición y bajo un `Materialize`.
+- **Resolución: §E-01d2.P.** La sentencia de producción (`sentenciaParaContarGrupoDeLaSala`, `adapters/db/proximas.ts`) no cambia. Solo se reescribió el caso:
+  - **la transacción:** sigue revertida, con solo `SET LOCAL enable_seqscan = off` y sin `ANALYZE`;
+  - **los índices:** `pg_indexes` se lee en la misma transacción;
+  - **la comprobación:** la función local `fallasDelPlan(plan, indices)`, con las seis reglas, y `toEqual([])` sobre la sentencia del código;
+  - **los controles A y B;**
+  - **el título nuevo del plan.**
+- **La salida, con la sentencia de producción y los dos controles** (capturada de una copia temporal del caso que escribía las fallas en el scratchpad; la copia se borró después):
+  ```
+  produccion: []
+  controlA (v.sesion_id::text = $1 en las tres ramas): ["invitaciones_de_sala sin sesion_id", "invitaciones_de_sala conversión"]
+  controlB (JOIN inscripciones i ON i.clase_id::text = v.clase_id::text): ["inscripciones conversión", "inscripciones sin la unión por la llave"]
+  ```
+  Coincide con la tabla de §E-01d2.P: el control A contiene «invitaciones_de_sala sin sesion_id» y el control B, «inscripciones conversión».
+- **No hubo que ampliar ninguna expresión:** el plan de hoy da `[]` con las reglas tal como están escritas.
+
+### Lo que cambió
+- **`core/envivo/entrada.ts`:**
+  - `cupoDeLaSesion(grupo, tope) = max(1, min(grupo, tope))`;
+  - `conUrlDeSalida(url)`, la función pura que agrega la llave `urlDeSalida` solo si hay URL.
+- **`core/envivo/proveedor.ts`:** `abrirSala` suma `urlDeSalida?`.
+- **`adapters/live/bbb.ts`:** `logoutURL` va al final de `create`, solo si llega.
+- **`adapters/db/sesiones-en-vivo.ts`:** `contarGrupoDeLaClase`.
+- **`adapters/db/proximas.ts`:** `sentenciaParaContarGrupoDeLaSala` y `contarGrupoDeLaSala`.
+- **`adapters/db/index.ts`:** exporta los dos conteos.
+- **`handlers/envivo/sesiones.ts` y `salas.ts`:** cuentan el grupo al abrir y en cada entrada de un asistente. Pasan `urlDeSalida` solo si está configurada.
+- **`config/env.ts`:** `URL_PUBLICA_FRONTEND` opcional, `http` o `https`. En production con `BBB_URL` es obligatoria y con `https://` (M-06, conducta (i)).
+- **`config/envivo.ts`:** `urlDeSalidaDelAula` y `avisoDeSalidaDelAula`, aparte de `opcionesDeEnVivo`.
+- **`app.ts`:** pasa la URL y escribe un `warn` con `{ evento: "salida_del_aula_desactivada" }`.
+- **`backend/.env.example`:** solo el comentario de la línea 40, con el texto literal del plan.
+- **El doble:** registra `urlDeSalida` solo si llega.
+- **Los dos README.**
+- **Frontend:** `app/ir-al-inicio.tsx` y la ruta `/inicio` en `app/router.tsx`.
+
+### La consulta del grupo, tal como quedó
+- **De una clase** (`contarGrupoDeLaClase`): `inscripcion.count({ where: { claseId, usuario: { activo: true } } })`. Es una sola consulta de Prisma por la llave `inscripciones (clase_id, usuario_id)` y la de `usuarios`. Sin SQL propio y sin consulta por fila.
+- **De una sala** (`contarGrupoDeLaSala`): una sola sentencia parametrizada, el SQL literal de §E-01d2.1.
+  - Junta tres ramas con `UNION`, que quita los repetidos sobre todo el conjunto: las invitadas, los alumnos de las clases activas invitadas y sus maestros.
+  - Después hace `JOIN usuarios` con `activo AND rol <> 'admin'`.
+  - No cuenta dos veces a nadie: lo prueban VIVO-1D2A-03 y la mutación con las dos uniones en `UNION ALL`.
+  - Su plan lo fija VIVO-1D2A-05.
+- **El conteo se hace en cada entrada:** al abrir el aula (el moderador) y al decidir a cada asistente (VIVO-1D2A-04).
+
+### Lista cerrada: las líneas exactas que cambié (`git diff -U0 cdb1bdf`)
+- **`backend/test/envivo-entrada.integracion.test.ts`:**
+  - `:83`, el título de VIVO-1B11: «… y el cupo 50, marca …» pasa a «… y el cupo del grupo (2: la alumna y el restringido, ENVIVO-01d2a), marca …».
+  - `:100`: `cupo: 50` pasa a `cupo: 2`.
+  - `:209` (VIVO-1B12, llena): `participantes: 51` pasa a `participantes: 3`.
+  - `:220` (VIVO-1B12, con lugar): `participantes: 50` pasa a `participantes: 2`.
+  - `:337` y `:360` no cambiaron: son llamadas directas al doble con su propio cupo.
+- **`backend/test/envivo-salas.integracion.test.ts`:**
+  - `:412`, el título de VIVO-1C06a: «(cupo 50)» pasa a «(cupo del grupo: 3, la invitada directa, la alumna y la maestra de la clase invitada; ENVIVO-01d2a)».
+  - `:433`: `cupo: 50` pasa a `cupo: 3`.
+  - `:496` (VIVO-1C06c): `participantes: 51` pasa a `participantes: 2`.
+- **`backend/src/config/env.test.ts`:** después de `:391` y de `:429`, se agrega en cada lugar `URL_PUBLICA_FRONTEND: "https://campus.ejemplo-de-prueba.mx",`.
+- Ninguna otra aserción cambió.
+- Las tres `*.ataque` de la ronda 0 (C-52, C-53 y C-54) no las toqué.
+
+### El rojo de C-52 y el verde
+- **Antes:** la cifra del rojo no es mía. Es la del orquestador, antes de que yo implementara: `Tests  1 failed | 4428 passed (4429)`, y el único rojo era ATQ-VIVO-B05b. No volví a correr ese rojo por separado.
+- **Rojo de las pruebas nuevas, antes del código:**
+  - unitarias: `Tests  8 failed | 2 passed (10)`;
+  - integración: `TypeError: urlDeSalidaDelAula is not a function`, con `Tests  6 skipped (6)`;
+  - frontend: `Tests  8 failed | 2 passed (10)`.
+- **Después:** ATQ-VIVO-B05b pasa sin cambios en la suite completa. La mutación «cupo fijo» la vuelve a poner en rojo (ver «Mutaciones»).
+
+### Verificación (Git Bash, una corrida a la vez; Docker autorizado hoy, en la red de casa)
+- **Backend:**
+  - `npm run lint`, salida 0. Última línea: `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`.
+  - `npm run build`, salida 0. Última línea: `> tsc -p tsconfig.json`.
+- **La suite completa del backend** (`npm run test`), salida 0: `Test Files  356 passed (356)` · `Tests  4446 passed (4446)` (`Duration  478.48s`). **Ningún otro rojo.**
+  - Corrí la suite completa porque la selección del backend reúne el 69 % de la suite (§E-01d2.5).
+  - No corrí el comando de la selección del backend aparte: la suite completa la contiene.
+- **PA-07** sobre la salida de la suite, con `grep -a -c -w`:
+  - `40P01`: 0. `23503`: 0.
+  - `P2028`: 6. Son avisos `level 40` de las pruebas que provocan el tiempo agotado de una transacción y su `503` (de `sesion`, `tokenCuenta`, `claseVinculada` y `$queryRawUnsafe`). Ninguno viene de las clases en vivo.
+  - Hay 10 líneas `level 50`: «fallo simulado de la base…» (6), «boom» (1) y los 3 `ZodError` deliberados de la URL del almacén. Son las 11 respuestas 500, todas provocadas por las pruebas.
+  - `salida_del_aula_desactivada`: 0. Es lo esperado: `test/setup.ts` quita `BBB_URL`.
+- **Frontend:**
+  - `npm run lint`, salida 0. Última línea: `> tsc -b`.
+  - `npm run build`, salida 0. Última línea: `✓ built in 1.22s`.
+- **La selección literal del frontend** (plan, línea 485), ejecutada desde `frontend/` con `.`:
+  - Imprime `pruebas que leen todo src/: 37; pruebas de las rutas que cambian: 205; unión: 236`.
+  - Resultado: `Test Files  246 passed (246)` · `Tests  6588 passed (6588)` (`Duration  616.53s`).
+  - **205 en lugar de 204:** el grep `"/inicio` suma la prueba nueva `src/app/inicio-01d2.test.tsx`.
+  - **La ejecución:** con `npx vitest run`, la línea de 236 archivos supera el límite de `cmd.exe` («La línea de comandos es demasiado larga», salida 1, sin correr pruebas). La corrí con el mismo comando, cambiando solo `npx vitest run` por `node ../node_modules/vitest/vitest.mjs run`. La selección y las cifras no cambian.
+
+### Pruebas requeridas: archivo y título exacto
+Los conteos salen de `npx vitest list` sobre los cuatro archivos nuevos del backend (17 casos `VIVO-1D2A`, con `grep -a -c "VIVO-1D2A"`) y de `npx vitest list src/app/inicio-01d2.test.tsx` en el frontend (10).
+- **VIVO-1D2A-01** (`backend/src/core/envivo/entrada-01d2.test.ts`):
+  - «VIVO-1D2A-01: un grupo de 0 da 1; de 12 con tope 27, 12; de 40 con tope 27, 27; igual al tope, el tope»
+  - «VIVO-1D2A-01: un grupo de 1 da 1, y el tope más chico que admite la configuración (2) se respeta»
+- **VIVO-1D2A-02** (`backend/test/envivo-cupo-01d2.integracion.test.ts`):
+  - «VIVO-1D2A-02: con 3 alumnos activos, 1 dado de baja y 1 restringido, el maestro abre el aula con cupo 4; con 2 o 3 asistentes dentro un alumno entra; con 4, 409 SALA_LLENA con el texto de la clase»
+  - «VIVO-1D2A-02: con un grupo de 60 y el tope de 50, el cupo es 50»
+- **VIVO-1D2A-03** (mismo archivo): «VIVO-1D2A-03: cuenta una vez a la invitada directa que es alumna de una clase invitada, a los maestros de la clase invitada y no a la administración, a los alumnos de una clase invitada archivada ni a las cuentas dadas de baja; el doble recibe ese cupo y la entrada del invitado decide con él»
+- **VIVO-1D2A-04** (mismo archivo): «VIVO-1D2A-04: un alumno que se inscribe después de abrir el aula cuenta en la decisión de su entrada, y abrirSala no se vuelve a llamar por él»
+- **VIVO-1D2A-05** (mismo archivo): «VIVO-1D2A-05: con enable_seqscan apagado, la sentencia de contarGrupoDeLaSala lee invitaciones_de_sala por un índice que empieza por sesion_id y une clases, inscripciones, maestros_de_clase y usuarios por su llave sin conversión, sin Seq Scan y con cualquier método de unión; la forma con sesion_id::text y la unión de inscripciones con ::text no pasan la misma comprobación»
+- **VIVO-1D2A-06** (`backend/src/adapters/live/bbb-01d2.test.ts`):
+  - «VIVO-1D2A-06: con urlDeSalida, create lleva logoutURL al final, codificado como los demás valores y dentro de la firma»
+  - «VIVO-1D2A-06: sin urlDeSalida, la consulta de create es la de antes, byte por byte, sin logoutURL»
+- **VIVO-1D2A-07** (`backend/src/config/envivo-01d2.test.ts`):
+  - «VIVO-1D2A-07: urlDeSalidaDelAula da la raíz /inicio de URL_PUBLICA_FRONTEND, también con barra final o con una ruta; sin la variable fuera de production, null»
+  - «VIVO-1D2A-07: en production con BBB_URL, una URL http:// falla con «en production debe empezar con https://», sin el valor»
+  - «VIVO-1D2A-07: en production con BBB_URL y sin la variable (ausente o vacía), validarEnv falla con «obligatoria en production con BBB_URL»; sin BBB_URL pasa; con https pasa»
+  - «VIVO-1D2A-07: fuera de production con BBB_URL y sin la variable, validarEnv pasa, urlDeSalidaDelAula da null y avisoDeSalidaDelAula da su texto, sin la URL ni datos de la cuenta; con la variable, o sin BBB_URL, el aviso es null»
+  - «VIVO-1D2A-07: opcionesDeEnVivo da el mismo objeto de antes, con o sin URL_PUBLICA_FRONTEND»
+  - «VIVO-1D2A-07: javascript: y data: fallan siempre, en cualquier entorno, sin el valor»
+- **VIVO-1D2A-08:**
+  - en `backend/test/envivo-cupo-01d2.integracion.test.ts`: «VIVO-1D2A-08: con la URL configurada, la entrada de un moderador la pasa a abrirSala en una clase y en una sala; sin configurarla, no la pasa»;
+  - en `backend/src/core/envivo/entrada-01d2.test.ts`: «VIVO-1D2A-08: con la URL configurada da { urlDeSalida }; con null o sin ella, un objeto sin la llave».
+- **VIVO-1D2A-09** (`frontend/src/app/inicio-01d2.test.tsx`, con `rutas` de `app/router` y `Providers` de `app/providers.tsx`):
+  - «VIVO-1D2A-09: sin token en memoria, el refresco silencioso recupera la sesión y el estudiante termina en /estudiante» (y su par con el maestro en /maestro y con el admin en /admin)
+  - «VIVO-1D2A-09: con un token vencido en memoria, el primer /me responde 401, el refresco silencioso responde bien y la persona termina en su inicio»
+  - «VIVO-1D2A-09: el alumno restringido termina en /acceso-restringido»
+  - «VIVO-1D2A-09: con el cambio de contraseña pendiente, termina en /cambiar-contrasena»
+  - «VIVO-1D2A-09: sin sesión (el refresco falla), termina en /login sin pedir /me»
+  - «VIVO-1D2A-09: con /me en error (500), termina en /login»
+  - «VIVO-1D2A-09: la navegación es con replace: atrás no vuelve a /inicio»
+  - «VIVO-1D2A-09: mientras carga /me, muestra Cargando y se queda en /inicio»
+- **Ninguna respuesta lleva el cupo:** `sinElCupo`, en VIVO-1D2A-02 y 03, mira las llaves del cuerpo (`["url"]`) y los parámetros de la URL.
+
+### Matriz de avisos y recargas de `/inicio` (`IrAlInicio`)
+`/inicio` no tiene controles ni textos propios. Su única consulta es `/me` (`useMe`, con `retry: false`).
+
+| Estado | Qué pide | Qué ve la persona | A dónde va (`replace`) | Avisos |
+|---|---|---|---|---|
+| Sin sesión (sin token y la cookie vencida: `/refrescar` 401) | `/refrescar`; no pide `/me` | `Cargando…` | `/login` | ninguno |
+| Con sesión por refresco silencioso (la pestaña del aula sin token) | `/refrescar`, después `/me` 200 | `Cargando…` | `rutaTrasLogin(me)`: `/estudiante`, `/maestro` o `/admin` | ninguno |
+| Con un token vencido en memoria | `/me` 401, `/refrescar` y otra vez `/me` 200 (`apiClient`) | `Cargando…` | su inicio | ninguno |
+| Alumno restringido (`/me` 200 con `accesoRestringido`) | `/me` | `Cargando…` | `/acceso-restringido` | ninguno |
+| Cambio de contraseña obligatorio (`/me` 403 `CAMBIO_DE_CONTRASENA_REQUERIDO`) | `/me` | `Cargando…` | `/cambiar-contrasena` (`apiClient` también redirige con `irA`; las dos navegaciones van al mismo lugar) | ninguno |
+| `/me` en error (500, red) | `/me` | `Cargando…` | `/login` | ninguno; la persona inicia sesión otra vez |
+
+- **Foco:** no hay controles que pierdan el foco. Cada destino pone el suyo.
+- **Con la vista desmontada:** la consulta `["me"]` queda en la caché, y la guarda del destino la reutiliza.
+- **En vuelo a la vez:** `restaurarSesion` memoiza un solo `/refrescar` por carga (VIVO-1D2A-09 cuenta 1).
+
+### Mutaciones
+Cada una con copia previa, un ancla única, restauración desde la copia y `cmp`. Todas sobre archivos de "Se toca", y todas quedaron idénticas.
+- Para el backend usé `mutar.sh`; para el frontend, `mutar-fe.sh`, el mismo guion con `cd frontend`.
+- Los controles A y B de VIVO-1D2A-05 sustituyen a la mutación de la sentencia (§E-01d2.P).
+
+| Mutación | Archivo | Resultado | Lo detecta |
+|---|---|---|---|
+| El cupo fijo de antes (`tope`) | `core/envivo/entrada.ts` | `Tests  6 failed \| 25 passed (31)` | ATQ-VIVO-B05b; VIVO-1D2A-01 (2 casos), 02, 03 y 04 |
+| Sin el mínimo 1 | ídem | `Tests  1 failed \| 2 passed (3)` | VIVO-1D2A-01 (grupo 0) |
+| Clase sin `usuario: { activo: true }` | `adapters/db/sesiones-en-vivo.ts` | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-02 |
+| Sala sin `u.activo` | `adapters/db/proximas.ts` | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-03 |
+| Sala sin `u.rol <> 'admin'` | ídem | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-03 |
+| Solo la primera `UNION` pasa a `UNION ALL` | ídem | `Tests  6 passed (6)`: no reprueba | — (ver la nota de abajo) |
+| Las dos `UNION` pasan a `UNION ALL` | ídem | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-03 |
+| Sin `c.archivada_en IS NULL` en la rama de los alumnos | ídem | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-03 |
+| Sin los maestros (`AND false` en su unión) | ídem | `Tests  2 failed \| 4 passed (6)` | VIVO-1D2A-03 y 05 |
+| La entrada del asistente sin volver a contar (`grupo = 0`) | `handlers/envivo/sesiones.ts` | `Tests  2 failed \| 4 passed (6)` | VIVO-1D2A-02 y 04 |
+| La clase no pasa la URL | ídem | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-08 |
+| La sala no pasa la URL | `handlers/envivo/salas.ts` | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-08 |
+| `conUrlDeSalida` siempre con la llave | `core/envivo/entrada.ts` | `Tests  2 failed \| 7 passed (9)` | VIVO-1D2A-08 (los dos) |
+| `logoutURL` siempre | `adapters/live/bbb.ts` | `Tests  4 failed \| 83 passed (87)` | VIVO-1D2A-06 «sin»; VIVO-1A03 y 1A32 de `bbb.test.ts` |
+| Production con `BBB_URL` sin la URL pasa | `config/env.ts` | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-07 (obligatoria) |
+| Sin la comprobación de `https` | ídem | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-07 (http://) |
+| Cualquier protocolo (`/^.*$/`) | ídem | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-07 (javascript: y data:) |
+| `urlDeSalidaDelAula` dentro de `opcionesDeEnVivo` | `config/envivo.ts` | `Tests  3 failed \| 6 passed (9)` | VIVO-1A02 (`config/envivo.test.ts`, 2) y VIVO-1D2A-07 |
+| El aviso siempre | ídem | `Tests  2 failed \| 4 passed (6)` | VIVO-1D2A-07 |
+| La URL sin la raíz (`${url}/inicio`) | ídem | `Tests  1 failed \| 5 passed (6)` | VIVO-1D2A-07 (barra final y ruta) |
+| Sin `replace` | `frontend/src/app/ir-al-inicio.tsx` | `Tests  1 failed \| 9 passed (10)` | VIVO-1D2A-09 (replace) |
+| Sin la rama del cambio de contraseña | ídem | `Tests  1 failed \| 9 passed (10)` | VIVO-1D2A-09 (cambio) |
+| Sin `Cargando` (`if (false)`) | ídem | `Tests  10 failed (10)` | VIVO-1D2A-09 (todos) |
+| El error a otra ruta | ídem | `Tests  2 failed \| 8 passed (10)` | VIVO-1D2A-09 (sin sesión, y `/me` en 500) |
+| Sin la ruta `/inicio` | `frontend/src/app/router.tsx` | `Tests  8 failed \| 2 passed (10)` | VIVO-1D2A-09. Los 2 de `/login` no dependen de la ruta; los vigila la mutación anterior |
+
+- **Nota sobre `UNION ALL`:** cambiar solo la primera unión no cambia la conducta. `(A UNION ALL B) UNION C` quita los repetidos de todo el conjunto, así que esa mutación no es una guarda. La guarda real es que haya al menos una `UNION`, y la vigila la mutación de las dos.
+
+### `sha256sum` de mis 25 archivos
+```
+cbec69d1dadd54a685f41a8b5f2f76abdb58d02cdcffa05d0709ab6515d8bda7  backend/src/core/envivo/entrada.ts
+70dc0ad4cc96d042b8dbc472cbf77b920ce489e2f77349e13acd3c74dd080d06  backend/src/core/envivo/proveedor.ts
+23fcb2dc25c4dfd57d45d0d3b7fd11548aaed5531498eab48f3a10c250600875  backend/src/adapters/live/bbb.ts
+2f48facc1a27a499f0961f19da0530f8eb84f41c12fa36a587cf66d14f9f39ea  backend/src/adapters/db/sesiones-en-vivo.ts
+c72af35f1038ba1fad35cfa7fdc9d6c660005a8865065af046fe7e3a880c0474  backend/src/adapters/db/proximas.ts
+116b25f969ffb447181d93e4d99d70ce94e07e0fd4756c71683843b78b3b488b  backend/src/adapters/db/index.ts
+4d3142850309374809838e6f69b50ff3ba9b047f90487aee60d191183622f2f4  backend/src/handlers/envivo/sesiones.ts
+024c9f46d4cbe3af4cd7521ace26b13cb25f92818dc7567c67aaf8f3004bd81a  backend/src/handlers/envivo/salas.ts
+cec59523899c1b6568367f31f6e284209f1fd09ed0e0a6a842987dd040b48ba4  backend/src/config/env.ts
+7ff2244303190cebdbdfb1a3664dc660ff5773367a4987cf42eaca66eaf82790  backend/src/config/envivo.ts
+f596a86ce295cc42ca5bc529127da32acea854ce08886ea532dc92e5191d7975  backend/src/app.ts
+e659ab0e77049836e91cd9074e010ba2f4b80708fb266ba6693c81806bc22a78  backend/.env.example
+0614e26302f4703f7987bb03018bbf6f6593beb62100d4e2003d53272e6d43ce  backend/test/proveedor-de-aula-en-memoria.ts
+671a119c3a67c75a3981c55a293a96be82b54d505b7eadaacb4b46200f4f78d7  backend/src/adapters/README.md
+5dca80090c2d3a947963a81685561968291e7b4e4fb917b4ddbabb86149a7d91  backend/src/handlers/README.md
+7a2c98cb8498adbcedaad07f8677bf8b8c0e29b2c018e22625fab73e19bb94b9  frontend/src/app/router.tsx
+39ff2a11329ac80b81e6beb170c71525c07ead53697ef89f7608ef27f0edc9c4  frontend/src/app/ir-al-inicio.tsx
+4072352f162565f9b1ca541fa108b526c3ac034ff002f052db4c091a097ecf3c  backend/src/core/envivo/entrada-01d2.test.ts
+aa06635b2b72b69efe532a389668671969950fc83f284fcaf299f423f49ecabc  backend/src/adapters/live/bbb-01d2.test.ts
+d7af9c3e3b4ca75adf91295a6431f06336a121b63379bfd01178681691ad7770  backend/src/config/envivo-01d2.test.ts
+ce0f536c729af59bd5d31b271ea7cb2cedc2d5dfa89dc942fcd07f4b493f2bab  backend/test/envivo-cupo-01d2.integracion.test.ts
+26cc9f54f26a8c3194e75337c3094f6fdcc6c60cbea6844b3422390a28a67083  frontend/src/app/inicio-01d2.test.tsx
+7216e2d4a5e4319d37bfdf237567086b886f9dc65d7f8b6da33016c6b700217e  backend/test/envivo-entrada.integracion.test.ts
+57b143f8ba0deb08cfa28e1fc0200b579b6906ed48315c7c58a9770b713f4a41  backend/test/envivo-salas.integracion.test.ts
+4dadb7deb6ffdada63d4858d0350bccd45cd906ed0badfc372d601e3ce40886c  backend/src/config/env.test.ts
+```
+
+### Desviaciones
+1. **Los controles de VIVO-1D2A-05 van como SQL etiquetado de `tx.$queryRaw`, no con `Prisma.sql`.**
+   - Importar `Prisma` desde `adapters/db/generated/client.js` en una prueba de `test/` lo prohíbe ESLint (`no-restricted-imports`, regla 1): `npm run lint` lo rechazó.
+   - Quedaron escritas literal, con la misma forma de VIVO-1E15 (c). El texto SQL de cada control es el de §E-01d2.1 con un solo cambio.
+2. **`conUrlDeSalida` vive en `core/envivo/entrada.ts`, no en el handler**, para no exportar una función desde el archivo de un plugin. Lleva su prueba: VIVO-1D2A-08 en `entrada-01d2.test.ts`.
+3. **La selección del frontend se ejecutó con `node …/vitest.mjs`** en lugar de `npx`, por el límite de `cmd.exe`. El comando y la selección no cambiaron.
+4. **VIVO-1D2A-09, el token vencido:** sin token en memoria, `consultaMe` pide primero `/refrescar` y no `/me`. Cubro los dos caminos: «sin token» y «con un token vencido», que es el de «el primer /me responde 401».
+5. **`prettier --write`** solo sobre mis archivos de `backend/` y `frontend/`. Incluí `src/adapters/README.md`, que el `lint` rechazaba por formato. El diff de los dos README son solo mis párrafos: 28 líneas agregadas y 4 cambiadas.
+6. **Una copia temporal** `test/tmp-salida-1d2a05.integracion.test.ts`, solo para escribir la salida de los controles en el scratchpad, que borré enseguida. No queda ningún archivo fuera de "Se toca".
+
+### Pendiente o fuera de alcance
+- **R-53** (el cupo que fija `create`) y **R-54** (qué hace el proveedor con `logoutURL`) quedan para la comprobación humana del PR final.
+- **El `warn` de `app.ts`** no tiene prueba propia, porque el plan no la pide. Lo cubren `avisoDeSalidaDelAula` (VIVO-1D2A-07) y la lectura del código.
+
+## ENVIVO-01d2a · Corrección de T-50 a T-53 (2026-12-06)
+
+```
+Plan: docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md (SHA-256 7ed6bc13ae8616bf3f6dbe95704dd1285e99ab47ac33c45e1093a3dd42b0d1ba; manda §E-01d2.T)
+Decisiones: DH-60 (a), 3 lugares de más para alumnos; config/correo.ts autorizado por escrito (solo la validación de URL_PUBLICA_FRONTEND)
+Hallazgos: T-50, T-51, T-52 y T-53, corregidos en una sola vuelta
+```
+
+### El rojo esperado al empezar
+- **Rojo esperado:** según el plan (§E-01d2.T, punto 4) y la cifra del orquestador, `Tests  10 failed | 4448 passed (4458)`. Los 10 casos:
+  - ATQ-1D2A-01, 02 y 03 (`src/config/salida-01d2a-r1.ataque.test.ts`);
+  - ATQ-VIVO-B05b (`test/envivo-01b-r1.ataque.test.ts`, C-55);
+  - ATQ-1D2A-05a, 05b, 05c, 05d, 06 y 07 (`test/cupo-01d2a-r1.ataque.test.ts`, C-56).
+- **Comprobado antes del código, sin correr la suite completa.** Corrí las pruebas que tocaba, las tres `*.ataque` y mis pruebas nuevas, ya escritas en rojo:
+  - comando: `npx vitest run test/envivo-cupo-01d2.integracion.test.ts test/envivo-entrada.integracion.test.ts test/envivo-salas.integracion.test.ts test/envivo-01b-r1.ataque.test.ts test/cupo-01d2a-r1.ataque.test.ts src/config/salida-01d2a-r1.ataque.test.ts src/config/envivo-01d2.test.ts src/core/envivo/entrada-01d2.test.ts`;
+  - resultado: `Tests  25 failed | 71 passed (96)`.
+- **Los 25 rojos de esa corrida:**
+  - los 10 de las `*.ataque`, exactamente los esperados;
+  - y los 15 míos, a propósito:
+    - VIVO-1D2A-01 (2 casos);
+    - VIVO-1D2A-02, 03 y 04;
+    - VIVO-1D2A-10 (2), 11 (2), 12 y 13;
+    - VIVO-1D2A-14;
+    - y los tres casos de la lista cerrada con la regla nueva: VIVO-1B11, VIVO-1B12 «llena/con lugar» y VIVO-1C06a.
+- **Las `*.ataque` no las toqué:**
+  - `envivo-01b-r1` `87204107…1c78`
+  - `cupo-01d2a-r1` `fa1ee385…6a56`
+  - `salida-01d2a-r1` `1ee518d4…c509`
+
+### El cambio, por hallazgo
+- **T-50, validarEnv lanzaba:** en `config/env.ts`, el campo `URL_PUBLICA_FRONTEND` deja `z.url` y pasa a `z.string().superRefine(problemaDeUrlPublicaFrontend)`. El refinamiento del objeto ya no agrega nada si el campo falló, ni llama a `new URL` sin esa guarda; solo usa `usaHttps`.
+  - **El hermano, `BBB_URL`:** su refinamiento de production lleva `if (problemaDeUrlBbb(env.BBB_URL) !== null) return` antes de `new URL`.
+- **T-51, reglas distintas en la API y el worker:**
+  - `config/env.ts` exporta `problemaDeUrlPublicaFrontend(valor)` y `usaHttps(valor)`, dos funciones puras que nunca lanzan.
+  - `config/correo.ts` las importa:
+    - el campo pasa los blancos a `""` (ausente) y valida con la regla única;
+    - `validarProduccion` cambia `startsWith("https://")` por `!usaHttps(…)`, con el mismo mensaje.
+  - **Lo que acepta la regla:** el esquema en mayúsculas.
+  - **Lo que rechaza la regla:** los blancos, la consulta, el fragmento y las credenciales, con «debe ser la dirección del sitio, sin consulta, fragmento, usuario ni espacios».
+  - **Ningún mensaje lleva el valor.**
+- **T-52, credenciales en la logoutURL:** la misma regla rechaza `@`, `username` y `password`. Así `urlDeSalidaDelAula` no puede llevar credenciales, y los enlaces de los correos del worker tampoco. `config/envivo.ts` no cambia.
+- **T-53, la reentrada con todo el grupo dentro, con DH-60 (a):**
+  - `core/envivo/entrada.ts` cambia `cupoDeLaSesion` a `min(grupo + MARGEN_DE_ASISTENTES, tope)`, con `MARGEN_DE_ASISTENTES = 3`.
+  - No cambian el adaptador (sigue sumando sus 3 moderadores), `decidirEntradaDeAsistente` ni los handlers.
+- **README:** `adapters/README.md` (el cupo con margen y la regla única de la URL) y `handlers/README.md` (el cupo con margen).
+
+### Hermanos y estados vecinos
+**Las URL de `config/` contra los tres defectos:**
+
+| Variable | ¿Lanzaba en un refinamiento? | ¿Acepta credenciales? | ¿Se valida distinto en dos procesos? | Qué se hizo |
+|---|---|---|---|---|
+| `URL_PUBLICA_FRONTEND` (API, `env.ts`) | sí (T-50) | sí (T-52) | sí (T-51) | regla única; el refinamiento del objeto sale sin agregar nada si el campo falló, y nunca llama a `new URL` sin la guarda |
+| `URL_PUBLICA_FRONTEND` (worker, `correo.ts`) | no (`startsWith`) | sí | sí | la misma regla única; los blancos cuentan como vacía; `usaHttps` en production |
+| `BBB_URL` | sí, en production con un valor que no se lee | no (T-03 de 01a) | no: un solo `cargarEnv` | la guarda `problemaDeUrlBbb(…) !== null ⇒ return` antes de `new URL` (VIVO-1D2A-11, segundo caso, con su mutación) |
+| `STORAGE_ENDPOINT` | no: su refinamiento solo mira si las tres variables están | sí, pero solo va al cliente del almacén | no | nada (§E-01d2.T, punto 2) |
+| `DATABASE_URL` | no | sí, es su forma normal | no | nada |
+
+**El cupo, en cada lugar donde se decide o se manda:**
+
+| Lugar | Qué cambia con DH-60 (a) | Lo fija |
+|---|---|---|
+| Abrir el aula de una clase (moderador) | `abrirSala` recibe `min(grupo + 3, tope)` | VIVO-1D2A-02 (cupo 7), VIVO-1B11 (5), VIVO-1D2A-14 (4) y ATQ-1D2A-05a |
+| Abrir el aula de una sala (administración) | lo mismo, con el grupo de la sala | VIVO-1D2A-03 (6), VIVO-1C06a (6) y ATQ-1D2A-05c |
+| Cada entrada de un asistente (clase y sala) | decide con el mismo cupo, contado otra vez: la primera entrada, la reentrada y el borde del margen | VIVO-1D2A-02 (5 y 6 entran, 7 no), VIVO-1D2A-03, VIVO-1D2A-04, VIVO-1D2A-14 (reentrada con 1, borde con 4), ATQ-VIVO-B05b, ATQ-1D2A-05b, 05d, 06 y 07 |
+| La entrada de un moderador | no la decide el cupo: entra siempre | VIVO-1B12 «con la sala llena, el moderador entra igual» y VIVO-1C06c «el admin entra igual», en verde |
+| El tope (`ENVIVO_CUPO_POR_SALA`) | sigue mandando: grupo 60 con tope 50 da 50; `(24, 27) = 27`; `(3, 2) = 2` | VIVO-1D2A-01 y VIVO-1D2A-02 |
+| `maxParticipants` del adaptador | no cambia: `cupo + 3` moderadores | `bbb*.test.ts` sin cambios, en verde |
+
+### Pruebas: archivo y título exacto
+- **VIVO-1D2A-10** (`backend/src/config/envivo-01d2.test.ts`):
+  - «VIVO-1D2A-10: problemaDeUrlPublicaFrontend acepta https, con barra o ruta, http local y el esquema en mayúsculas; da el mensaje de la URL o el de la forma a las demás, sin lanzar y sin repetir el valor»
+  - «VIVO-1D2A-10: usaHttps es verdadera con https:// y HTTPS://, y falsa con http:// y con un valor que no se lee, sin lanzar»
+- **VIVO-1D2A-11** (mismo archivo):
+  - «VIVO-1D2A-11: con cada valor roto de URL_PUBLICA_FRONTEND, en development, development con BBB_URL, production sin cuenta y production con BBB_URL, validarEnv devuelve un solo error de la variable, sin el valor y sin lanzar»
+  - «VIVO-1D2A-11: con BBB_URL que no se lee («texto» o «https://») en production, validarEnv devuelve el error de BBB_URL sin lanzar»
+- **VIVO-1D2A-12** (mismo archivo): «VIVO-1D2A-12: para cada valor, más vacío y de solo blancos, en production y en development, la API y el worker aceptan o rechazan lo mismo, con el mismo mensaje cuando el motivo es la forma o el esquema»
+- **VIVO-1D2A-13** (mismo archivo): «VIVO-1D2A-13: https://usuario:clave@host se rechaza en la API (cuatro entornos) y en el worker, con el mensaje de la forma y sin el usuario ni la clave; con un valor válido, urlDeSalidaDelAula no trae @»
+- **VIVO-1D2A-14** (`backend/test/envivo-cupo-01d2.integracion.test.ts`): «VIVO-1D2A-14: en una clase de un alumno, con él ya contado dentro, vuelve a pedir la entrada y recibe su enlace; con 4 asistentes contados (él con cuatro sesiones), la siguiente petición recibe 409 SALA_LLENA; el doble recibió cupo 4 al abrir»
+- **Cambiadas con DH-60 (a)** (son mías; no necesitan lista cerrada):
+  - «VIVO-1D2A-01: con tope 27, un grupo de 0 da 3; de 12, 15; de 24, 27; de 40, 27 (el grupo más 3 lugares, con el tope; DH-60 a)»
+  - «VIVO-1D2A-01: con tope 50, un grupo de 1 da 4; y el tope más chico que admite la configuración (2) se respeta: (3, 2) da 2»
+  - «VIVO-1D2A-02: con 3 alumnos activos, 1 dado de baja y 1 restringido, el maestro abre el aula con cupo 7 (el grupo de 4 más 3 lugares; DH-60 a); con 5 o 6 asistentes dentro un alumno entra; con 7, 409 SALA_LLENA con el texto de la clase»
+  - «VIVO-1D2A-03: … el doble recibe ese cupo (el grupo de 3 más 3 lugares; DH-60 a) y la entrada del invitado decide con él»: 5 dentro entra, 6 no
+  - VIVO-1D2A-04: el título no cambia; la apertura da 4 y hay 4 asistentes dentro
+  - VIVO-1D2A-08: no cambia
+- **Conteo:** `npx vitest list src/config/envivo-01d2.test.ts src/core/envivo/entrada-01d2.test.ts test/envivo-cupo-01d2.integracion.test.ts`, contado con `grep -a -c "VIVO-1D2A"`, da **22**:
+  - 15 de antes;
+  - 6 nuevos: VIVO-1D2A-10 (2), 11 (2), 12 y 13;
+  - y VIVO-1D2A-14.
+
+### Lista cerrada: las mismas líneas inventariadas, con `min(grupo + 3, CUPO_DE_PRUEBA)`
+Comparadas contra `cdb1bdf` con `git diff -U0`:
+- **`backend/test/envivo-entrada.integracion.test.ts`:**
+  - `:83`, título de VIVO-1B11: «… y el cupo del grupo más 3 (5: la alumna, el restringido y los 3 lugares de DH-60 a; ENVIVO-01d2a), marca …».
+  - `:100`: `cupo: 5`.
+  - `:209` (VIVO-1B12, llena): `participantes: 6` (5 asistentes con cupo 5).
+  - `:220` (con lugar): `participantes: 5` (4 asistentes).
+- **`backend/test/envivo-salas.integracion.test.ts`:**
+  - `:412`, título de VIVO-1C06a: «… (cupo del grupo más 3: 6, la invitada directa, la alumna, la maestra de la clase invitada y los 3 lugares de DH-60 a; ENVIVO-01d2a) …».
+  - `:433`: `cupo: 6`.
+  - `:496` (VIVO-1C06c, grupo 1, cupo 4): `participantes: 5` (4 asistentes, llena).
+- `config/env.test.ts` no cambió en esta corrección; solo conserva lo de M-06.
+- `config/correo.test.ts`, `config/correo.ataque.test.ts` y `test/arranque-r1.ataque.test.ts` no cambiaron y siguen en verde.
+
+### Mutaciones
+Cada una con copia previa, un ancla única, restauración desde la copia y `cmp`, todas sobre "Se toca", y todas quedaron idénticas.
+
+| Mutación | Archivo | Resultado | Lo detecta |
+|---|---|---|---|
+| Sin el margen (`Math.min(grupo, tope)`) | `core/envivo/entrada.ts` | `Tests  12 failed \| 7 passed (19)` | VIVO-1D2A-01 (2), 02, 03, 04 y 14; ATQ-1D2A-05a, 05b, 05c, 05d, 06 y 07 |
+| Sin `URL.canParse` | `config/env.ts` | `Tests  3 failed \| 9 passed (12)` | VIVO-1D2A-10 (`https://` lanza), 11 y 12 |
+| Sin el `@` y sin `username`/`password`, juntos | ídem | `Tests  4 failed \| 11 passed (15)` | VIVO-1D2A-10, 11 y 13; ATQ-1D2A-03 |
+| Sin el `@` solo | ídem | `Tests  12 passed (12)` | — (ver nota) |
+| Sin `username`/`password` solo | ídem | `Tests  12 passed (12)` | — (ver nota) |
+| Sin `/^https?:\/\//iu` | ídem | `Tests  3 failed \| 9 passed (12)` | VIVO-1D2A-07 (javascript:), 10 (`https:/host`) y 11 |
+| Sin el blanco en la expresión | ídem | `Tests  2 failed \| 10 passed (12)` | VIVO-1D2A-10 (blanco al final) y 11 |
+| Sin la guarda del refinamiento de la URL | ídem | `Tests  2 failed \| 13 passed (15)` | VIVO-1D2A-11 y 12 |
+| Sin la guarda de `BBB_URL` | ídem | `Tests  1 failed \| 11 passed (12)` | VIVO-1D2A-11 (BBB_URL que no se lee) |
+| El worker con `startsWith("https://")` | `config/correo.ts` | `Tests  2 failed \| 13 passed (15)` | VIVO-1D2A-12 y ATQ-1D2A-02 |
+| El worker sin la regla única (solo «empieza con http») | ídem | `Tests  3 failed \| 12 passed (15)` | VIVO-1D2A-12 y 13; ATQ-1D2A-02 |
+
+- **Nota sobre el `@` y `username`:** cada una de las dos comprobaciones sola cubre a la otra. Con `@` en el texto, la URL trae `username`, y al revés. Por eso el plan pide quitarlas juntas («sin el @ y sin username»), y esa mutación sí reprueba. Las dos sueltas quedan como redundancia declarada.
+- **La mutación combinada usó dos líneas de ancla.** Las saqué con un guion del scratchpad (`anclas-t52.js`) para que las barras invertidas no se pierdan en el shell.
+
+### Verificación (Git Bash, una corrida a la vez; Docker autorizado hoy, en la red de casa)
+- **lint**, `cd backend && npm run lint`, salida 0. Última línea: `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json`.
+- **build**, `cd backend && npm run build`, salida 0. Última línea: `> tsc -p tsconfig.json`.
+- **La suite completa del backend, una sola vez**, `cd backend && npm run test`, salida 0: `Test Files  358 passed (358)` · `Tests  4465 passed (4465)` (`Duration  262.44s`). **Ningún otro rojo:** los 10 rojos esperados pasaron a verde sin tocarlos.
+- **PA-07** sobre la salida, con `grep -a -c -w`:
+  - `40P01`: 0. `23503`: 0.
+  - `P2028`: 6. Son avisos de las pruebas que provocan el tiempo agotado, los mismos de la corrida de la implementación.
+  - Hay 10 líneas `level 50`: «fallo simulado de la base…» (6), «boom» (1) y los 3 `ZodError` deliberados de la URL del almacén. Son las 11 respuestas 500, todas provocadas por las pruebas.
+- **Frontend:** no lo toqué en esta corrección.
+
+### `sha256sum` de lo que cambió
+```
+94c37bcaa7494769eb4335a6761f8fc087e0a29a8f44245db6e60048af28fb9b  backend/src/core/envivo/entrada.ts
+b5c75d1c062b169729d43490ac647129c6cc0adf9d32872aa39ddc687afb5ce0  backend/src/config/env.ts
+5a22a7b8308bc280ace8441cbc23677c6c2a3fd736c191ef8ddae2ad0dcc1def  backend/src/config/correo.ts
+3a6ddf3fbee0fdc14fc6b275c0ab5372abe54341924b8fdae66647765b44eb97  backend/src/adapters/README.md
+aa18f69586c63b520568e0395bb07ca638f9690cbd1f40527acd95ac6227a0a1  backend/src/handlers/README.md
+2f77a6068147768ca48577f725c88038665b88764f5379632501b89b4eec3938  backend/src/core/envivo/entrada-01d2.test.ts
+a10243fe98ab7ffb0c4eca72ad9b34291bdfe28bc3eb3a68eb45a51fd23f33a2  backend/src/config/envivo-01d2.test.ts
+35d1d5f51198269ab70ad00f2976bca20060c2dfcce5a39593814441caab9617  backend/test/envivo-cupo-01d2.integracion.test.ts
+44ac40b8c611225561032e4c423c11f136d4bd047c88163b9c35030f56efc529  backend/test/envivo-entrada.integracion.test.ts
+7e299221193f71fc6486ea67dccf9f1d7a19b5ccc763736571c0564d8ea21814  backend/test/envivo-salas.integracion.test.ts
+```
+
+### Desviaciones
+- **Las mutaciones sueltas del `@` y de `username` no reprueban**, por la redundancia de la nota de arriba. Corrí además la combinada que pide el plan, y esa sí reprueba.
+- Nada más. Ningún archivo fuera de "Se toca" (29), y no toqué el frontend.
+
+## ENVIVO-01d2b · Implementación (2026-12-06)
+
+**Plan:** `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md`, 7297 líneas, SHA-256 `7ed6bc13ae8616bf3f6dbe95704dd1285e99ab47ac33c45e1093a3dd42b0d1ba` (verificado al empezar). Manda §E-01d2.2 a §E-01d2.5, con §E-01d2.R (M-01 a M-07; DH-59 a) y §E-01d2.P (punto 4, VIVO-1D2B-01).
+**Base de "No se toca":** `5f9a698` (el commit de 01d2a).
+**Estado:** TERMINADO. Pasos 3 de §E-01d2.5 completos: `schema.prisma` → migración con `--create-only` → PARADA-1 (confirmada por el humano por escrito, 2026-12-06: «Sí, aplícala (Recomendada)») → `prisma migrate dev`, `validate`, `generate` → pruebas en rojo → `core/` → adaptadores → worker y `worker.ts` → README.
+
+### La migración (PARADA-1)
+- Carpeta: `backend/prisma/migrations/20261207022732_envivo_01d2_cerrada_en/` (la marca de tiempo la puso Prisma, en UTC).
+- `migration.sql`: el texto literal de las líneas 289 a 302 del plan, copiado del plan con `sed -n '289,302p' | tr -d '\r'`; `cmp` contra esas líneas: idéntico. 14 líneas, LF, salto final. SHA-256 `149d3c1f6bba339de864080e666572552895a4d49c5e808d278eac2ea856591a`, igual antes y después de `migrate dev`.
+- `--create-only` generó solo el `ADD COLUMN "cerrada_en"` (sin aviso de desviación, sin preguntas); `npx prisma migrate dev` aplicó solo `20261207022732_envivo_01d2_cerrada_en` en la base local de desarrollo y no creó otra migración («Your database is now in sync with your schema.»). La base desechable de las pruebas la aplica `prisma migrate deploy` del `global-setup` en cada corrida.
+- `npx prisma validate` → `The schema at prisma\schema.prisma is valid 🚀`; `npx prisma generate` → `✔ Generated Prisma Client (7.10.0) to .\src\adapters\db\generated`.
+- `schema.prisma`: la línea `cerradaEn` después de `abiertaEn` (la de §E-01d2.3), el comentario de `abierta_en` con el texto de §E-01d2.2 y lo que suma el comentario del modelo, literal de §E-01d2.3.
+
+### El rojo primero
+Escribí las cuatro pruebas nuevas antes del código y las corrí con la base ya migrada:
+- Comando: `npx vitest run src/core/envivo/sesiones-01d2.test.ts test/migracion-envivo-01d2.integracion.test.ts test/envivo-cierre-01d2.integracion.test.ts test/envivo-listas-01d2.integracion.test.ts`
+- Última línea: `Tests  39 failed | 4 passed (43)` (`Test Files  4 failed (4)`).
+- Las 39 en rojo: todas las de VIVO-1D2B-02 a 12 menos una, y el último caso de VIVO-1D2B-01 (`sentenciaParaLeerAulasPorCerrar` no existía); las causas, `procesarCierreDeAulas is not a function`, `decisionDelCierre is not a function`, `aulaTerminada is not a function` y las aserciones de las listas.
+- Las 4 en verde antes del código, y por qué: los tres primeros casos de VIVO-1D2B-01 (la columna, el `CHECK` y el índice ya los ponía la migración aplicada) y «VIVO-1D2B-05: sin proveedorDeAula (el consumidor sin la dependencia) no hay cierre, y el sondeo de grabaciones corre igual» (es la conducta de antes: el consumidor sin cierre). Ese caso lo vigila la mutación C20 (abajo) junto con su hermano «con proveedorDeAula».
+
+### Lo que cambió (16 archivos, los de "Se toca", líneas 369 a 386 del plan)
+1. `backend/prisma/schema.prisma` · 2. `backend/prisma/migrations/20261207022732_envivo_01d2_cerrada_en/migration.sql` (nuevo).
+3. `backend/src/core/envivo/sesiones.ts`: `esDelMomento` con `cerradaEn?` (cerrada ⇒ de pasadas) y `comprobarPosicionDelCursor` con `cerradaEn?` en su genérico; `MARGEN_DEL_CIERRE_MS` (60 000), `TOPE_DEL_CIERRE` (50), `AULAS_POR_PAGINA_DEL_CIERRE` (50), `corteDelCierre`, `aulaTerminada` (`createTime === null`) y `decisionDelCierre(sesion, estado)` → `"cerrar" | "anotar" | "nada"`.
+4. `backend/src/adapters/db/sesiones-en-vivo.ts`: `marcarSesionAbierta` escribe `{ abiertaEn: ahora, cerradaEn: null }`; `filtroDelMomento` (exportado; próximas `terminaEn >= ahora` y `cerradaEn: null`, anteriores `terminaEn < ahora` o `cerradaEn` no nula); `listarSesiones` lo usa con `AND: [filtro, despues]` y lee `cerradaEn` en la fila del cursor.
+5. `backend/src/adapters/db/salas.ts`: lo mismo para `marcarSalaAbierta` y `listarSalas` (importa `filtroDelMomento` de `sesiones-en-vivo.ts`).
+6. `backend/src/adapters/db/proximas.ts`: `AND s.cerrada_en IS NULL` en las dos ramas.
+7. `backend/src/adapters/db/grabaciones.ts`: `sentenciaParaLeerAulasPorCerrar` (la forma de §E-01d2.P, punto 4, con la marcadora `(termina_en, id) > (…)` o `Prisma.empty`), `leerAulasPorCerrar`, `cerrarAulas` y `anotarAulasEnUso` (las dos sentencias de §E-01d2.2, literales, con `id = ANY(${[...ids]}::uuid[])`).
+8. `backend/src/adapters/db/index.ts`: exporta las tres funciones y sus tipos.
+9. `backend/src/workers/envivo.ts`: `procesarCierreDeAulas(deps, repositorio?)`, `RepositorioDelCierre`, `ResultadoDelCierre` (`revisadas`, `cerradas`, `anotadas`, `fallidas`); el consumidor recibe `proveedorDeAula` opcional (`DependenciasDelConsumidorDeEnVivo`) y, si llega, corre el cierre después del sondeo, en la misma corrida. `procesarSondeoDeGrabaciones` no cambia de firma.
+10. `backend/src/worker.ts`: le pasa `crearProveedorDeAula(opcionesDeEnVivo(env))`.
+11. `backend/src/adapters/README.md` y 12. `backend/src/workers/README.md`: una sección nueva en cada uno.
+13. `backend/src/core/envivo/sesiones-01d2.test.ts` · 14. `backend/test/migracion-envivo-01d2.integracion.test.ts` · 15. `backend/test/envivo-cierre-01d2.integracion.test.ts` · 16. `backend/test/envivo-listas-01d2.integracion.test.ts` (nuevos).
+
+- **Lista cerrada de 01d2b:** vacía, y no cambié ninguna prueba existente. **C-n:** ninguno; no toqué ninguna `*.ataque`.
+- **La respuesta no cambia:** `shared/` y el frontend no se tocan; ninguna respuesta lleva `cerradaEn` (lo afirma VIVO-1D2B-03, y los esquemas estrictos de `shared/` lo rechazarían).
+- **La interfaz:** no hay vistas nuevas ni cambiadas; la matriz de avisos y recargas no aplica.
+
+### Cómo aíslan las pruebas del cierre a las demás
+- La lectura de las candidatas es de toda la tabla. Para que el cierre de una prueba nunca toque las sesiones de otro archivo (que corren a la vez en la suite), cada caso de `envivo-cierre-01d2` corre el cierre con un reloj fijo en una ventana propia: el 15 de enero de un año entre 2062 y 2087, a las 18:00 UTC. Ningún otro archivo siembra sesiones abiertas ahí (busqué los años que usan las pruebas: 1987 a 2031, 2099 y 2100).
+- **La nota del manager sobre el reloj** (VIVO-1D2B-06 (a), 10 (d), 11, y también 06 (b) y 09): la entrada de un moderador por la ruta escribe `new Date()`. Esos casos fijan el reloj del proceso con `vi.useFakeTimers({ toFake: ["Date"] })` y `vi.setSystemTime` en la hora de la ventana que el caso necesita (solo `Date`; los temporizadores siguen reales), firman el token dentro de ese reloj y lo sueltan en un `finally` (`conRelojEn`). Así la hora que escribe la ruta es la del estado, y cada mutación pone el caso en rojo (abajo).
+- Los dos casos del consumidor (VIVO-1D2B-05) corren con el reloj real, porque pg-boss procesa el trabajo; el de «con proveedorDeAula» envuelve `estadoDeLaSala` para que toda aula que no es la suya responda 503 (nunca se escribe en otras filas), y su sesión termina en 3 minutos para quedar al principio de la página.
+- La consulta de las candidatas se prueba por reglas y con control (`fallasDeLaLectura`), nunca por una elección de costo: el índice parcial es la única forma sin nodo apagado (§E-01d2.P, punto 4).
+
+### Pruebas requeridas (§E-01d2.5, 01d2b) → archivo y título exacto
+- **VIVO-1D2B-01** (`backend/test/migracion-envivo-01d2.integracion.test.ts`):
+  - la columna, nullable, `timestamptz`, y las filas sin marcar en `NULL` → «VIVO-1D2B-01: la columna cerrada_en existe, es nullable y es timestamptz; las filas creadas antes de marcar quedan en NULL»
+  - el `CHECK` → «VIVO-1D2B-01: cerrada_en sin abierta_en falla por sesiones_en_vivo_cerrada_tras_abrir; con abierta_en pasa»
+  - el índice en `pg_indexes` → «VIVO-1D2B-01: el índice sesiones_en_vivo_abiertas_sin_cerrar_idx existe en pg_indexes con (termina_en, id) y su WHERE»
+  - la lectura por reglas, con y sin marcadora, y el control (§E-01d2.P, punto 4) → «VIVO-1D2B-01: con el recorrido secuencial y el orden apagados, la lectura de las candidatas sale de sesiones_en_vivo_abiertas_sin_cerrar_idx sin ordenar, con y sin marcadora; sin cerrada_en IS NULL no pasa la misma comprobación»
+- **VIVO-1D2B-02** (`backend/src/core/envivo/sesiones-01d2.test.ts`):
+  - `esDelMomento` con `cerradaEn` → «VIVO-1D2B-02: una sesión en su horario y cerrada es de «Anteriores», no de «Próximas»; sin cerradaEn (ausente o null), lo de hoy» y «VIVO-1D2B-02: la fila del cursor de «Próximas» que se cerró entre dos páginas da el 400 del cursor; en «Anteriores» sirve»
+  - `aulaTerminada` (N-02) → «VIVO-1D2B-02: es verdadera con la forma de notFound y con un aula conocida que no corre sin createTime; falsa con un aula creada sin nadie dentro y con una que corre»
+  - el corte y el tope → «VIVO-1D2B-02: el corte es el instante del cierre menos un minuto, y el tope es de 50 por corrida»
+  - `decisionDelCierre`, un caso por rama (M-07) → «VIVO-1D2B-02 cerrar: abierta después de la hora y con abiertaEn igual a inicio (el borde de «Iniciar ahora»), con las dos formas de la terminada»; «VIVO-1D2B-02 nada, abierta a la hora y el aula conocida: creada sin nadie dentro y corriendo con gente dentro»; «VIVO-1D2B-02 anotar: abierta antes de la hora con gente dentro, y con un solo moderador (el maestro la da solo)»; «VIVO-1D2B-02 nada, abierta antes de la hora y el aula conocida sin nadie: creada sin nadie dentro y corriendo vacía»; «VIVO-1D2B-02 nada, abierta antes de la hora y el aula terminada: con las dos formas de la terminada»
+- **VIVO-1D2B-03** (`backend/test/envivo-listas-01d2.integracion.test.ts`):
+  - la clase fuera de «Próximas» (inicios, clase) y en «Anteriores», sin `cerradaEn` → «VIVO-1D2B-03: una sesión de una clase cerrada en su horario sale de «Próximas» de los inicios (alumno y maestro) y de «Próximas» de la clase, y aparece en «Anteriores»; ninguna respuesta lleva cerradaEn»
+  - la sala fuera de «Próximas salas» y en «Salas anteriores», sin `cerradaEn` → «VIVO-1D2B-03: una sala cerrada en su horario sale de «Próximas salas» y de «Próximas» de su invitada, y aparece en «Salas anteriores»; ninguna respuesta lleva cerradaEn»
+  - el cursor → «VIVO-1D2B-03: un cursor de «Próximas» cuya fila se cerró entre dos páginas da 400 con «cursor: no es válido», en la clase y en las salas»
+- **VIVO-1D2B-04** (`backend/test/envivo-cierre-01d2.integracion.test.ts`):
+  - dos aulas, cierra solo la desconocida → «VIVO-1D2B-04: con dos aulas abiertas en su horario, una que el proveedor no conoce y otra que sí, la corrida cierra solo la primera»
+  - creada sin nadie no se cierra; conocida sin correr y sin `createTime` se cierra (N-02) → «VIVO-1D2B-04: un aula creada sin nadie dentro (se conoce) no se cierra; una que el doble da como conocida, sin correr y sin createTime (N-02), se cierra»
+  - después del corte, pasada su hora de fin, todavía sin empezar, y sin candidatas sin llamadas → «VIVO-1D2B-04: no se preguntan una abierta después del corte, una que ya pasó su hora de fin ni una que todavía no empieza; sin candidatas, ninguna llamada al proveedor» (lo de «todavía no empieza» con su mutación lo fija además VIVO-1D2B-10 (a), como pide el plan)
+- **VIVO-1D2B-05** (ídem):
+  - 503 de una de dos → «VIVO-1D2B-05: un 503 de una de dos aulas cierra solo la otra y deja un aviso warn con la cifra y la causa limpia, sin meetingID»
+  - error de la base → «VIVO-1D2B-05: un error de la base se propaga»
+  - sin `proveedorDeAula` → «VIVO-1D2B-05: sin proveedorDeAula (el consumidor sin la dependencia) no hay cierre, y el sondeo de grabaciones corre igual»
+  - el tope (M-07) → «VIVO-1D2B-05 (M-07, el tope): con 60 sesiones a su hora que el doble ya no conoce, la corrida pregunta por las 50 de termina_en más temprano y las cierra, y la siguiente por las otras 10; con 60 que siguen en uso, cada corrida pregunta por las mismas 50»
+  - (caso propio, ver «Desviaciones») → «VIVO-1D2B-05: con proveedorDeAula, la corrida del consumidor cierra después del sondeo de grabaciones»
+- **VIVO-1D2B-06** (ídem): (a) → «VIVO-1D2B-06 (a): el cierre lee «no la conoce», un moderador entra por la ruta antes de que el cierre escriba, y la sesión no se cierra: abierta_en ya es posterior al corte»; (b) → «VIVO-1D2B-06 (b): el cierre escribe primero y el moderador entra después por la ruta: queda abierta (cerrada_en en NULL)»; (c) → «VIVO-1D2B-06 (c): con la fila retenida por una transacción de la prueba (FOR UPDATE), el cierre termina sin esperarla y la deja sin cerrar; la corrida siguiente, ya suelta, la cierra»
+- **VIVO-1D2B-07** (ídem) → «VIVO-1D2B-07: con la clase en borrado (su transacción retenida después de tomar la clase y borrar sus sesiones), el cierre no espera ni falla, y no hay 40P01» (la pausa es `ejecutorConPausa("clase.deleteMany", …)` dentro de `borrarClaseDefinitivamente`: la cascada ya tomó las sesiones)
+- **VIVO-1D2B-08** (ídem) → «VIVO-1D2B-08: leerSesionesParaSondeo devuelve la sesión cerrada y su grabación se registra»
+- **VIVO-1D2B-09** (ídem) → «VIVO-1D2B-09: una sala abierta a su hora y cerrada por el cierre sale de «Próximas» de su invitada y de «Próximas salas»; el administrador la vuelve a abrir con «Iniciar» y vuelve a «Próximas»»
+- **VIVO-1D2B-10** (ídem): (a) → «VIVO-1D2B-10 (a): abierta a las 17:30 y olvidada por el proveedor desde las 17:35: las corridas de las 17:40, 17:50 y 18:00 no preguntan por ella, la de las 18:10 la pregunta una vez, ninguna la anota ni la cierra, y a las 18:30 sigue en «Próximas» de la clase y del inicio del alumno»; (a′) → «VIVO-1D2B-10 (a′): abierta a las 17:55 sin que entre nadie más, con el aula que corre vacía o creada sin nadie dentro, olvidada desde las 18:15: ninguna corrida la anota ni la cierra, y a las 18:30 sigue en «Próximas»»; (b) y (g) → «VIVO-1D2B-10 (b) y (g): abierta a las 17:55 y con gente dentro a las 18:10 (también con un solo moderador): esa corrida deja abierta_en en 18:10 y no la cierra; a las 18:20 sigue con gente y no se cierra; a las 18:30 el doble no la conoce y se cierra»; (h) → «VIVO-1D2B-10 (h): abierta a las 17:55, con gente a las 18:00 (cuando la corrida todavía no la mira) y olvidada desde las 18:06: ninguna corrida la anota ni la cierra; con un 503 a las 18:10 y olvidada a las 18:20, igual»; (c) → «VIVO-1D2B-10 (c): abierta a las 18:00 y olvidada a las 18:30 (la caída a media clase): se cierra»; (d) → «VIVO-1D2B-10 (d): abierta a las 17:30 y olvidada; el maestro entra por la ruta a las 18:05: desde ahí cuenta como abierta a la hora, y olvidada a las 18:20, se cierra»; (e) → «VIVO-1D2B-10 (e): «Iniciar ahora», con inicio igual a la hora de creación y la entrada un instante después, olvidada en la corrida siguiente: se cierra»; (f) → «VIVO-1D2B-10 (f): una sala abierta antes de su hora y olvidada no se cierra; otra, con gente después de su hora, se anota»
+- **VIVO-1D2B-11** (ídem): la anotación y la segunda corrida → «VIVO-1D2B-11: la anotación escribe solo abierta_en, y solo en las sesiones abiertas antes de la hora, ya empezadas y con gente dentro; una segunda corrida con gente dentro no vuelve a escribir»; la fila retenida → «VIVO-1D2B-11: con la fila retenida por una transacción de la prueba (FOR UPDATE), la anotación termina sin esperarla y no la toca; la corrida siguiente, ya suelta, la anota»; el moderador en medio → «VIVO-1D2B-11: un moderador que entra entre la lectura del estado y la escritura, con una hora distinta de la de la corrida, conserva su hora: la anotación vuelve a comprobar abierta_en < inicio»
+- **VIVO-1D2B-12** (ídem): → «VIVO-1D2B-12: cerrarAulas cierra la fila que cumple todo, y no cambian una con abierta_en < inicio, una con abierta_en >= corte, una ya cerrada (conserva su cerrada_en) ni una que cumple todo pero no está en ids» y «VIVO-1D2B-12: anotarAulasEnUso deja abierta_en = ahora en la fila que cumple todo, y no cambian una con abierta_en >= inicio, una con inicio > corte, una ya cerrada ni una que no está en ids»
+- **Autorización:** sin rutas nuevas ni cambiadas; las pruebas de autorización de siempre pasaron en la suite completa. «Ninguna respuesta lleva `cerradaEn`» lo afirma VIVO-1D2B-03 (y los `strictObject` de `shared/`).
+- **«La entrada de un alumno no escribe nada»:** sin prueba nueva, como dice el plan; las de hoy pasaron en la suite.
+
+### Conteos
+- `npx vitest list src/core/envivo/sesiones-01d2.test.ts test/migracion-envivo-01d2.integracion.test.ts test/envivo-cierre-01d2.integracion.test.ts test/envivo-listas-01d2.integracion.test.ts`, contado con `grep -ac "VIVO-1D2B"`: **43 casos** (`sesiones-01d2` 9, `migracion-envivo-01d2` 4, `envivo-cierre-01d2` 27, `envivo-listas-01d2` 3).
+- La selección del plan (línea 479), pegada en Git Bash con `.` (en Git Bash, `rg` es una función de la sesión): `pruebas que leen el código: 48; pruebas de las rutas y las funciones que cambian: 236; unión: 253`. Archivos de la suite: `npx vitest list --filesOnly | grep -ac "\.test\.ts"` → **364**. 253 de 364 es el 69,5 %, más de dos tercios: **corrí la suite completa del backend** (`npm run test`), como manda el plan.
+- La suite completa reúne los 364 archivos: los 360 de antes y los 4 nuevos.
+
+### Verificación, desde `backend/` (una corrida a la vez; Docker con los dos contenedores de `infra/` y el de Ryuk de la corrida)
+- `npm run lint` → última línea: `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (sin errores; antes, `All matched files use Prettier code style!`).
+- `npm run build` → `> tsc -p tsconfig.json` (exit 0).
+- `npx prisma validate` → `The schema at prisma\schema.prisma is valid 🚀`.
+- `npm run test` (una vez) → `Test Files  364 passed (364)` · `Tests  4515 passed (4515)` · `Duration  267.47s`.
+- **PA-07** sobre la salida de la suite (`grep -a -c -w`): `40P01` 0, `deadlock detected` 0, `23503` 0, `55P03` 0, `P2028` 6; 10 líneas de nivel 50 («Error no controlado») y 11 respuestas con `statusCode` 500. Las seis `P2028` son `warn` de `tx.sesion.*` de `adapters/db/sesiones.ts` (las sesiones de autenticación), las mismas cifras que en la suite de 01d2a: las provocan pruebas de otros encargos; ninguna viene del cierre.
+- **Ningún otro rojo:** la suite completa quedó en verde, sin tocar ninguna prueba existente ni ninguna `*.ataque`.
+- El frontend y `shared/` no se tocan: no corrí sus suites.
+
+### Mutaciones (34; copia previa, un solo cambio por ancla única, corrida, restauración desde la copia y comparación byte a byte; todas sobre archivos de "Se toca")
+El script: `node mutar-01d2b.js` (en el scratchpad de la sesión). Archivos de prueba de cada corrida: `CORE` = `sesiones-01d2.test.ts`, `CIERRE` = `envivo-cierre-01d2`, `LISTAS` = `envivo-listas-01d2`.
+
+| # | Mutación (plan) | Corrida | Resultado | Caso que la detecta |
+|---|---|---|---|---|
+| K1 | «cerrar» sin `abiertaEn >= inicio` en la regla | CORE | 1 failed | 02 nada, abierta antes de la hora y el aula terminada |
+| K2 | `>` en lugar de `>=` | CORE | 1 failed | 02 cerrar (el borde `abiertaEn = inicio`) |
+| K3 | «cerrar» con `!estado.abierta` (también la de VIVO-1D2B-04) | CORE + CIERRE | 2 failed | 02 nada, abierta a la hora (creada sin nadie); 04 creada sin nadie |
+| K4 | «anotar» solo con `abierta` | CORE + CIERRE | 3 failed | 02 nada antes de la hora (corre vacía); 10 (a′); 11 |
+| K5 | «anotar» solo con el aula conocida | CORE + CIERRE | 3 failed | 02 nada antes de la hora (creada sin nadie); 10 (a′); 11 |
+| K6 | «anotar» sin `abiertaEn < inicio` | CORE | 1 failed | 02 nada, abierta a la hora (corre con gente) |
+| K7 | `participantes > moderadores` | CORE | 1 failed | 02 anotar (un solo moderador) |
+| K8 | `esDelMomento` de próximas sin `!cerrada` | CORE | 2 failed | 02 esDelMomento y el cursor |
+| C1 | cerrar sin mirar `abierta_en` (regla **y** `UPDATE`) | CIERRE | 5 failed | 10 (a), (a′), (h), (f); 12 cerrarAulas |
+| C2 | `cerrarAulas` sin `abierta_en < $corte` | CIERRE | 2 failed | 06 (a); 12 cerrarAulas |
+| C3 | sin la anotación | CIERRE | 4 failed | 10 (b) y (g); 10 (f); 11 (dos casos) |
+| C4 | la lectura sin `inicio <= corte` | CIERRE | 2 failed | 10 (a) (las llamadas de 17:40 a 18:00); 04 (todavía no empieza) |
+| C5 | sin `inicio <= corte` en la lectura **y** en la anotación | CIERRE | 5 failed | 10 (h); 10 (a); 10 (b) y (g); 04; 12 anotarAulasEnUso |
+| C6 | `marcarSesionAbierta` sin `cerradaEn: null` | CIERRE | 1 failed | 06 (b) |
+| C7 | `marcarSalaAbierta` sin `cerradaEn: null` | CIERRE | 1 failed | 09 |
+| C8 | la entrada escribe `abierta_en` solo si es nula | CIERRE | 4 failed | 10 (d); 06 (a) y (b); 11 (el moderador en medio) |
+| C9 | «anotar» sin `abiertaEn < inicio` en la regla **y** en el `UPDATE` | CIERRE | 5 failed | 11 (la segunda corrida); 11 (el moderador); 04; 05 el tope; 12 |
+| C10 | el `UPDATE` de la anotación sin `abierta_en < inicio` | CIERRE | 2 failed | 11 (el moderador en medio); 12 anotarAulasEnUso |
+| C11 | la anotación sin `SKIP LOCKED` | CIERRE | 1 failed | 11 (la fila retenida: «La anotación esperó la fila retenida») |
+| C12 | el cierre sin `SKIP LOCKED` | CIERRE | 2 failed | 06 (c); 07 |
+| C13 | sin el tope | CIERRE | 1 failed | 05 el tope (la primera corrida pregunta por 60) |
+| C14 | `cerrarAulas` sin `id = ANY($ids)` | CIERRE | 7 failed | 12 cerrarAulas, y 04, 05, 06 (c), 07 |
+| C15 | `cerrarAulas` sin `cerrada_en IS NULL` | CIERRE | 1 failed | 12 cerrarAulas (la ya cerrada) |
+| C16 | `anotarAulasEnUso` sin `id = ANY($ids)` | CIERRE | 4 failed | 12 anotarAulasEnUso, y 10 (b) y (g), 10 (f), 11 |
+| C17 | `anotarAulasEnUso` sin `cerrada_en IS NULL` | CIERRE | 1 failed | 12 anotarAulasEnUso (la ya cerrada) |
+| C18 | `anotarAulasEnUso` sin `inicio <= $corte` | CIERRE | 1 failed | 12 anotarAulasEnUso (`inicio > corte`) |
+| C19 | `cerrarAulas` sin `abierta_en >= inicio` | CIERRE | 1 failed | 12 cerrarAulas (`abierta_en < inicio`) |
+| C20 | el consumidor sin el cierre | CIERRE | 1 failed | 05 con proveedorDeAula |
+| L1 | «Próximas» de los inicios sin `cerrada_en IS NULL` (rama de clases) | LISTAS | 1 failed | 03 la clase |
+| L2 | ídem, rama de salas | LISTAS | 1 failed | 03 la sala |
+| L3 | `filtroDelMomento` de próximas sin `cerradaEn: null` | LISTAS | 2 failed | 03 la clase y la sala |
+| L4 | `filtroDelMomento` de anteriores sin la cerrada | LISTAS | 2 failed | 03 la clase y la sala |
+| L5 | la fila del cursor de la clase sin `cerradaEn` | LISTAS | 1 failed | 03 el cursor |
+| L6 | la fila del cursor de las salas sin `cerradaEn` | LISTAS | 1 failed | 03 el cursor |
+
+- Las 34 quedaron «restaurado idéntico (byte a byte)», y `sha256sum -c` de los seis archivos mutados contra sus hashes de antes da `OK` en todos.
+- **El control de VIVO-1D2B-01** (la lectura sin `AND cerrada_en IS NULL`) sustituye a la mutación de la sentencia, como en §E-01d2.P: da «sin el índice parcial» (el caso pasa porque lo contiene).
+- **Sin guarda propia** (como declara el plan): VIVO-1D2B-10 (c), (e) y (f) fijan que la caída a media clase, «Iniciar ahora» y las salas siguen la misma regla; aun así, (f) cae con C1, C3 y C16.
+
+### Hermanos y estados vecinos del mecanismo (no hay hallazgos; los listo por la regla de la matriz)
+- **Las dos entradas de un moderador** (`marcarSesionAbierta` y `marcarSalaAbierta`): las dos borran `cerrada_en` (C6 y C7).
+- **Las tres listas** («Próximas» de los inicios, la de una clase y la de las salas) y sus dos momentos, más la fila del cursor de cada una: todas leen `cerrada_en` (L1 a L6).
+- **Los estados del cierre:** sin candidatas, abierta a la hora y terminada (las dos formas), conocida sin nadie, corriendo con gente, abierta antes de la hora (terminada, vacía, sin nadie, con gente, con un solo moderador), un 503, la fila tomada por la entrada, por la prueba y por el borrado definitivo, el moderador antes y después del cierre, el tope y la página siguiente: cada uno tiene su caso arriba.
+- **La anotación:** primera corrida, segunda corrida con gente, fila retenida, moderador en medio, y las cuatro condiciones de su `UPDATE`.
+
+### Desviaciones
+- **`procesarCierreDeAulas(deps, repositorio?)`:** el plan la nombra `procesarCierreDeAulas(deps)`. Le sumé un segundo parámetro opcional, el repositorio (como `procesarSondeoDeGrabaciones`), solo para que VIVO-1D2B-05 haga fallar la base. Se llama igual con un solo argumento.
+- **Nombres que el plan no da:** `AULAS_POR_PAGINA_DEL_CIERRE` y `corteDelCierre` en `core/envivo/sesiones.ts`; `filtroDelMomento`, exportado de `adapters/db/sesiones-en-vivo.ts` y usado también por `salas.ts`, para que las dos listas tengan un solo filtro; `DependenciasDelConsumidorDeEnVivo` en el worker.
+- **Un caso de más:** «VIVO-1D2B-05: con proveedorDeAula, la corrida del consumidor cierra después del sondeo de grabaciones». Sin él, quitar el cierre del consumidor no ponía nada en rojo (C20).
+- **La entrada de un moderador en las pruebas:** fijé el reloj del proceso con `vi.setSystemTime` (la opción que dio el manager), solo `Date`, en un `finally`.
+- Nada más. Toqué solo los 16 archivos de "Se toca" (`git status`), y `git diff --quiet 5f9a698 -- shared frontend infra .claude AGENTS.md CLAUDE.md docs/DESIGN.md` no da diferencias. No toqué ninguna `*.ataque` (`git diff --name-only 5f9a698 -- 'backend/**/*.ataque.test.ts'` da 0 líneas), ni el cliente generado a mano, ni `infra/`.
+
+### SHA-256 de los archivos de la entrega
+```
+ca864dc94c87e37732ebc74ab8bb7c135446535939a3ef1b7817e77125ee74eb  backend/prisma/schema.prisma
+149d3c1f6bba339de864080e666572552895a4d49c5e808d278eac2ea856591a  backend/prisma/migrations/20261207022732_envivo_01d2_cerrada_en/migration.sql
+b9080227f8c50bf05730ac6201123dc2ccd9e72560a94aa93533aec865774b53  backend/src/core/envivo/sesiones.ts
+7089e0518e4b60d08868a6203b60ecf94da9f9757d50d4fd974425682e2b2ade  backend/src/adapters/db/grabaciones.ts
+852926ac5cc4688807cb8a8abae00f89fc23f36259192763c7b0ef7abe49c79a  backend/src/adapters/db/sesiones-en-vivo.ts
+bf95ceb85825c24ab91fe077d87ee48486188fd4d452605366a7b598f1d284f1  backend/src/adapters/db/salas.ts
+f8e151c947a746a1175eafd90a85ae8e31a19ba9a25ab6d70344913578bf65f4  backend/src/adapters/db/proximas.ts
+6970cc28531abe3cf37eb74de471720eafef5acda1b9219598b03b3c2f9690fb  backend/src/adapters/db/index.ts
+0631bd367ea6b8bf70d2f0cca8c611a368f7b418be77f2e7217c432bb18d83d8  backend/src/workers/envivo.ts
+6bc3278c5c61bccac002a6a4dccf6fab75e2f3d28feefbe5a6157dcf23a477d9  backend/src/worker.ts
+ba5723026d0dc3e60c0ad0132c88f38d22ceb9b940075ab5efe6fee0f86954dc  backend/src/adapters/README.md
+84a80858b4d425aa7db6cd4cc8166eee1aa602c8378d0b1bcc9a6c42adcc3ec2  backend/src/workers/README.md
+62fbf1d28b60a2f12958e23d5f9dbcb29e174de2451b9537a9d8e3ff88695bc3  backend/src/core/envivo/sesiones-01d2.test.ts
+fd7ba0172e41a24e8d74fa461560336e1047f18137ce10928a5dc470ecf97828  backend/test/migracion-envivo-01d2.integracion.test.ts
+e52da393344cb94430f331c4b459c9b822eafd135bc006a03edf4397f0bc7c2c  backend/test/envivo-cierre-01d2.integracion.test.ts
+9a62ddc268c16a0240f232b3de1869fd410ce4a731284ebbd0f9b81a298fc857  backend/test/envivo-listas-01d2.integracion.test.ts
+```
+
+### Pendiente o fuera de alcance
+- El comentario de la sección de ENVIVO-01b de `adapters/README.md` («Próximas es `termina_en >= ahora`… y pasadas, `termina_en < ahora`») describe la regla de antes; la sección nueva de 01d2b la completa. No lo reescribí para no salirme de lo que pide el plan.
+- Los documentos del cierre de ENVIVO (ESSENTIALS, ARCHITECTURE §8 y §14) van con DH-52 (a), al cierre; no se adelantan.
+
+## ENVIVO-01ja · Implementación (2026-12-07)
+
+**Plan:** `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md`, 8645 líneas, SHA-256 `3855a000a113dc2881d90264579fefd684f76e808da2ce8ebaa5208a5d0282ff` hasta la PARADA-3; desde §E10.P, 8763 líneas, SHA-256 `3a0f891bf8161972c83df7286050bc20775b173efe79380eb7b1b76dde170523` (verificado antes de 9b). Manda §E10 (§E10.4 a §E10.11, §E10.14, §E10.R y §E10.P).
+**Base de "No se toca":** `c99bb14` (el commit de 01d2b).
+**Estado:** TERMINADO. Pasos 1 a 10 de §E10.14. Las corridas con Docker y Prisma del paso 3 en adelante son del 2026-12-07 (autorización del humano para ese día: «Sí: Docker encendido, red de casa»); las del 2026-12-06 terminaron antes de las 00:00. Sin interfaz: 01ja no tiene vistas, así que no lleva matriz de avisos y recargas.
+
+### La migración (PARADA-2)
+- Línea base (antes de tocar `schema.prisma`, 2026-12-06 23:48): `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script | sha256sum` → `e69c9f21be2b53770b13ea52bf6c4f304a9fc86b41f1e932729ec2de45574341`; la salida completa es `-- This is an empty migration.` y una línea vacía; líneas con `CONSTRAINT` o `INDEX` (N-43): ninguna.
+- `schema.prisma`: `SerieEnVivo` (con el comentario de §E10.5, partido en líneas de 100), `serieId` y `serie` en `SesionEnVivo` con `@@index([serieId, inicio])` y su comentario, el comentario del modelo con «serie_id agrupa las sesiones de una serie (ENVIVO-01ja).» y `seriesEnVivo` en `Clase`. `npx prisma validate` y `npx prisma format`, solo en `backend/`.
+- `npx prisma migrate dev --create-only --name envivo_01j_series` (sin aviso de desviación ni preguntas) → `backend/prisma/migrations/20261207054903_envivo_01j_series/`. Lo que generó Prisma (guardado aparte antes de editar, SHA-256 `494a480e6d987aa1a13972fdf0a82164a8356a0f4a93960a098ce65610fcbbcf`) trae las mismas sentencias, en el mismo orden, que el literal; la única diferencia es el espaciado de `ADD COLUMN     "serie_id"`. Sin la cabecera ni el bloque «A mano», como se esperaba.
+- `migration.sql`: las líneas 289 a 333 del plan, tal cual (`sed -n '289,333p'`); `cmp`: idéntico. 45 líneas, LF, salto final. SHA-256 `2290b164c1987f3bfab5fa601ec06cd5356552988557b1dbec922be61390fec4`, el mismo antes y después de `migrate dev`. PARADA-2: el orquestador lo cotejó y el humano confirmó por escrito («Sí, aplícala (Recomendada)»).
+- 2026-12-07: `npx prisma migrate dev` aplicó solo `20261207054903_envivo_01j_series` («Your database is now in sync with your schema.»), sin crear otra; `npx prisma validate` → `The schema at prisma\schema.prisma is valid 🚀`; `npx prisma generate` → `✔ Generated Prisma Client (7.10.0) to .\src\adapters\db\generated in 188ms`.
+- **Comprobación final (M-10):** el mismo `migrate diff` → `e69c9f21be2b53770b13ea52bf6c4f304a9fc86b41f1e932729ec2de45574341`, igual que la línea base (`-- This is an empty migration.`); `rg -c "series_en_vivo|serie_id|zona"` sobre esa salida: ninguna coincidencia (`rg` salió con 1). Los tres `CHECK` no aparecen.
+
+### PARADA-3 (paso 9, 2026-12-07): un rojo fuera de la lista cerrada
+- Selección del backend de §E10.10, desde `backend/`. Cifras: `pruebas que leen el código: 50; pruebas de las rutas y las funciones que cambian: 221; unión: 238`; `npx vitest list --filesOnly | grep -ac "\.test\.ts"` → 370 (64,3 %, menos de dos tercios: corre la selección).
+- Con `npx vitest run …`, tal cual, no arrancó: «La línea de comandos es demasiado larga.» (el envoltorio de `npx` pasa por `cmd`, límite de 8191 caracteres). Repetida con el mismo comando y un solo cambio, el lanzador `node ../node_modules/vitest/vitest.mjs run` (el remedio que el orquestador indicó para el frontend). Desviación declarada.
+- Última línea: `Tests  1 failed | 3203 passed (3204)` (`Test Files  1 failed | 244 passed (245)`).
+- PA-07 sobre esa salida (`grep -a -c -w`): `40P01` 0 · `deadlock detected` 0 · `23503` 0 · `P2028` 6 (la línea base) · `55P03` 0.
+- El rojo: `test/lecturas-fx-r2.ataque.test.ts`, el caso «O-4: en backend/src solo se borran clases, … sesiones en vivo, invitaciones de sala, referencias de grabaciones y vínculos entre clases; nada borra enlaces_registro ni usuarios». La lista exacta de modelos que se borran recibe `"serieEnVivo"` de más. Viene de `src/adapters/db/series-en-vivo.ts:290`: `tx.serieEnVivo.deleteMany({ where: { id: ancla.serieId, sesiones: { none: {} } } })`, el borrado que §E10.8 pide («si no queda ninguna, la serie se borra (`deleteMany` con `sesiones: { none: {} }`)») y que VIVO-1JA-20 comprueba.
+- El inventario de §E10.10 no nombra esta prueba (solo C-57 y la lista cerrada `clases-archivadas-matriz`). Es una `*.ataque`: no la toco. La selección del frontend y el resto del paso 9 y del paso 10 no corrieron.
+- Propuesta para el arquitecto, sin aplicar: un C-58 del tester en `lecturas-fx-r2.ataque.test.ts:988` que sume `"serieEnVivo"` después de `"puntajeRubrica"`, con un comentario como los de C-3 y C-7 («// ENVIVO-01ja, C-58 (§E10.8): cancelar «esta y las siguientes» desde la primera borra la serie sin sesiones con serieEnVivo.deleteMany.»), y que el título sume «series en vivo». La otra salida sería no borrar la serie, pero eso contradice §E10.8 y VIVO-1JA-20.
+
+### Tras §E10.P (2026-12-07): 9a del tester, 9b y 9c
+- 9a (tester, ronda 0 bis): C-58 en `backend/test/lecturas-fx-r2.ataque.test.ts`. No lo toqué. `backend/src/adapters/db/series-en-vivo.ts` sigue en SHA-256 `a656fce497a4601c6846c6b4e95290bb9ff2fa3146612e8777ab3f4a0bd43d8b` (`sha256sum`, comprobado antes de 9b): es el mío, sin cambio.
+- **9b, la selección del backend** (§E10.10, línea 870 del plan; `cmp` contra el script guardado: idéntico). Desde `backend/`, en Git Bash, con el lanzador `node ../node_modules/vitest/vitest.mjs run` en lugar de `npx vitest run` (N-53).
+  - Cifras de la corrida: `pruebas que leen el código: 50; pruebas de las rutas y las funciones que cambian: 221; unión: 238`. Las dos listas no están vacías.
+  - `npx vitest list --filesOnly | grep -ac "\.test\.ts"` → 370: 238/370 = 64,3 %, por debajo de dos tercios, así que corrió la selección.
+  - Última línea: `Tests  3204 passed (3204)` (`Test Files  245 passed (245)`); el script terminó con `salida=0`.
+  - PA-07 (`grep -a -c -w`): `40P01` 0 · `deadlock detected` 0 · `23503` 0 · `P2028` 6 (la línea base de 01d2b) · `55P03` 0.
+  - Dentro: C-57 (`sesiones-y-cadena.ataque`), O-4 con C-58 (`lecturas-fx-r2.ataque`), ADM-T1A09 (`clases-archivadas-r1.ataque`), la lista cerrada (`clases-archivadas-matriz`) y los cinco archivos de VIVO-1JA, todos en verde.
+
+### Pruebas requeridas → archivo y título exacto
+Los títulos se copiaron del código (`describe` › `it`).
+
+**`backend/src/core/envivo/series-01j.test.ts`**
+- VIVO-1JA-01 › «[1, 3, 5] ⇔ 21, los 7 ⇔ 127, [7] ⇔ 64, en orden; 0 y 128 dan []».
+- VIVO-1JA-02:
+  - «los ejemplos fijos de §E10.11»;
+  - «DH-67 (b): el lunes 2027-03-08 a las 06:30 UTC es domingo a las 22:30 en Tijuana»;
+  - «la regla por propiedad en cada minuto del día de cambio (%s, %s)», 8 filas: Nueva York, Madrid, Tijuana y Lord Howe, dos fechas cada una;
+  - «control: con la regla «la más tardía», la hora repetida falla».
+- VIVO-1JA-03:
+  - «seis meses de calendario, con el día recortado al último del mes»;
+  - «sumarDias y diaDeLaSemana cruzan fin de mes, fin de año y el 29 de febrero».
+- VIVO-1JA-04:
+  - «lunes, miércoles y viernes de dos semanas ⇒ 6, en orden, uno por fecha»;
+  - «en Tijuana, cruzando el 2027-03-14, la hora local se mantiene y el UTC cambia»;
+  - «desde = hasta: 1 si el día está en dias y 0 si no».
+- VIVO-1JA-05:
+  - «cada error, en el orden de §E10.6, con su campo y su texto exacto»;
+  - «desde = hoy con la hora de hoy ya pasada: la primera es la siguiente fecha, sin error»;
+  - «el borde de 366 días: pasa a 366 días justos y falla un minuto después»;
+  - «en «cola», «antes de hoy» no aplica y los textos son los de «esta clase»»;
+  - «la serie más larga da una sesión por día entre las dos fechas, nunca más de 185».
+- VIVO-1JA-06 › «acepta las zonas IANA y rechaza las que no lo son».
+- VIVO-1JA-07:
+  - «lanzan VALIDACION con «campo: texto»»;
+  - «el título vacío da el texto de hoy de validarSesion»;
+  - «cada sesión lleva terminaEn = inicio + duración, y la máscara de los días».
+- VIVO-1JA-08:
+  - «el orden: 404, sin serie, abierta, terminada y otra versión»;
+  - «con terminaEn = ahora sigue en «Próximas»; sin versionEnviada no compara versiones».
+- VIVO-1JA-09:
+  - «sin serie, el objeto de hoy, sin la llave serie»;
+  - «con serie: maestro y admin con version y zona; el alumno sin ninguna; pasa el esquema».
+- VIVO-1JA-10:
+  - «dias: el texto exacto que arma validarCuerpo (N-34)»;
+  - «hora, desde y hasta»;
+  - «editarSiguientesSchema exige version e ignora desde y zona»;
+  - «las tres respuestas son strictObject: sin llaves de más y con ≥ 1 donde lo piden».
+
+**`backend/test/migracion-envivo-01j.integracion.test.ts`**: VIVO-1JA-11, 6 casos.
+- «VIVO-1JA-11: serie_id es uuid nullable; las columnas de series_en_vivo tienen sus tipos (hasta es date y zona text NOT NULL)».
+- «VIVO-1JA-11: series_en_vivo_dias rechaza 0 y 128 y acepta 1 y 127».
+- «VIVO-1JA-11: series_en_vivo_zona rechaza '' y 65 caracteres y acepta 1 y 64».
+- «VIVO-1JA-11: sesiones_en_vivo_serie_solo_en_clase rechaza una sala con serie y acepta una sesión de clase con serie».
+- «VIVO-1JA-11: borrar una serie deja sus sesiones con serie_id en NULL; borrar la clase borra sus series; las filas sin serie quedan en NULL».
+- «VIVO-1JA-11: con el recorrido secuencial, el de mapa de bits y el orden apagados, las dos lecturas de la cola salen de un índice (serie_id, inicio, …) y la última sin ordenar; el control por título no pasa la regla del índice».
+
+**`backend/test/envivo-series-01j.integracion.test.ts`**
+- VIVO-1JA-12 › «VIVO-1JA-12: 201 { sesionesProgramadas: 6 }; 1 serie (días 21, hasta, zona, versión 0) y 6 sesiones con su meeting_id, su termina_en y su trabajo CLASE_POR_COMENZAR created a inicio − 15 min».
+- VIVO-1JA-13 › «VIVO-1JA-13: un alGuardar que encola y después lanza no deja serie, sesiones ni trabajos; con el createMany que falla (autor inexistente), alGuardar no se llama y no queda nada».
+- VIVO-1JA-14 › «VIVO-1JA-14: con %s, alGuardar, alReprogramar y alCancelar se llaman una vez cada uno con las listas completas», con 2 filas: «6 sesiones» y «60 sesiones».
+- VIVO-1JA-15 › «VIVO-1JA-15: el maestro recibe serie { id, dias, hasta, zona, version }; el alumno sin version ni zona; una sesión suelta, sin la llave serie».
+- VIVO-1JA-16:
+  - «VIVO-1JA-16: cada campo con su mensaje exacto «campo: texto», y nada se escribe»;
+  - «VIVO-1JA-16: «Etc/GMT+5» en el cuerpo del POST se acepta y se guarda tal cual».
+- VIVO-1JA-17:
+  - «VIVO-1JA-17: desde la tercera, a martes y jueves a las 19:00 con otra fecha de fin: las dos primeras siguen; las 4 de la cola salen con sus trabajos cancelled; las nuevas con serie, 19:00 y trabajos created; la serie con días 10, la fecha nueva y versión 1; la movida con «Solo esta» también se reemplaza»;
+  - «VIVO-1JA-17: la zona guardada: una serie de Ciudad de México los lunes a las 00:30, cambiada desde la segunda con una zona «America/Tijuana» de más, sigue en lunes a las 00:30 de Ciudad de México; sin la zona de más da lo mismo».
+- VIVO-1JA-18:
+  - «VIVO-1JA-18: una abierta en la cola se conserva con su id, su abierta_en y su trabajo vivo; su fecha no se repite y sesionesConservadas es 1»;
+  - «VIVO-1JA-18: una sesión de la serie anterior al ancla en el mismo día ocupa su fecha y no cuenta como conservada». Este caso es de más: lo agregué porque la mutación J7 sobrevivía.
+- VIVO-1JA-19:
+  - «VIVO-1JA-19: un ancla que no existe, de otra clase o una sala ⇒ 404, en las rutas 23 y 24»;
+  - «VIVO-1JA-19: un ancla sin serie ⇒ 409 SESION_SIN_SERIE; un ancla abierta ⇒ 409 SESION_YA_INICIADA, también con la versión vieja»;
+  - «VIVO-1JA-19: un ancla que terminó sin abrirse ⇒ 409 SESION_TERMINADA en las rutas 23 y 24, y las pasadas sin abrir que la siguen no se tocan (N-33)»;
+  - «VIVO-1JA-19: una versión vieja ⇒ 409 SERIE_MODIFICADA»;
+  - «VIVO-1JA-19: sin sesiones que crear tras quitar las ocupadas ⇒ 400 en hasta; hasta a más de 6 meses del ancla ⇒ 400».
+- VIVO-1JA-20:
+  - «VIVO-1JA-20: desde la tercera: salen las de la cola con sus trabajos cancelled, las anteriores siguen; hasta pasa a la última que queda y la versión sube; la respuesta es exacta»;
+  - «VIVO-1JA-20: con el ancla en la primera, la serie se borra»;
+  - «VIVO-1JA-20: las abiertas se conservan y se cuentan; hasta es la fecha de la última que queda»;
+  - «VIVO-1JA-20: el DELETE va sin consulta: con «%s» de más, hasta es la fecha local de la última en la zona guardada (lunes, en Ciudad de México a las 00:30)», con 3 filas.
+- VIVO-1JA-21 › «VIVO-1JA-21: la ruta 3 la deja en su serie (la respuesta trae serie); la ruta 4 borra solo esa».
+- VIVO-1JA-22:
+  - «VIVO-1JA-22 (a): una candidata que se abre mientras el cambio de la cola la espera se conserva con su trabajo vivo; su fecha no se repite y la respuesta cuenta 1 conservada»;
+  - «VIVO-1JA-22 (b): dos cambios de la cola de la misma serie con la misma versión, formados en orden detrás de la clase: uno da 200 y el otro 409 SERIE_MODIFICADA; queda un solo juego de sesiones»;
+  - «VIVO-1JA-22 (c): una serie de una sola sesión, con el ancla abierta en medio, al cancelar: 409 SESION_YA_INICIADA y nada cambia»;
+  - «VIVO-1JA-22 (d1): el borrado definitivo toma la clase primero: programarSerie espera, no encuentra la clase y lanza 403; no queda serie, sesión ni trabajo, y alGuardar no se llamó»;
+  - «VIVO-1JA-22 (d2): programar toma la clase primero: el borrado espera, ve las sesiones nuevas, cancela sus trabajos en su única llamada y las borra con la serie».
+- VIVO-1JA-23 › «VIVO-1JA-23: una clase archivada con una serie de 6: al borrarla no quedan serie ni sesiones y sus 6 trabajos quedan cancelled».
+- VIVO-1JA-24 › «VIVO-1JA-24: los 7 días a las 18:00 en America/Tijuana, cruzando su primer cambio de horario desde hoy + 3 días: todas a las 18:00 locales, con dos desfases UTC».
+
+**`backend/test/envivo-series-autorizacion-01j.integracion.test.ts`**: VIVO-1JA-25.
+- «VIVO-1JA-25 (%s): sin token 401; estudiante 403 ROL_NO_PERMITIDO; restringido 403 ACCESO_RESTRINGIDO; cambio pendiente 403 CAMBIO_DE_CONTRASENA_REQUERIDO; maestro de otra clase, lo mismo que la ruta 2; ids mal formados 400; y nada se escribe», con 3 filas: programar, cambiar y cancelar.
+- «VIVO-1JA-25 (%s): en una clase archivada, 409 CLASE_ARCHIVADA y nada se escribe», con 3 filas.
+- «VIVO-1JA-25: el %s de la clase puede %s (%i), y la respuesta lleva solo sus conteos», con 6 filas: maestro y admin, por cada ruta.
+- «VIVO-1JA-25: sin estado de pago: la lista de la ruta 1 como alumno, recorrida a fondo, no tiene estadoPago, accesoRestringido, version, zona, meetingId ni trabajoId en ningún nivel».
+
+**`backend/test/envivo-series-estatico-01j.test.ts`**: VIVO-1JA-26.
+- «VIVO-1JA-26 (a): ningún await dentro de un ciclo ni del callback de .map, .forEach, .reduce o .flatMap; el control con un for que crea fila por fila falla la regla».
+- «VIVO-1JA-26 (b): el adaptador y las tres rutas no tienen $queryRaw, $executeRaw ni instantaneaUnica».
+- «VIVO-1JA-26 (c): en las tres rutas, ni encolar( ni cancelar( sueltos; encolarVarios y cancelarVarios, una vez por ruta».
+
+**Las que no son mías:**
+- C-57 está en `backend/test/sesiones-y-cadena.ataque.test.ts`, del tester; quedó en verde al registrar las rutas, sin tocar el archivo.
+- La lista cerrada es `POLITICAS` de `backend/test/clases-archivadas-matriz.integracion.test.ts`: solo las cinco líneas del plan.
+- **9c, la selección del frontend** (§E10.10, línea 878 del plan; `cmp`: idéntica). Desde `frontend/`, con el lanzador `node ../node_modules/vitest/vitest.mjs run`. Antes, la pregunta de "Trabajo en paralelo": el humano contestó que la otra copia no corre pruebas hoy.
+  - Cifras de la corrida: `pruebas que leen todo src/: 38; pruebas que tocan el contrato: 22; unión: 59`.
+  - Última línea: `Tests  1696 passed (1696)` (`Test Files  76 passed (76)`); el script terminó con `salida=0`.
+  - `src/lib/errores-ch3-r2.ataque.test.ts` está en la unión: el grep de `pantallas` lo reúne, `… | grep -c "src/lib/errores-ch3-r2.ataque.test.ts"` → 1. Quedó en verde.
+
+### Conteos (con su comando)
+Cada cifra sale de `npx vitest list <archivo> | grep -ac "VIVO-1JA"`, desde `backend/`. Son 86 casos en 5 archivos.
+
+| Archivo | Casos |
+|---|---|
+| `src/core/envivo/series-01j.test.ts` | 34 |
+| `test/migracion-envivo-01j.integracion.test.ts` | 6 |
+| `test/envivo-series-01j.integracion.test.ts` | 30 |
+| `test/envivo-series-autorizacion-01j.integracion.test.ts` | 13 |
+| `test/envivo-series-estatico-01j.test.ts` | 3 |
+
+- Archivos de la suite del backend: `npx vitest list --filesOnly | grep -ac "\.test\.ts"` → 370.
+- Frontend: `npx vitest list src/lib/errores-ch3-r2.ataque.test.ts | grep -ac "errores-ch3-r2"` → 85 casos.
+
+### Corridas en rojo, primero
+- **`core/`, con el esqueleto de `series.ts` (desviación declarada).**
+  - Escribí `series.ts` antes que su prueba. Para la corrida en rojo, guardé la copia (`scratchpad\series.ts.copia`, 23:47:35 del 2026-12-06) y puse en su lugar un esqueleto (`scratchpad\series-stub.ts`): cada función lanza «sin implementar».
+  - `npx vitest run src/core/envivo/series-01j.test.ts` → `Tests  7 failed | 27 passed (34)`. Los 27 que pasan son de `shared/`, que ya existía.
+  - Después restauré la copia. Hoy, `cmp scratchpad/series.ts.copia src/core/envivo/series.ts`: idénticos.
+  - La corrida en verde: `Test Files  9 passed (9)`, `Tests  123 passed (123)`.
+- **Rutas y estática, antes del handler.** `npx vitest run` de los tres archivos de rutas y la estática, más `sesiones-y-cadena.ataque` → `Tests  46 failed | 34 passed (80)` (`Test Files  4 failed (4)`). C-57 estaba en rojo.
+- **Verde tras el código.** Los archivos nuevos, la ataque, la matriz, la migración y `src/core/envivo` → `Test Files  15 passed (15)`, `Tests  214 passed (214)`.
+
+### Verificación final (2026-12-07, después de 9b y 9c)
+Todos salieron con código 0.
+
+| Paquete | Comando | Última línea |
+|---|---|---|
+| shared | `npm run lint` | `All matched files use Prettier code style!` |
+| shared | `npm run build` | `> tsc -p tsconfig.json` |
+| backend | `npm run lint` | `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` |
+| backend | `npm run build` | `> tsc -p tsconfig.json` |
+| backend | `npx prisma validate` | `The schema at prisma\schema.prisma is valid 🚀` |
+| frontend | `npm run lint` | `> tsc -b` |
+| frontend | `npm run build` | `✓ built in 886ms` |
+
+**M-10, la comprobación final.** `npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script | sha256sum` → `e69c9f21be2b53770b13ea52bf6c4f304a9fc86b41f1e932729ec2de45574341`.
+- Es el mismo hash de la línea base: la salida es `-- This is an empty migration.`.
+- `rg -c "series_en_vivo|serie_id|zona"` sobre esa salida no encontró nada (salió con 1).
+
+### Mutaciones (solo en "Se toca"; copia, ancla única, restauración y `cmp`)
+El script es `scratchpad/mutar-01ja.js` y el registro, `scratchpad/mutaciones-01ja.txt`. Las mutaciones S de `shared/src` se compilaron (`build`) antes y después de cada una, y el `dist` quedó idéntico. Las 18 quedaron restauradas idénticas (byte a byte).
+
+| Mutación | Corrida | Lo que la mata |
+|---|---|---|
+| J1, la cola en Tijuana | `2 failed \| 27 passed (29)` | VIVO-1JA-17, los dos casos |
+| J2, el `deleteMany` sin `abiertaEn: null` | `2 failed \| 27 passed (29)` | VIVO-1JA-22 (a) y (c) |
+| J3, sin `fechasOcupadas` | `3 failed \| 26 passed (29)` | VIVO-1JA-18, 19 y 22 (a) |
+| J4, cancelar sin la guarda `borradas === 0` | `1 failed \| 28 passed (29)` | VIVO-1JA-22 (c) |
+| J5, la serie sin borrar | `1 failed \| 28 passed (29)` | VIVO-1JA-20 «con el ancla en la primera» |
+| J6, cancelar sin trabajos | `3 failed \| 26 passed (29)` | VIVO-1JA-14 ×2 y VIVO-1JA-20 |
+| J7, conservadas desde el inicio del día | (ver abajo) | VIVO-1JA-18, el caso nuevo |
+| J8, sin `SESION_TERMINADA` | `2 failed \| 61 passed (63)` | VIVO-1JA-19 y 08 |
+| J9, sin comparar la versión | `3 failed \| 60 passed (63)` | VIVO-1JA-19, 22 (b) y 08 |
+| J10, abierta después de terminada | `1 failed \| 33 passed (34)` | VIVO-1JA-08 |
+| J11, el alumno con `version` y `zona` | `3 failed \| 73 passed (76)` | VIVO-1JA-15, 25 (sin estado de pago) y 09 |
+| J12, la máscara con el bit 8 | `1 failed \| 33 passed (34)` | VIVO-1JA-01 |
+| S1, la hora repetida, la más tardía | `6 failed \| 28 passed (34)` | VIVO-1JA-02 |
+| S2, sin quitar los inicios pasados | `2 failed \| 32 passed (34)` | VIVO-1JA-05 y 07 |
+| S3, `>=` en los 366 días | `1 failed \| 33 passed (34)` | VIVO-1JA-05 |
+| S4, `superRefine` sin retorno temprano | `1 failed \| 33 passed (34)` | VIVO-1JA-10 |
+| S5, «hoy» en UTC | `5 failed \| 29 passed (34)` | VIVO-1JA-05 y 07 |
+| S6, sin recortar el fin de mes | `1 failed \| 33 passed (34)` | VIVO-1JA-03 |
+
+**J7.** En la primera corrida sobrevivió: `Tests  29 passed (29)`. Agregué el caso «VIVO-1JA-18: una sesión de la serie anterior al ancla en el mismo día ocupa su fecha y no cuenta como conservada», y J7 dio `Tests  1 failed | 29 passed (30)`, con ese caso. El registro es `scratchpad/mut-J7-conservadas-de-todo-el-dia.txt`.
+
+**Sin mutación:**
+- VIVO-1JA-11: las migraciones nunca se mutan, ni con permiso. Su control va dentro de la prueba: la lectura por `titulo` falla la regla del índice.
+- VIVO-1JA-26: sus controles van dentro (un `for` y un `.map` con `await` dan 1 hallazgo cada uno).
+
+**Redundancias declaradas:** ninguna mutación las puede matar, porque otra guarda cubre el mismo caso.
+- La condición `version: ancla.version` del `updateMany` de la serie (`series-en-vivo.ts:241`). La cubren `bloquearClase` y `decidirOperacionDeCola`: dos cambios de la misma serie se forman detrás de la clase, y el segundo lee la versión ya subida. VIVO-1JA-22 (b) lo prueba.
+- `abiertaEn: null` en la lectura de las candidatas (`:183`). Lo repite el `deleteMany` (`:187`), que es lo que mata J2.
+- La guarda `plan.programar.length === 0` del handler. `planearCola` garantiza al menos 1 o lanza `400` en `hasta`.
+
+### Hermanos
+- **El único remedio propio fue J7**, que agregó una prueba; el código no cambió.
+- **Hermanos de su patrón** (contar desde el ancla y no desde el inicio de su día):
+  - `sesionesConservadas` de `cancelarSiguientes` ya lee `inicio >= ancla.inicio` (`:281`): no aplica.
+  - `fechasOcupadas` de `editarSiguientes` sí cuenta desde el inicio del día del ancla (`:222`), a propósito: una sesión anterior al ancla en el mismo día ocupa su fecha. Lo fija el caso nuevo.
+  - El `hasta` de la serie al cancelar sale de la última sesión que queda, en cualquier fecha: no aplica.
+- **Estados vecinos del mismo mecanismo:**
+  - el ancla abierta: VIVO-1JA-19 y 22 (c);
+  - una abierta en la cola: VIVO-1JA-18;
+  - una que se abre en medio: VIVO-1JA-22 (a);
+  - la anterior al ancla el mismo día: el caso nuevo;
+  - la movida con «Solo esta»: VIVO-1JA-17.
+  Todos tienen su caso.
+- **Hallazgos del tester o del manager:** no hay en esta entrega.
+
+### Desviaciones y declaraciones
+1. **`series.ts` antes que su prueba:** ver «Corridas en rojo, primero» (el esqueleto, `7 failed | 27 passed (34)` y la restauración comprobada con `cmp`).
+2. **`DIAS_MAXIMOS_DE_ANTICIPACION_DE_LA_SERIE` está duplicado.**
+   - Una copia vive en `shared/src/envivo.ts:14` (`DIAS_MAXIMOS_DE_ANTICIPACION = 366`). La otra, en `shared/src/serie-en-vivo.ts:11` (`DIAS_MAXIMOS_DE_ANTICIPACION_DE_LA_SERIE = 366`), con un comentario que dice por qué: `envivo.ts` importa de `serie-en-vivo.ts`, y la importación al revés haría un ciclo.
+   - Las dos se exportan en `shared/src/index.ts`.
+   - Vigila que no se separen `backend/src/core/envivo/series-01j.test.ts:320`, `expect(DIAS_MAXIMOS_DE_ANTICIPACION_DE_LA_SERIE).toBe(DIAS_MAXIMOS_DE_ANTICIPACION)`, dentro de «el borde de 366 días: pasa a 366 días justos y falla un minuto después» (VIVO-1JA-05).
+   - El manager prefiere definirla en `serie-en-vivo.ts` y reexportarla desde `envivo.ts`. No lo cambié: solo lo declaro.
+3. **`esFechaDeCalendario`**, un nombre de más en `shared/` (`serie-en-vivo.ts:145`, exportada en `index.ts`).
+   - Existe porque zod 4 corre el `superRefine` de `programarSerieSchema` aunque `desde` o `hasta` ya fallaron como fecha. Sin ella, `errorDeLasFechas` recibiría una fecha imposible (2026-02-30) y agregaría un segundo error, o lanzaría `RangeError`.
+   - La usa el retorno temprano del `superRefine` (`shared/src/envivo.ts:428`). S4 lo vigila: sin el retorno, VIVO-1JA-10 falla.
+4. **El ciclo de importación entre `core/envivo/sesiones.ts` y `series.ts`.**
+   - `sesiones.ts:20` importa `vistaDeLaSerie` (y un tipo). `series.ts:5-11` importa `errorSesionNoEncontrada`, `errorSesionYaIniciada`, `esDelMomento`, `terminaEn` y `validarSesion`.
+   - Se aceptó con una condición: solo funciones, y nada que se evalúe al cargar el módulo. Lo comprobé: los dos lados usan lo importado solo dentro de funciones. Los únicos valores de nivel superior son literales (`TEXTOS_DE_LA_SERIE`, `MINUTOS_ANTES_DEL_AVISO`, `MINUTO_MS`, `DIA_MS`, `MARGEN_DEL_CIERRE_MS`), sin llamadas a lo importado.
+   - Está comentado en `sesiones.ts:19`.
+5. **Las anclas de VIVO-1JA-22 (b).**
+   - El plan espera 200 y 409 `SERIE_MODIFICADA` en dos cambios con la misma versión. Con la misma ancla, el segundo vería su ancla borrada y daría 404 `SESION_NO_ENCONTRADA`, no 409.
+   - Por eso uso anclas distintas: primero la tercera, después la primera. Las dos peticiones se forman en orden detrás de la fila de la clase, retenida con `FOR UPDATE` en una transacción de prueba con `timeout`, y `formadasDetrasDe` comprueba que están formadas.
+   - La primera da 200 y sube la versión. La segunda lee la versión nueva y da 409. Queda un solo juego de sesiones.
+6. **VIVO-1JA-22 (d1)** usa el `borrarClaseDefinitivamente` real, pausado en `archivo.findFirst` con `ejecutorConPausa` y `callbacksDelBorradoQueGuardan` de `ayudas-envivo.ts`. Ese archivo no cambió.
+7. **El lanzador de las selecciones.** Fue `node ../node_modules/vitest/vitest.mjs run` en lugar de `npx vitest run`, por el límite de la línea de `cmd.exe`. El manager lo aceptó (N-53).
+8. **El nombre extra de `shared/`** (ya declarado): los dos nombres de los puntos 2 y 3.
+
+### Árbol contra `c99bb14` (21 archivos de "Se toca"; `git status --short -- backend shared frontend`)
+Modificados (12):
+- `shared/src/envivo.ts`, `shared/src/index.ts`
+- `backend/prisma/schema.prisma`
+- `backend/src/core/envivo/sesiones.ts`
+- `backend/src/adapters/db/sesiones-en-vivo.ts`, `backend/src/adapters/db/index.ts`
+- `backend/src/handlers/envivo/sesiones.ts`
+- `backend/src/adapters/README.md`, `backend/src/handlers/README.md`
+- `backend/test/clases-archivadas-matriz.integracion.test.ts`
+- `backend/test/sesiones-y-cadena.ataque.test.ts` (C-57, del tester)
+- `backend/test/lecturas-fx-r2.ataque.test.ts` (C-58, del tester)
+
+Nuevos (9):
+- `shared/src/serie-en-vivo.ts`
+- `backend/prisma/migrations/20261207054903_envivo_01j_series/migration.sql`
+- `backend/src/core/envivo/series.ts`, `backend/src/core/envivo/series-01j.test.ts`
+- `backend/src/adapters/db/series-en-vivo.ts`
+- `backend/test/migracion-envivo-01j.integracion.test.ts`
+- `backend/test/envivo-series-01j.integracion.test.ts`
+- `backend/test/envivo-series-autorizacion-01j.integracion.test.ts`
+- `backend/test/envivo-series-estatico-01j.test.ts`
+
+Nada en `frontend/`. Fuera de los paquetes, solo `docs/trabajo/ENVIVO-01-clases-en-vivo/`.
+
+**SHA-256 de los archivos del programador** (`sha256sum`, 2026-12-07):
+- `shared/src/serie-en-vivo.ts`: `9cfdb867e9660e42d39d6143b3d0d2c705f9cabc75804757ec82024b99f8288c`
+- `shared/src/envivo.ts`: `1c3c222c45727b52e48d4a9366e53f352b79b62b49556af46a2a35e5978c3b19`
+- `shared/src/index.ts`: `2bdcd712591f13b90344197d4ef774664b4b533975463c7e6b33f568aab3b025`
+- `backend/prisma/schema.prisma`: `6494e7182c9d3103daca32792bc9c85ea2cdeb8f26a6932bf056a221d72f9373`
+- `migration.sql`: `2290b164c1987f3bfab5fa601ec06cd5356552988557b1dbec922be61390fec4`
+- `core/envivo/series.ts`: `88a3edcfc889d1691b05784b43a7d17621848028b9346c98bc109ea08c304019`
+- `core/envivo/sesiones.ts`: `e7b117a9a16e2946dba764dbf8662e519ea505a2bb16a5ea198564d8408e4d4b`
+- `adapters/db/sesiones-en-vivo.ts`: `960208684b35f14d56e68efc6ab1df07e94ea5936be762ab7403bff3a38988de`
+- `adapters/db/series-en-vivo.ts`: `a656fce497a4601c6846c6b4e95290bb9ff2fa3146612e8777ab3f4a0bd43d8b`
+- `adapters/db/index.ts`: `96f384df75b8e42bf9cc2c413c5548ac3ad15e66dbf3bb33f7d223a1463fdb4b`
+- `handlers/envivo/sesiones.ts`: `a01b7f62c9a632679e1fc068fdda91aecd34907e401c5af8b53d4e8d2db3afde`
+- `adapters/README.md`: `21fbd90973bdc9e846bc29073958c2f5fcc66d79f354c218524fdc59c5b1bec6`
+- `handlers/README.md`: `1f432da8cbbec67bec3fa49944f4b937dc5c6bd97975357b7f4abc0e090fbead`
+- `clases-archivadas-matriz.integracion.test.ts`: `4a51238ca06f81896dbd022a1439fa4b56bc41c060904a3b87d22e70a4fc55ff`
+- `series-01j.test.ts`: `5422b8168564783295541e3a160378a22c305da84c344be53b89a394cb9a560e`
+- `migracion-envivo-01j.integracion.test.ts`: `b0429a533a2e919e005f030b68738e13082d9d8540798f69cd9314d043d8babc`
+- `envivo-series-01j.integracion.test.ts`: `4d698eb69fd9b4328b3e78e91e7a81653fc50ffdbf015052335acd28280e7730`
+- `envivo-series-autorizacion-01j.integracion.test.ts`: `ebcb4d293bea8c9df26b0fb9e4f5c53fa299a051ba6bfa7f4c5d18bdc1fd31f9`
+- `envivo-series-estatico-01j.test.ts`: `f63c36c871e3b8ad2af91a72ae7a86815b6422c75be317ccc4078c6b2e7b6fee`
+
+### Matriz de avisos y recargas
+No aplica: 01ja no tiene interfaz (§E10.14, paso 10).
+
+### Pendiente o fuera de alcance
+- La propuesta del manager de unificar `DIAS_MAXIMOS_DE_ANTICIPACION_DE_LA_SERIE` (punto 2): no la apliqué.
+- La lección del inventario (7) para `docs/ESTADO.md` §3, de §E10.P: la escribe el orquestador.
+- El trabajo del frontend es 01jb.
+- Sin commit.
+
+## ENVIVO-01ja · Corrección de la ronda 1 (2026-12-07)
+
+**Plan:** `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md`, 8873 líneas, SHA-256 `4f38c9651cf0c178251f96c78ab8cdedcb054ce3a86936eed381ded853d98481`. Lo verifiqué antes de tocar nada. Mandan §E10.T, §E10.4 (lo marcado *corregido por T-54*), VIVO-1JA-27 de §E10.11, §E10.15 y el paso 11 de §E10.14.
+
+**Hallazgo:** T-54 de `reporte-tester.md`, «## ENVIVO-01ja · Ronda 1 (2026-12-07)».
+
+### T-54: corregido
+**11a.** En `backend/src/adapters/db/series-en-vivo.ts`, `borrarCandidatas` recibe `ahora` como parámetro; el adaptador nunca llama a `new Date()`.
+- Su `findMany` suma `terminaEn: { gte: ahora }`, en la línea 196.
+- El `deleteMany` no cambió (`id in …`, `abiertaEn: null`), y las cuentas tampoco.
+- `editarSiguientes` le pasa `ahora: datos.ahora` en la línea 233, y `cancelarSiguientes`, en la 292.
+- El comentario de `borrarCandidatas` (líneas 176 a 180) dice el filtro nuevo, su motivo (DH-66 (a), T-54) y por qué el `deleteMany` no lo repite.
+- Hermano de documentación, también aplicado: los comentarios de `editarSiguientes` (215 a 218), de «las que quedan» (235 y 236) y de `cancelarSiguientes` (277 a 279) ahora nombran las terminadas sin abrir entre las conservadas. Solo son comentarios.
+- Nada más cambió: ni `core/`, ni el handler, ni `shared/`, ni el esquema, ni la migración.
+- SHA-256 del adaptador: `8f07e0bb6ed85762b28c74d9de9a1c5e4a7a0a7d4eb3383115826014558d1c42`.
+
+**11c.** En `backend/src/adapters/README.md`, la sección de las series:
+- las candidatas dicen «sin abrir y sin terminar: `termina_en >= ahora`, el borde de «Próximas»» (antes, «desde el inicio del ancla y sin abrir»);
+- la viñeta de las conservadas dice «Las abiertas y las terminadas sin abrir de la cola se conservan (DH-66 (a); T-54) con su trabajo, se cuentan como conservadas, y su fecha no se repite» (antes, «Las abiertas de la cola se conservan»).
+
+Reacomodé el párrafo para no pasar de 100 columnas; `npx prettier --check src/adapters/README.md` → `All matched files use Prettier code style!`.
+
+**11e.** El frontend no se toca.
+
+### VIVO-1JA-27 (11b), en `backend/test/envivo-series-01j.integracion.test.ts`
+Va en el `describe` «VIVO-1JA-27: una terminada sin abrir dentro de la cola (T-54)», con 5 casos:
+- «VIVO-1JA-27 (a): ruta 24: la terminada sigue con su trabajo sin cancelar; salen el ancla y las futuras; la respuesta es exacta; la serie no se borra y hasta es la fecha local de la terminada».
+- «VIVO-1JA-27 (b): ruta 23 con la hora nueva en el futuro: la terminada sigue; su fecha (la del ancla) no se vuelve a crear; las futuras se vuelven a crear; sesionesConservadas es 1; se cancelan los trabajos del ancla y de las futuras, no el de la terminada».
+- «VIVO-1JA-27 (c): el borde, con ahora fijo en cancelarSiguientes: %s», con dos filas:
+  - «termina_en = ahora: es candidata y se borra»;
+  - «un milisegundo antes de ahora: se conserva».
+- «VIVO-1JA-27 (d): el vecino: otra de la cola que ya empezó, sin abrir y sin terminar, es candidata como el ancla; en la ruta 24 sale con su trabajo cancelado».
+
+**El escenario** es el de §E10.11. La serie de 6 se programa por HTTP. En la base se ponen `inicio`, `termina_en` y `duracion_minutos`, que debe cumplir el `CHECK sesiones_en_vivo_termina_en`:
+- el ancla (la tercera) empezó hace 60 min y termina dentro de 60;
+- la terminada (la cuarta) empezó 30 min después del ancla y terminó hace 15;
+- las otras 4 siguen en el futuro.
+
+Para que el ancla y la terminada caigan siempre en la fecha local de hoy, la serie usa una zona en la que ahora es de día: Ciudad de México si allá son entre las 03:00 y las 20:59; si no, Tokio (15 h adelante). Dos precondiciones lo comprueban con su mensaje.
+
+En (b), la cola es de los 7 días a las 23:59, una hora futura en la fecha de hoy. Así, si la fecha del ancla no se vuelve a crear, es por la terminada que la ocupa, no por estar en el pasado.
+
+(c) llama a `cancelarSiguientes` con `ahora` fijo, como VIVO-1JA-14 y 22, y su `alCancelar` registra la lista y llama a `cancelarVarios`.
+
+**Corrección mía antes del verde:** en la primera corrida en rojo, la fila «termina_en = ahora» de (c) falló también sin el filtro. Las cifras eran mías y estaban mal: las 6 sesiones están en la cola, porque el ancla movida es la más temprana. Las corregí a `{ sesionesCanceladas: 6, sesionesConservadas: 0 }` y `{ sesionesCanceladas: 5, sesionesConservadas: 1 }` antes de la corrida que cuenta.
+
+**La corrida en rojo** se hizo sobre la copia previa a T-54 del adaptador (`scratchpad/series-en-vivo.ts.antes-t54`, guardada antes de 11a), puesta en su lugar y restaurada desde `scratchpad/series-en-vivo.ts.t54`; `cmp`: idénticos.
+- Comando: `npx vitest run test/envivo-series-01j.integracion.test.ts -t "VIVO-1JA-27"`.
+- Resultado: `Tests  3 failed | 2 passed | 30 skipped (35)`.
+- Fallan (a), (b) y (c) «un milisegundo antes de ahora: se conserva».
+- Pasan, como se espera sin el filtro, (c) «termina_en = ahora» y (d).
+
+**La corrida en verde:** `npx vitest run test/envivo-series-01j.integracion.test.ts` → `Test Files  1 passed (1)`, `Tests  35 passed (35)`.
+
+### Mutaciones (11b)
+`series-en-vivo.ts` está en "Se toca". Para cada mutación: copia en `scratchpad/series-en-vivo.ts.t54`, un solo cambio sobre el ancla `      terminaEn: { gte: ahora },` (aparece 1 vez, `grep -c -F`), y restauración desde la copia con `cmp` idéntico. La corrida de cada una fue `npx vitest run test/envivo-series-01j.integracion.test.ts -t "VIVO-1JA-27"`.
+
+| Mutación | Corrida | Fallan | Pasan | Restauración |
+|---|---|---|---|---|
+| **Sin el filtro** (se quita esa línea) | `Tests  3 failed \| 2 passed \| 30 skipped (35)` | (a), (b) y (c) «un milisegundo antes» | (c) «termina_en = ahora» y (d) | idéntica |
+| **`gt` en lugar de `gte`** | `Tests  1 failed \| 4 passed \| 30 skipped (35)` | (c) «termina_en = ahora: es candidata y se borra» | (a), (b), (c) «un milisegundo antes» y (d) | idéntica |
+
+Después de las dos, el SHA-256 del adaptador es `8f07e0bb…1c42`, el mismo de arriba.
+
+(d) no tiene mutación propia en el plan. Lo fija la parte del filtro que ya existía (`abiertaEn: null` y `inicio >= ancla.inicio`): un vecino empezado y sin terminar sigue siendo candidata con `gte`.
+
+### Hermanos y estados vecinos (la tabla de §E10.T, fila por fila)
+| Estado de una sesión de la cola | ¿Aplica el remedio? | ¿Se aplicó? | Código o prueba |
+|---|---|---|---|
+| Cancelada | No: la fila no existe | — | — |
+| Abierta (con `abierta_en`), o abierta en medio | No: `abiertaEn: null` ya la excluía | Sin cambio | `series-en-vivo.ts:195` (findMany) y `:201` (deleteMany); VIVO-1JA-18, VIVO-1JA-22 (a) y ATQ-1JA-01, 02 y 04, en verde en 11d |
+| Cerrada (exige `abierta_en`) | No: `abierta_en IS NULL` ya la excluye | Sin cambio | El mismo filtro, `:195` |
+| Terminada sin abrir (`termina_en < ahora`) | **Sí** | **Sí**: conservada, contada, sin repetir su fecha y sin cancelar su trabajo | `series-en-vivo.ts:196` (`terminaEn: { gte: ahora }`); VIVO-1JA-27 (a) y (b); ATQ-1JA-17 (a) y (b), en verde sin tocarlas |
+| Empezada sin abrir y sin terminar (el ancla u otra) | No: sigue como candidata | Sin cambio | `gte` la deja dentro; VIVO-1JA-27 (d) y ATQ-1JA-05 |
+| En el borde, `termina_en = ahora` | Sí, el borde | Sí: candidata (`gte`) | VIVO-1JA-27 (c) «termina_en = ahora…», que la mutación `gt` mata, y ATQ-1JA-05 (c) |
+| Terminada sin abrir **anterior** al ancla | No: `inicio >= ancla.inicio` ya la dejaba fuera | Sin cambio: no se cuenta; en la ruta 23, si es del mismo día, ocupa su fecha | `:194` (`inicio: { gte: inicio }`) y `:238` (las que quedan desde el inicio del día); VIVO-1JA-18 (el caso del mismo día) y VIVO-1JA-19 (N-33) |
+| El ancla terminada | No: `decidirOperacionDeCola` da `409 SESION_TERMINADA` antes de leer las candidatas | Sin cambio | `core/envivo/series.ts`, `decidirOperacionDeCola`; VIVO-1JA-19 y ATQ-1JA-05 (d) |
+
+**Otros caminos del mismo mecanismo:**
+- **Las dos llamadas a `borrarCandidatas`** (rutas 23 y 24) pasan `datos.ahora` (`:233` y `:292`). No hay otra llamada (`rg -n "borrarCandidatas" src`: la definición, `:181`, y las llamadas, `:229` y `:288`).
+- **El `ahora` de la petición** es el mismo que usa `decidirOperacionDeCola` (`anclaDecidida(tx, datos, datos.ahora, …)`). El ancla y sus candidatas se juzgan con el mismo instante.
+- **El `deleteMany`** no repite `termina_en`, como dice §E10.4: `ahora` es fijo y `termina_en` solo cambia con la ruta 3, que espera la misma fila de la clase.
+- **Los trabajos de las conservadas:** `trabajosDeLasBorradas` solo lee las candidatas, así que el trabajo de una terminada nunca entra en `cancelar`. Lo comprueban (a) y (b).
+- **`sesionesConservadas`** cuenta las que quedan con `inicio >= ancla.inicio` (`:273` en la ruta 23; `quedan.length`, `:320`, en la 24). La terminada entra sin cambiar ninguna cuenta.
+- **La serie vacía:** con una terminada, `ultima` no es nula, así que la serie no se borra y su `hasta` es la fecha de la terminada. Lo comprueba (a).
+- **Las rutas 3 y 4 («Solo esta»)** no usan `borrarCandidatas`. Su regla de «terminada» ya era `esDelMomento`, así que no aplica.
+
+**Lista cerrada de la corrección:** vacía, como dice §E10.T. Ninguna prueba normal quedó en rojo y ninguna se cambió, salvo el `describe` nuevo de VIVO-1JA-27.
+
+### 11d: la selección del backend
+Desde `backend/`, en Git Bash, con `node ../node_modules/vitest/vitest.mjs run` (N-53). El script es el de §E10.10 (líneas 870 y siguientes del plan) más el patrón del paso 11d, unidos antes de `sort -u`: `scratchpad/sel-be-11d.sh`.
+
+**N-55, el patrón de 11d en Git Bash.** Es el literal del plan: `rg -l --glob '*.test.*' --glob '!**/.env' --glob '!**/.env.*' "/siguientes|editarSiguientes|cancelarSiguientes|borrarCandidatas" test src | tr '\134' '/'`.
+- Sin `MSYS_NO_PATHCONV` da **4** archivos (`… | wc -l`): Git Bash toma el argumento que empieza con `/` como una ruta y lo convierte a una de Windows.
+- Con `MSYS_NO_PATHCONV=1` delante y el mismo literal da **9**, la cifra del plan:
+  - `src/core/envivo/series-01j.test.ts`
+  - `test/clases-archivadas-matriz.integracion.test.ts`
+  - `test/envivo-series-01j.integracion.test.ts`
+  - `test/envivo-series-autorizacion-01j.integracion.test.ts`
+  - `test/envivo-series-estatico-01j.test.ts`
+  - `test/hasta-tz-01ja-r1.ataque.test.ts`
+  - `test/lecturas-fx-r2.ataque.test.ts`
+  - `test/series-01ja-r1.ataque.test.ts`
+  - `test/sesiones-y-cadena.ataque.test.ts`
+- La selección usó la forma con `MSYS_NO_PATHCONV=1`. La lista no salió vacía.
+
+**Las cifras de la corrida:** `pruebas que leen el código: 50; pruebas de las rutas y las funciones que cambian: 223; 11d: 9; unión: 240`.
+- Los caminos pasan de 221 (en 9b) a 223 porque se suman las dos `*.ataque` nuevas del tester, `series-01ja-r1` y `hasta-tz-01ja-r1`.
+- Los 9 archivos de 11d ya estaban en la unión, que sin ellos también da 240.
+- La suite tiene 372 archivos (`npx vitest list --filesOnly | grep -ac "\.test\.ts"`): 240/372 = 64,5 %, menos de dos tercios.
+
+**Unión y archivos corridos.** El comando corre `src/core/envivo` además de la unión. Ese directorio tiene 9 archivos de prueba (`ls src/core/envivo/*.test.ts | wc -l`), y la unión ya trae 2 de ellos, `sesiones.test.ts` y `series-01j.test.ts`. Los otros 7 suman: **240 + 7 = 247**, los `Test Files` de la corrida. En 9b fue igual: 238 + 7 = 245.
+
+**El resultado:**
+- Última línea: `Tests  3244 passed (3244)` (`Test Files  247 passed (247)`), con `salida=0`.
+- ATQ-1JA-17 (a) «ruta 24 desde el ancla en curso» y (b) «ruta 23 desde el ancla en curso», de `test/series-01ja-r1.ataque.test.ts`, en verde, sin tocarlas.
+- PA-07 (`grep -a -c -w`): `40P01` 0 · `deadlock detected` 0 · `23503` 0 · `P2028` 6 (la línea base) · `55P03` 0.
+
+### 11e (N-56): un solo archivo del frontend, después de 11d y solo
+Desde `frontend/`: `node ../node_modules/vitest/vitest.mjs run src/lib/errores-ch3-r2.ataque.test.ts` → `Tests  85 passed (85)` (`Test Files  1 passed (1)`).
+
+### lint y build del backend
+| Comando | Última línea | Salida |
+|---|---|---|
+| `npm run lint` | `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` | 0 |
+| `npm run build` | `> tsc -p tsconfig.json` | 0 |
+
+### Conteos
+- `npx vitest list test/envivo-series-01j.integracion.test.ts | grep -ac "VIVO-1JA"` → 35 (eran 30), y `… | grep -ac "VIVO-1JA-27"` → 5. VIVO-1JA suma ahora 91 casos en los 5 archivos: 34 + 6 + 35 + 13 + 3.
+
+### Árbol
+- Contra `c99bb14`, `git status --short -- backend shared frontend` da 23 entradas: los 21 de "Se toca" más las dos `*.ataque` nuevas del tester (`series-01ja-r1` y `hasta-tz-01ja-r1`), que no toqué.
+- En esta corrección cambié solo tres archivos de "Se toca":
+  - `backend/src/adapters/db/series-en-vivo.ts`;
+  - `backend/test/envivo-series-01j.integracion.test.ts`;
+  - `backend/src/adapters/README.md`.
+- No toqué ninguna `*.ataque`, ni la migración, ni `schema.prisma`, ni `shared/`, ni el frontend.
+
+### Desviaciones
+- Ninguna nueva sobre el plan.
+- Igual que antes, las selecciones corren con el lanzador `node …/vitest.mjs` (N-53) y el patrón de 11d con `MSYS_NO_PATHCONV=1` (N-55).
+- El escenario de VIVO-1JA-27 elige la zona por la hora (Ciudad de México o Tokio). El plan no la fija, y así el caso no depende de la hora del día.
+
+## ENVIVO-01ja · Corrección de la revisión final (2026-12-07)
+
+**Plan:** `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md`, sin cambio: 8873 líneas, SHA-256 `4f38c9651cf0c178251f96c78ab8cdedcb054ce3a86936eed381ded853d98481`, verificado antes de empezar.
+
+**Hallazgo:** M-13 de `revision.md`, «## Revisión final — ENVIVO-01ja (2026-12-07)», línea 11480. Manda la regla del reloj de §E10.11, que también es regla del humano (2026-10-07).
+
+### M-13: corregido
+El único archivo que cambió es `backend/test/envivo-series-01j.integracion.test.ts`. No cambió producción, ni el plan, ni ninguna `*.ataque`.
+
+- **Lo que se quitó:** el `describe` de VIVO-1JA-27 ya no tiene `zonaDeDia`, ni Tokio, ni la rama por la hora. Ningún caso lee `Date.now()` ni arma «hoy» con la hora real.
+- **El reloj:** los cinco casos corren dentro de `conRelojFijo`, con `Date` fijo (`vi.useFakeTimers({ toFake: ["Date"] })` y `vi.setSystemTime`), como `conRelojEn` de 01d2b. El import de `vitest` suma `vi`.
+- **El instante:** `INSTANTE = 2027-02-10T18:00:00.000Z`, un miércoles a las **12:00 de Ciudad de México**, la única zona, que no tiene horario de verano desde 2022. Lo elegí por tres razones:
+  - está a 12 h de las dos medianoches;
+  - el ancla (11:00 a 13:00) y la terminada (11:30 a 11:45) caen en `HOY = "2027-02-10"`;
+  - la hora nueva de (b), 23:59, queda en el futuro de ese mismo día.
+- **Lo esperado** sale de `INSTANTE` y de `HOY`: el `hasta` de (a) es `HOY`, y las fechas nuevas de (b) son de `HOY + 1` a `hasta`. El `ahora` de (c) es `new Date(INSTANTE)`. Una precondición comprueba con su mensaje que el reloj está en `INSTANTE` antes de cada caso.
+- **La vuelta del reloj, a su estado anterior:**
+  - si `vi.isFakeTimers()` era falso, `vi.useRealTimers()` en el `finally`;
+  - si ya estaba fijo (la envoltura ATQ-1JA-25 del tester), se guarda `Date.now()` antes y el `finally` lo devuelve con `vi.setSystemTime(anterior)`, sin soltar el reloj falso.
+- **Lo que no cambió:** los títulos de los cinco casos y sus aserciones. Solo se quitó la variable `zona`, que ahora es siempre `MX`, y `hoy`, que pasó a `HOY`.
+- SHA-256 del archivo: `8e6143e50315b081a3a0b5cee94dab32647030edd166d1232adb3d8380e102e2`.
+
+**El comentario largo de `series-en-vivo.ts:278`:** no lo toqué; queda para la limpieza final. Así, el adaptador sigue en `8f07e0bb6ed85762b28c74d9de9a1c5e4a7a0a7d4eb3383115826014558d1c42`.
+
+### Corridas (desde `backend/`, una a la vez)
+| Corrida | Comando | Última línea |
+|---|---|---|
+| El archivo solo | `npx vitest run test/envivo-series-01j.integracion.test.ts` | `Tests  35 passed (35)` (`Test Files  1 passed (1)`) |
+| La envoltura del tester, sola, en tres instantes de `ATQ_RELOJ` | `npx vitest run test/reloj-vivo-1ja27-01ja-r2.ataque.test.ts` | ver abajo |
+| La selección | ver abajo | `Tests  3293 passed (3293)` (`Test Files  249 passed (249)`, `salida=0`) |
+| lint | `npm run lint` | `> tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json` (salida 0) |
+| build | `npm run build` | `> tsc -p tsconfig.json` (salida 0) |
+
+**La envoltura del tester** dio `Tests  36 passed (36)` en los tres instantes:
+- por omisión, `2026-12-09T03:00:00.000Z`, las 21:00 de Ciudad de México;
+- `ATQ_RELOJ=2026-12-08T08:59:00.000Z`, las 02:59;
+- `ATQ_RELOJ=2027-01-01T05:59:00.000Z`, las 23:59 del 31 de diciembre, en vísperas del cambio de año.
+
+ATQ-1JA-25 quedó en verde las tres veces sin tocarla: el reloj vuelve al instante de la envoltura. Con la corrida propia del archivo, esto prueba que el resultado ya no depende de la hora.
+
+**La selección** es la de 11d (§E10.10 más el patrón de 11d con `MSYS_NO_PATHCONV=1`, N-55) más `test/reloj-vivo-1ja27-01ja-r2.ataque.test.ts` y `test/series-01ja-r2.ataque.test.ts`, con `node ../node_modules/vitest/vitest.mjs run` (N-53). El script es `scratchpad/sel-be-m13.sh`.
+- Cifras: `pruebas que leen el código: 50; pruebas de las rutas y las funciones que cambian: 224; 11d: 10; unión: 241`.
+- Los caminos pasan de 223 a 224, y 11d de 9 a 10, por la `*.ataque` nueva del tester `series-01ja-r2`, que los dos patrones reúnen.
+- **La suma de directorios:** la unión da 241. `src/core/envivo` suma 7, porque tiene 9 archivos de prueba y 2 ya están en la unión. La envoltura `reloj-vivo-1ja27-01ja-r2` suma 1, porque ningún patrón la reúne: solo importa el archivo de integración. `series-01ja-r2` ya estaba en la unión. Total: **241 + 7 + 1 = 249**, los `Test Files` de la corrida.
+- PA-07 (`grep -a -c -w`): `40P01` 0 · `deadlock detected` 0 · `23503` 0 · `P2028` 6 (la línea base) · `55P03` 0.
+- Ningún rojo; VIVO-1D2B-03 (N-58) no apareció.
+
+**Error de proceso mío:** mientras corría la selección, lancé tres veces `npx vitest list` (los conteos de abajo). `vitest list` no corre casos, pero puede levantar el `globalSetup` de Testcontainers, así que no respeté «una corrida a la vez». La selección terminó en verde y PA-07 quedó en su línea base, pero lo declaro.
+
+### Conteos
+| Comando | Resultado |
+|---|---|
+| `npx vitest list test/envivo-series-01j.integracion.test.ts \| grep -ac "VIVO-1JA"` | 35 casos en el archivo |
+| `… \| grep -ac "VIVO-1JA-27"` | 5 casos de VIVO-1JA-27 |
+| `npx vitest list test/reloj-vivo-1ja27-01ja-r2.ataque.test.ts \| grep -ac "ATQ-1JA-25"` | 1 |
+
+### Mutaciones (repetidas sobre `backend/src/adapters/db/series-en-vivo.ts`)
+Para cada una: copia en `scratchpad/series-en-vivo.ts.m13`, el ancla `      terminaEn: { gte: ahora },` (aparece 1 vez, `grep -c -F`), y restauración desde la copia con `cmp` idéntico. La corrida fue `npx vitest run test/envivo-series-01j.integracion.test.ts -t "VIVO-1JA-27"`.
+
+| Mutación | Corrida | Fallan |
+|---|---|---|
+| Sin el filtro | `Tests  3 failed \| 2 passed \| 30 skipped (35)` | (a), (b) y (c) «un milisegundo antes de ahora: se conserva» |
+| `gt` | `Tests  1 failed \| 4 passed \| 30 skipped (35)` | (c) «termina_en = ahora: es candidata y se borra» |
+
+Después de las dos, el SHA-256 del adaptador es `8f07e0bb…1c42`, sin cambio.
+
+### Hermanos (uno por uno)
+Los encontré con `rg -n "zonaDeDia|horaLocal\(new Date|fechaLocal\(new Date|Date\.now\(\)|new Date\(\)"` sobre las pruebas que escribí en 01ja: `test/envivo-series-01j.integracion.test.ts`, `test/envivo-series-autorizacion-01j.integracion.test.ts`, `test/migracion-envivo-01j.integracion.test.ts`, `test/envivo-series-estatico-01j.test.ts` y `src/core/envivo/series-01j.test.ts`.
+
+| Caso | Qué hace con la hora | Veredicto |
+|---|---|---|
+| `hoyMas` (`envivo-series-01j:85`) y `lunesBase` (`:95`), y su gemela de `envivo-series-autorizacion-01j:50` | «hoy + 2 días» o más | Aprobado por §E10.11. Ningún caso compara con la fecha de hoy: «hoy» se prueba en `core/` con `ahora` fijo. No se tocan. |
+| VIVO-1JA-16 (`:508`) | `desde: hoyMas(-3)` espera «La fecha de inicio no puede ser anterior a hoy» | El margen de 3 días es más que cualquier diferencia de zona. Es la misma forma que el plan aprueba. No se toca. |
+| VIVO-1JA-16 (`:548`) | `hoyMas(3, "Etc/GMT+5")` | Igual que el anterior. |
+| VIVO-1JA-24 (`:1169`) | `hoyMas(0, TJ)` para buscar el primer cambio de horario desde «hoy + 3 días» | Lo esperado (las 18:00 locales y dos desfases) no depende del día de la corrida: se calcula desde ese mismo `hoy`. Es la forma aprobada; no se toca. |
+| VIVO-1JA-19, N-33 (`:796`) | `Date.now()` para poner el ancla y la siguiente 3 y 4 horas en el pasado | Espera `409 SESION_TERMINADA`. No compara fechas locales y el resultado no depende de la hora. No se toca. |
+| VIVO-1JA-13, 14 y 22 (`:331`, `:419`, `:442`, `:1059`) | `ahora: new Date()` para los adaptadores | Programan en fechas de «hoy + 2» o más y no comparan con «hoy». No se tocan. |
+| VIVO-1JA-18, 19, 20 y 22 (`:676`, `:781`, `:828`, `:894`) | `abiertaEn: new Date()` | Solo marcan una sesión como abierta; el valor no se compara. No se tocan. |
+| `esperarFormadas` (`:246-247`) | `Date.now()` como límite de 10 s | No es «hoy». Ver la nota de abajo. |
+| `series-01j.test.ts` | Todo con instantes fijos | Sin hallazgos. |
+| `migracion-envivo-01j` y `envivo-series-estatico-01j` | No usan la hora | Sin hallazgos. |
+
+**Nota para el manager, sin cambio:** dentro de la envoltura del tester, con `Date` congelado, el límite de 10 s de `esperarFormadas` no vence. Si una retención nunca se formara, el caso esperaría hasta el `timeout` de Vitest y no daría el mensaje de la precondición. Hoy no pasa, porque las tres corridas de la envoltura salieron en verde, y no cambia ningún resultado. No lo toqué porque M-13 no lo pide.
+
+**Estados vecinos del mecanismo:** todos pasan, porque los cinco casos fijan su propio `INSTANTE`.
+- La corrida a las 20:59, 21:00, 02:59 y 03:00 de Ciudad de México: la elección por la hora ya no existe, y el resultado es el mismo a cualquier hora. Lo comprobé con la envoltura a las 21:00 y a las 02:59, y con la corrida propia.
+- El cambio de día: la envoltura a las 23:59 del 31 de diciembre.
+- El cambio de año: el mismo instante de la envoltura, de 2026 a 2027.
+- La corrida dentro de la envoltura del tester: el reloj vuelve a su instante, y ATQ-1JA-25 queda en verde.
+- La corrida suelta: el reloj vuelve a ser real (`vi.useRealTimers()`), y los casos que siguen en el archivo usan la hora real como antes.
+
+### Árbol
+- En esta corrección cambió solo `backend/test/envivo-series-01j.integracion.test.ts`, de "Se toca".
+- No toqué ninguna `*.ataque`, ni la migración, ni `schema.prisma`, ni `shared/`, ni el frontend. El frontend no corrió.
+
+## ENVIVO-01jb · Implementación (2026-12-07)
+
+**Plan:** `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md`, §E10 (SHA-256 `89dbfa6ba639d2962c0d89269639b1decb292ca86b9d6f15fcb0a5cdfa03fcc5`, verificado al empezar). Base: `a738631` (01ja).
+**Estado:** TERMINADO. Pasos 0 a 7, 9 y 10 completados. El paso 8 (`docs/DESIGN.md` §7.35) no lo hice: por instrucción del orquestador, lo transcribe él al cierre.
+
+### Archivos (15 de los 16 de "Se toca"; el 16.º es `docs/DESIGN.md`)
+Modificados:
+- `frontend/src/services/envivoService.ts`: las tres claves de mutación `claveProgramarSerie(claseId)`, `claveEditarSiguientes(id)` y `claveCancelarSiguientes(id)`, colgadas de `["envivo"]` con su segmento fijo y el id en la tercera posición.
+- `frontend/src/features/envivo/types.ts`: los tipos de la API reexportados y los de la interfaz de la serie.
+- `frontend/src/features/envivo/data.ts`: RE-01 a RE-32 en `TEXTOS_SERIES`, las opciones de «Repetir» y del alcance, los días, los genéricos RE-25 y RE-26 (con y sin promesa), `TRADUCCION_DE_ERRORES_SERIES` (mapa aparte; `TRADUCCION_DE_ERRORES_EN_VIVO` no cambia), los códigos que renuevan, los campos pintados por modo y su orden.
+- `frontend/src/features/envivo/lib.ts`: las funciones puras de §E10.7 (validación y conteo con `revisarSerie`, la zona, los cuerpos, las traducciones, los destinos, `idsDeLaCola` y las rutas 22 a 24).
+- `frontend/src/features/envivo/hooks.ts`: `useProgramacionEnVuelo` mira las dos claves de programar; `useProgramarSerie`, `useEditarSiguientes` y `useCancelarSiguientes`, con su renovación tras el error.
+- `frontend/src/features/envivo/components/formulario-sesion.tsx`: «Repetir», los campos de la serie, la línea del conteo, el botón con el número y el alcance al editar.
+- `frontend/src/features/envivo/components/fila-de-sesion.tsx`: la etiqueta «Se repite …» y el alcance en la confirmación.
+- `frontend/src/features/envivo/components/lista-de-sesiones.tsx`: la cola sale en el acto (`handleSalirLaCola`).
+- `frontend/src/features/envivo/estatico-01f.test.ts`: **lista cerrada**. Suma las dos rutas nuevas y el título pasa a «…los treinta y un archivos de producción de 01f, 01g1, 01h, 01i y 01jb».
+
+Nuevos:
+- `frontend/src/features/envivo/components/alcance-de-la-serie.tsx`
+- `frontend/src/features/envivo/components/campos-de-la-serie.tsx`
+- `frontend/src/features/envivo/lib-01j.test.ts`
+- `frontend/src/features/envivo/formulario-serie-01j.test.tsx`
+- `frontend/src/features/envivo/alcance-01j.test.tsx`
+- `frontend/src/features/envivo/caminos-01j.test.tsx`
+
+No toqué ninguna `*.ataque`, ni el backend, ni `shared/`, ni nada fuera de la lista. `git status --short -- frontend` muestra solo estos 15.
+
+### Verificación (desde `frontend/`, una corrida a la vez)
+- **lint:** `npm run lint` ⇒ exit 0. Sus últimas líneas: `All matched files use Prettier code style!` y `> tsc -b`, sin errores.
+- **build:** `npm run build` ⇒ exit 0. Última línea: `✓ built in 915ms`.
+- **Selección de §E10.10 (01jb):** el grep del plan, pegado tal cual, más `src/styles/tokens-r1.ataque.test.ts`. Se corrió con `node ../node_modules/vitest/vitest.mjs run src/features/envivo src/components/en-vivo src/styles/clases-r1.ataque.test.ts src/styles/tokens-r1.ataque.test.ts src/lib/guardas-de-doble-clic-estatico.test.ts $seleccion` (N-53).
+  - Salida del grep: `pruebas que leen todo src/: 38; pruebas de las pantallas y los ganchos que cambian: 48; unión: 78`. Ninguna lista salió vacía.
+  - La unión incluye `src/lib/estado-por-id-estatico-ch6.test.ts`, `src/lib/guardas-de-doble-clic-estatico.test.ts` y `src/styles/clases-r1.ataque.test.ts`.
+  - **Resultado:** `Test Files  82 passed (82)` · `Tests  1842 passed (1842)`.
+- **Suma por directorio** (de dónde salen los 82 archivos frente a la unión de 78):
+
+  | Origen | Archivos |
+  |---|---|
+  | Pruebas en `src/features/envivo` (`rg --files -g '*.test.{ts,tsx}'`) | 30 |
+  | Pruebas en `src/components/en-vivo` | 1 |
+  | Archivos de la unión fuera de esos dos directorios | 50 |
+  | `src/styles/tokens-r1.ataque.test.ts` (no lo reúne ningún grep: lee con `?raw`) | 1 |
+  | **Total** | **82** |
+
+  - De los 31 archivos de los dos directorios, 28 ya estaban en la unión: 78 − 28 = 50.
+  - `clases-r1.ataque` y `guardas-de-doble-clic-estatico` también están en la unión, así que no suman.
+- No corrí el backend ni `shared/`: 01jb no los toca.
+
+### Conteos
+- Casos nuevos por archivo. Comando: `node ../node_modules/vitest/vitest.mjs list src/features/envivo/<archivo> | grep -ac "VIVO-1JB"`.
+
+  | Archivo | Casos |
+  |---|---|
+  | `lib-01j.test.ts` | 31 |
+  | `formulario-serie-01j.test.tsx` | 41 |
+  | `alcance-01j.test.tsx` | 64 |
+  | `caminos-01j.test.tsx` | 41 |
+  | **Total** | **177** |
+
+  El mismo `list` con los cuatro archivos juntos da 177.
+- Antes de escribir estas pruebas, la corrida del módulo (`src/features/envivo`, `src/components/en-vivo` y las estáticas) daba `31 passed` archivos y `721 passed` pruebas. Ninguna prueba existente se rompió con el código de producción de 01jb.
+
+### Pruebas requeridas (§E10.11, 01jb) → archivo y título exacto
+Los títulos van completos. Donde un `it.each` arma varios casos, va el patrón con la variable entre `<…>` y cuántos casos da según `vitest list`.
+
+**`frontend/src/features/envivo/lib-01j.test.ts`**
+- **VIVO-1JB-01, validación, conteo y «Cada día»:**
+  - «VIVO-1JB-01 (a): validarFormularioDeLaSerie y conteoDeLaSerie dan lo mismo que revisarSerie con la zona del navegador y Date fijo»
+  - «VIVO-1JB-01 (b): con <la fecha de fin antes de la de inicio | más de 6 meses | la fecha de inicio antes de hoy | sin clases en esos días>, el error de revisarSerie va bajo su campo y el conteo es null» (4)
+  - «VIVO-1JB-01 (c): sin días, sin hora y sin fechas, cada error bajo su campo y el conteo null; «Cada día» manda [1, 2, 3, 4, 5]»
+- **VIVO-1JB-01, la zona de la serie en «siguientes»:** «VIVO-1JB-01 (d): en «siguientes», con la zona de la serie (America/Mexico_City), el ancla del lunes 06:30 UTC da «00:30», el lunes marcado y desde el lunes, sea cual sea la zona del proceso»
+- **VIVO-1JB-01 y VIVO-1JB-13 (lib), `zonaDistintaDeLaDelNavegador` (O-09):** «VIVO-1JB-01 (e): zonaDistintaDeLaDelNavegador compara las zonas resueltas (O-09): otra zona ⇒ true; la del proceso y su forma en minúsculas ⇒ false; una zona que Intl no conoce compara el texto sin lanzar»
+- **VIVO-1JB-01, `textoDelBotonProgramar`:** «VIVO-1JB-01 (f): textoDelBotonProgramar (DH-65 (c)): null ⇒ «Programar»; 1 ⇒ «Programar 1 clase en vivo»; 24 ⇒ «Programar 24 clases en vivo»»
+- **VIVO-1JB-01, `nombreDeLaZona` con `Intl` sustituido (N-45, N-49):**
+  - «VIVO-1JB-01 (g): nombreDeLaZona, con Intl.DateTimeFormat sustituido <sin parte timeZoneName | con «   » | con «GMT-06:00» | con «UTC» | con «hora del centro»>, da «<…>» ⇒ «<…>»» (5)
+  - «VIVO-1JB-01 (h): nombreDeLaZona, con Intl.DateTimeFormat que lanza, da el IANA; con el Intl real, «Marte/Olimpo» no lanza y America/Mexico_City no da un desfase»
+  - El sustituto es una `function` (N-49), con `vi.spyOn` y `mockRestore` en un `finally`.
+- **VIVO-1JB-02:**
+  - «VIVO-1JB-02 (a): fechaDeFinVisible(«2027-06-04») da el viernes 4 de junio de 2027 en la zona real»
+  - «VIVO-1JB-02 (b): los días <[1,3,5] | [1,2,3,4,5] | [1,2,3,4,5,6,7] | [6] | [6,7]> ⇒ «<…>…»» (5)
+- **VIVO-1JB-03:**
+  - «VIVO-1JB-03 (a): mensajeDeErrorDeSerie recorre ENTRADAS_FUERA_DE_CONTRATO con las dos acciones (texto legible, nunca vacío ni con la ruta)»
+  - «VIVO-1JB-03 (b): los códigos de la serie dan sus textos fijos aunque el servidor mande otros»
+  - «VIVO-1JB-03 (c): avisoDeSerieFueraDeLaVista: lo que redirige ⇒ null; desmontada, el aviso completo; en solo lectura, sin promesa, el código sin promesa con su texto y el conflicto en silencio»
+  - «VIVO-1JB-03 (d): destinoDelErrorDeLaSerie por modo: «dias» en «dia», «desde» en «siguientes» y «version» en cualquiera ⇒ general, nunca un campo»
+  - «VIVO-1JB-03 (e): destinoDelErrorDeLaSerie: el conflicto solo en «siguientes»; ya iniciada y sin serie cierran; no encontrada y terminada sacan la fila; lo que redirige, nada»
+- **VIVO-1JB-04:** «VIVO-1JB-04: idsDeLaCola: la misma serie, desde el inicio del ancla y sin abrir; otra serie, una suelta, una anterior y una abierta quedan fuera»
+- **VIVO-1JB-13 (lib, N-46):** «VIVO-1JB-04 (b): ofreceElAlcance (N-46): false sin zona, sin versión, fuera de «Próximas», sin gestionar o en solo lectura; true con las dos»
+- **VIVO-1JB-05:**
+  - «VIVO-1JB-05 (a): programar lleva la zona del navegador, el título normalizado y la duración como número»
+  - «VIVO-1JB-05 (b): «Esta y las siguientes» no lleva zona ni desde y lleva la versión de la serie»
+  - «VIVO-1JB-05 (c): la ruta del DELETE de la cola no lleva consulta»
+
+**`frontend/src/features/envivo/formulario-serie-01j.test.tsx`**
+- **VIVO-1JB-06:** «VIVO-1JB-06: cada modo pinta sus campos; «Iniciar ahora» solo con «No se repite»; «Título» y «Duración» se conservan; «Fecha de inicio» toma hoy»
+- **VIVO-1JB-07:**
+  - «VIVO-1JB-07 (a): con datos válidos, la línea coincide con expandirSerie y tiene aria-live; el botón dice «Programar 6 clases en vivo» sin aria-label; con un error, la línea se vacía y el botón dice «Programar»»
+  - «VIVO-1JB-07 (b): con una sola clase, el texto de una y «Programar 1 clase en vivo»; al volver a «No se repite», «Programar»»
+  - «VIVO-1JB-07 (c): con «Cada día», de lunes a viernes de una semana, 5 clases»
+- **VIVO-1JB-08:**
+  - «VIVO-1JB-08 (a): un POST con el cuerpo exacto y la zona del navegador; RE-22, los valores iniciales y un GET de «Próximas»»
+  - «VIVO-1JB-08 (b): dos envíos seguidos mandan un solo POST»
+  - «VIVO-1JB-08 (c): con el POST de la serie en vuelo, cambiar a «No se repite» y pulsar «Programar» no manda ninguna petición más (las dos claves)»
+  - «VIVO-1JB-08 (d): con el POST de la serie en vuelo y el formulario montado de nuevo, «Programar» con «No se repite» e «Iniciar ahora» no mandan nada (la clave de la serie, leída de la caché)»
+- **VIVO-1JB-09:**
+  - «VIVO-1JB-09 (a): la validación local pone cada error bajo su campo y lleva el foco al primero («Título»); sin ninguna petición»
+  - «VIVO-1JB-09 (b): con el título escrito, el foco va a la primera casilla de «Días»; con los días, a «Hora»»
+  - «VIVO-1JB-09 (c): un VALIDACION del servidor de un campo pintado va bajo ese campo, con el foco en él»
+- **VIVO-1JB-10 al programar** («Cada semana» y «Cada día»):
+  - «VIVO-1JB-10 '<caso>' ('<semana|dia>'): un solo mensaje legible, lo escrito se conserva y el botón sale de la espera» (25). Los casos:
+    - (i) `cuerpo`, `zona` y `claseId` (T-37);
+    - (ii) vacío, solo espacios, «dias: » con «Días» pintado (semana), «hora: » con «Hora» pintado, y «dias: » sin «Días» (dia);
+    - (iii) `dias.0`, `dias.2`, `hasta.fecha` y `x.1.y`;
+    - (iv) `dias` en «Cada día» y `version` en los dos.
+  - «VIVO-1JB-10 (iv) en «No se repite»: «dias: …» y «hora: …» van al MensajeError, nunca a un ErrorDeCampo fantasma»
+  - «VIVO-1JB-10 (v, <semana|dia>): «hora: Elige la hora» del servidor y después «Título» vacío dejan solo el error de «Título»» (2)
+- **VIVO-1JB-11:** «VIVO-1JB-11 (<sin red | un 500>): RE-25 en el formulario, lo escrito se conserva, el botón sale de la espera y las listas se piden otra vez» (2)
+
+**`frontend/src/features/envivo/alcance-01j.test.tsx`**
+- **VIVO-1JB-12:** «VIVO-1JB-12 (<estudiante|maestro|admin>): RE-19 en las dos listas para una sesión de una serie, y nada para una suelta» (3)
+- **VIVO-1JB-13:**
+  - «VIVO-1JB-13 (a): el maestro lo ve en «Próximas» al editar y al cancelar una sesión de una serie; no en una suelta ni en «Anteriores»»
+  - «VIVO-1JB-13 (b): el alumno no tiene «Editar» ni «Cancelar clase»; en la clase archivada, nadie»
+  - «VIVO-1JB-13 (c, N-46): una fila con serie <sin zona | sin versión> no ofrece el alcance: editar es la ruta 3 y cancelar la 4, sin …/siguientes» (2)
+  - «VIVO-1JB-13 (d): «Solo esta» es el PUT de la ruta 3; «Esta y las siguientes», el PUT …/siguientes con el cuerpo exacto (la versión de la serie, sin zona), y el botón sigue siendo «Guardar cambios»»
+  - «VIVO-1JB-13 (e): la zona de la serie (America/Mexico_City, lunes 00:30): «Hora» 00:30 y «Lunes» marcado; RE-30 si y solo si la zona del proceso es otra»
+  - «VIVO-1JB-13 (f): con una zona elegida distinta de la del proceso, RE-30 siempre está; con la del proceso, y con ella en minúsculas, no está (O-09)». La forma en minúsculas se comprueba antes con un `expect` con mensaje, sin `return` temprano.
+- **VIVO-1JB-14:**
+  - «VIVO-1JB-14 (a): RE-23; la cola cargada sale en el acto, el foco va a «Editar» de la vecina y las filas nuevas llegan con la recarga sin moverlo»
+  - «VIVO-1JB-14 (b): con <0|1|2> conservadas, RE-23 dice «<…>»» (3)
+  - «VIVO-1JB-14 (c): si no queda ninguna fila, el foco va al h3 «Próximas»»
+  - «VIVO-1JB-14 (d): con dos páginas cargadas y otra por pedir, «Ver más» espera a la recarga (enEspera) y la recarga no da T-18»
+  - «VIVO-1JB-14 (e): dos envíos seguidos de «Guardar cambios» con «Esta y las siguientes» mandan un solo PUT …/siguientes». Es la fila «en vuelo a la vez» de la matriz.
+- **VIVO-1JB-15:**
+  - «VIVO-1JB-15 (a): RE-20 y un GET de la lista; con la serie en otra versión, los valores nuevos y el foco en «Título»»
+  - «VIVO-1JB-15 (b): con la recarga fallida, T-39; «Guardar cambios» pide la lista sin PUT»
+- **VIVO-1JB-16:** «VIVO-1JB-16 (<código>, <guardar|cancelar>): un aviso con su texto, su destino y su foco» (10). Son cinco códigos por dos acciones: `SESION_YA_INICIADA` y `SESION_SIN_SERIE` llevan el foco a «Iniciar» de la misma fila; `SESION_NO_ENCONTRADA` y `SESION_TERMINADA` (RE-31), al mismo control de la vecina; `CLASE_ARCHIVADA` (T-36), al h1, con una sola petición del detalle.
+- **VIVO-1JB-17:**
+  - «VIVO-1JB-17 (a): el texto y el botón cambian con el alcance; el foco empieza en «No cancelar» y se queda en el radio»
+  - «VIVO-1JB-17 (b): el DELETE …/siguientes va sin consulta; con éxito, RE-24, la cola sale y el foco va a «Cancelar clase» de la vecina»
+  - «VIVO-1JB-17 (c, <sin red | un 500>): RE-26, la confirmación sigue y las listas se piden otra vez» (2)
+  - «VIVO-1JB-17 (d): dos clics seguidos en «Sí, cancelar clases» mandan un solo DELETE»
+  - «Los errores» de VIVO-1JB-17 están en VIVO-1JB-16 (cancelar).
+- **VIVO-1JB-18:**
+  - «VIVO-1JB-18 (a): los errores de campo y el error general»
+  - «VIVO-1JB-18 (b): el conflicto y la recarga fallida: con «Solo esta», «Guardar cambios» manda el PUT de la ruta 3 y no pide la lista»
+- **VIVO-1JB-19:** «VIVO-1JB-19 ('<caso>'): un solo aviso o ninguno» (8). Cubre las tres mutaciones, con la vista desmontada y con la clase pasada a solo lectura en medio.
+- **VIVO-1JB-10 en «Esta y las siguientes» y en la confirmación:**
+  - «VIVO-1JB-10 «Esta y las siguientes» '<caso>': un solo mensaje legible, lo escrito se conserva y el botón sale de la espera» (12). Los casos:
+    - (i) `cuerpo`, `zona` (que la petición ya no lleva) y `claseId`;
+    - (ii) vacío, solo espacios y «dias: »;
+    - (iii) `dias.0`, `dias.2`, `hasta.fecha` y `x.1.y`;
+    - (iv) `desde`, que el modo no pinta, y `hora`, que sí pinta.
+  - «VIVO-1JB-10 «Esta y las siguientes» (v): «hora: Elige la hora» del servidor y después «Título» vacío dejan solo el error de «Título»»
+  - «VIVO-1JB-10 confirmación <caso>: un solo aviso legible, la confirmación sigue y el botón sale de la espera» (7). Los casos: `zona` sin la ruta, `cuerpo`, vacío, solo espacios, «dias: », `dias.0` y `x.1.y`.
+
+**`frontend/src/features/envivo/caminos-01j.test.tsx`** (VIVO-1JB-20). Usa `rutas` y `Providers` reales; la página empieza con «Avisos» detrás en el historial. Los caminos son:
+- «avisos»: ir a «Avisos» y volver antes de los 30 s;
+- «otra-clase»: «Clases en vivo» de otra clase y volver;
+- «h1»: el enlace «Avisos» de «Secciones de la clase» y después atrás;
+- «h2»: atrás y adelante.
+
+Los casos:
+- **1. RE-25 al programar:**
+  - (a) «VIVO-1JB-20 (1a): repetir «Programar» manda otro POST y, con éxito, RE-25 desaparece»
+  - el texto no nombra una sección: «VIVO-1JB-20 (1, pulsar): el texto no nombra una sección; pulsar «Clases en vivo» estando en la página no lo quita (sigue hasta el siguiente envío)»
+  - (b), (c), (h1) y (h2): «VIVO-1JB-20 (1, <avisos|otra-clase|h1|h2>): el formulario vuelve vacío y sin RE-25, y «Próximas», pedida otra vez tras el fallo, muestra la serie que sí se creó» (4)
+- **2. RE-25 al guardar «Esta y las siguientes»:**
+  - (a) «VIVO-1JB-20 (2a): repetir «Guardar cambios» manda otro PUT»
+  - (c) «VIVO-1JB-20 (2c): con la cola sí guardada y la respuesta perdida, la recarga quita la fila del ancla (con su formulario) y no hace falta repetir»
+  - (b), (h1) y (h2): «VIVO-1JB-20 (2, <camino>): la lista se pidió otra vez tras el fallo y, al volver, el formulario no está» (4)
+  - con la cola hecha: «VIVO-1JB-20 (2, <camino>, la cola sí se guardó): al volver, la fila del ancla ya no está» (4)
+- **3. RE-26 al cancelar:**
+  - (a) «VIVO-1JB-20 (3a): repetir «Sí, cancelar clases» manda otro DELETE»
+  - (b), (h1) y (h2): «VIVO-1JB-20 (3, <camino>): la lista se pidió otra vez tras el fallo y, al volver, la confirmación no está» (4)
+  - (c), con la cola hecha: «VIVO-1JB-20 (3, <camino>, la cola sí se canceló): la recarga quita la fila del ancla y, al volver, sigue sin estar» (4)
+- **4. RE-20:**
+  - (a) «VIVO-1JB-20 (4a): volver a guardar tras la recarga manda el PUT con la versión nueva y el formulario sale con la cola»
+  - (b) «VIVO-1JB-20 (4b): «Cancelar» y volver a abrir «Editar» con «Esta y las siguientes» trae los datos de la recarga, sin RE-20»
+  - (d) «VIVO-1JB-20 (4d): pulsar «Clases en vivo» estando en la página no vuelve a pedir la lista fresca, y el formulario sigue con RE-20»
+  - (c) es el camino «avisos», (e) es «otra-clase», y (h1) y (h2) son los del historial: «VIVO-1JB-20 (4, <camino>): al volver, el formulario ya no está y la lista muestra los datos de la recarga, de la caché, sin otro GET» (4)
+  - la recarga en vuelo: «VIVO-1JB-20 (4, h1, la recarga en vuelo): salir aborta la recarga en vuelo (su señal) y el regreso pide una sola; nunca dos vivas a la vez, y se ven los datos nuevos»
+- **5. T-39:**
+  - (a) «VIVO-1JB-20 (5a): repetir «Guardar cambios» pide la lista, no el PUT; al llegar, valores nuevos y sin T-39»
+  - (b) «VIVO-1JB-20 (5b): pulsar «Clases en vivo» estando en la página vuelve a pedir la lista en error; al llegar, valores nuevos y sin T-39»
+  - (c), (h1) y (h2): «VIVO-1JB-20 (5, <camino>): al volver, la lista en error se pide otra vez y, al llegar, no hay T-39 ni formulario» (4)
+- **6. T-18:** «VIVO-1JB-20 (6, <cambiar|cancelar>): la recarga pide la segunda página con el cursor de la primera recién llegada y no da T-18» (2). VIVO-1JB-14 (d) también lo cubre.
+
+Ninguna viñeta de §E10.11 de 01jb queda sin caso.
+
+### Matriz de avisos y recargas de 01jb (contrastada con el código)
+Columnas: R = otro `4xx` que reemplaza; D = lo que redirige (`ACCESO_RESTRINGIDO`, `CAMBIO_DE_CONTRASENA_REQUERIDO`, `NO_AUTENTICADO`).
+
+| Disparador | R | D | 409 / 404 | 5xx o red | En vuelo a la vez | Vista desmontada o solo lectura |
+|---|---|---|---|---|---|---|
+| «Programar» (serie): `handleProgramarSerie` | Un `VALIDACION` de un campo pintado en ese modo va bajo el campo, con el foco en él. Cualquier otro va al `MensajeError` del formulario, sin la ruta (`destinoDelErrorDeLaSerie`). | Sin aviso (`tipo: "ninguno"`). | `CLASE_ARCHIVADA`: un aviso T-36 (`despues: "nada"`), la renovación del detalle (exacta) y la página en solo lectura; el foco va al h1, como hoy. | RE-25 en el formulario, lo escrito se conserva, y las listas y «Próximas» quedan viejas (`marcarViejasLasListas`, `cancelRefetch: false`). | Guarda con ref (`enviandoRef`) más `programacion.sigueEnVuelo()`, que mira las dos claves de programar: una petición. `enEspera` sale de `useIsMutating` con las dos claves. | `avisoDeSerieFueraDeLaVista(error, "guardar", soloLectura)`: un aviso o ninguno. Con éxito, RE-22 (`toast.success`) y los valores iniciales. |
+| «Guardar cambios» (siguientes): `handleGuardarSiguientes` | Igual, con los campos de «siguientes»: `desde`, `zona` y `version` van al `MensajeError`. | Sin aviso. | Ver la lista debajo de la tabla. | RE-25 en el formulario y las listas, viejas. Si la cola se hizo, la recarga quita la fila del ancla y el formulario sale con ella. | Guarda con ref: una petición (VIVO-1JB-14 (e)). | Un aviso o ninguno. Con éxito, RE-23 y la cola sale en el acto (`alSalirLaCola` → `handleSalirLaCola`). |
+| «Sí, cancelar clases»: `handleCancelarSiguientes` | Siempre un aviso, con el texto sin la ruta; la confirmación sigue. | Sin aviso. | Ver la lista debajo de la tabla. | Aviso RE-26, la confirmación sigue y el botón sale de la espera; las listas, viejas. | Guarda con ref (`cancelandoRef`): una petición. | Un aviso o ninguno. Con éxito, RE-24 y la cola sale en el acto. |
+| La recarga de las listas tras la cola | Otro `4xx`: la lista se reemplaza por su error, sin aviso (K-01 de hoy, sin cambios). | Sin aviso. | Cursor: T-18 solo en un «Ver más» que no esperó, lo que `enEspera={isFetching}` impide (VIVO-1JB-14 (d), VIVO-1JB-20 (6)). | Conserva la lista y da un aviso T-17 (`useAvisoDeRecargaFallidaDeSesiones`, sin cambios). | Invalidación con `cancelRefetch: false`. | Al volver, una petición por lista vieja. Una fila de la cola abierta en medio salió en el acto y vuelve con la recarga sin mover el foco (DH-66 (a)): `salieron` dura lo que dura la vista montada. |
+
+Los 409 y 404 de «Guardar cambios» (siguientes):
+- `SERIE_MODIFICADA`: RE-20 en el formulario, el prefijo de sesiones se renueva y, cuando llega la fila con otra `serie.version`, los valores nuevos y el foco en «Título». Si la recarga falla, T-39, y «Guardar cambios» pide la lista sin `PUT`.
+- `SESION_YA_INICIADA`: T-33; el formulario se cierra y el foco va a «Iniciar» de la misma fila.
+- `404`: T-35; la fila sale y el foco va a la vecina.
+- `SESION_SIN_SERIE`: RE-21; se cierra, la lista se renueva y el foco va a «Iniciar».
+- `SESION_TERMINADA`: RE-31; la fila sale y el foco va a la vecina (N-33).
+- `CLASE_ARCHIVADA`: T-36, solo lectura y el foco al h1.
+
+Los 409 y 404 de «Sí, cancelar clases»:
+- `SESION_YA_INICIADA`: T-33; la confirmación se cierra y el foco va a «Iniciar».
+- `404`: T-35; la fila sale y el foco va a «Cancelar clase» de la vecina.
+- `SESION_SIN_SERIE`: RE-21; se cierra.
+- `SESION_TERMINADA`: RE-31; la fila sale y el foco va a la vecina.
+- `CLASE_ARCHIVADA`: T-36 y el h1.
+
+Lo que la persona ve en lugar de un aviso excluido:
+- con la vista desmontada, el aviso completo (RE-20, RE-25 o RE-26);
+- en solo lectura, el texto sin promesa (`GENERICOS_DE_SERIES_SIN_PROMESA`) ante la red o el servidor, el texto propio de un código sin promesa (`SESION_YA_INICIADA`, `CLASE_ARCHIVADA`…), y nada ante `SERIE_MODIFICADA`, `SESION_TERMINADA` o `SESION_SIN_SERIE`;
+- ante lo que redirige, la pantalla a la que la lleva `apiClient`.
+
+Todo lo anterior lo cubre VIVO-1JB-19 (8 casos).
+
+### Mutaciones reales
+Todas en archivos de "Se toca". Cada una siguió los mismos pasos:
+1. copia en `$TEMP`;
+2. un solo cambio con `node`, sobre un ancla que aparece una sola vez (el script se detiene si la cuenta no es 1);
+3. la corrida;
+4. la restauración desde la copia;
+5. `cmp` sin diferencias (`restaurado` en las siete).
+
+| Id | Archivo y cambio | Resultado |
+|---|---|---|
+| M0 | `formulario-sesion.tsx`, `handleProgramarSerie`: quitar solo `enviandoRef.current \|\|` de la guarda | VIVO-1JB-08 pasa (3 de 3 en ese momento). **Redundancia declarada**, la misma de 01f con «Entrar» y «Programar»: `mutateAsync` deja la mutación en `pending` en el mismo tic, así que `programacion.sigueEnVuelo()` ya ve el primer envío. |
+| M1 | La misma guarda completa fuera (`if (enviandoRef.current \|\| iniciandoRef.current \|\| programacion.sigueEnVuelo()) return`) | Fallan **VIVO-1JB-08 (b)** y **VIVO-1JB-08 (c)** (dos `POST`): `Tests  2 failed \| 2 passed \| 37 skipped (41)`. |
+| M2 | `hooks.ts`, `useProgramacionEnVuelo`: `sigueEnVuelo` sin la clave de la serie (solo `deUna`) | Falla **VIVO-1JB-08 (d)**: con el formulario montado de nuevo, «Programar» manda un `POST` de una sola clase. `Tests  1 failed \| 3 passed \| 37 skipped (41)`. |
+| M3 | `fila-de-sesion.tsx`, `handleCancelarSiguientes`: quitar `if (cancelandoRef.current) return` | Falla **VIVO-1JB-17 (d)** (dos `DELETE`): `Tests  1 failed \| 4 passed \| 58 skipped (63)`. |
+| M4 | `lib.ts`, `nombreDeLaZona`: sin la regla del desfase (`if (nombre === "") return zona`) | Fallan **VIVO-1JB-01 (g)** «GMT-06:00» y «UTC»: `Tests  2 failed \| 29 passed (31)`. |
+| M5 | `formulario-sesion.tsx`, `handleGuardarSiguientes`: quitar `enviandoRef.current \|\|` | Falla **VIVO-1JB-14 (e)** (dos `PUT …/siguientes`): `Tests  1 failed \| 63 skipped (64)`. |
+| M6 | `lista-de-sesiones.tsx`, `handleSalirLaCola`: solo sale el ancla | Fallan **VIVO-1JB-14 (a)** y **(c)**: `Tests  2 failed \| 10 passed \| 52 skipped (64)`. |
+| M7 | `lib.ts`, `zonaDistintaDeLaDelNavegador`: comparar el texto guardado | Fallan **VIVO-1JB-01 (e)** y **VIVO-1JB-13 (f)**: `Tests  2 failed \| 93 skipped (95)`. |
+
+### Desviaciones y lecturas del plan
+1. **`tieneSerieGestionable` exige además `esZonaValida(serie.zona)`** (en `lib.ts`, R-62 en el comentario).
+   - Una zona guardada que este navegador no conoce haría lanzar a `Intl` en `horaLocal` al abrir «Esta y las siguientes», y rompería el render.
+   - Sin una zona válida, el alcance no se ofrece: es la regla de N-46 (sin zona, sin alcance) extendida a una zona que no se puede usar.
+   - `revisarSinLanzar` cubre además la validación local: devuelve `null` y no hay conteo.
+   - Ninguna prueba del plan lo contradice; si el manager prefiere otra salida, se quita en una línea.
+2. **El reloj fijo de las pruebas de componentes** va en `beforeEach` y `afterEach`, con `vi.useFakeTimers({ toFake: ["Date"], shouldAdvanceTime: true, now: AHORA })` y `vi.useRealTimers()`, como en todas las pruebas de 01f, y no en un `finally`.
+   - Sigue siendo solo `Date` y siempre se devuelve.
+   - En `lib-01j.test.ts` sí va con `conRelojEn` y `finally`, como pide N-38.
+3. **La línea del conteo (`<p aria-live="polite">`) siempre está en el DOM con los campos de una serie**: vacía con errores o sin datos.
+   - Así la región viva ya existe cuando llega el primer texto y el lector de pantalla lo anuncia.
+   - «Desaparece con un error» se cumple como «se vacía». VIVO-1JB-07 (a) lo comprueba con `textContent === ""`.
+4. **RE-10 («Desde el …») va dentro de `CamposDeLaSerie`**, antes de «Días», en el lugar de «Fecha de inicio».
+5. **Dos lecturas de VIVO-1JB-20 que no cambian lo que prometen las frases** (no son PARADA):
+   - **«Próximas se pide otra vez (quedó vieja tras el fallo)».** La recarga ocurre en el acto: la página sigue montada cuando llega el error y `marcarViejasLasListas` invalida las consultas activas.
+     - Al volver antes de los 30 s, la lista sale de la caché, que ya es la recargada, y muestra la serie que sí se creó.
+     - Los casos cuentan ese `GET` tras el fallo y comprueban, al volver, la serie a la vista. Es la misma lectura que el plan da para RE-20 en (h1) y (h2).
+   - **«Si seguía en vuelo, el regreso no la duplica».** La consulta pasa `signal` al `fetch`, así que al salir TanStack Query aborta la recarga en vuelo (`retryer.cancel({ revert: true })`) y al volver pide una nueva.
+     - El caso «(4, h1, la recarga en vuelo)» comprueba que la primera quedó abortada, que hay exactamente un `GET` más y que nunca hay dos vivos a la vez.
+     - La frase se cumple: se ven los datos nuevos.
+6. **Casos de más que el plan no pedía por nombre:**
+   - VIVO-1JB-08 (d), con el formulario montado de nuevo: es el único caso en que la clave de la serie en `sigueEnVuelo` no es redundante con la ref, y M2 lo confirma.
+   - VIVO-1JB-14 (e), la fila «en vuelo a la vez» de «Guardar cambios» (siguientes) de la matriz, con su mutación M5.
+7. **Nota de proceso.** Corrí todas las suites de esta subentrega una a la vez. El orquestador no me pasó en este encargo una respuesta nueva a la pregunta de "Trabajo en paralelo"; seguí con la indicación con que me invocó. Si la otra copia estaba corriendo una suite, estas cifras quedarían por repetir.
+
+### Pendiente o fuera de alcance
+- El paso 8 (`docs/DESIGN.md` §7.35) lo transcribe el orquestador.
+- La comprobación humana de §E10.12 va a la lista del PR final.
+- No hice nada fuera de "Se toca".
+
+## ENVIVO-01jb · Corrección de la ronda 1 (2026-12-07)
+
+Plan: `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md` (9200 líneas, SHA-256 `b2cc60b25f4f2301ceabe7ccac0ffd8079082d54bd30ddfabb6bfe5b3294d1ed`, verificado antes y después). Paso 11 de §E10.14 (01jb), 11b a 11j; 11a (C-59) la aplicó el tester. `series-01jb-r1.ataque.test.tsx` sin tocar: SHA-256 `2e853617f6be0974c3767b58d306a98d4a1c348fb6d81e6256c055141f7a1b79` antes y después.
+
+### Hallazgos
+- **T-55 — corregido.** `VistaDelFormulario` (`types.ts:242`); `camposPintadosDeLaVista` y `destinoEnLaVista` (`lib.ts:1206` y `lib.ts:1215`). En `formulario-sesion.tsx`: `vistaRef` (línea 136), escrita en un efecto en cada render con `vistaVisible` (líneas 525 a 528); `mostrarErrorDelEnvio(error, enviadaEn)` y `mostrarErrorDeLaSerie(error, modo)` aplican `destinoEnLaVista(…, enviadaEn, vistaRef.current)` (líneas 323 y 338). El conflicto se registra solo si el destino sigue siendo `"conflicto"`: un conflicto en otra vista llega como `"general"` y `aplicarDestino` no lo registra. Cada envío pasa su vista: `handleProgramar` `"programar"` (361), `handleGuardar` `"editar"` (420), `handleIniciarAhora` `"programar"` (501, M-15), y los de la serie, su `modo`.
+- **T-56 — corregido.** Formulario: el bloque único de estado derivado (líneas 185 a 218, con el de T-39 de hoy al final), en el orden de M-16: (1) `llegoOtraVersion` hace el reemplazo de hoy y, sin ancla, `setAlcance("esta")` (línea 202, que ya existía); (2) `perdioLaSerie` (`conflicto === null && esEditar && alcance === "siguientes" && ancla === undefined`) vuelve a «Solo esta» y limpia errores, error general, conflicto y recarga fallida (líneas 207 a 213). Las dos condiciones son excluyentes (una pide conflicto y la otra no). Fila: `if (ancla === undefined && alcanceAlCancelar === "siguientes") setAlcanceAlCancelar("esta")` en el render (`fila-de-sesion.tsx:114`).
+- **T-57 — corregido.** `data-foco-de-lo-abierto` en «Título» (`formulario-sesion.tsx:667`) y en «No cancelar» (`fila-de-sesion.tsx:301`). `useFocoDeLaLista` (`hooks.ts:472`): con la fila marcada en la lista y el foco perdido, «Entrar»/«Iniciar», después `[data-sesion-id="…"] [data-foco-de-lo-abierto]`, después el `h3`. Los otros caminos no cambian.
+- **O-14 — corregido.** `handleCambiarAlcance` ya no toca `versionEditada` (línea 271: retorno temprano si no es «Esta y las siguientes» con ancla). ATQ-1JB-04 (C-59) pasa.
+- **M-15 (éxito).** `setSerie(VALORES_INICIALES_DE_LA_SERIE)` en el éxito de `handleProgramar` (359) y de `handleIniciarAhora` (493, junto a `setValores(VALORES_INICIALES)`, al crearse la sesión). La pestaña se sigue cerrando en el `catch` antes de `mostrarErrorDelEnvio` (sin cambio).
+
+### Hermanos y estados vecinos (§E10.U), fila por fila
+Tabla de §E10.U (plan, líneas 1813 a 1823):
+
+| Enviado en → se ve | ¿Aplica el remedio? | ¿Aplicado? | Dónde | Caso |
+|---|---|---|---|---|
+| «Cada semana» → «No se repite» o «Cada día» | sí | sí | `formulario-sesion.tsx:338` (`destinoEnLaVista`, `modo` contra `vistaRef`) | VIVO-1JB-21 (a) y (a) 500 |
+| «Cada día» → «No se repite» o «Cada semana» | sí (`dias` llega ya como `"general"` desde «Cada día» y así se queda: M-14) | sí | ídem | VIVO-1JB-21 (a2) |
+| «No se repite», «Programar» → «Cada semana» o «Cada día» | sí | sí | `:323` y `:361` (`enviadaEn = "programar"`); éxito con la serie reiniciada `:359` | VIVO-1JB-21 (b) |
+| «No se repite», «Iniciar ahora» → «Cada semana» o «Cada día» | sí (M-15) | sí | `:501` (`"programar"`), pestaña cerrada en el `catch` de antes; éxito `:493` | VIVO-1JB-21 (b2), los tres casos |
+| «Esta y las siguientes» → «Solo esta» (por la persona o por T-56) | sí | sí | `:338`; el conflicto pasa a `"general"` y no se registra | VIVO-1JB-21 (c), VIVO-1JB-22 (c) |
+| «Solo esta» → «Esta y las siguientes» | sí | sí | `:323` y `:420` | VIVO-1JB-21 (d) |
+| Cualquiera → la misma vista | no cambia (`enviadaEn === vista` devuelve el destino igual) | — | `lib.ts:1220` | VIVO-1JB-21 (e) (programar y edición), VIVO-1JB-15, VIVO-1JB-10 |
+| Cualquiera → vista desmontada o solo lectura | no (sigue `avisoFueraDeLaVista` / `avisoDeSerieFueraDeLaVista`, antes de `destinoEnLaVista`) | — | `:316` a `:320` y `:331` a `:335` | VIVO-1JB-19 (sin cambios, verde) |
+| «Sí, cancelar clase(s)» → el otro alcance | no (todos sus errores son avisos, ATQ-1JB-14) | — | `fila-de-sesion.tsx` sin cambio en sus destinos | ATQ-1JB-14, VIVO-1JB-16 y 17 |
+
+Los hermanos que §E10.U pide uno por uno:
+- **«Iniciar ahora» (M-15):** aplica y se aplicó: su error pasa por `destinoEnLaVista` con `enviadaEn = "programar"` (`:501`), la pestaña se cierra antes (sin cambio) y su éxito reinicia la serie al crearse la sesión (`:493`). VIVO-1JB-21 (b2).
+- **El conflicto de la cola pendiente (M-16):** aplica y se aplicó: gana el reemplazo, con «Solo esta» en el mismo paso (`:202`), y el reinicio de T-56 solo corre sin conflicto (`:192` a `:193`). Con T-39 a la vista, el reemplazo de hoy quita el mensaje (`:203`). VIVO-1JB-22 (e) y (e) con T-39.
+- **El conflicto de una sola pendiente (`SESION_MODIFICADA` en «Solo esta», T-34):** no aplica: ya está en «Solo esta» y su reemplazo es el de hoy. VIVO-1JB-23 lo cubre.
+- **`lista-de-salas.tsx`, `lista-de-grabaciones-admin.tsx` y `lista-de-vinculos.tsx`:** no aplica. `rg -l 'data-foco-de-lo-abierto' frontend/src/features/envivo` da tres archivos: `components/formulario-sesion.tsx` y `components/fila-de-sesion.tsx` (el atributo) y `hooks.ts` (solo el selector del paso 2). Ninguna de las tres listas lo pone, así que el paso 2 no encuentra nada y su foco sigue como hoy; sus suites (`salas-01h`, `caminos-01h`, `caminos-01i`, `grabaciones-admin-01i`, `vinculos-01i`, `salas-01h-r1` y `-r2`, `admin-01i-r1` y `-r2`) están en la selección y pasan.
+- **El `useFocoDeLaLista` de `components/layout/hooks.ts`:** es otro gancho con el mismo nombre (`components/layout/hooks.ts:26`), no se toca y no le aplica.
+
+Estados vecinos del mismo mecanismo:
+- **La vista que se ve (`vistaRef`):** se escribe en un efecto en cada render, también en el render del reinicio de T-56 y en el del reemplazo por el conflicto; la respuesta llega después del commit, así que lee la vista a la vista. Con el formulario desmontado o en solo lectura no se lee (manda el aviso de hoy).
+- **La fila sin serie, en la edición:** sin conflicto (T-56), con conflicto de la cola (M-16), con T-39 (M-16), con la petición de la cola en vuelo (VIVO-1JB-22 (c): el botón sigue en espera por `editarSiguientes.isPending` y la guarda `enviandoRef` es común; la respuesta sigue la tabla), y la serie que vuelve (radios con «Solo esta»). Las cuatro formas de perderla (sin `zona`, sin `version`, sin `serie`, zona desconocida) tienen su caso en (a) y (b).
+- **La fila sin serie, en la confirmación:** el botón ya decía «Sí, cancelar clase» sin ancla (`cancelaLaCola` exige ancla); lo nuevo es que al volver la serie sigue en «Solo esta».
+- **El foco:** en un radio ⇒ «Título» o «No cancelar»; en «Hora» ⇒ «Título»; en «Título» o «Guardar cambios» ⇒ no se mueve; la fila que sale ⇒ el mismo control de la vecina (VIVO-1JB-22 (d)). **Observación:** «Duración» se monta de nuevo al pasar de los campos de la serie a los de una sola (está en otro lugar del árbol), así que con el foco en «Duración» el foco también va a «Título» por el paso 2; es «un control que desapareció» según `focoPerdido`, coherente con §E10.9. No le escribí caso propio.
+
+### Pruebas requeridas (VIVO-1JB-21 a 23), con su archivo y título exacto
+Títulos de `npx vitest list` (ruta relativa a `frontend/src/features/envivo/`; describe > caso). Los de `it.each` con objeto llevan las comillas que pone Vitest.
+
+**VIVO-1JB-21** (`lib-01j.test.ts`, `formulario-serie-01j.test.tsx`, `alcance-01j.test.tsx`):
+- (a) «Cada semana» → «No se repite»: `dias`, `hora`, `desde`, `hasta` ⇒ `MensajeError`; `titulo`, `duracionMinutos` ⇒ `ErrorDeCampo` y foco; → «Cada día»: `dias` ⇒ `MensajeError`, `titulo` ⇒ campo: `formulario-serie-01j.test.tsx` > «VIVO-1JB-21 · El error que llega después de cambiar «Repetir» (T-55)» > los 8 casos «VIVO-1JB-21 '(a) dias' | '(a) hora' | '(a) desde' | '(a) hasta' | '(a) titulo' | '(a) duracionMinutos' | '(a) dias en «Cada día»' | '(a) titulo en «Cada día»': enviado en «'semana'» y visto en «'no'|'dia'», un solo mensaje donde la vista lo pinta, lo escrito se conserva y el botón sale de la espera».
+- (a) 500 ⇒ RE-25: «VIVO-1JB-21 (a) 500: enviado en «Cada semana» y visto en «No se repite», RE-25 en el formulario».
+- (a2) «Cada día» → «Cada semana»: «VIVO-1JB-21 '(a2) dias': enviado en «'dia'» y visto en «'semana'», …» (sin `aria-invalid` en el grupo ni en ninguna casilla, sin `ErrorDeCampo`, foco en «Repetir») y «VIVO-1JB-21 '(a2) titulo': enviado en «'dia'» y visto en «'semana'», …».
+- (b): «VIVO-1JB-21 (b): enviado en «No se repite» y visto en «Cada semana», «inicio» va al MensajeError sin la ruta».
+- (b2): describe «VIVO-1JB-21 (b2) · «Iniciar ahora» y «Repetir» (M-15)» > «VIVO-1JB-21 (b2) inicio: «inicio» va al MensajeError sin ErrorDeCampo, la pestaña se cierra y ningún aviso», «VIVO-1JB-21 (b2) titulo: «titulo» va bajo «Título», con el foco en él, y la pestaña se cierra» y «VIVO-1JB-21 (b2) con éxito: lo escrito en «Cada semana» no vuelve; al crearse la sesión, la serie está en sus valores iniciales».
+- (c): `alcance-01j.test.tsx` > «VIVO-1JB-21 (c) · Enviado con «Esta y las siguientes» y visto con «Solo esta»» > «VIVO-1JB-21 (c) dias: …», «VIVO-1JB-21 (c) hasta: el texto sin la ruta en el MensajeError, sin marcar ningún campo ni mover el foco», «VIVO-1JB-21 (c) titulo: el ErrorDeCampo bajo «Título», con el foco en él», «VIVO-1JB-21 (c) SERIE_MODIFICADA: RE-20 en el MensajeError sin conflicto; la recarga con otra versión de la serie no reemplaza nada ni mueve el foco, y «Guardar cambios» manda el PUT de la ruta 3», «VIVO-1JB-21 (c) SESION_YA_INICIADA | SESION_SIN_SERIE | SESION_TERMINADA | SESION_NO_ENCONTRADA: su aviso de hoy, una sola vez, y ningún MensajeError» (4) y «VIVO-1JB-21 (c) 500: RE-25 en el MensajeError».
+- (d): «VIVO-1JB-21 (d) · Enviado con «Solo esta» y visto con «Esta y las siguientes»» > «VIVO-1JB-21 (d) inicio: el texto sin la ruta en el MensajeError, sin mover el foco» y «VIVO-1JB-21 (d) SESION_MODIFICADA: T-34 en el MensajeError sin conflicto, y «Guardar cambios» manda el PUT …/siguientes».
+- (e) control: `formulario-serie-01j.test.tsx` > «VIVO-1JB-21 (e) control al programar: sin cambiar de vista, «dias» en «Cada semana» va bajo «Días» como hoy»; `alcance-01j.test.tsx` > «VIVO-1JB-21 (e): «dias» con «Esta y las siguientes» enviada y vista va bajo «Días»»; el conflicto con su recarga sin cambiar de vista: VIVO-1JB-15 (a) y (b), sin cambios y verdes.
+- En `lib-01j.test.ts` > «VIVO-1JB-21 · El destino del error en la vista que se ve (T-55, M-14)»: «VIVO-1JB-21 (lib a): camposPintadosDeLaVista da los campos de cada una de las cinco vistas», «VIVO-1JB-21 (lib b): un campo de la vista del envío queda bajo su campo solo si lo pintan las dos vistas; si no, su texto va al mensaje del formulario» (los 110 pares campo × vista del envío × vista que se ve, contra una tabla escrita a mano), «VIVO-1JB-21 (lib c): «dias» enviado en «Cada semana» y visto en «Cada día» o «No se repite» va al mensaje; «inicio» de «Solo esta» en «Esta y las siguientes», también», «VIVO-1JB-21 (lib d): el conflicto en otra vista pasa al mensaje con su mismo texto; en la del envío queda igual» (25 pares), «VIVO-1JB-21 (lib e): «aviso», «general» y «ninguno» quedan igual en cualquier par de vistas» y «VIVO-1JB-21 (lib f): sobre los destinos reales: un VALIDACION de «dias» en «Cada día» enviado en «Cada semana» y un SERIE_MODIFICADA visto en «Solo esta» van al mensaje sin la ruta».
+
+**VIVO-1JB-22** (`alcance-01j.test.tsx` > «VIVO-1JB-22 · La fila pierde la serie gestionable con el alcance elegido»; la recarga, con `invalidateQueries` de `claveSesiones(CLASE_ID, "proximas")` sobre un `QueryClient` con la configuración de `app/providers.tsx`):
+- (a): «VIVO-1JB-22 (a, sin zona | sin version | sin serie | zona desconocida): en la edición, los radios desaparecen, queda «Fecha y hora», el foco va del radio a «Título»; cuando la serie vuelve, «Solo esta» marcada y el PUT de la ruta 3» (4), «VIVO-1JB-22 (a) con el foco en «Hora»: al desaparecer «Hora», el foco va a «Título»» y «VIVO-1JB-22 (a) con el foco en «Título» o en «Guardar cambios»: el foco no se mueve».
+- (b): «VIVO-1JB-22 (b, sin zona | sin version | sin serie | zona desconocida): en la confirmación, queda «Sí, cancelar clase» y el foco va del radio a «No cancelar»; cuando la serie vuelve, el DELETE de la ruta 4» (4).
+- (c): «VIVO-1JB-22 (c): con el PUT …/siguientes en vuelo, la fila pierde la serie: un clic en el botón en espera no manda nada y la respuesta se aplica con «Solo esta»».
+- (d): «VIVO-1JB-22 (d) control: si la fila sale de la lista, el foco va al mismo control de la vecina».
+- (e): «VIVO-1JB-22 (e): con SERIE_MODIFICADA pendiente y la recarga sin zona, los valores de la fila viva, RE-20 se queda, el foco en «Título», «Solo esta» y el PUT de la ruta 3 con su versión» y «VIVO-1JB-22 (e) con T-39 a la vista: la segunda recarga trae la fila sin zona; T-39 se quita y no queda ningún MensajeError, con los valores vivos, el foco en «Título» y «Solo esta»». Los dos terminan con la serie de vuelta y «Solo esta» marcada.
+
+**VIVO-1JB-23** (`alcance-01j.test.tsx` > «VIVO-1JB-23 · «Solo esta» tras alternar el alcance (O-14)»): «VIVO-1JB-23: «Solo esta» manda la versión de cuando se abrió (0); SESION_MODIFICADA da T-34 y la recarga reemplaza los valores; «Esta y las siguientes» después lleva la versión viva de la serie».
+
+### Matriz (filas nuevas de §E10.11, plan 1350 y 1351)
+| Disparador | Reemplaza | Redirige | 409 / 404 | 5xx o red | En vuelo a la vez | Vista desmontada o solo lectura |
+|---|---|---|---|---|---|---|
+| La respuesta de cualquier envío del formulario llegada después de cambiar «Repetir» o el alcance | — | sin aviso (`"ninguno"` queda igual) | los que cierran, sacan la fila o avisan: lo de hoy (`"aviso"` queda igual). El conflicto de la otra vista: RE-20 o T-34 en el `MensajeError`, sin conflicto registrado | el genérico de la acción enviada (RE-25 o el de hoy) en el `MensajeError`; las listas, viejas (los ganchos, sin cambio) | la vista elegida se respeta; un `VALIDACION` de un campo que pintan las dos vistas, la del envío y la que se ve, va bajo su campo con el foco; uno que alguna de las dos no pinta, al `MensajeError` sin ruta (M-17) | lo de hoy (`avisoFueraDeLaVista` o `avisoDeSerieFueraDeLaVista`, antes de `destinoEnLaVista`) |
+| La recarga que trae la fila sin serie gestionable con el alcance elegido | — | — | — | — | con la petición de la cola en vuelo: la fila de arriba al llegar; el botón sigue en espera y la guarda es común | la edición y la confirmación vuelven a «Solo esta» en el mismo render, sin aviso; el foco perdido, a «Título» o a «No cancelar» de la misma fila; cuando la serie vuelve, «Solo esta» sigue marcada |
+
+### Conteos
+- Casos nuevos, con `node ../node_modules/vitest/vitest.mjs list src/features/envivo/<archivo> | grep -ac "^src/"` desde `frontend/` (el filtro `VIVO-1JB-2[123]` para los nuevos): `lib-01j.test.ts` 37 (31 + **6**), `formulario-serie-01j.test.tsx` 57 (41 + **16**), `alcance-01j.test.tsx` 91 (64 + **27**). Total nuevo: **49**.
+- Archivos de producción tocados: 5 (`types.ts`, `lib.ts`, `hooks.ts`, `components/formulario-sesion.tsx`, `components/fila-de-sesion.tsx`); de prueba: 3 (los de arriba). Todos en "Se toca" de 01jb. Ninguna `*.ataque`, ni `shared/`, ni el backend, ni `docs/DESIGN.md`.
+
+### Corridas (desde `frontend/`, una a la vez; la respuesta del humano para hoy: la otra copia no corre pruebas)
+- **lint:** `npm run lint` → última línea `> tsc -b` (antes, `All matched files use Prettier code style!`), salida 0.
+- **build:** `npm run build` → `✓ built in 913ms`.
+- **Selección de la corrección** (el comando de 11i, el del plan línea 1895, con `node ../node_modules/vitest/vitest.mjs run` por N-53): `lectores: 38; pantallas y funciones: 51; unión: 81`. Resultado: `Test Files  85 passed (85)` · `Tests  1953 passed (1953)` (`Duration  122.13s`). Ningún rojo; los 45 de `series-01jb-r1.ataque` en verde sin tocarlos (también solos: `Tests  45 passed (45)`).
+- **La suma por directorios:** la unión da 81. De los 32 archivos de `src/features/envivo` y `src/components/en-vivo` (31 + 1), 3 no están en la unión (`estatico-01g2-r1.ataque.test.ts`, `estatico-01g2-r2.ataque.test.ts`, `lib-01h.test.ts`); de los tres nombrados aparte, `tokens-r1.ataque` no está. **81 + 3 + 1 = 85**, igual a `vitest list --filesOnly` de los mismos argumentos (85). Frente a la ronda 1 del tester (79 + 3 + 1 = 83), la unión crece en 2 porque el patrón de 11i (plan 1895) suma `useFocoDeLaLista` y otros nombres al de la línea 972 que usó el tester: entran `src/app/foco-barra-02d-r2.ataque.test.tsx` y `src/app/foco-pestana-02d-r3.ataque.test.tsx` (los dos por el `useFocoDeLaLista` de `components/layout`), con 17 casos (`vitest list` de los dos). **1953 = 1887 (la ronda 1 del tester) + 49 nuevos + 17.**
+- **Módulo:** antes de escribir las pruebas, `node ../node_modules/vitest/vitest.mjs run src/features/envivo` → `Tests  899 passed (899)` (31 archivos).
+
+### Mutaciones (copia previa, un ancla que aparece una vez, restauración y `cmp` idéntico en cada una; solo archivos de "Se toca")
+Con el ayudante `scratchpad/corrida.sh` (copia en `$TEMP`, `mutar.cjs` exige el ancla una sola vez, corre la selección con `-t`, restaura y `cmp`). Las ocho quedaron «restaurado idéntico».
+1. **`destinoEnLaVista` con la vista del envío** en `mostrarErrorDeLaSerie` (`modo, vistaRef.current` → `modo, modo`): fallan 8, entre ellos VIVO-1JB-21 (a) `dias`, `hora`, `desde`, `hasta`, `dias en «Cada día»`, y (c) `dias`, `hasta` y `SERIE_MODIFICADA`. En `mostrarErrorDelEnvio` (`enviadaEn, vistaRef.current` → `enviadaEn, enviadaEn`): fallan 3, (b), (b2) inicio y (d) inicio. Con las dos, (a) y (c) fallan como pide el plan. (a2) `dias` no cae con esta mutación, como predice M-14: el destino ya sale `"general"` de «Cada día»; la mutación que lo vigila es la de la regla de las dos vistas, cubierta en `lib-01j` (lib b).
+2. **«Iniciar ahora» con `enviadaEn` = la vista que se ve** (`vistaRef.current as "programar"`): falla «VIVO-1JB-21 (b2) inicio» (1 de 3).
+3. **Sin `setSerie(VALORES_INICIALES_DE_LA_SERIE)` en el éxito de «Iniciar ahora»:** falla «VIVO-1JB-21 (b2) con éxito» (1 de 3).
+4. **Sin el reinicio de `fila-de-sesion.tsx`:** fallan los 4 de VIVO-1JB-22 (b).
+5. **Sin el bloque de T-56 en `formulario-sesion.tsx`** (las siete líneas de `if (perdioLaSerie)`): fallan los 4 de VIVO-1JB-22 (a) (en «Solo esta» marcada cuando la serie vuelve) y (a) con el foco en «Título» o «Guardar cambios». (Un primer intento que solo quitaba `setAlcance("esta")` dejaba un bucle de renders: no cuenta; repetí con el bloque entero.)
+6. **Sin `setAlcance("esta")` en el reemplazo por el conflicto** (`if (ancla === undefined) setAlcance("esta")`): falla «VIVO-1JB-22 (e)» (RE-20 se limpia en el render siguiente).
+7. **Sin el paso 2 de `useFocoDeLaLista`:** fallan los 4 de (a), (a) con el foco en «Hora» y los 4 de (b), por el foco.
+8. **O-14 de vuelta** (`if (esEditar) setVersionEditada(sesion.version)` antes del retorno): falla «VIVO-1JB-23».
+
+### Desviaciones del plan
+Ninguna de conducta. Detalles:
+- `VistaDelFormulario` se declara como `ModoDelFormulario | ModoDelFormularioDeSerie`, que es exactamente `"programar" | "editar" | ModoDelFormularioDeSerie`.
+- Un `"campos"` con más de un campo (no ocurre hoy: `erroresDeFormularioDeApi` da uno) pasa a `"general"` con el texto del primer campo que la vista no pinta.
+- El grep de `data-foco-de-lo-abierto` en `src/features/envivo` da también `hooks.ts`, donde solo está el selector del paso 2, no el atributo.
+
+### Pendiente o fuera de alcance
+- La observación de «Duración» (arriba): con el foco ahí, va a «Título» al perder la serie; sin caso propio.
+- `docs/DESIGN.md` §7.35 lo transcribe el orquestador al cierre.
+
+## ENVIVO-01jb · Corrección de la ronda 2 (2026-12-07)
+
+Plan: `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md` (9978 líneas, SHA-256 `938f60f123cc78845034f2f372338284016205aa3a00e283ca4e93c9cf960075`, verificado antes y después). Paso 12 de §E10.14, 12i a 12m, con el remedio de §E10.W (W.4 y W.14). Leí también la revisión del manager (`revision.md`, 12636 a 12913). 12h (C-61) la aplicó el tester. No toqué ninguna `*.ataque`: `series-01jb-r2.ataque.test.tsx` sigue en `a6dff3ee6bddab5f5e5a6a1c145683c7e15714afa84e16d7226143aaf9335ac2` y `series-01jb-r1.ataque.test.tsx` en `2e853617f6be0974c3767b58d306a98d4a1c348fb6d81e6256c055141f7a1b79`, antes y después.
+
+### PARADA-4, en dos líneas
+- **De V.2 se implementaron** 12b a 12d: `respuestaPorAplicar` con el paso 4 en el render, `aplicacionDeLaRespuesta` y el aviso al desmontar. **La traza** de «ATQ-1JB-21 (c, 500)» mostró que la respuesta llega a React antes que la recarga (orden A), y el reinicio de T-56 borraba lo ya pintado: 4 rojos esperados siguieron en rojo.
+- **De V.2 quedaron:** el paso 4 en el render, `aplicacionDeLaRespuesta`, `campoConFoco` como estado, `avisarDelDestino`, el `useCallback` de M-20 y el descarte de V.2.5. **Salieron** `vez`, `vecesRef`, `porPintarRef`, `aplicada` y los dos efectos de V.2.4 (W.4).
+
+### Lo que cambió (12i y 12j)
+- **12i, `types.ts`:** `RespuestaPorAplicar` pierde `vez` y gana `yaSeAplico: boolean` (`types.ts:248`). El comentario se actualizó (245 y 246).
+- **12j, `components/formulario-sesion.tsx`:**
+  - Estados nuevos: `respuestaAplicada` (186) y `alcanceQuitadoPorLaRecarga` (189).
+  - M-16 (215 a 229): suma `setRespuestaAplicada(null)` (228).
+  - T-56 (232 a 243): `setAlcance("esta")`, `setErrores({})`, `setConflicto(null)` y `setRecargaFallida(false)`, **sin `setErrorGeneral(null)`**. Además `setAlcanceQuitadoPorLaRecarga(true)` (237), `setRespuestaPorAplicar(respuestaPorAplicar ?? (respuestaAplicada === null ? null : { ...respuestaAplicada, yaSeAplico: true }))` (238 a 241) y `setRespuestaAplicada(null)` (242).
+  - T-39 (244 a 248): sin cambio.
+  - Paso 4 (249 a 290):
+    - la vista `vistaDeLaRespuesta` (251 a 256) es `"siguientes"` si el destino es `"conflicto"`, `enviadaEn === "siguientes"` y `alcanceQuitadoPorLaRecarga`; si no, `vistaVisible`;
+    - `setRespuestaAplicada(aplicacion?.registraConflicto === true ? null : respuestaPorAplicar)` (267) ocupa el lugar de `setAplicada`;
+    - el foco (282 a 289) solo corre con `!respuestaPorAplicar.yaSeAplico` (285).
+  - `descartarLoPorPintar` (318 a 322): `setRespuestaPorAplicar(null)`, `setRespuestaAplicada(null)` y `setAlcanceQuitadoPorLaRecarga(false)`.
+  - `handleCambiarRepeticion` suma `setRespuestaAplicada(null)` (342). `handleCambiarAlcance` suma `setRespuestaAplicada(null)` (354) y `setAlcanceQuitadoPorLaRecarga(false)` (355).
+  - `guardarOAvisar` (373) pierde `error` y `deLaSerie`, y arma la respuesta con `yaSeAplico: false` (383 a 389).
+  - Salieron `vecesRef`, `porPintarRef`, `aplicada` y `setAplicada`, y los dos efectos de V.2.4 (el que limpiaba `porPintarRef` y el del desmontaje).
+  - `lib.ts` y `hooks.ts` no cambiaron (SHA-256 abajo).
+- **Tras 12j, antes de escribir pruebas:**
+  - `node ../node_modules/vitest/vitest.mjs run src/features/envivo/series-01jb-r2.ataque.test.tsx src/features/envivo/series-01jb-r1.ataque.test.tsx` → `Tests  93 passed (93)`. Los 3 rojos de C-61 pasaron a verde.
+  - `node ../node_modules/vitest/vitest.mjs run src/features/envivo` → `Tests  996 passed (996)` (32 archivos). Ninguna prueba normal cayó.
+
+### Los dos estados de W.14.1, con las líneas que los encienden y los apagan
+- **`yaSeAplico`:**
+  - nace en `false` en `guardarOAvisar` (384);
+  - lo pone en `true` solo T-56, al devolver `respuestaAplicada` a la espera (240);
+  - no se apaga: un envío nuevo crea la suya con `false` (384), y el descarte (319) y el paso 4 (265) tiran el objeto entero;
+  - lo lee solo el paso 4 (285).
+- **`respuestaAplicada === null`:** lo ponen en `null`
+  - el paso 4 cuando registra un conflicto (267);
+  - M-16 (228);
+  - T-56 al moverla a la espera (242);
+  - `descartarLoPorPintar` (320), `handleCambiarRepeticion` (342) y `handleCambiarAlcance` (354).
+  - Deja de ser `null` en el paso 4 con una respuesta que no registra (267).
+  - T-39 no la toca.
+- **`alcanceQuitadoPorLaRecarga`:**
+  - la enciende T-56 (237);
+  - la apagan `descartarLoPorPintar` (321) y `handleCambiarAlcance` (355);
+  - ni M-16, ni el éxito, ni la serie que vuelve la tocan.
+
+### Las trazas de W.14.3, contrastadas con el código y con los casos
+Las líneas son de `formulario-sesion.tsx`. Cada orden tiene su caso en VIVO-1JB-24, y todos pasan.
+- **`500` y red (RE-25):**
+  - A1: el paso 4 escribe RE-25 (270) y `respuestaAplicada = R` (267). Sin foco, porque `campoConFoco` es `null`.
+  - A2: T-56 deja `errorGeneral` (no hay `setErrorGeneral` en 232 a 243) y devuelve R con `yaSeAplico: true` (240).
+  - A2′: el paso 4, con `"editar"`, vuelve a escribir RE-25.
+  - B y C: T-56 corre sin nada que devolver, y el paso 4 con `"editar"` escribe RE-25.
+  - Casos: (a) en A con las cuatro pérdidas y en B y el mismo tic; el foco se queda en «Guardar cambios» en A y en B.
+- **`dias`, `hora` y `hasta`:**
+  - A1: el `ErrorDeCampo` y el foco van al control de la serie.
+  - A2: T-56 limpia `errores` (234). A2′: el paso 4 da el destino `"general"` en `"editar"` (el texto sin la ruta), sin foco. El control desaparece y T-57 (`useFocoDeLaLista`, paso 2) lleva el foco a «Título».
+  - B: la primera aplicación va al `MensajeError` y el foco se queda en «Guardar cambios».
+  - Casos: (c), con «Título» en A y «Guardar cambios» en B.
+- **`titulo`:**
+  - A1: el foco va a «Título». A2′: `yaSeAplico` en `true`, así que el paso 4 no toca el foco; «Título» es el mismo elemento.
+  - B: la primera aplicación lleva el foco a «Título».
+  - Casos: (b, `titulo`), con «Título» en los tres órdenes.
+- **`duracionMinutos`:** en A, «Duración» se monta de nuevo y T-57 lleva el foco a «Título»; en B, la primera aplicación lo lleva a «Duración». Casos: (b, `duracionMinutos`).
+- **`409 SERIE_MODIFICADA`:**
+  - A1: el paso 4 registra el conflicto (274 a 280) y `respuestaAplicada = null` (267).
+  - A2: M-16 deja los valores vivos y «Solo esta» (223), y lleva el foco a «Título» (226).
+  - B1: T-56 enciende la bandera (237). B2: la vista es `"siguientes"` (251 a 256), así que registra. B2′: M-16.
+  - C: igual que B.
+  - Casos: (d) en los tres órdenes; después, el PUT de la ruta 3 con `version: 1`.
+- **La persona mueve el foco antes de la recarga** (orden A, con el mensaje a la vista):
+  - con `titulo`, el foco en «Guardar cambios» se queda, porque el paso 4 no lo mueve (285): (f, foco, titulo);
+  - con `duracionMinutos`, el control con el foco desaparece y T-57 lo lleva a «Título»: (f, foco, duracionMinutos);
+  - con `500`, ningún paso lo mueve: (a, A).
+- **El camino 1 de M-21:**
+  - P1: el conflicto se registra con RE-20.
+  - P2: el reenvío corre `descartarLoPorPintar` (522).
+  - A3: RE-25, `respuestaAplicada = R2`. A4: T-39 (244 a 248), sin tocar `respuestaAplicada`.
+  - B3: T-39. B4: el paso 4 pone RE-25 en lugar de T-39.
+  - P5: «Guardar cambios», con `recargaFallida`, pide la lista (517 y 518, en `handleGuardarSiguientes`). M-16 deja `errorGeneral = null` por `recargaFallida` (224) y `respuestaAplicada = null` (228).
+  - P6: T-56 no tiene nada que devolver.
+  - Caso: (l) en A y en B. Sin la línea 228 cae en los dos órdenes (mutación 6).
+- **El camino 2 de M-21:**
+  - P2: M-16 con la serie viva (219 a 222). RE-20 se queda sin `recargaFallida`, y `respuestaAplicada = null`.
+  - P4: T-56 conserva RE-20 y no devuelve nada.
+  - Caso: (m). Cae si vuelve `setErrorGeneral(null)` a T-56 (mutación 7), y con el conflicto guardado junto con la falta del `null` de M-16 (mutación 8).
+- **Sin ciclo:**
+  - M-16 quita el conflicto; T-56 deja el alcance en `"esta"`; T-39 iguala los fallos; el paso 4 vacía `respuestaPorAplicar`.
+  - T-56 vuelve a llenar `respuestaPorAplicar`, pero no puede volver a correr.
+  - Caso: (k), sin «Too many re-renders» ni «Maximum update depth».
+- No quedó ninguna traza temporal en el árbol: no instrumenté nada en esta ronda.
+
+### Los diez estados vecinos de W.14.4, uno por uno
+1. **La primera aplicación:** aplica y se aplicó.
+   - El paso 4, con `yaSeAplico` en `false`, escribe el texto de W.6 con la vista de su pasada.
+   - El foco va al campo con error si se pinta (282 a 289).
+   - `respuestaAplicada` queda en R, o en `null` si es un conflicto (267).
+   - Casos: (a) a (d) en el orden B.
+2. **La reaplicación por T-56:** aplica y se aplicó.
+   - Mismo texto, vuelto a decidir con `"editar"`, sin foco (285).
+   - Si el control con el foco desapareció, T-57 lo lleva a «Título».
+   - Casos: (a) a (c) en el orden A, (f) y (f, foco).
+3. **El reemplazo por M-16:** aplica y se aplicó.
+   - Los valores vivos y el foco a «Título» (226).
+   - RE-20 se queda; T-39 se quita (224).
+   - `respuestaAplicada = null` (228).
+   - Una T-56 posterior conserva el texto general y limpia los errores de campo (234).
+   - Casos: (d), (l) y (m).
+4. **El reemplazo por T-39:** no cambia.
+   - Su texto ocupa el `MensajeError` (247) y no toca el foco ni `respuestaAplicada`.
+   - T-56 no corre con el conflicto pendiente (210).
+   - Caso: (l), orden A (A4).
+5. **El descarte por la persona:** aplica y se aplicó.
+   - El alcance limpia `errores`, `errorGeneral` y `respuestaAplicada`, y apaga la bandera (349 a 355).
+   - «Repetir» limpia `errores`, `errorGeneral` y `respuestaAplicada` (339 a 342).
+   - La que espera su render no se toca, y se muestra con la vista nueva (T-55; VIVO-1JB-21 sigue en verde).
+   - Caso: (g).
+6. **El éxito:** no cambia.
+   - RE-23, la cola sale y el foco va a la vecina, sin nada guardado.
+   - Caso: (e, éxito) en los tres órdenes. «Solo esta» cierra el formulario como hoy (VIVO-1JB-23 y la suite de 01f).
+7. **El envío nuevo:** aplica y se aplicó.
+   - `errorGeneral = null` y `descartarLoPorPintar` (las dos respuestas y la bandera) en los cinco manejadores.
+   - `errores` queda con los locales.
+   - Caso: (l), P2. Las cinco líneas están abajo.
+8. **La serie que vuelve:** no cambia.
+   - «Solo esta» sigue marcada y lo que está a la vista se queda. La bandera sigue en `true` y solo afecta a un conflicto posterior de la cola.
+   - Sin caso propio de VIVO-1JB-24. VIVO-1JB-22 (a) y (e) cubren la vuelta de la serie con «Solo esta».
+9. **La fila que sale:** aplica, por orden (M-22).
+   - Caso (j): A sin aviso; B con un solo RE-25 (`!montado.current` en `mostrarErrorDeLaSerie`); el mismo tic, cero o uno.
+   - En los tres, el foco va a «Editar Álgebra 28».
+   - El caso «sin vecina, al `h3`» no tiene caso en VIVO-1JB-24. Lo cubre VIVO-1JB-14 (c) para el éxito, y el mecanismo es el mismo `useFocoDeLaLista`.
+10. **«Cancelar»:** no cambia.
+    - `handleCancelar` llama a `alTerminar(true)`, y nada queda guardado al desmontar, porque ya no hay efecto de desmontaje.
+    - La suite de 01f sigue en verde.
+
+### Lo que sigue valiendo de la ronda anterior
+- **M-19, contestado.** `fallosDeLaListaRef` (133, escrito en 135) se lee al llegar la respuesta, en `guardarOAvisar` (388). La regla de T-14 está en V.4 y no lleva caso propio (W.11).
+- **Las cinco líneas del descarte de V.2.5.** Cada una va después de `setErrorGeneral(null)` y solo corre si pasa su guarda:
+  - `handleProgramar` 427: tras `enviandoRef || iniciandoRef || programacion.sigueEnVuelo()`;
+  - `handleProgramarSerie` 456: la misma guarda;
+  - `handleGuardar` 489: tras `enviandoRef || versionEditada === undefined` y el retorno de `recargaFallida` (484 a 487);
+  - `handleGuardarSiguientes` 522: tras `enviandoRef || versionDeLaSerie === undefined` y el retorno de `recargaFallida` (517 a 520);
+  - `handleIniciarAhora` 559: tras `iniciandoRef || enviandoRef || programacion.sigueEnVuelo()`.
+- **Los descartes de W.4 por la persona:** `handleCambiarRepeticion` 342 y `handleCambiarAlcance` 354 y 355.
+- **El paso 4 con `"campos"`** deja `errorGeneral` en `null`. `aplicacionDeLaRespuesta` lo devuelve así (`lib.ts:1247`), y el paso 4 lo escribe (270).
+- **Las tres pruebas que leen `hooks.ts`** siguen en verde en la selección: `src/features/envivo/estatico-01f.test.ts`, `src/lib/estatico-ch3-r1.ataque.test.ts` y `src/lib/guardas-ch4-r1.ataque.test.ts` (ATQ-CH4-32). `hooks.ts` no cambió.
+- **El aviso T-17 en (l)** (lo pidió el manager): aparece **exactamente una vez** en los dos órdenes. El caso afirma `avisosDeError()` igual a `[TEXTOS_EN_VIVO.recargaFallida]`, y pasa.
+
+### Matriz: las filas que cambian (§E10.11, la de T-58, corregida por W.12)
+| Disparador | Reemplaza | Redirige | 409 / 404 | 5xx o red | En vuelo a la vez | Vista desmontada o solo lectura |
+|---|---|---|---|---|---|---|
+| La respuesta de un envío de la edición con «Esta y las siguientes» y la recarga que quita la serie, en cualquier orden | — | sin aviso ni mensaje (`"ninguno"`, al llegar) | los que avisan: su aviso al llegar, una vez, sin mensaje en el formulario. `SERIE_MODIFICADA`: M-16 en los dos órdenes (W.3 (c)), con los valores vivos, RE-20, «Solo esta» y el foco en «Título» | RE-25 en el `MensajeError` de «Solo esta», con lo escrito; las listas, viejas | **La recarga llega primero:** T-56 y después la primera aplicación, con `"editar"`. **La respuesta llega primero:** se pinta y T-56 la devuelve; se vuelve a decidir con `"editar"` sin mover el foco. Un campo que pintan las dos vistas queda bajo su `ErrorDeCampo`; los demás, al `MensajeError` sin la ruta. Si el control con el foco desaparece, T-57 lo lleva a «Título» | **La fila sale después de la respuesta:** el formulario se cierra sin aviso. **Sale antes:** un aviso (`avisoDeSerieFueraDeLaVista`; con `500`, RE-25). **El mismo tic:** cero o uno. El foco va a la vecina o al `h3` |
+| La recarga posterior con un mensaje del servidor a la vista (sin conflicto pendiente) | — | — | lo que dejó M-16 (RE-20) se queda; un conflicto ya resuelto no se vuelve a registrar (`respuestaAplicada = null` en M-16) | RE-25 se queda | con la respuesta en espera, gana la que espera (la más nueva) | — |
+| La persona cambia el alcance o «Repetir» con una respuesta a la vista | descarta la respuesta a la vista; la que espera su render se muestra con la vista nueva | — | — | — | — | — |
+
+**«En vuelo a la vez»:** el mismo tic, (a) a (e) y (j), dan lo mismo que A o B en el mensaje. Solo cambia el foco (no se afirma con `500`, `dias`, `hora`, `hasta` ni `duracionMinutos`) y, en (j), el aviso (cero o uno).
+
+**«Con la vista desmontada»:** ya no hay efecto de desmontaje. Una respuesta que llega con el formulario desmontado sigue el camino de hoy (VIVO-1JB-19 y (j, B)).
+
+### Pruebas requeridas, con su archivo y su título exacto
+Los títulos salen de `node ../node_modules/vitest/vitest.mjs list src/features/envivo/alcance-01j.test.tsx src/features/envivo/lib-01j.test.ts -t 'VIVO-1JB-2[45]'`, desde `frontend/`.
+
+**VIVO-1JB-24.** Archivo: `alcance-01j.test.tsx`; describe: «VIVO-1JB-24 · La respuesta del servidor y la recarga que quita la serie (§E10.W)».
+- Montaje y recargas:
+  - `montar("maestro")`, con `rutas` de `app/router` y `Providers` de `app/providers.tsx`;
+  - la recarga en segundo plano: pasan 31 s y vuelve la conexión;
+  - el `PUT …/siguientes` queda retenido;
+  - en el orden A y en el mismo tic, también la primera página de «Próximas», que responde con el estado del servidor de cuando se suelta.
+- **(a)** `500` y red caída:
+  - «VIVO-1JB-24 (a, A, 500 | red caída, sin zona | sin version | sin serie | zona desconocida): RE-25 se queda en «Solo esta», con lo escrito y el foco en «Guardar cambios»» (8 casos);
+  - «VIVO-1JB-24 (a, B | mismo tic, 500 | red caída): RE-25 se queda en «Solo esta», con lo escrito» (4 casos).
+- **(b)**:
+  - «VIVO-1JB-24 (b, A | B | mismo tic, titulo): el ErrorDeCampo bajo «Título» en «Solo esta», un solo mensaje y el foco en «Título»» (3 casos);
+  - «VIVO-1JB-24 (b, A | B | mismo tic, duracionMinutos): el ErrorDeCampo bajo «Duración» en «Solo esta» y un solo mensaje; el foco, en «Título» en A y en «Duración» en B» (3 casos). El mismo tic no afirma el foco.
+- **(c)** «VIVO-1JB-24 (c, A | B | mismo tic, dias | hora | hasta): el texto sin la ruta en el MensajeError de «Solo esta», sin marcar ningún campo; el foco, en «Título» en A y donde estaba en B» (9 casos). El mismo tic no afirma el foco.
+- **(d)** «VIVO-1JB-24 (d, A | B | mismo tic): SERIE_MODIFICADA sigue a M-16: los valores vivos, RE-20, «Fecha y hora» y el foco en «Título»; después, «Guardar cambios» manda la ruta 3 con la versión viva» (3 casos).
+- **(e)**:
+  - «VIVO-1JB-24 (e, A | B | mismo tic, SESION_YA_INICIADA | SESION_TERMINADA): su aviso, una sola vez, y ningún mensaje en el formulario» (6 casos);
+  - «VIVO-1JB-24 (e, A | B | mismo tic, 403 ACCESO_RESTRINGIDO): nada en la página; el cliente redirige» (3 casos);
+  - «VIVO-1JB-24 (e, A | B | mismo tic, éxito): RE-23 una vez, la cola sale y el foco va a «Editar» de la vecina» (3 casos).
+- **(f)** «VIVO-1JB-24 (f): RE-25 llevaba tiempo a la vista; una recarga sin cambio y después la que quita la serie: RE-25 sigue, en «Solo esta»».
+- **(f, foco)**:
+  - «VIVO-1JB-24 (f, foco, titulo): la persona llevó el foco a «Guardar cambios»; la recarga quita la serie y el ErrorDeCampo se queda bajo «Título» sin mover el foco»;
+  - «VIVO-1JB-24 (f, foco, duracionMinutos): con el foco en «Duración», la recarga quita la serie: el ErrorDeCampo queda bajo la «Duración» nueva y el foco en «Título» (T-57)».
+- **(g)** «VIVO-1JB-24 (g): RE-25 a la vista; la persona pasa a «Solo esta» y vuelve a «Esta y las siguientes»; la recarga que quita la serie no trae ningún mensaje».
+- **(h)** «VIVO-1JB-24 (h): la persona eligió «Solo esta» con la cola en vuelo; la serie se pierde y llega SERIE_MODIFICADA: RE-20 sin conflicto, «Mi cola» se conserva y una recarga con otra versión no reemplaza nada».
+- **(i)** «VIVO-1JB-24 (i): el error de «Fecha de fin» de la validación local se limpia al perder la serie, sin aviso».
+- **(j)** «VIVO-1JB-24 (j, A | B | mismo tic): la fila sale con un 500 en vuelo: el formulario se cierra; A sin aviso, B con un solo RE-25, el mismo tic con cero o uno; el foco a «Editar» de la vecina» (3 casos).
+- **(k)** «VIVO-1JB-24 (k): sin ciclo: en (a), orden A, ningún «Too many re-renders» ni «Maximum update depth», y RE-25 a la vista».
+- **(l)** «VIVO-1JB-24 (l, A | B): el camino 1 de M-21: tras T-39 y M-16, la recarga que quita la serie no devuelve RE-25; el único aviso es T-17 y no hay otro PUT» (2 casos).
+- **(m)** «VIVO-1JB-24 (m): el camino 2 de M-21: tras M-16 con la serie viva, la persona escribe «Mi cambio» y la recarga quita la serie: RE-20 se queda, sin otro reemplazo ni PUT; después, la ruta 3 con «Mi cambio» y la versión viva».
+- **«Cero avisos» y «ningún mensaje»:**
+  - donde el mensaje queda en el formulario, `quedaEnSoloEsta` afirma `aviso.error` sin llamadas, y cada caso afirma el mensaje exacto (`mensajesDe`);
+  - en (e) y (j), donde hay aviso, se afirma que «Próximas» no tiene ningún `alert`.
+
+**VIVO-1JB-25.** Archivo: `lib-01j.test.ts`; describe: «VIVO-1JB-25 · aplicacionDeLaRespuesta».
+- «VIVO-1JB-25 (programar | editar | semana | dia | siguientes): «campos» con uno y con dos campos: los errores tal cual, sin error general ni conflicto, y el foco al primero en el orden de la vista» (5 casos). Con dos campos, el foco va a `duracionMinutos` en la sesión y a `dias` en la serie. Un campo que el orden de la vista no tiene no lleva foco.
+- «VIVO-1JB-25 (programar | editar | semana | dia | siguientes): «general» y «conflicto» van al mensaje del formulario, sin errores de campo ni foco; solo «conflicto» lo registra» (5 casos).
+- «VIVO-1JB-25 (programar | editar | semana | dia | siguientes): «aviso» y «ninguno» no pintan nada en el formulario» (5 casos).
+
+Sin caso propio, como manda W.10: el descarte de V.2.5 (verificable leyendo las líneas de arriba) y el estado vecino de M-19.
+
+### Conteos
+Desde `frontend/`, con `node ../node_modules/vitest/vitest.mjs list <archivo> [-t …] | grep -ac '^src/'`:
+- **VIVO-1JB-24:** **55** casos (`list src/features/envivo/alcance-01j.test.tsx -t 'VIVO-1JB-24'`). `alcance-01j.test.tsx` pasa de 91 a **146**.
+- **VIVO-1JB-25:** **15** casos (`list src/features/envivo/lib-01j.test.ts -t 'VIVO-1JB-25'`). `lib-01j.test.ts` pasa de 37 a **52**.
+- **Total nuevo: 70.**
+- **Archivos tocados en esta ronda:**
+  - de producción, 2: `types.ts` y `components/formulario-sesion.tsx`;
+  - de prueba, 2: `alcance-01j.test.tsx` y `lib-01j.test.ts`.
+  - Todos están en "Se toca" de 01jb. No toqué `shared/`, el backend, `docs/DESIGN.md` ni ninguna `*.ataque`.
+
+### Corridas
+Todas desde `frontend/`, una a la vez. El humano respondió para hoy que la otra copia no corre pruebas. El backend no corre.
+- **lint:** `npm run lint`. Salida 0. Las dos últimas salidas: `All matched files use Prettier code style!` y `> tsc -b`, sin errores.
+- **build:** `npm run build` → `✓ built in 904ms`.
+- **eslint dirigido:** `npx eslint --max-warnings 0 src/features/envivo/components/formulario-sesion.tsx src/features/envivo/hooks.ts src/features/envivo/lib.ts src/features/envivo/types.ts`. Sin salida, código 0: ningún aviso.
+- **La selección del paso 12:** el comando de 12l, con `node ../node_modules/vitest/vitest.mjs run` (N-53).
+  - Cifras: `lectores: 38; pantallas y funciones: 52; unión: 82`.
+  - Resultado: `Test Files  86 passed (86)` · `Tests  2071 passed (2071)` (`Duration  130.83s`).
+  - **0 rojos.** Las 48 de `series-01jb-r2.ataque` (con C-61) y las 45 de `series-01jb-r1.ataque` pasan. Las dos solas, tras 12j: `Tests  93 passed (93)`.
+- **La suma por directorios:**
+  - la unión da 82;
+  - `src/features/envivo` y `src/components/en-vivo` tienen 33 archivos de prueba (32 + 1). Tres no están en la unión: `estatico-01g2-r1.ataque.test.ts`, `estatico-01g2-r2.ataque.test.ts` y `lib-01h.test.ts`;
+  - de los tres archivos que se nombran aparte, solo `src/styles/tokens-r1.ataque.test.ts` queda fuera de la unión. `clases-r1.ataque` y `guardas-de-doble-clic-estatico` ya estaban dentro;
+  - **82 + 3 + 1 = 86**, igual a la corrida. No cambió ninguna cifra de archivos frente a la ronda 2 del tester.
+  - **2071 = 2001** (ronda 2 del tester, plan 1561) **+ 55 + 15.**
+
+### Mutaciones
+Reglas de las diez:
+- copia previa en `$TEMP`, anclas que aparecen una sola vez (`scratchpad/mutar-n.cjs` lo comprueba) y restauración desde la copia;
+- `cmp` dio «restaurado idéntico» en las diez;
+- archivo: `components/formulario-sesion.tsx`, que está en "Se toca";
+- corrida: `node ../node_modules/vitest/vitest.mjs run src/features/envivo/alcance-01j.test.tsx -t "VIVO-1JB-24"` (55 casos).
+
+Las nueve que deben caer, y la de la redundancia:
+1. **El regreso a la espera.** Se quita `setRespuestaPorAplicar(respuestaPorAplicar ?? (…))` del bloque de T-56. Caen 7: (b, A, titulo), (b, A, duracionMinutos), (c, A, dias | hora | hasta), (f, foco, titulo) y (f, foco, duracionMinutos).
+   - (a) y (f) con RE-25 **no caen**: T-56 conserva el texto general, y el regreso lo vuelve a decidir con el mismo texto.
+   - Es lo que corrige W.10: para un texto general las dos cosas dan lo mismo; el regreso sostiene los errores de campo.
+2. **La vista.** `vistaDeLaRespuesta = respuestaPorAplicar.enviadaEn`. Caen 10: (c) en los tres órdenes con `dias`, `hora` y `hasta` (9), y (h).
+3. **El conflicto con el alcance quitado.** `vistaDeLaRespuesta = vistaVisible`, sin la regla de W.3 (c). Caen (d, B) y (d, mismo tic): queda «Mi cola».
+4. **La bandera.** `alcanceQuitadoPorLaRecarga` se cambia por `ancla === undefined`. Cae (h): M-16 reemplaza «Mi cola».
+5. **El descarte de la persona.** Se quita `setRespuestaAplicada(null)` de `handleCambiarAlcance`. Cae (g): RE-25 vuelve.
+6. **El descarte de M-16.** Se quita `setRespuestaAplicada(null)` del bloque de M-16. Caen (l, A) y (l, B).
+7. **El error general en T-56.** Vuelve `setErrorGeneral(null)` a T-56. Cae (m).
+8. **La combinada.** El paso 4 hace `setRespuestaAplicada(respuestaPorAplicar)` también con conflicto, y se quita el `null` de M-16. Son dos cambios en el mismo archivo.
+   - Caen (m), (l, A) y (l, B).
+   - (l) cae por la mitad de M-16, igual que en la mutación 6.
+9. **El foco al volver a aplicar.** Se quita `!respuestaPorAplicar.yaSeAplico`. Caen (f, foco, titulo) (el foco salta de «Guardar cambios» a «Título»), (f, foco, duracionMinutos) y (b, A, duracionMinutos). En los dos últimos, el foco va a la «Duración» nueva en lugar de quedar en «Título».
+10. **Redundancia.** Solo la mitad del paso 4 (`setRespuestaAplicada(respuestaPorAplicar)` también con conflicto). **No cae nada:** `Tests  55 passed`, y (m) sigue en verde.
+    - **El mecanismo:** un conflicto registrado solo termina por M-16, por la persona o por un envío nuevo, y los tres ponen `respuestaAplicada` en `null` (228, 342/354 y 320) antes de que T-56 pueda correr. T-56 exige `conflicto === null` (210).
+    - Así, el `null` de M-16 ya impide que el conflicto vuelva. Se declara la redundancia (`AGENTS.md`, "Pruebas").
+
+### SHA-256 de los archivos tocados (y de los que no debían cambiar)
+Rutas relativas a `frontend/src/features/envivo/`:
+- `types.ts`: `dd47941680b995c066ee7aefaf9166a79140e51fdeab60148a78674cef887f0c`
+- `components/formulario-sesion.tsx`: `3b15d56523b239c0e4bb26c431397928ee5d5925e055071a98b3d6665cbc037f`
+- `alcance-01j.test.tsx`: `7d92b7a099e38b03ba9e207badf54df51d9417eba6f15ea33fb56c97eae304a4`
+- `lib-01j.test.ts`: `3a5277a0a6d3e27670eeaa75ddbd30c397597e937787c326576b3fee4be4a95c`
+- Sin cambio en esta ronda:
+  - `lib.ts`: `f2cfed8f987303d7a00baa5e41690687e2e454f842bbfd85626f8f54fc05a6e7`;
+  - `hooks.ts`: `c7211d192b2cbd92cb0a4bf64c6d72cde5bd39cf60894e7bb11545584e406db5`;
+  - `series-01jb-r1.ataque.test.tsx`: `2e853617…1b79`;
+  - `series-01jb-r2.ataque.test.tsx`: `a6dff3ee…5ac2`.
+
+### Desviaciones del plan
+Ninguna de conducta. Son detalles de cómo se escribieron los casos:
+- **Las recargas.** VIVO-1JB-24 usa el `QueryClient` de `Providers`. La recarga en segundo plano es la de `refetchOnReconnect`: pasan 31 s y llegan `offline` y `online`, como en `series-01jb-r2.ataque`. No usé `invalidateQueries`, que por omisión cancelaría la recarga retenida.
+- **(l), orden B.** Tras T-39, la recarga que pide el fallo de la red del reenvío (`marcarViejasLasListas`) queda retenida hasta que la persona pulsa «Guardar cambios». Así se sigue la traza de W.14.3 (B4 con RE-25 y P5 con la lista de la persona). Sin retenerla, esa recarga pasaría antes de la pulsación: con la lista caída, T-39 otra vez; con la lista arriba, M-16 antes de tiempo.
+- **(e) `SESION_YA_INICIADA` y `SESION_TERMINADA`.** Afirman el aviso, una vez, y ningún `alert` en «Próximas». El destino y el foco de cada código ya los fija VIVO-1JB-16.
+- **(e, éxito).** El servidor doble responde `200` y ya quitó las filas 21 y 28. En el orden A, la pérdida de la serie solo le quita la zona, porque la fila ya no está.
+- **(j).** Afirma el foco en «Editar Álgebra 28», la vecina. «Sin vecina, al `h3`» queda en VIVO-1JB-14 (c).
+
+### Pendiente o fuera de alcance
+- `docs/DESIGN.md` §7.35 no cambia (W.12).
+- Nada sin verificar en esta ronda: lint, build, eslint, la selección y las diez mutaciones corrieron. No abrí navegador, no levanté servidores y no corrió el backend.
+
+## ENVIVO-01jb · Corrección de la ronda 3 (2026-12-07)
+
+Plan: `docs/trabajo/ENVIVO-01-clases-en-vivo/plan.md` (10265 líneas, SHA-256 `2ebd9b90330f481af1eef6b46aedc83e2217051307f344ecee28c46aa43be7e0`, verificado antes de empezar). Paso 13 de §E10.14 (13a a 13e), con el remedio de §E10.X. Leí también el arbitraje y las dos revisiones del manager de §E10.X (`revision.md`, 13030 a 13346). Ninguna `*.ataque` cambió: r1 `2e853617…1b79`, r2 `a6dff3ee…5ac2` y r3 `d33ba43d…1838`, antes y después.
+
+### T-59 — corregido (13a)
+- **La línea:** `components/formulario-sesion.tsx`, líneas 266 a 270, en el paso 4. El comentario es el de X.2, partido en dos líneas por el ancho. Prettier partió la llamada en tres líneas; la expresión es la de X.2, letra por letra:
+  ```ts
+  // Ningún conflicto, registrado o no, es la respuesta a la vista: su texto vive en `errorGeneral` y T-56
+  // lo conserva (§E10.X).
+  setRespuestaAplicada(
+    respuestaPorAplicar.destino.tipo === "conflicto" ? null : respuestaPorAplicar,
+  )
+  ```
+- No cambió nada más de producción: `types.ts`, `lib.ts` y `hooks.ts` tienen el mismo SHA que en la ronda 2.
+- Con la línea sola, antes de escribir casos: `node ../node_modules/vitest/vitest.mjs run src/features/envivo/series-01jb-r3.ataque.test.tsx src/features/envivo/series-01jb-r2.ataque.test.tsx src/features/envivo/series-01jb-r1.ataque.test.tsx src/features/envivo/alcance-01j.test.tsx` → `Tests  300 passed (300)`. «ATQ-1JB-40 (A)» pasó a verde, y ninguna prueba normal cayó.
+
+### Las trazas de X.3, contrastadas con el código
+- **P0:** `handleCambiarAlcance` (347 a 360) deja «siguientes», limpia, y pone `respuestaAplicada = null` y la bandera en `false`.
+- **Orden A:**
+  - A1: `guardarOAvisar` guarda R con `yaSeAplico: false` (384). En el paso 4, la vista es `vistaVisible = "siguientes"`, porque W.3 (c) exige `enviadaEn === "siguientes"` (251 a 256). `destinoEnLaVista` da `general` con T-34, y no se registra. La línea nueva deja `respuestaAplicada = null`, porque el destino guardado es `conflicto`.
+  - A3: T-56 (232 a 243) no tiene nada que devolver: `respuestaPorAplicar` es `null` y `respuestaAplicada` también. `errorGeneral` sigue con T-34, y el foco se queda en «Cancelar».
+  - Caso: (n, A).
+  - A4, la serie vuelve: nada cambia. Caso: (n, A, la serie vuelve).
+  - A5, el reenvío: `handleGuardar` manda la versión 0, y llega el `409` en su propia vista. El paso 4 lo registra, y M-16 deja los valores vivos y el foco en «Título». El siguiente envío manda la versión 1. Caso: (n, A, el reenvío).
+- **Orden B:** T-56 corre sin nada que devolver. R llega en «editar», se registra, y M-16 reemplaza. Caso: (n, B).
+- **Orden C:** `perdioLaSerie` excluye `aplicaLaRespuesta` (213 y 214), y después sigue como B.
+- **(n, mismo tic) — se dio la rama A, no la B/C que se esperaba.**
+  - Lo comprobé con una aserción temporal en el caso (`expect(ramaBC, "se dio la rama A").toBe(true)`), que cayó, y restauré el archivo con `cmp` idéntico.
+  - El caso pasa, porque exige exactamente una rama completa y la A se cumple entera: «Mi título», el foco en «Cancelar», un solo `PUT` antes, el reenvío con `version: 0`, el `409`, M-16 y después `version: 1`.
+  - **Por qué A en este arnés** (es una explicación, no una medición): la recarga retenida se suelta con `listaActual(fetchMock)`, una llamada `async` al doble. Su respuesta se asienta unas microtareas después del rechazo del `PUT`, así que la respuesta llega a React primero.
+  - El arnés del tester responde de forma síncrona (`resolver(responder(llamada))`). No cambié el arnés de VIVO-1JB-24, que comparten los casos del mismo tic de la ronda 2.
+  - La rama B/C la cubre (n, B).
+
+### Los hermanos de T-59 (la tabla de X.5), uno por uno
+| Destino guardado o recibido | ¿T-56 puede devolverlo? | ¿Le aplica el remedio? | Caso |
+|---|---|---|---|
+| `conflicto` sin registrar: `SESION_MODIFICADA` de «Solo esta» visto en «Esta y las siguientes» (T-59) | No: ya no se guarda (268 a 270) | Sí, y se aplicó | (n) completo; ATQ-1JB-40 (A) |
+| `conflicto` sin registrar: `SERIE_MODIFICADA` de la cola visto en «Solo esta» porque la persona cambió el alcance | No: el alcance ya es «esta», así que T-56 no corre, y además ya no se guarda | Sí (la misma línea); antes ya no podía volver | VIVO-1JB-24 (h), VIVO-1JB-21 (c), ATQ-1JB-02 |
+| `conflicto` registrado en su vista | No: nunca se guardó, antes ni ahora | Sin cambio de conducta (la 10 nueva lo confirma) | (d), (l), (m) |
+| `conflicto` al programar | No existe (`lib.ts`, 372 y 1183) | No aplica | — |
+| `aviso` que cierra o saca la fila | No: se aplica al llegar (`guardarOAvisar`, 378) | No aplica | (e), (j) |
+| `aviso` que no cierra (`SIN_ACCESO_A_LA_CLASE`, `ROL_NO_PERMITIDO`) | No: no se guarda (378) | No aplica; queda fijado | (o) |
+| `ninguno` | No: no se guarda | No aplica | (e, 403 ACCESO_RESTRINGIDO) |
+| `campos` y `general` | Sí | No cambia: se guardan y vuelven sin foco (W.14.4 (2)) | (a) a (c), (f) |
+
+### O-18: las dos redundancias declaradas (X.8)
+No las volví a correr; las corrió el tester.
+- **JB3-M5, `setRespuestaAplicada(null)` de `handleCambiarRepeticion` (342).** `respuestaAplicada` solo la lee T-56, que exige `esEditar`, y al editar no hay «Repetir». Así, la línea nunca cambia lo que se ve. Se queda para mantener local el invariante «tras un gesto de la persona, no queda respuesta a la vista».
+- **JB3-M9, `setAlcanceQuitadoPorLaRecarga(false)` de `descartarLoPorPintar` (321).** La bandera solo la lee el paso 4, con un conflicto enviado en «Esta y las siguientes». Para volver a enviar la cola hay que elegir ese alcance, y `handleCambiarAlcance` la apaga (355). Mientras la cola vuela, `enviandoRef` impide otro envío.
+
+### La fila de PARADA-4 de la matriz, contrastada con el código
+Lo que cambia es «Ningún conflicto se guarda como respuesta a la vista» (268 a 270). Un conflicto mostrado sin registrar en otra vista se queda en `errorGeneral` cuando una recarga quita esa vista:
+- en A, sin reemplazo, hasta la siguiente pulsación de «Guardar cambios»;
+- en B y C, M-16 reemplaza, porque la respuesta se pinta por primera vez en su propia vista.
+
+Lo demás de la fila sigue como en la ronda 2: los avisos al llegar, RE-25 que se queda, y el foco solo en la primera aplicación.
+
+### Pruebas requeridas (X.6), con su archivo y título exacto
+Todas en `alcance-01j.test.tsx`, dentro del describe «VIVO-1JB-24 · La respuesta del servidor y la recarga que quita la serie (§E10.W)», con `montar("maestro")` (`rutas` y `Providers`). Los títulos salen de `node ../node_modules/vitest/vitest.mjs list src/features/envivo/alcance-01j.test.tsx -t 'VIVO-1JB-24 \((n|o)'`.
+- **(n, A):** «VIVO-1JB-24 (n, A): T-34 de «Solo esta» visto en «Esta y las siguientes»; la recarga quita la serie: «Solo esta», «Mi título», un solo T-34, el foco en «Cancelar», cero avisos y ningún PUT más».
+- **(n, A, la serie vuelve):** «VIVO-1JB-24 (n, A, la serie vuelve): los radios vuelven con «Solo esta» marcada; siguen «Mi título», un solo T-34 y el foco en «Cancelar»».
+- **(n, A, el reenvío):** «VIVO-1JB-24 (n, A, el reenvío): «Guardar cambios» manda «Mi título» con la versión 0 y recibe 409; M-16 deja «Álgebra de otra persona», un solo T-34 y el foco en «Título»; el siguiente manda la versión 1».
+- **(n, B):** «VIVO-1JB-24 (n, B): la recarga quita la serie antes del 409: «Solo esta», «Álgebra de otra persona», un solo T-34, el foco en «Título», cero avisos; después, la versión 1».
+- **(n, mismo tic):** «VIVO-1JB-24 (n, mismo tic): exactamente una de dos ramas completas: A («Mi título», el foco en «Cancelar», el reenvío con la versión 0 y M-16) o B/C («Álgebra de otra persona», el foco en «Título» y la versión 1)».
+  - Afirma un solo T-34, cero avisos y el foco dentro del formulario.
+  - Si no se cumple ninguna rama, o se cumplen las dos, falla con el mensaje «ninguna rama completa (o las dos): «Título» = …, foco en …, PUT de la ruta 3: …».
+  - Se dio la rama A.
+- **(o):** «VIVO-1JB-24 (o, A | B, SIN_ACCESO_A_LA_CLASE | ROL_NO_PERMITIDO): el aviso que no cierra, una sola vez; «Solo esta» sin ningún MensajeError, con lo escrito y el foco quieto; otra recarga no lo repite» (4 casos). El aviso es `mensajeDeErrorDeSerie(new ApiError(código, …, 403), "guardar")`.
+
+### Conteos
+- **Casos nuevos:** **9**, con `node ../node_modules/vitest/vitest.mjs list src/features/envivo/alcance-01j.test.tsx -t 'VIVO-1JB-24 \((n|o)' | grep -ac '^src/'`. Son 5 de (n) y 4 de (o). `alcance-01j.test.tsx` pasa de 146 a 155.
+- **Archivos tocados:** `components/formulario-sesion.tsx` (una línea y su comentario) y `alcance-01j.test.tsx`.
+
+### Corridas
+Todas desde `frontend/`, una a la vez. El humano respondió para hoy que la otra copia no corre pruebas, y el backend no corre.
+- **lint:** `npm run lint` terminó con código 0. Últimas líneas: `> @campus/frontend@0.0.0 typecheck` y `> tsc -b`, sin errores; Prettier, «All matched files use Prettier code style!».
+- **build:** `npm run build` → `✓ built in 908ms`.
+- **eslint:** `npx eslint --max-warnings 0 src/features/envivo/components/formulario-sesion.tsx` → sin salida, código 0.
+- **La selección de 12l** (comando literal, con `node ../node_modules/vitest/vitest.mjs run`):
+  - cifras: `lectores: 38; pantallas y funciones: 53; unión: 83`;
+  - resultado: `Test Files  87 passed (87)` · `Tests  2141 passed (2141)`;
+  - **0 rojos.** 2141 = 2132 + 9.
+- **La suma por directorios:**
+  - `src/features/envivo` y `src/components/en-vivo` tienen 34 archivos de prueba (33 + 1);
+  - fuera de la unión quedan `estatico-01g2-r1.ataque`, `estatico-01g2-r2.ataque` y `lib-01h`, más `src/styles/tokens-r1.ataque`;
+  - **83 + 3 + 1 = 87.**
+
+### Mutaciones (13c)
+Cada una con copia previa, anclas únicas (`scratchpad/mutar-n.cjs`), restauración desde la copia y `cmp`; las tres quedaron «restaurado idéntico». Las de 1 a 7 y la 9 no se repiten, porque sus líneas no cambian. El conteo queda en diez que deben caer y una de redundancia.
+- **8, la combinada** (la línea nueva vuelve a `respuestaPorAplicar` y sale el `null` de M-16), con `-t "VIVO-1JB-24|ATQ-1JB-40"` sobre `alcance-01j` y r3: caen 7.
+  - Son (m), (l, A), (l, B), (n, A), (n, A, la serie vuelve), (n, A, el reenvío) y ATQ-1JB-40 (A).
+- **11** (volver a `aplicacion?.registraConflicto === true ? null : respuestaPorAplicar`), con el mismo filtro: caen 4.
+  - Son (n, A), (n, A, la serie vuelve), (n, A, el reenvío) y ATQ-1JB-40 (A).
+  - (n, mismo tic) no cae, porque acepta las dos ramas.
+- **10 nueva** (guarda solo los conflictos registrados), corrida sin filtro sobre `series-01jb-r1.ataque`, `series-01jb-r2.ataque`, `series-01jb-r3.ataque` y `alcance-01j`: `Tests  309 passed (309)`. **No cae nada.** Se declara la redundancia, con este mecanismo:
+  - T-56 exige `conflicto === null` (210);
+  - todo camino que cierra un conflicto registrado pone `respuestaAplicada` en `null` antes de que T-56 pueda correr: M-16 (228), `descartarLoPorPintar` (320), `handleCambiarRepeticion` (342) y `handleCambiarAlcance` (354);
+  - la mitad se queda para que ningún conflicto sea «respuesta a la vista» sin depender de esa coincidencia.
+
+### SHA-256
+- `frontend/src/features/envivo/components/formulario-sesion.tsx`: `d0ba204613642d87bb4e0681268a6eb4a2430513770fddb5a895d95a80136ba4`
+- `frontend/src/features/envivo/alcance-01j.test.tsx`: `442cd5bb9966ffa3bd678ec71260faa7e33428c99ca9b2da485881fb1588d241`
+
+### Desviaciones y pendientes
+- **Ninguna desviación de conducta.**
+- **Observación:** (n, mismo tic) dio la rama A, no la B/C que esperaba el plan. Está explicado arriba; el caso pasa porque admite las dos.
+- `docs/DESIGN.md` no cambia (X.10).
+- Nada quedó sin verificar.

@@ -44,6 +44,7 @@ import {
   RETRASO_BORRADO_DE_OBJETOS_MS,
 } from "../../core/eventos/objetos.js"
 import { COLA_RECORDATORIO_24H } from "../../core/eventos/avisos-de-clase.js"
+import { COLA_CLASE_POR_COMENZAR } from "../../core/eventos/envivo.js"
 import { claseDe, protegido } from "../../middleware/index.js"
 import { validarCuerpo, validarParametros } from "../validacion.js"
 import { conMaestroPrincipal, generarCodigo } from "./clases.js"
@@ -178,6 +179,9 @@ export const gestionDeClasesHandler: FastifyPluginAsync = async (app) => {
         confirmado: confirmar === CONFIRMAR_BORRADO_DE_CLASE,
         cancelarRecordatorios: (sql, trabajoIds) =>
           cancelarVarios(COLA_RECORDATORIO_24H, trabajoIds, { sql }),
+        // ENVIVO-01e (§E-01e.4, paso 3): las clases en vivo programadas de la clase que se borra.
+        cancelarClasesEnVivo: (sql, trabajoIds) =>
+          cancelarVarios(COLA_CLASE_POR_COMENZAR, trabajoIds, { sql }),
         encolarBorrados: (sql, claves) => {
           const inicio = new Date(Date.now() + RETRASO_BORRADO_DE_OBJETOS_MS)
           return encolarVarios(

@@ -37,9 +37,12 @@ import { RecursosView } from "@/features/clases/recursos-view"
 import { TrabajoView } from "@/features/clases/trabajo-view"
 import { DiagnosticoView } from "@/features/diagnostico/diagnostico-view"
 import { EditarSalaView } from "@/features/envivo/editar-sala-view"
+import { EnVivoAdminLayout } from "@/features/envivo/en-vivo-admin-layout"
 import { EnVivoView } from "@/features/envivo/en-vivo-view"
+import { GrabacionesAdminView } from "@/features/envivo/grabaciones-admin-view"
 import { NuevaSalaView } from "@/features/envivo/nueva-sala-view"
 import { SalasView } from "@/features/envivo/salas-view"
+import { VinculosView } from "@/features/envivo/vinculos-view"
 import { CrearForoView } from "@/features/tareas/crear-foro-view"
 import { CrearTareaView } from "@/features/tareas/crear-tarea-view"
 import { DetalleTareaView } from "@/features/tareas/detalle-tarea-view"
@@ -51,6 +54,7 @@ import { ForoView } from "@/features/tareas/foro-view"
 import { ParticipanteView } from "@/features/tareas/participante-view"
 import { ParticipantesView } from "@/features/tareas/participantes-view"
 
+import { IrAlInicio } from "./ir-al-inicio"
 import { RequireCambioDeContrasena } from "./require-cambio-de-contrasena"
 import { RequireRol } from "./require-rol"
 import { RequireSesion } from "./require-sesion"
@@ -58,9 +62,11 @@ import { RequireSesion } from "./require-sesion"
 // /acceso-restringido cuelga de RequireSesion y FUERA de RequireRol, que es quien redirige ahí a
 // los restringidos (M-08). /cambiar-contrasena cuelga de su propia guarda y FUERA de RequireSesion
 // (DEC-17): un cambio pendiente hace fallar incluso GET /me, así que RequireSesion no puede
-// resolverla por sí sola.
+// resolverla por sí sola. /inicio (ENVIVO-01d2a) también vive fuera de las guardas: lleva a cada quien
+// a su inicio, también desde la pestaña del aula al terminar una clase en vivo.
 export const rutas: RouteObject[] = [
   { path: "/", element: <Navigate to="/login" replace /> },
+  { path: "/inicio", element: <IrAlInicio /> },
   {
     element: <LayoutPublico />,
     children: [
@@ -203,11 +209,20 @@ export const rutas: RouteObject[] = [
           { path: "maestros", element: <MaestrosView /> },
           { path: "movimientos", element: <MovimientosView /> },
           // ENVIVO-01h (§E8.1): «En vivo» del administrador: sus salas, una nueva y la edición de una.
-          // El literal "nueva" gana a :salaId.
+          // El literal "nueva" gana a :salaId. ENVIVO-01i (§E-01i.1): «Salas», «Grabaciones» y «Clases
+          // vinculadas» comparten una ruta de diseño sin camino (el h1 y el control no se montan de nuevo
+          // al cambiar de opción); «Nueva sala» y «Editar sala» quedan fuera.
           {
             path: "en-vivo",
             children: [
-              { index: true, element: <SalasView /> },
+              {
+                element: <EnVivoAdminLayout />,
+                children: [
+                  { index: true, element: <SalasView /> },
+                  { path: "grabaciones", element: <GrabacionesAdminView /> },
+                  { path: "vinculos", element: <VinculosView /> },
+                ],
+              },
               { path: "salas/nueva", element: <NuevaSalaView /> },
               { path: "salas/:salaId", element: <EditarSalaView /> },
             ],

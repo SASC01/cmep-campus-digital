@@ -20,8 +20,15 @@ export interface EstadoDeLaSala {
 
 export interface ProveedorDeAula {
   // Crea el aula si no existe; si ya existe, es éxito y devuelve su createTime (idempotente).
-  // cupo: alumnos e invitados (DH-04); los moderadores entran aunque la sala esté llena.
-  abrirSala(o: { meetingId: string; nombre: string; cupo: number }): Promise<AperturaDeSala>
+  // cupo: alumnos e invitados, el tamaño del grupo con su tope (DH-30); los moderadores entran aunque
+  // la sala esté llena. urlDeSalida (ENVIVO-01d2a, DH-58): a dónde vuelve quien sale del aula; una
+  // sola por aula. Sin ella, el proveedor deja a la persona en su página.
+  abrirSala(o: {
+    meetingId: string
+    nombre: string
+    cupo: number
+    urlDeSalida?: string
+  }): Promise<AperturaDeSala>
   // Firma la entrada en local, sin red.
   enlaceDeEntrada(o: {
     meetingId: string

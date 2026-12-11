@@ -8,7 +8,12 @@ import {
   COLA_RECORDATORIO_24H,
   COLA_TAREA_CREADA,
 } from "../../core/eventos/avisos-de-clase.js"
-import { COLA_CLASE_POR_COMENZAR } from "../../core/eventos/envivo.js"
+import {
+  COLA_CLASE_POR_COMENZAR,
+  COLA_COPIAR_GRABACION,
+  COLA_SONDEO_GRABACIONES,
+  COLA_SONDEO_GRABACIONES_FALLIDO,
+} from "../../core/eventos/envivo.js"
 import {
   COLA_BORRAR_OBJETOS,
   COLA_BORRAR_OBJETOS_FALLIDO,
@@ -29,9 +34,15 @@ export const RETENCION_COLAS_DE_CORREO_S = 86_400
 // trabajos esperan en la cola; los datos llevan solo ids.
 export const RETENCION_COLAS_DE_AVISOS_S = 604_800
 
+// ENVIVO-01d: un trabajo del sondeo de grabaciones que no corrió en 1 día ya no sirve (la corrida
+// siguiente vuelve a preguntar).
+export const RETENCION_DEL_SONDEO_S = 86_400
+
 export interface OpcionDeCola {
   nombre: string
   opciones: {
+    // ENVIVO-01d: "singleton" deja un solo trabajo activo a la vez (el sondeo de grabaciones).
+    policy?: "singleton"
     retryLimit?: number
     retryDelay?: number
     retryBackoff?: boolean
@@ -124,4 +135,40 @@ export const OPCIONES_DE_COLAS: readonly OpcionDeCola[] = [
       },
     },
   ]),
+  // Grabaciones (ENVIVO-01d, §E-01d.1). SONDEO_GRABACIONES es la cola programada del sondeo: una
+  // corrida a la vez (singleton), 3 reintentos con espera exponencial ante una falla que no es del
+  // proveedor, y después su cola de fallidos, sin consumidor. Retiene 1 día: un sondeo viejo no sirve.
+  // COPIAR_GRABACION espera sin consumidor hasta la subentrega del adaptador del MP4, con la política
+  // de los objetos del almacén; esa subentrega le suma su cola de fallidos.
+  {
+    nombre: COLA_SONDEO_GRABACIONES_FALLIDO,
+    opciones: {
+      retentionSeconds: RETENCION_COLAS_DE_AVISOS_S,
+      deleteAfterSeconds: RETENCION_COLAS_DE_AVISOS_S,
+    },
+  },
+  {
+    nombre: COLA_SONDEO_GRABACIONES,
+    opciones: {
+      policy: "singleton",
+      retryLimit: 3,
+      retryDelay: 30,
+      retryBackoff: true,
+      expireInSeconds: 600,
+      deadLetter: COLA_SONDEO_GRABACIONES_FALLIDO,
+      retentionSeconds: RETENCION_DEL_SONDEO_S,
+      deleteAfterSeconds: RETENCION_DEL_SONDEO_S,
+    },
+  },
+  {
+    nombre: COLA_COPIAR_GRABACION,
+    opciones: {
+      retryLimit: 3,
+      retryDelay: 30,
+      retryBackoff: true,
+      expireInSeconds: 300,
+      retentionSeconds: RETENCION_COLAS_DE_AVISOS_S,
+      deleteAfterSeconds: RETENCION_COLAS_DE_AVISOS_S,
+    },
+  },
 ]

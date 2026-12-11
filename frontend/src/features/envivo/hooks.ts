@@ -1,10 +1,16 @@
 import {
   listaClasesAdminRespuestaSchema,
+  listaDeGrabacionesAdminRespuestaSchema,
   listaDeSalasRespuestaSchema,
   listaDeSesionesRespuestaSchema,
+  listaDeVinculosRespuestaSchema,
   listaUsuariosRespuestaSchema,
   salaRespuestaSchema,
+  serieProgramadaRespuestaSchema,
   sesionEnVivoRespuestaSchema,
+  siguientesCanceladasRespuestaSchema,
+  siguientesEditadasRespuestaSchema,
+  vinculoRespuestaSchema,
 } from "@campus/shared"
 import {
   useInfiniteQuery,
@@ -14,7 +20,7 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query"
-import { useEffect, useRef, type RefObject } from "react"
+import { useCallback, useEffect, useRef, type RefObject } from "react"
 import { toast } from "sonner"
 
 import { esClaseArchivada } from "@/components/clase/lib"
@@ -23,56 +29,93 @@ import { api } from "@/services/apiClient"
 import { claveClaseDetalle } from "@/services/clasesService"
 import {
   CLAVE_CLASES_INVITABLES,
+  CLAVE_CLASES_PARA_VINCULAR,
   CLAVE_CREAR_SALA,
+  CLAVE_PREFIJO_DE_GRABACIONES,
   CLAVE_PREFIJO_DE_SALAS,
   CLAVE_PROXIMAS,
+  CLAVE_VINCULAR,
+  CLAVE_VINCULOS,
+  claveBorrarGrabacion,
   claveBorrarSala,
   claveCancelarSesion,
+  claveCancelarSiguientes,
   claveEditarSala,
   claveEditarSesion,
+  claveEditarSiguientes,
+  claveGrabacionesAdmin,
   clavePrefijoDeSesiones,
   clavePersonasInvitables,
+  claveProgramarSerie,
   claveProgramarSesion,
+  claveQuitarVinculo,
   claveSala,
   claveSalas,
   claveSesiones,
 } from "@/services/envivoService"
 
 import {
+  CAMPOS_DE_CURSOR_DE_GRABACIONES,
   ID_DEL_AVISO_DE_CLASES_INVITABLES,
   ID_DEL_AVISO_DE_RECARGA,
+  ID_DEL_AVISO_DE_RECARGA_DE_GRABACIONES,
   ID_DEL_AVISO_DE_RECARGA_DE_SALAS,
+  ID_DEL_AVISO_DE_RECARGA_DE_VINCULOS,
   RUTA_DE_LAS_SALAS,
   TEXTOS_EN_VIVO,
+  TEXTOS_GRABACIONES_ADMIN,
   TEXTOS_SALAS,
+  TEXTOS_VINCULOS,
 } from "./data"
 import {
   esFalloDeRedOServidor,
+  estadoDeLaListaAdmin,
   estadoDeLaListaDeSesiones,
+  grabacionQueYaNoExiste,
   paginaSiguiente,
+  paginaSiguienteDeGrabacionesAdmin,
   renuevaLaLista,
+  renuevaLaListaPorLaSerie,
+  renuevaLasOpciones,
   renuevaLasSalas,
+  renuevaLosVinculos,
+  rutaDeBorrarGrabacion,
   rutaDeClasesInvitables,
+  rutaDeClasesParaVincular,
+  rutaDeLasGrabacionesAdmin,
+  rutaDeLosVinculos,
+  rutaDelVinculo,
   rutaDeLaListaDeSesiones,
   rutaDeLaSala,
   rutaDeLasSalas,
   rutaDeLaSesion,
+  rutaDeLasSeries,
   rutaDeLasSesiones,
+  rutaDeLasSiguientes,
   rutaDePersonasInvitables,
   tieneCodigo,
   vecinaDeLaFila,
+  vinculoQueYaNoEsta,
 } from "./lib"
 import type {
+  AntiguedadDeGrabaciones,
   ClaseRespuesta,
+  ConsultaDeClasesParaVincular,
+  ConsultaDeGrabacionesAdmin,
   ConsultaDeSalas,
+  ConsultaDeVinculos,
   ConsultaDeSesiones,
   ControlDeLaFila,
   CrearSala,
+  CursorDeGrabacionesAdmin,
   CursorDeSesiones,
   EditarSala,
   EditarSesion,
+  EditarSiguientes,
   MomentoDeSesiones,
+  ProgramarSerie,
   ProgramarSesion,
+  ValoresDelFormularioDeVinculo,
 } from "./types"
 
 // ENVIVO-01f (§E6.B.2): las dos listas de una clase («Próximas» y «Anteriores»), de 20 en 20, con el
@@ -163,23 +206,102 @@ export const useCancelarSesion = (claseId: string, sesionEnVivoId: string) => {
 // Ronda 2 de 01f (T-15 y T-16): si la clase está **ahora** en solo lectura, leído de la caché del detalle
 // de la clase (la misma consulta de la que ClaseLayout saca el contexto de solo lectura). Se llama al
 // llegar la respuesta de una acción, no al empezar, y funciona aunque la página ya se haya desmontado.
+// M-20 (§E10.V): una función estable, para que el efecto del desmontaje del formulario dependa de ella sin
+// correr en cada render; sigue leyendo la caché en el momento en que se llama.
 export const useClaseEnSoloLecturaAhora = (claseId: string) => {
   const queryClient = useQueryClient()
-  return () => {
+  return useCallback(() => {
     const archivadaEn = queryClient.getQueryData<ClaseRespuesta>(claveClaseDetalle(claseId))?.clase
       .archivadaEn
     return archivadaEn !== undefined && archivadaEn !== null
-  }
+  }, [queryClient, claseId])
 }
 
 // O-24: si programar sigue en vuelo en esa clase, aunque lo haya lanzado un formulario que ya se
 // desmontó. `enVuelo` pinta la espera; `sigueEnVuelo` se lee en el manejador, sin esperar otro render.
+// ENVIVO-01jb (§E10.7): mira las dos claves de programar (una sola o una serie), así que «Programar» no
+// envía dos veces aunque cambie «Repetir» con una petición en vuelo.
 export const useProgramacionEnVuelo = (claseId: string) => {
   const queryClient = useQueryClient()
-  const mutationKey = claveProgramarSesion(claseId)
-  const enVuelo = useIsMutating({ mutationKey, exact: true }) > 0
-  const sigueEnVuelo = () => queryClient.isMutating({ mutationKey, exact: true }) > 0
+  const deUna = claveProgramarSesion(claseId)
+  const deLaSerie = claveProgramarSerie(claseId)
+  const unaEnVuelo = useIsMutating({ mutationKey: deUna, exact: true })
+  const serieEnVuelo = useIsMutating({ mutationKey: deLaSerie, exact: true })
+  const enVuelo = unaEnVuelo + serieEnVuelo > 0
+  const sigueEnVuelo = () =>
+    queryClient.isMutating({ mutationKey: deUna, exact: true }) +
+      queryClient.isMutating({ mutationKey: deLaSerie, exact: true }) >
+    0
   return { enVuelo, sigueEnVuelo }
+}
+
+// ---------- ENVIVO-01jb: las series (§E10.7) ----------
+
+// Ante 409 CLASE_ARCHIVADA, el detalle de la clase; ante un código que dice que la clase en vivo o su
+// serie ya no están como la fila las muestra, la lista de la clase; ante un fallo de la red o del
+// servidor, las listas y «Próximas» (la serie pudo guardarse y la respuesta perderse: la recarga lo
+// muestra antes de que la persona repita).
+const renovarTrasErrorDeLaSerie = (queryClient: QueryClient, claseId: string, error: unknown) => {
+  if (esClaseArchivada(error)) {
+    void queryClient.invalidateQueries(
+      { queryKey: claveClaseDetalle(claseId), exact: true },
+      { cancelRefetch: false },
+    )
+    return
+  }
+  if (esFalloDeRedOServidor(error)) {
+    marcarViejasLasListas(queryClient, claseId)
+    return
+  }
+  if (!renuevaLaListaPorLaSerie(error)) return
+  void queryClient.invalidateQueries(
+    { queryKey: clavePrefijoDeSesiones(claseId) },
+    { cancelRefetch: false },
+  )
+}
+
+export const useProgramarSerie = (claseId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: claveProgramarSerie(claseId),
+    mutationFn: (cuerpo: ProgramarSerie) =>
+      api(rutaDeLasSeries(claseId), {
+        method: "POST",
+        body: cuerpo,
+        schema: serieProgramadaRespuestaSchema,
+      }),
+    onSuccess: () => marcarViejasLasListas(queryClient, claseId),
+    onError: (error) => renovarTrasErrorDeLaSerie(queryClient, claseId, error),
+  })
+}
+
+export const useEditarSiguientes = (claseId: string, sesionEnVivoId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: claveEditarSiguientes(sesionEnVivoId),
+    mutationFn: (cuerpo: EditarSiguientes) =>
+      api(rutaDeLasSiguientes(claseId, sesionEnVivoId), {
+        method: "PUT",
+        body: cuerpo,
+        schema: siguientesEditadasRespuestaSchema,
+      }),
+    onSuccess: () => marcarViejasLasListas(queryClient, claseId),
+    onError: (error) => renovarTrasErrorDeLaSerie(queryClient, claseId, error),
+  })
+}
+
+export const useCancelarSiguientes = (claseId: string, sesionEnVivoId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: claveCancelarSiguientes(sesionEnVivoId),
+    mutationFn: () =>
+      api(rutaDeLasSiguientes(claseId, sesionEnVivoId), {
+        method: "DELETE",
+        schema: siguientesCanceladasRespuestaSchema,
+      }),
+    onSuccess: () => marcarViejasLasListas(queryClient, claseId),
+    onError: (error) => renovarTrasErrorDeLaSerie(queryClient, claseId, error),
+  })
 }
 
 // §E6.B.2, "Flujo", punto 6: tras la entrada (de «Entrar», «Iniciar» o «Iniciar ahora»). Como
@@ -311,7 +433,8 @@ const selectorDelControl = (id: string, control: ControlDeLaFila) =>
 // §E6.B.4 (6) y §E6.B.5 (DESIGN.md §7.14 y §7.35): el foco de una lista cuando desaparece el control que
 // lo tenía, decidido después de cada render, nunca en el onSuccess de una petición. Si la fila sigue (se
 // abrió y perdió «Editar» y «Cancelar clase», o se cerró su formulario o su confirmación), a su «Iniciar»
-// o «Entrar» y, si no lo tiene, al h3. Si la fila salió, al mismo control de la vecina, a la vecina o al
+// o «Entrar»; si no lo tiene, a lo primero de su formulario o su confirmación abiertos (T-57, por
+// ejemplo, cuando desaparece el alcance), y si no, al h3. Si la fila salió, al mismo control de la vecina, a la vecina o al
 // h3. Si la lista se reemplazó por su error, al h3. Con la clase en solo lectura no lo mueve: ClaseLayout
 // lo lleva al h1 (§7.32), también con lo que llega después. `pedirFoco` deja pedido un control de una
 // fila para después del render (por ejemplo, «Editar» al cerrar su formulario).
@@ -347,6 +470,8 @@ export const useFocoDeLaLista = (
     }
     if (ids.includes(marca.id)) {
       if (enfocarEn(lista, selectorDelControl(marca.id, "entrar"))) return
+      // T-57: con su formulario o su confirmación abiertos, a lo primero de lo abierto.
+      if (enfocarEn(lista, `${selectorDeLaFila(marca.id)} [data-foco-de-lo-abierto]`)) return
       encabezadoRef.current?.focus()
       return
     }
@@ -523,4 +648,211 @@ export const useAvisoDeClasesSinCargar = (errorUpdateCount: number, conserva: bo
     if (!conserva) return
     toast.error(TEXTOS_SALAS.clasesSinCargar, { id: ID_DEL_AVISO_DE_CLASES_INVITABLES })
   }, [errorUpdateCount, conserva])
+}
+
+// ---------- ENVIVO-01i: las grabaciones y los vínculos del administrador (§E-01i.1 a §E-01i.3) ----------
+
+// Todas las grabaciones de la plataforma, de 20 en 20, con los dos cursores de la última fila. Cada
+// antigüedad es su propia consulta.
+export const useGrabacionesAdmin = (antiguedad: AntiguedadDeGrabaciones) =>
+  useInfiniteQuery({
+    queryKey: claveGrabacionesAdmin(antiguedad),
+    queryFn: ({ pageParam, signal }) =>
+      api(rutaDeLasGrabacionesAdmin(antiguedad, pageParam), {
+        schema: listaDeGrabacionesAdminRespuestaSchema,
+        signal,
+      }),
+    initialPageParam: null as CursorDeGrabacionesAdmin | null,
+    getNextPageParam: (ultima) => paginaSiguienteDeGrabacionesAdmin(ultima),
+  })
+
+// §E-01i.2: la lápida sale de todas las listas de grabaciones (las del administrador y las de cada
+// clase en la caché).
+const marcarViejasLasGrabaciones = (queryClient: QueryClient) => {
+  void queryClient.invalidateQueries(
+    { queryKey: CLAVE_PREFIJO_DE_GRABACIONES },
+    { cancelRefetch: false },
+  )
+}
+
+export const useBorrarGrabacion = (grabacionId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: claveBorrarGrabacion(grabacionId),
+    mutationFn: () =>
+      api(rutaDeBorrarGrabacion(grabacionId), { method: "DELETE", schema: SIN_CUERPO }),
+    onSuccess: () => marcarViejasLasGrabaciones(queryClient),
+    onError: (error) => {
+      if (grabacionQueYaNoExiste(error)) marcarViejasLasGrabaciones(queryClient)
+    },
+  })
+}
+
+// Los vínculos, de 100 en 100 (DH-50 (a): la vista los ordena por nombre).
+export const useVinculos = () =>
+  useInfiniteQuery({
+    queryKey: CLAVE_VINCULOS,
+    queryFn: ({ pageParam, signal }) =>
+      api(rutaDeLosVinculos(pageParam), { schema: listaDeVinculosRespuestaSchema, signal }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (ultima) => ultima.siguienteCursor ?? undefined,
+  })
+
+// Las clases activas que se pueden vincular, de 100 en 100; se piden cada vez que se abre la vista.
+export const useClasesParaVincular = () =>
+  useInfiniteQuery({
+    queryKey: CLAVE_CLASES_PARA_VINCULAR,
+    queryFn: ({ pageParam, signal }) =>
+      api(rutaDeClasesParaVincular(pageParam), {
+        schema: listaClasesAdminRespuestaSchema,
+        signal,
+      }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (ultima) => ultima.siguienteCursor ?? undefined,
+    staleTime: 0,
+  })
+
+const marcarViejosLosVinculos = (queryClient: QueryClient) => {
+  void queryClient.invalidateQueries({ queryKey: CLAVE_VINCULOS }, { cancelRefetch: false })
+}
+
+// §E-01i.2: vincular cambia la tabla y las grabaciones que muestra la clase que recibe (y «Se ve en»);
+// sus errores renuevan lo que ya no es como la persona lo vio.
+export const useVincular = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: CLAVE_VINCULAR,
+    mutationFn: ({ claseId, origenId }: ValoresDelFormularioDeVinculo) =>
+      api(rutaDelVinculo(claseId), {
+        method: "PUT",
+        body: { origenId },
+        schema: vinculoRespuestaSchema,
+      }),
+    onSuccess: () => {
+      marcarViejosLosVinculos(queryClient)
+      marcarViejasLasGrabaciones(queryClient)
+    },
+    onError: (error) => {
+      if (renuevaLasOpciones(error)) {
+        void queryClient.invalidateQueries(
+          { queryKey: CLAVE_CLASES_PARA_VINCULAR },
+          { cancelRefetch: false },
+        )
+      }
+      if (renuevaLosVinculos(error)) marcarViejosLosVinculos(queryClient)
+    },
+  })
+}
+
+// Quitar conserva lo recibido (DH-12 (a)): solo cambia la tabla.
+export const useQuitarVinculo = (claseId: string) => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: claveQuitarVinculo(claseId),
+    mutationFn: () => api(rutaDelVinculo(claseId), { method: "DELETE", schema: SIN_CUERPO }),
+    onSuccess: () => marcarViejosLosVinculos(queryClient),
+    onError: (error) => {
+      if (vinculoQueYaNoEsta(error)) marcarViejosLosVinculos(queryClient)
+    },
+  })
+}
+
+// §E-01i.3: un aviso (EI-12) por cada fallo nuevo de una recarga o de «Ver más» que conserva la lista de
+// grabaciones (la red o el servidor, con filas). Montar, o cambiar de antigüedad, con un fallo ya
+// ocurrido no avisa.
+export const useAvisoDeRecargaFallidaDeGrabaciones = (
+  grabaciones: ConsultaDeGrabacionesAdmin,
+  antiguedad: AntiguedadDeGrabaciones,
+) => {
+  const vistos = useRef({ antiguedad, errores: grabaciones.errorUpdateCount })
+  const conservada =
+    grabaciones.isError &&
+    estadoDeLaListaAdmin(grabaciones, CAMPOS_DE_CURSOR_DE_GRABACIONES) === "datos" &&
+    esFalloDeRedOServidor(grabaciones.error)
+  useEffect(() => {
+    const previos = vistos.current
+    vistos.current = { antiguedad, errores: grabaciones.errorUpdateCount }
+    if (previos.antiguedad !== antiguedad) return
+    if (previos.errores === grabaciones.errorUpdateCount || !conservada) return
+    toast.error(TEXTOS_GRABACIONES_ADMIN.recargaFallida, {
+      id: ID_DEL_AVISO_DE_RECARGA_DE_GRABACIONES,
+    })
+  }, [antiguedad, grabaciones.errorUpdateCount, conservada])
+}
+
+// §E-01i.3: un solo aviso por vista (un id de sonner) por cada fallo nuevo de las dos lecturas de
+// «Clases vinculadas» que se conservan. El texto sale del estado de las dos al llegar el fallo, no de
+// cuál llegó: EI-29 (la segunda oración) mientras la tabla esté en su fallo conservado; si no, S-19 (las
+// clases, también «Cargar más clases», con opciones a la vista). Así EI-29 queda arriba de S-19 en
+// cualquier orden de llegada (T-49): un fallo de las clases que llega después del de la tabla vuelve a
+// decir EI-29. Montar con un fallo ya ocurrido no avisa.
+export const useAvisoDeRecargaFallidaDeVinculos = (
+  vinculos: ConsultaDeVinculos,
+  clases: ConsultaDeClasesParaVincular,
+) => {
+  const vistos = useRef({ vinculos: vinculos.errorUpdateCount, clases: clases.errorUpdateCount })
+  const conservaConFallo = (consulta: { data: unknown; isError: boolean; error: unknown }) =>
+    consulta.isError &&
+    estadoDeLaListaAdmin(consulta, []) === "datos" &&
+    esFalloDeRedOServidor(consulta.error)
+  const vinculosConservados = conservaConFallo(vinculos)
+  const clasesConservadas = conservaConFallo(clases)
+  useEffect(() => {
+    const previos = vistos.current
+    vistos.current = { vinculos: vinculos.errorUpdateCount, clases: clases.errorUpdateCount }
+    const nuevoEnVinculos = previos.vinculos !== vinculos.errorUpdateCount && vinculosConservados
+    const nuevoEnClases = previos.clases !== clases.errorUpdateCount && clasesConservadas
+    if (!nuevoEnVinculos && !nuevoEnClases) return
+    const texto = vinculosConservados
+      ? TEXTOS_VINCULOS.recargaFallida
+      : TEXTOS_VINCULOS.clasesSinCargar
+    toast.error(texto, { id: ID_DEL_AVISO_DE_RECARGA_DE_VINCULOS })
+  }, [vinculos.errorUpdateCount, clases.errorUpdateCount, vinculosConservados, clasesConservadas])
+}
+
+// §E-01i.3 (foco): el foco al cerrar el diálogo de borrar una grabación, decidido después del render.
+// Si la fila sigue, a su «Borrar»; si salió (se borró, ya no existía o una recarga la quitó con el
+// diálogo abierto), al «Borrar» de la vecina, a la vecina o al h2. La vecina sale de la última lista de
+// ids que tenía a la grabación del diálogo.
+export const useFocoAlCerrarElDialogo = (
+  listaRef: RefObject<HTMLElement | null>,
+  encabezadoRef: RefObject<HTMLElement | null>,
+  ids: readonly string[] | undefined,
+) => {
+  const abierta = useRef<string | null>(null)
+  const conLaGrabacion = useRef<readonly string[] | undefined>(undefined)
+  const pendiente = useRef<string | null>(null)
+
+  useEffect(() => {
+    const id = abierta.current
+    if (id !== null && ids?.includes(id) === true) conLaGrabacion.current = ids
+    const cerrada = pendiente.current
+    pendiente.current = null
+    if (cerrada === null) return
+    const lista = listaRef.current
+    if (ids?.includes(cerrada) === true) {
+      if (enfocarEn(lista, selectorDelControl(cerrada, "cancelar"))) return
+      encabezadoRef.current?.focus()
+      return
+    }
+    const vecina =
+      ids === undefined ? undefined : vecinaDeLaFila(conLaGrabacion.current, ids, cerrada)
+    if (vecina === undefined) {
+      encabezadoRef.current?.focus()
+      return
+    }
+    if (enfocarEn(lista, selectorDelControl(vecina, "cancelar"))) return
+    if (enfocarEn(lista, selectorDeLaFila(vecina))) return
+    encabezadoRef.current?.focus()
+  })
+
+  const alAbrir = (id: string) => {
+    abierta.current = id
+    conLaGrabacion.current = ids
+  }
+  const alCerrar = (id: string) => {
+    abierta.current = null
+    pendiente.current = id
+  }
+  return { alAbrir, alCerrar }
 }

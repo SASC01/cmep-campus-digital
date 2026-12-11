@@ -80,7 +80,7 @@ const parametrosDe = (respuesta: LightMyRequestResponse): URLSearchParams =>
 const llamadasDe = (operacion: string) => doble.llamadas.filter((l) => l.operacion === operacion)
 
 describe("VIVO-1B11: la entrada de un moderador", () => {
-  it("VIVO-1B11: el maestro abre el aula con el meetingID de la fila y el cupo 50, marca abierta_en y entra como moderador con su nombre y el createTime de abrirSala; no-store", async () => {
+  it("VIVO-1B11: el maestro abre el aula con el meetingID de la fila y el cupo del grupo más 3 (5: la alumna, el restringido y los 3 lugares de DH-60 a; ENVIVO-01d2a), marca abierta_en y entra como moderador con su nombre y el createTime de abrirSala; no-store", async () => {
     reiniciarDoble()
     const e = await crearEscenarioDeEnVivo(idsUsuarios, idsClases)
     const sesion = await crearSesionDePrueba({
@@ -97,7 +97,7 @@ describe("VIVO-1B11: la entrada de un moderador", () => {
     expect(apertura?.datos).toEqual({
       meetingId: sesion.meetingId,
       nombre: "Álgebra en vivo",
-      cupo: 50,
+      cupo: 5,
     })
     const createTime = doble.salas.get(sesion.meetingId)?.createTime
     expect(createTime).toBeTruthy()
@@ -206,7 +206,7 @@ describe("VIVO-1B12: la entrada de un alumno", () => {
     })
     doble.salas.set(sesion.meetingId, {
       abierta: true,
-      participantes: 51,
+      participantes: 6,
       moderadores: 1,
       createTime: "1700000000777",
     })
@@ -217,7 +217,7 @@ describe("VIVO-1B12: la entrada de un alumno", () => {
 
     doble.salas.set(sesion.meetingId, {
       abierta: true,
-      participantes: 50,
+      participantes: 5,
       moderadores: 1,
       createTime: "1700000000777",
     })

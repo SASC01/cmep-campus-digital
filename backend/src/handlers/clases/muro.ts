@@ -25,14 +25,17 @@ import {
   listarPublicaciones,
   type AutorDb,
 } from "../../adapters/db/index.js"
-import { encolar } from "../../adapters/queue/index.js"
+import { encolar, encolarVarios } from "../../adapters/queue/index.js"
 import type { Almacen } from "../../core/archivos/almacen.js"
 import { firmaDelAutor } from "../../core/autoria.js"
 import { conTextosNormalizados } from "../../core/clases/texto.js"
 import { bloqueAlPublicar } from "../../core/recursos.js"
 import { AppError } from "../../core/errores.js"
+import { partirEnLotes } from "../../core/clases/borrado.js"
+import { COLA_COPIAR_OBJETOS, MAXIMO_COPIAS_POR_TRABAJO } from "../../core/eventos/objetos.js"
 import {
   COLA_COMENTARIO_CREADO,
+  COLA_MATERIAL_CREADO,
   colaDePublicacion,
   type DatosComentarioCreado,
   type DatosPublicacionCreada,
@@ -58,6 +61,39 @@ const tareaParaResponder = (tarea: { fechaLimite: Date; puntos: number } | null)
 // Rutas de CLASES-c (§D-C2). Ningún handler verifica rol, propiedad o inscripción a mano: todo pasa
 // por protegido() y por claseDe(request) (sexto paso). Ningún handler crea avisos: encola el evento
 // en la misma transacción que el dato y el consumidor es de NOTIFICACIONES.
+// ENVIVO-01e2 (§E-01e2.2 y .4): lo que encola la publicación, con el ejecutor SQL de su transacción
+// (regla 5): el aviso del original, como siempre; un aviso por cada copia de un recurso compartido,
+// con su id y la clase de su vinculada; y la copia de los objetos de sus adjuntos, del lado del
+// almacén (regla 6), en lotes, como duplicar. Exportada para las pruebas de carreras.
+export const encolarLoDeLaPublicacion =
+  (
+    tipo: "anuncio" | "material",
+    aviso: DatosPublicacionCreada,
+  ): Parameters<typeof crearPublicacion>[1] =>
+  async (sql, copias) => {
+    await encolar(colaDePublicacion(tipo), aviso, { id: aviso.publicacionId, sql })
+    if (copias.publicaciones.length > 0) {
+      await encolarVarios(
+        COLA_MATERIAL_CREADO,
+        copias.publicaciones.map((copia) => {
+          const datos: DatosPublicacionCreada = { publicacionId: copia.id, claseId: copia.claseId }
+          return { id: copia.id, datos }
+        }),
+        { sql },
+      )
+    }
+    if (copias.archivoIds.length > 0) {
+      await encolarVarios(
+        COLA_COPIAR_OBJETOS,
+        partirEnLotes(copias.archivoIds, MAXIMO_COPIAS_POR_TRABAJO).map((lote) => ({
+          id: randomUUID(),
+          datos: { archivoIds: lote },
+        })),
+        { sql },
+      )
+    }
+  }
+
 export const muroHandler: FastifyPluginAsync<{ almacen: Almacen | null }> = async (
   app,
   { almacen },
@@ -121,7 +157,7 @@ export const muroHandler: FastifyPluginAsync<{ almacen: Almacen | null }> = asyn
           bloque: datos.tipo === "material" ? bloqueAlPublicar(perfil) : null,
           archivos,
         },
-        (sql) => encolar(colaDePublicacion(datos.tipo), aviso, { id, sql }),
+        encolarLoDeLaPublicacion(datos.tipo, aviso),
       )
       return reply.status(201).send(
         publicacionRespuestaSchema.parse({

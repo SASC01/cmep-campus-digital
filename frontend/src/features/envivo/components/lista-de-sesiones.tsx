@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from "react"
+import { useEffect, useId, useRef, useState, type ReactNode } from "react"
 
 import { Cargando } from "@/components/cargando"
 import { EstadoVacio } from "@/components/estado-vacio"
@@ -10,8 +10,8 @@ import { unirPaginasSinRepetidas } from "@/lib/unir-paginas"
 
 import { TEXTOS_EN_VIVO } from "../data"
 import { useFocoDeLaLista } from "../hooks"
-import { estadoDeLaListaDeSesiones, mensajeDeConsultaEnVivo } from "../lib"
-import type { ConsultaDeSesiones, MomentoDeSesiones } from "../types"
+import { estadoDeLaListaDeSesiones, idsDeLaCola, mensajeDeConsultaEnVivo } from "../lib"
+import type { ConsultaDeSesiones, MomentoDeSesiones, SesionConSerie, SesionEnVivo } from "../types"
 import { FilaDeSesion } from "./fila-de-sesion"
 
 interface ListaDeSesionesProps {
@@ -28,6 +28,9 @@ interface ListaDeSesionesProps {
 // o el servidor (una recarga o un «Ver más» fallidos, también con la vista montada de nuevo) y se
 // reemplaza por su error ante cualquier otro, o por T-18 si el cursor venció, sin «Ver más». Guarda qué
 // fila se edita y cuál se confirma (una a la vez) y las filas que ya salieron (cancelada o inexistente).
+// ENVIVO-01jb (§E10.7): tras «Esta y las siguientes», salen en el acto el ancla y las filas cargadas de
+// su cola (las de las filas a la vista cuando llega la respuesta); el foco lo lleva useFocoDeLaLista a la
+// vecina, con la regla de hoy.
 export function ListaDeSesiones({ claseId, momento, sesiones, soloLectura }: ListaDeSesionesProps) {
   const idTitulo = useId()
   const encabezadoRef = useRef<HTMLHeadingElement>(null)
@@ -43,6 +46,11 @@ export function ListaDeSesiones({ claseId, momento, sesiones, soloLectura }: Lis
         )
       : undefined
   const ids = filas?.map((sesion) => sesion.id)
+  // Las filas a la vista, leídas al llegar la respuesta de la cola (no las del render en que se envió).
+  const filasRef = useRef<readonly SesionEnVivo[] | undefined>(filas)
+  useEffect(() => {
+    filasRef.current = filas
+  })
   const esProximas = momento === "proximas"
   const pedirFoco = useFocoDeLaLista(listaRef, encabezadoRef, ids, soloLectura)
 
@@ -75,6 +83,12 @@ export function ListaDeSesiones({ claseId, momento, sesiones, soloLectura }: Lis
 
   const handleSalir = (id: string) => {
     setSalieron((anteriores) => (anteriores.includes(id) ? anteriores : [...anteriores, id]))
+  }
+
+  const handleSalirLaCola = (ancla: SesionConSerie) => {
+    const aLaVista = filasRef.current
+    const cola = aLaVista === undefined ? [ancla.id] : [ancla.id, ...idsDeLaCola(aLaVista, ancla)]
+    setSalieron((anteriores) => [...new Set([...anteriores, ...cola])])
   }
 
   const handlePedirDeNuevoLaLista = () => {
@@ -110,6 +124,7 @@ export function ListaDeSesiones({ claseId, momento, sesiones, soloLectura }: Lis
               alConfirmar={handleConfirmar}
               alCerrarConfirmacion={handleCerrarConfirmacion}
               alSalir={handleSalir}
+              alSalirLaCola={handleSalirLaCola}
               alPedirDeNuevoLaLista={handlePedirDeNuevoLaLista}
             />
           ))}

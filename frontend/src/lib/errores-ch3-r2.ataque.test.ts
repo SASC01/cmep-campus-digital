@@ -264,6 +264,8 @@ const INVENTARIO = new Set([
   "sesionEnVivoId",
   // ENVIVO-01c, C-8 (§"Cambios por capa", shared): el prefijo de salaIdSchema de shared/src/envivo.ts; quitarRutaDelMensaje deja texto legible.
   "salaId",
+  // ENVIVO-01d, C-36 (§E-01d.2): el prefijo de grabacionIdSchema de shared/src/envivo.ts; quitarRutaDelMensaje deja texto legible.
+  "grabacionId",
 ])
 const NOMBRE_EN_CAMEL_CASE = /^[a-z][A-Za-z0-9]*:/
 

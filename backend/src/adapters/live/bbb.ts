@@ -4,10 +4,18 @@ import { XMLParser } from "fast-xml-parser"
 
 import type { OpcionesDeEnVivo } from "../../config/envivo.js"
 import type {
+  GrabacionDelProveedor,
+  ProveedorDeGrabaciones,
+} from "../../core/envivo/fuentes-de-grabaciones.js"
+import type {
   AperturaDeSala,
   EstadoDeLaSala,
   ProveedorDeAula,
 } from "../../core/envivo/proveedor.js"
+import {
+  FORMA_DE_ID_DEL_PROVEEDOR,
+  urlDelReproductorValida,
+} from "../../core/envivo/grabaciones.js"
 import { AppError } from "../../core/errores.js"
 
 // BigBlueButton por su API (ENVIVO-01a, D-33). Único importador de fast-xml-parser (DH-15 a).
@@ -29,8 +37,12 @@ export const MS_LIMITE_DE_LLAMADA = 5000
 const MODERADORES_POR_ENCIMA_DEL_CUPO = 3
 
 // getRecordings acepta una lista separada por comas; más de 50 ids en una URL es un error de quien
-// llama (el sondeo de 01d manda bloques de 50).
+// llama (el sondeo de 01d manda bloques de 20, §E-01d.1).
 const MAXIMO_IDS_POR_LLAMADA = 50
+
+// O-06 (ENVIVO-01d): el cuerpo de una respuesta se lee con tope. Una página del sondeo (20 reuniones
+// con unas pocas grabaciones) pesa menos de 1 MiB; por encima de 4 MiB se deja de leer y es 503.
+export const TOPE_DE_RESPUESTA_BYTES = 4 * 1024 * 1024
 
 const MENSAJE_NO_DISPONIBLE =
   "Las clases en vivo no están disponibles en este momento. Inténtalo de nuevo en unos minutos."
@@ -85,8 +97,11 @@ type MotivoDeFallo =
   | "XML ilegible"
   | "XML sin returncode"
   | "parámetro no codificable"
+  | "respuesta demasiado grande"
   | `HTTP ${number}`
-const ID_SIN_SEPARADORES = /^[A-Za-z0-9_.:-]{1,256}$/u
+// La forma de un id del proveedor vive en core/ (T-45): la misma para lo que se pide y lo que se
+// registra.
+const ID_SIN_SEPARADORES = FORMA_DE_ID_DEL_PROVEEDOR
 
 export const envivoNoDisponible = (causa?: string): AppError =>
   new AppError(
@@ -155,15 +170,20 @@ const entero = (valor: unknown): number | null => {
   return Number(crudo.trim())
 }
 
-// createTime viaja en la entrada (N-22): solo se acepta el número de milisegundos que da el proveedor.
+// createTime viaja en la entrada (N-22): solo se acepta el número de milisegundos que da el proveedor,
+// mayor que 0 (O-14: un 0, también con ceros de más, no identifica ninguna apertura).
 const createTimeDe = (valor: unknown): string | null => {
   const crudo = texto(valor)?.trim()
-  return crudo !== undefined && /^\d{1,20}$/u.test(crudo) ? crudo : null
+  return crudo !== undefined && /^\d{1,20}$/u.test(crudo) && /[1-9]/u.test(crudo) ? crudo : null
 }
 
+// ENVIVO-01d (hermano de T-44): un número que no cabe en una fecha (Invalid Date) se lee como sin
+// fecha; si no, el registro fallaría al escribirlo y trabaría todas las corridas del sondeo.
 const fecha = (valor: unknown): Date | null => {
   const milisegundos = entero(valor)
-  return milisegundos === null ? null : new Date(milisegundos)
+  if (milisegundos === null) return null
+  const leida = new Date(milisegundos)
+  return Number.isNaN(leida.getTime()) ? null : leida
 }
 
 const nodo = (valor: unknown): NodoXml | null =>
@@ -258,8 +278,29 @@ const crearCliente = (opciones: OpcionesDeEnVivo, dependencias: DependenciasDeBb
     return envivoNoDisponible(`BigBlueButton ${llamada}: ${motivo}${claveRegistrable(messageKey)}`)
   }
 
+  // O-06: lee el cuerpo por partes y deja de leer (cancela el flujo) en cuanto pasa del tope, sin
+  // guardar lo que llegó de más.
+  const leerConTope = async (llamada: string, respuesta: Response): Promise<string> => {
+    if (respuesta.body === null) return ""
+    const flujo = respuesta.body.getReader()
+    const partes: Uint8Array[] = []
+    let total = 0
+    for (;;) {
+      const { done, value } = await flujo.read()
+      if (done) break
+      total += value.byteLength
+      if (total > TOPE_DE_RESPUESTA_BYTES) {
+        await flujo.cancel().catch(() => undefined)
+        throw fallo(llamada, "respuesta demasiado grande")
+      }
+      partes.push(value)
+    }
+    return new TextDecoder().decode(Buffer.concat(partes))
+  }
+
   // Pide y lee el XML. Lanza 503 por red, tiempo, HTTP o XML; un returncode FAILED lo decide quien
-  // llama (notFound de getMeetingInfo no es una falla).
+  // llama (notFound de getMeetingInfo no es una falla). Una respuesta no OK cancela su cuerpo sin
+  // leerlo (O-06).
   const pedir = async (llamada: string, url: string): Promise<RespuestaDeBbb> => {
     let cuerpo: string
     try {
@@ -268,8 +309,11 @@ const crearCliente = (opciones: OpcionesDeEnVivo, dependencias: DependenciasDeBb
         redirect: "error",
         signal: limiteDeTiempo(MS_LIMITE_DE_LLAMADA),
       })
-      if (!respuesta.ok) throw fallo(llamada, `HTTP ${respuesta.status}`)
-      cuerpo = await respuesta.text()
+      if (!respuesta.ok) {
+        await respuesta.body?.cancel().catch(() => undefined)
+        throw fallo(llamada, `HTTP ${respuesta.status}`)
+      }
+      cuerpo = await leerConTope(llamada, respuesta)
     } catch (error) {
       if (error instanceof AppError) throw error
       throw fallo(llamada, "sin respuesta")
@@ -306,7 +350,10 @@ export const crearProveedorBbb = (
   const cliente = crearCliente(opciones, dependencias)
 
   return {
-    abrirSala: async ({ meetingId, nombre, cupo }): Promise<AperturaDeSala> => {
+    abrirSala: async ({ meetingId, nombre, cupo, urlDeSalida }): Promise<AperturaDeSala> => {
+      // ENVIVO-01d2a (DH-58 a): logoutURL va al final y solo si llega, así la consulta sin ella es la
+      // de antes, byte por byte.
+      const salida: Parametros = urlDeSalida === undefined ? [] : [["logoutURL", urlDeSalida]]
       const respuesta = cliente.exigirExito(
         "create",
         await cliente.llamar("create", [
@@ -320,6 +367,7 @@ export const crearProveedorBbb = (
           ["muteOnStart", "true"],
           ["webcamsOnlyForModerator", "true"],
           ["maxParticipants", String(cupo + MODERADORES_POR_ENCIMA_DEL_CUPO)],
+          ...salida,
         ]),
       )
       // Un duplicateWarning es SUCCESS: el aula ya existía y la respuesta trae su createTime.
@@ -387,8 +435,75 @@ const grabacionDe = (grabacion: NodoXml): GrabacionListada[] => {
   ]
 }
 
+type ClienteBbb = ReturnType<typeof crearCliente>
+
+// La lectura de getRecordings (VIVO-1A09), una sola para el script y para el puerto de 01d (D-1).
+const leerGrabaciones = async (
+  cliente: ClienteBbb,
+  filtro: FiltroDeGrabaciones,
+): Promise<GrabacionListada[]> => {
+  const parametros: Array<readonly [string, string]> = []
+  if (filtro.recordIds !== undefined) parametros.push(["recordID", exigirIds(filtro.recordIds)])
+  if (filtro.meetingIds !== undefined) {
+    parametros.push(["meetingID", exigirIds(filtro.meetingIds)])
+  }
+  if (parametros.length === 0) throw new Error("getRecordings necesita meetingIds o recordIds.")
+  if (filtro.offset !== undefined) parametros.push(["offset", String(filtro.offset)])
+  if (filtro.limit !== undefined) parametros.push(["limit", String(filtro.limit)])
+
+  const { datos } = cliente.exigirExito(
+    "getRecordings",
+    await cliente.llamar("getRecordings", parametros),
+  )
+  return lista(nodo(datos.recordings)?.recording).flatMap(grabacionDe)
+}
+
+// ENVIVO-01d (§E-01d.1 y .2). El sondeo pregunta por reunión y la reproducción por recordID, con la
+// misma lectura de getRecordings. Solo cuentan las publicadas (una sin publicar la toma una corrida
+// posterior); el resto llega tal cual y lo depura core/ antes de escribir, contando lo que descarta
+// (T-45 y N-01). soloHttps (production): la URL del reproductor debe ser https; si el proveedor da
+// otra cosa, la respuesta no se reconoce (503), nunca se entrega.
+export const crearProveedorDeGrabacionesBbb = (
+  opciones: OpcionesDeEnVivo,
+  dependencias: DependenciasDeBbb,
+  { soloHttps }: { soloHttps: boolean },
+): ProveedorDeGrabaciones => {
+  const cliente = crearCliente(opciones, dependencias)
+
+  return {
+    grabacionesDeReuniones: async (meetingIds): Promise<GrabacionDelProveedor[]> => {
+      if (meetingIds.length === 0) return []
+      const listadas = await leerGrabaciones(cliente, { meetingIds })
+      return listadas.flatMap((grabacion) =>
+        grabacion.estado === "published"
+          ? [
+              {
+                recordId: grabacion.recordId,
+                meetingId: grabacion.meetingId,
+                inicio: grabacion.inicio,
+                fin: grabacion.fin,
+              },
+            ]
+          : [],
+      )
+    },
+
+    reproductorDe: async (recordId): Promise<string | null> => {
+      const listadas = await leerGrabaciones(cliente, { recordIds: [recordId] })
+      const grabacion = listadas.find((listada) => listada.recordId === recordId)
+      const url = grabacion?.formatos.find((formato) => formato.tipo === "presentation")?.url
+      if (url === undefined) return null
+      // T-44: el mismo criterio que la ruta 14 (core/envivo/grabaciones.ts).
+      if (!urlDelReproductorValida(url, { soloHttps })) {
+        throw cliente.fallo("getRecordings", "respuesta no reconocida")
+      }
+      return url
+    },
+  }
+}
+
 // Funciones internas del adaptador para el script de comprobaciones (ENVIVO-01a, §D-1 y §E2.5). No
-// son parte del puerto: el sondeo y el borrado en el proveedor llegan al puerto en 01d.
+// son parte del puerto: el sondeo y la reproducción usan crearProveedorDeGrabacionesBbb (01d).
 export const crearComprobacionesBbb = (
   opciones: OpcionesDeEnVivo,
   dependencias: DependenciasDeBbb,
@@ -408,22 +523,8 @@ export const crearComprobacionesBbb = (
       return { returncode: respuesta.returncode, messageKey: respuesta.messageKey }
     },
 
-    listarGrabaciones: async (filtro: FiltroDeGrabaciones): Promise<GrabacionListada[]> => {
-      const parametros: Array<readonly [string, string]> = []
-      if (filtro.recordIds !== undefined) parametros.push(["recordID", exigirIds(filtro.recordIds)])
-      if (filtro.meetingIds !== undefined) {
-        parametros.push(["meetingID", exigirIds(filtro.meetingIds)])
-      }
-      if (parametros.length === 0) throw new Error("getRecordings necesita meetingIds o recordIds.")
-      if (filtro.offset !== undefined) parametros.push(["offset", String(filtro.offset)])
-      if (filtro.limit !== undefined) parametros.push(["limit", String(filtro.limit)])
-
-      const { datos } = cliente.exigirExito(
-        "getRecordings",
-        await cliente.llamar("getRecordings", parametros),
-      )
-      return lista(nodo(datos.recordings)?.recording).flatMap(grabacionDe)
-    },
+    listarGrabaciones: (filtro: FiltroDeGrabaciones): Promise<GrabacionListada[]> =>
+      leerGrabaciones(cliente, filtro),
 
     // deleteRecordings de un solo recordID: FAILED (notFound) no lanza; lo informa.
     borrarGrabacion: async (

@@ -12,6 +12,8 @@
 
 **Actualización del 2026-11-16:** Aulas en Vivo activó una cuenta de prueba gratuita (cuenta personal del dueño) y entregó **URL y secreto de la API**: el acceso por API queda verificado. Faltan tres comprobaciones con esa cuenta, que son el primer paso del plan de ENVIVO (sección 8). Pasar a la cuenta de pago del colegio será cambiar esos dos datos de configuración.
 
+**Actualización del 2026-11-26:** sección 11 nueva: qué pasa si más adelante se cambia Aulas en Vivo por un servidor BigBlueButton propio (11.1), qué se puede hacer hoy con el reproductor web del proveedor y sus archivos, revisado en el panel y en el reproductor con las grabaciones de la comprobación humana de ENVIVO (11.2), y el requisito nuevo de clases en vivo recurrentes (11.3).
+
 **Propuesta en una línea:** clases en vivo con **BigBlueButton por su API**, contratado con un **proveedor alojado** a nombre del colegio; **Zoom** queda como alternativa y **LiveKit** se descarta.
 
 ## 1. Contexto
@@ -267,6 +269,53 @@ Crea la rama docs/envivo-bigbluebutton desde main y arranca un encargo de docume
 Tráeme el plan con las decisiones para mí antes de editar.
 ```
 
+## 11. Actualización del 2026-11-26: servidor propio, reproductor web y clases recurrentes
+
+### 11.1 Si a mediano o largo plazo se cambia Aulas en Vivo por un servidor BigBlueButton propio
+
+**Para la plataforma el cambio es chico, porque se integró con la API estándar de BigBlueButton** (`adapters/live`):
+
+- **Clases y salas:** cambiar `BBB_URL` y `BBB_SECRET` (y `ENVIVO_CUPO_POR_SALA`). Las rarezas que el adaptador ya tolera del proveedor (el espacio como `+`, la raíz `<root>`) no estorban con un servidor estándar.
+- **Grabaciones en MP4: mejora.** En un servidor propio se instala el formato `video` (paquete `bbb-playback-video`), que junta cámaras, presentación y pantalla compartida en un solo `.mp4` [F8]; los clientes estándar (Greenlight, Moodle) lo muestran junto al formato `presentation`, es decir, sale por `getRecordings` como un formato más [F9]. Se acaba la dependencia de la API propia del proveedor para el MP4: el puerto del MP4 que ya prevé el plan (§E8.9) recibe un segundo adaptador, «BigBlueButton estándar», y el del proveedor se retira.
+- **Lo grabado antes del cambio:** lo que ya esté copiado en nuestro almacenamiento (01d) no se mueve. Lo que solo exista como enlace al reproductor del proveedor (el provisional de §E8.9) **muere con la cuenta**: antes de cancelarla hay que descargar cada MP4 desde el panel o con su API. Por eso conviene que el reproductor provisional dure lo menos posible.
+- **Sin cambios** en clases vinculadas, «Próximas», salas del administrador ni permisos: todo vive en nuestra base.
+
+**Para el colegio el cambio es grande** (requisitos de §6, de BigBlueButton 4.0 [F1]): una máquina **dedicada** solo a BigBlueButton (no comparte con la plataforma), 8 núcleos y 16 GB, 500 GB para grabaciones, **250 Mbit/s simétricos**, IPv4 e IPv6, dominio con TLS y los puertos UDP 16384–32768 abiertos, más TURN si hay alumnos detrás de redes restrictivas. Capacidad orientativa: unas **200 personas a la vez** por servidor, por ejemplo tres sesiones de 50 o seis de 25, mejor si solo el maestro usa cámara y los alumnos entran en «solo escuchar» [F6]. El pico de unos 200 alumnos en un día pesado cabe solo si no son todos a la misma hora; si lo son, hace falta un servidor más grande o dos con Scalelite.
+
+**Costo y trabajo:** una máquina de 8 núcleos dedicados en la nube cuesta hoy del orden de **140 a 250 USD al mes** (Hetzner CCX33 subió en junio de 2026 a unos 138 € o 163 USD [F10]; otros proveedores, más), frente a **119.95 USD** del plan Business de Aulas en Vivo (300 usuarios, 30 salas, 1 TB). A eso se suma el trabajo de alguien que instale, actualice, vigile y respalde: BigBlueButton no se actualiza en su lugar entre versiones mayores (cada versión mayor es un servidor nuevo y migrar las grabaciones) [F1]. **Conclusión:** el servidor propio no ahorra dinero a esta escala; conviene cuando el colegio ya tenga su servidor, su enlace y una persona que lo opere. La plataforma está lista para ese día sin reescribirse.
+
+### 11.2 El reproductor web mientras llega el MP4 por la API (revisado el 2026-11-26)
+
+**Lo que se vio** en el panel (`aulapro.aula.la`, «Grabaciones») y en el reproductor (`player.bmeet.net`), con las dos grabaciones de la comprobación humana de ENVIVO:
+
+1. **Cada grabación tiene tres formatos en el panel:** «Presentación» (el reproductor web), «Video» (`video-0.mp4`, el formato `video` estándar de BigBlueButton) y «Podcast» (`audio.ogg`). El MP4 y el audio son enlaces de `download.bmeet.net` **firmados** (`expires` y `signature`, válidos 15 minutos); la «Presentación» es un enlace **sin firma** y se puede compartir.
+2. **El reproductor carga sus archivos sin firma** desde `player.bmeet.net/seaweedfsx/bbbfiles/recordings/<cuenta>/<año-mes>/presentation/<recordID>/…`: `metadata.xml`, las diapositivas (`svgs/slideN.svg`), el pizarrón, `video/webcams.webm` (audio y cámaras) y, si hubo pantalla compartida, `deskshare/deskshare.webm`.
+3. **La página del reproductor no manda `X-Frame-Options` ni `Content-Security-Policy`:** se puede **incrustar** en la plataforma con un `iframe`.
+4. **El reproductor no tiene botón de descarga.** Con clic derecho sobre el video solo se guarda `webcams.webm` (voz y cámaras), sin diapositivas ni pantalla compartida.
+
+**Respuesta a «¿el administrador puede ver el reproductor de X clase y desde ahí descargarla, o hay que entrar al panel por cada clase?»:**
+
+| Opción | Qué ve el admin | ¿Copia en nuestro sitio? | Costo y riesgo |
+|---|---|---|---|
+| **A. Reproductor provisional** (ya decidido en §E8.9) | Cada grabación en su clase, incrustada o con enlace | **No**: sigue en el proveedor y muere con la cuenta | Bajo; enlace compartible (riesgo R-25 aceptado) |
+| **B. Copia automática del paquete «Presentación»** | Lo mismo, pero servido desde nuestro almacenamiento con el reproductor libre de BigBlueButton (`bbb-playback`) alojado por nosotros | **Sí**, completo (voz, cámaras, pantalla, diapositivas) | Medio: una subentrega más; depende de rutas internas del proveedor **no documentadas** (`seaweedfsx`): hay que preguntarle si lo permite y si son estables. No da MP4 |
+| **C. MP4 por la API nueva del proveedor** (lo planeado, 01d) | MP4 en su clase, descargable desde la plataforma | **Sí**, un solo archivo | Depende de que el proveedor entregue la API (unas 2 semanas, dijo) |
+| **D. Descarga manual en el panel** | — | Sí, pero a mano | Solo como respaldo: una persona baja cada MP4 en 15 minutos de vigencia y lo sube |
+
+**Recomendación:** A **ya** (está en el plan y no espera a nadie), C como destino, y **preguntar al proveedor por B** como respaldo si la API del MP4 se retrasa. D solo en emergencia o antes de cancelar la cuenta. Ninguna opción obliga al administrador a entrar al panel en el día a día.
+
+**Pregunta para el proveedor (agregar al siguiente correo):** «Su reproductor carga los archivos de cada grabación sin firma desde `player.bmeet.net/seaweedfsx/…`. ¿Podemos descargar esos archivos con nuestra cuenta para guardar una copia en nuestro servidor? ¿Esa ruta es estable o puede cambiar sin aviso?»
+
+### 11.3 Requisito nuevo: clases en vivo recurrentes
+
+El dueño aclaró (2026-11-26) que las clases en vivo se programan **por días de la semana y una hora** (por ejemplo, lunes, miércoles y viernes a las 18:00) y que programarlas una por una no sirve. Hoy «Programar clase en vivo» y «Nueva sala» crean **una** sesión. No está en el PRD ni en el plan de ENVIVO: entra como enmienda del plan. Recomendación para el arquitecto:
+
+- **Una serie crea sesiones individuales**, una por fecha (días de la semana, hora, duración, desde y hasta), y cada una conserva todo lo de hoy: su entrada, su aviso de «todavía no inicia», su grabación y su lugar en «Próximas».
+- **Editar o cancelar:** «solo esta» o «esta y las siguientes» (para días festivos y cambios de horario a medio periodo).
+- **Un tope** de fechas por serie (por ejemplo, un periodo escolar o 100 sesiones) y el aviso de cuántas se crearán antes de confirmar.
+- **Quién:** el maestro en su clase y el administrador en sus salas (por decidir si las salas también se repiten).
+- Probablemente pide **migración** (un identificador de serie en `sesiones_en_vivo` y en las salas): carril sensible. No depende del proveedor, así que puede ir antes de las grabaciones.
+
 ## Fuentes
 
 Consultadas el 2026-11-10.
@@ -278,5 +327,10 @@ Consultadas el 2026-11-10.
 - [F5] tl;dv, "Zoom Pricing Explained" (artículo del 2026-06-11 que declara precios verificados contra zoom.us/pricing; fuente secundaria): https://tldv.io/blog/zoom-pricing/
 - [F6] BigBlueButton, "FAQ": https://docs.bigbluebutton.org/support/faq
 - [F7] Aulas en Vivo (AQPhost), planes de BigBlueButton alojado: https://aulasenvivo.com/
+- [F8] BigBlueButton, "Server Customization" (versión 4.0), formatos de grabación y formato `video`: https://docs.bigbluebutton.org/administration/customize/
+- [F9] Lista bigbluebutton-dev, "Can Moodle plugin download recordings?" (2023): con el formato `video` instalado, Moodle muestra los formatos presentación y video: https://groups.google.com/g/bigbluebutton-dev/c/-5vRcFvDdVU
+- [F10] Bitdoze, "Hetzner Cloud Pricing 2026" (precios tras el ajuste de junio de 2026) y Spendark, "Hetzner CCX33" (julio de 2026): https://www.bitdoze.com/hetzner-cloud-cost-optimized-plans/ · https://spendark.com/instances/ccx33/
+
+F8 a F10 y la revisión del panel y del reproductor (§11.2), consultados el 2026-11-26.
 
 **Sin verificar en este documento:** calidad y ubicación de servidores de los proveedores alojados (ninguno se ha probado en una clase); en Aulas en Vivo, la versión de BigBlueButton, el aviso de grabación lista y el MP4 por API (el acceso con URL y secreto sí está verificado desde el 2026-11-16); formatos de grabación disponibles en cada plan; términos de Zoom sobre el uso compartido de licencias; precio de un servidor dedicado para BigBlueButton propio.

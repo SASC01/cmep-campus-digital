@@ -30,3 +30,18 @@ export const perspectivaDeRuta = (pathname: string): Perspectiva => {
 // La ruta base de las secciones de una clase para una perspectiva.
 export const baseDeClase = (perspectiva: Perspectiva, claseId: string): string =>
   `${BASES_POR_PERSPECTIVA[perspectiva]}/${claseId}`
+
+// ENVIVO-01g2b (§E-01g2b.3, C1): el estado de la navegación que lleva a «Grabaciones» de Recursos. Lo
+// pone el enlace de «Clases en vivo» (features/envivo) y lo lee el bloque (features/clases). Va en el
+// estado y no en el hash de la URL: features/auth lee el hash.
+export type EstadoHaciaGrabaciones = { seccion: "grabaciones" }
+
+export const ESTADO_HACIA_GRABACIONES: EstadoHaciaGrabaciones = { seccion: "grabaciones" }
+
+// Cierta solo para un objeto cuyo `seccion` es "grabaciones" (el estado de una navegación es
+// cualquier cosa: null, una cadena u otro objeto).
+export const vaHaciaGrabaciones = (estado: unknown): boolean =>
+  typeof estado === "object" &&
+  estado !== null &&
+  "seccion" in estado &&
+  estado.seccion === "grabaciones"

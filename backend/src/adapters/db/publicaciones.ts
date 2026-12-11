@@ -1,6 +1,15 @@
+import { randomUUID } from "node:crypto"
+
 import type { Rol } from "@campus/shared"
 
 import { puedeBorrar, puedeBorrarTarea, type ParticipanteDeAutoria } from "../../core/autoria.js"
+import { vinculadasSinTomar } from "../../core/envivo/grabaciones.js"
+import {
+  errorPublicacionSinConverger,
+  INTENTOS_AL_PUBLICAR,
+  planDeCopiasDeRecurso,
+  vinculadasQueReciben,
+} from "../../core/envivo/recursos-compartidos.js"
 import { AppError } from "../../core/errores.js"
 import { paginar } from "../../core/paginacion.js"
 import { bloqueEfectivo, puedeBorrarRecurso, type Bloque } from "../../core/recursos.js"
@@ -12,6 +21,7 @@ import {
   type Ejecutor,
   type EjecutorSql,
 } from "./cliente.js"
+import type { Prisma } from "./generated/client.js"
 import { bloquearTemaParaUsar } from "./referencias.js"
 
 // CLASES-c (§D-C2, §D-C3). El muro de una clase: publicaciones y comentarios. Toda consulta por
@@ -114,14 +124,42 @@ const SELECT_COMENTARIO = {
   autor: SELECT_AUTOR,
 } as const
 
-// El id lo genera el handler (N-03): es también el id del trabajo de la cola (el eventId). La
-// publicación, la confirmación de sus archivos (d) y lo que haga alGuardar (encolar el aviso, con el
-// ejecutor SQL de esta misma transacción) confirman juntos o ninguno: si algo lanza, todo se
-// revierte. `archivos` son las filas que el handler ya leyó con buscarArchivosParaConfirmar; el
-// UPDATE repite las condiciones por si algo cambió entre la lectura y la escritura (otra
-// publicación que reclamó el mismo archivo, o el paso de las 24 h): si no confirma todas, 400. Sin
-// archivos (c) no toca la tabla.
-export const crearPublicacion = (
+export interface DatosDeLaPublicacion {
+  id: string
+  claseId: string
+  autorId: string
+  tipo: "anuncio" | "material"
+  titulo: string | null
+  texto: string
+  // TAREAS-01a (§D-2): solo un material lleva tema; el handler pasa null en un anuncio.
+  temaId?: string | null
+  // CLASES-03a (§D-3.1, M-03): el bloque de un material (el handler lo pasa siempre); null en un
+  // anuncio. Opcional para que las llamadas de antes sigan creando, como hoy, sin bloque.
+  bloque?: Bloque | null
+  archivos?: readonly ArchivoDb[]
+}
+
+// ENVIVO-01e2 (§E-01e2.2): las copias que creó la publicación en las vinculadas (sus ids y la clase
+// de cada una) y los ids de los archivos copia. Vacías fuera del camino con copias o sin receptoras.
+export interface CopiasDeLaPublicacion {
+  publicaciones: { id: string; claseId: string }[]
+  archivoIds: string[]
+}
+
+const sinAccesoALaClase = (): AppError =>
+  new AppError("SIN_ACCESO_A_LA_CLASE", "No tienes acceso a esta clase.", 403)
+
+// ENVIVO-01e2 (§E-01e2.2): un intento del camino con copias puede tener que esperar la fila de una
+// vinculada que se está borrando; como el registro de grabaciones.
+const TIMEOUT_DE_LA_PUBLICACION_CON_COPIAS_MS = 15_000
+
+// Lo de siempre: el tema bloqueado antes de usarlo (referencias.ts; uno de otra clase o ya borrado
+// es 404 y no se escribe ni se encola nada), la publicación y la confirmación de sus archivos. El
+// UPDATE repite las condiciones por si algo cambió entre la lectura y la escritura (otra publicación
+// que reclamó el mismo archivo, o el paso de las 24 h): si no confirma todas, 400. Sin archivos (c)
+// no toca la tabla.
+const escribirOriginal = async (
+  tx: Prisma.TransactionClient,
   {
     id,
     claseId,
@@ -132,59 +170,175 @@ export const crearPublicacion = (
     temaId = null,
     bloque = null,
     archivos = [],
-  }: {
-    id: string
-    claseId: string
-    autorId: string
-    tipo: "anuncio" | "material"
-    titulo: string | null
-    texto: string
-    // TAREAS-01a (§D-2): solo un material lleva tema; el handler pasa null en un anuncio.
-    temaId?: string | null
-    // CLASES-03a (§D-3.1, M-03): el bloque de un material (el handler lo pasa siempre); null en un
-    // anuncio. Opcional para que las llamadas de antes sigan creando, como hoy, sin bloque.
-    bloque?: Bloque | null
-    archivos?: readonly ArchivoDb[]
-  },
-  alGuardar: (sql: EjecutorSql) => Promise<void>,
-  ejecutor: Ejecutor = obtenerDb(),
-): Promise<PublicacionDb> =>
-  enTransaccion(ejecutor, async (tx) => {
-    // El tema se bloquea FOR KEY SHARE antes de usarlo (referencias.ts): un tema de otra clase o ya
-    // borrado es 404 y no se escribe ni se encola nada.
-    if (temaId !== null && !(await bloquearTemaParaUsar(tx, { temaId, claseId }))) {
-      throw errorTemaNoEncontrado()
-    }
-    const creada = await tx.publicacion.create({
-      data: { id, claseId, autorId, tipo, titulo, texto, temaId, bloque },
-      select: SELECT_PUBLICACION,
-    })
-    if (archivos.length > 0) {
-      const { count } = await tx.archivo.updateMany({
-        where: {
-          id: { in: archivos.map((archivo) => archivo.id) },
-          claseId,
-          subidoPor: autorId,
-          estado: "pendiente",
-          publicacionId: null,
-          creadoEn: { gt: new Date(Date.now() - VIGENCIA_PENDIENTE_MS) },
-        },
-        data: { estado: "confirmado", publicacionId: id },
-      })
-      if (count !== archivos.length) throw errorArchivoInvalido()
-    }
-    await alGuardar(ejecutorSqlDe(tx))
-    // El autor es quien crea: puede borrar lo suyo (core/autoria.ts).
-    // FORO-01a (§E8.1): el tipo sale del parámetro, ya estrecho; la fila trae el enum completo.
-    return {
-      ...creada,
-      tipo,
-      comentarios: 0,
-      adjuntos: [...archivos],
-      puedeBorrar: puedeBorrar(creada.autor, creada.autor),
-      tarea: null,
-    }
+  }: DatosDeLaPublicacion,
+) => {
+  if (temaId !== null && !(await bloquearTemaParaUsar(tx, { temaId, claseId }))) {
+    throw errorTemaNoEncontrado()
+  }
+  const creada = await tx.publicacion.create({
+    data: { id, claseId, autorId, tipo, titulo, texto, temaId, bloque },
+    select: SELECT_PUBLICACION,
   })
+  if (archivos.length > 0) {
+    const { count } = await tx.archivo.updateMany({
+      where: {
+        id: { in: archivos.map((archivo) => archivo.id) },
+        claseId,
+        subidoPor: autorId,
+        estado: "pendiente",
+        publicacionId: null,
+        creadoEn: { gt: new Date(Date.now() - VIGENCIA_PENDIENTE_MS) },
+      },
+      data: { estado: "confirmado", publicacionId: id },
+    })
+    if (count !== archivos.length) throw errorArchivoInvalido()
+  }
+  // El autor es quien crea: puede borrar lo suyo (core/autoria.ts).
+  // FORO-01a (§E8.1): el tipo sale del parámetro, ya estrecho; la fila trae el enum completo.
+  return {
+    ...creada,
+    tipo,
+    comentarios: 0,
+    adjuntos: [...archivos],
+    puedeBorrar: puedeBorrar(creada.autor, creada.autor),
+    tarea: null,
+  } satisfies PublicacionDb
+}
+
+const leerVinculadasDelOrigen = (tx: Prisma.TransactionClient, origenId: string) =>
+  tx.claseVinculada.findMany({ where: { origenId }, select: { claseId: true } })
+
+// §E-01e2.2, paso 2 (§E-01e2.3 y §E-01e2.T): toma FOR NO KEY UPDATE, en orden de id y en una sola
+// sentencia, el origen y sus vinculadas de la primera lectura, antes de escribir nada. Devuelve las que
+// siguen existiendo con su archivada (tras esperar una fila, la toma ve su versión confirmada; desde
+// ahí nadie la archiva, la restaura ni le cambia el vínculo hasta que esta transacción confirma).
+// T-48: no FOR SHARE, que es compatible con el FOR SHARE de duplicar; así duplicar una vinculada nunca
+// lee una copia que esta publicación confirma después de su comprobación de copias en curso (M-02 de
+// ADMIN-01): o la publicación espera a que duplicar confirme, o duplicar espera y responde 409. Por lo
+// mismo, otra publicación del mismo origen y el registro de grabaciones van en serie con esta. No se
+// llama bloquearClase, que toma una sola clase.
+const tomarClasesParaCopiar = async (
+  tx: Prisma.TransactionClient,
+  claseIds: readonly string[],
+): Promise<Map<string, { archivada: boolean }>> => {
+  const filas = await tx.$queryRaw<{ id: string; archivada: boolean }[]>`
+    SELECT id::text AS id, archivada_en IS NOT NULL AS archivada
+    FROM clases
+    WHERE id = ANY(${[...new Set(claseIds)]}::uuid[])
+    ORDER BY id
+    FOR NO KEY UPDATE`
+  return new Map(filas.map((fila) => [fila.id, { archivada: fila.archivada }]))
+}
+
+// La única marca que atrapa el ciclo del camino con copias: la relectura trajo una vinculada que no
+// se tomó (un vínculo nuevo confirmó en medio). Tomarla ahora rompería el orden de id (§E-01e2.3).
+class ReintentoDeLaPublicacion extends Error {}
+
+// Un intento del camino con copias (§E-01e2.2, pasos 1 a 9). Corre en READ COMMITTED, el nivel de
+// enTransaccion: la relectura, hecha después de la toma, ve lo que confirmó quien llegó antes. Las
+// receptoras salen de la relectura, nunca de la primera lectura (la lección de T-47). Las copias son
+// dos sentencias (un createMany por tabla), sea cual sea el número de receptoras y de adjuntos.
+const intentarConCopias = (
+  datos: DatosDeLaPublicacion,
+  alGuardar: (sql: EjecutorSql, copias: CopiasDeLaPublicacion) => Promise<void>,
+  ejecutor: Ejecutor,
+): Promise<PublicacionDb> =>
+  enTransaccion(
+    ejecutor,
+    async (tx) => {
+      const primera = await leerVinculadasDelOrigen(tx, datos.claseId)
+      const tomadas = await tomarClasesParaCopiar(tx, [
+        datos.claseId,
+        ...primera.map((v) => v.claseId),
+      ])
+      // El origen se borró después del sexto paso: nada se escribe (antes, un 23503 al insertar).
+      if (!tomadas.has(datos.claseId)) throw sinAccesoALaClase()
+      const relectura = await leerVinculadasDelOrigen(tx, datos.claseId)
+      if (vinculadasSinTomar(relectura, new Set(tomadas.keys())).length > 0) {
+        throw new ReintentoDeLaPublicacion()
+      }
+      const receptoras = vinculadasQueReciben(relectura, tomadas)
+
+      const publicacion = await escribirOriginal(tx, datos)
+      const copias: CopiasDeLaPublicacion = { publicaciones: [], archivoIds: [] }
+      if (receptoras.length > 0) {
+        const temaId = datos.temaId ?? null
+        const tema =
+          temaId === null
+            ? null
+            : await tx.tema.findUnique({ where: { id: temaId }, select: { nombre: true } })
+        const temas = await tx.tema.findMany({
+          where: { claseId: { in: receptoras } },
+          select: { id: true, claseId: true, nombre: true },
+        })
+        const archivos =
+          (datos.archivos ?? []).length === 0
+            ? []
+            : await tx.archivo.findMany({
+                where: { publicacionId: datos.id, estado: "confirmado" },
+                select: {
+                  id: true,
+                  nombre: true,
+                  tipo: true,
+                  tamano: true,
+                  subidoPor: true,
+                  creadoEn: true,
+                },
+                orderBy: [{ creadoEn: "asc" }, { id: "asc" }],
+              })
+        const plan = planDeCopiasDeRecurso(
+          {
+            autorId: datos.autorId,
+            titulo: datos.titulo,
+            texto: datos.texto,
+            nombreDelTema: tema?.nombre ?? null,
+            archivos,
+          },
+          receptoras,
+          temas,
+          { ahora: new Date(), generarId: randomUUID },
+        )
+        await tx.publicacion.createMany({ data: plan.publicaciones })
+        if (plan.archivos.length > 0) await tx.archivo.createMany({ data: plan.archivos })
+        copias.publicaciones = plan.publicaciones.map(({ id, claseId }) => ({ id, claseId }))
+        copias.archivoIds = plan.archivos.map(({ id }) => id)
+      }
+      await alGuardar(ejecutorSqlDe(tx), copias)
+      return publicacion
+    },
+    { timeout: TIMEOUT_DE_LA_PUBLICACION_CON_COPIAS_MS },
+  )
+
+// El id lo genera el handler (N-03): es también el id del trabajo de la cola (el eventId). La
+// publicación, la confirmación de sus archivos (d), las copias en las vinculadas (ENVIVO-01e2) y lo
+// que haga alGuardar (encolar los avisos y las copias de objetos, con el ejecutor SQL de esta misma
+// transacción) confirman juntos o ninguno: si algo lanza, todo se revierte. `archivos` son las filas
+// que el handler ya leyó con buscarArchivosParaConfirmar.
+// ENVIVO-01e2 (§E-01e2.2): dos caminos. Un recurso de aprendizaje (material con bloque aprendizaje)
+// va por el camino con copias, tenga o no vinculadas: toma siempre la fila del origen y reintenta, a
+// lo más INTENTOS_AL_PUBLICAR veces; agotado, 500 PUBLICACION_SIN_CONVERGER sin escribir nada. Todo lo
+// demás va por el camino de siempre, con una transacción y las mismas sentencias.
+export const crearPublicacion = async (
+  datos: DatosDeLaPublicacion,
+  alGuardar: (sql: EjecutorSql, copias: CopiasDeLaPublicacion) => Promise<void>,
+  ejecutor: Ejecutor = obtenerDb(),
+): Promise<PublicacionDb> => {
+  if (datos.tipo !== "material" || datos.bloque !== "aprendizaje") {
+    return enTransaccion(ejecutor, async (tx) => {
+      const publicacion = await escribirOriginal(tx, datos)
+      await alGuardar(ejecutorSqlDe(tx), { publicaciones: [], archivoIds: [] })
+      return publicacion
+    })
+  }
+  for (let intento = 1; intento <= INTENTOS_AL_PUBLICAR; intento += 1) {
+    try {
+      return await intentarConCopias(datos, alGuardar, ejecutor)
+    } catch (error) {
+      if (!(error instanceof ReintentoDeLaPublicacion)) throw error
+    }
+  }
+  throw errorPublicacionSinConverger()
+}
 
 // Más reciente primero. Cursor de Prisma sobre la PK (el orden es creado_en DESC, id DESC, que
 // sigue el índice de la clase). El conteo de comentarios sale de una sola consulta agrupada para

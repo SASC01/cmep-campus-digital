@@ -262,6 +262,14 @@ const crearServidor = (rol: Rol) => {
         siguienteCursor: r.siguiente,
       })
     }
+    // ENVIVO-01g2 (§E-01g2.3): «Recursos» pide además las grabaciones de la clase (ruta 13); el doble responde la lista vacía.
+    if (url.pathname === `${API}/grabaciones` && metodo === "GET") {
+      return respuestaJson(200, {
+        grabaciones: [],
+        siguienteCursor: null,
+        siguienteCursorGrabadaEn: null,
+      })
+    }
     const delRecurso = /^\/api\/clases\/[^/]+\/recursos\/([^/]+)$/.exec(url.pathname)
     if (delRecurso !== null) {
       const encontrado = estado.recursos.find(({ id }) => id === delRecurso[1])

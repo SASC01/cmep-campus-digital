@@ -244,6 +244,30 @@ describe("VIVO-1C04 y VIVO-1C30: editar una sala", () => {
     expect((await trabajosDeSesion(sala.id)).map((t) => t.state)).toEqual(["created"])
   })
 
+  it("N58-01: editar una sala invitando a la administración, sola o junto a una persona válida ⇒ 400 VALIDACION «Hay una clase o una persona que ya no se puede invitar.» sin escribir", async () => {
+    const e = await escenario()
+    const sala = await crearPorLaApi(e, salaValida({ claseIds: [e.claseId] }))
+    const casos = [
+      { usuarioIds: [e.adminId] },
+      { claseIds: [e.claseId], usuarioIds: [e.directa.id, e.adminId] },
+    ]
+    for (const invitados of casos) {
+      const respuesta = await editar(e, sala.id, {
+        ...salaValida(invitados),
+        titulo: `No se edita ${randomUUID()}`,
+        version: 0,
+      })
+      expect(respuesta.statusCode, `${JSON.stringify(invitados)}: ${respuesta.body}`).toBe(400)
+      expect(codigoDe(respuesta)).toBe("VALIDACION")
+      expect(mensajeDe(respuesta)).toBe(TEXTOS.invitados)
+      expect(await leerInvitacionesDb(sala.id)).toEqual([{ claseId: e.claseId, usuarioId: null }])
+      const fila = await leerSesionDb(sala.id)
+      expect(fila?.version).toBe(0)
+      expect(fila?.titulo).toBe(sala.titulo)
+      expect((await trabajosDeSesion(sala.id)).map((t) => t.state)).toEqual(["created"])
+    }
+  })
+
   it("VIVO-1C04c y VIVO-1C30: otra versión ⇒ 409 SESION_MODIFICADA; abierta ⇒ 409 SESION_YA_INICIADA, con los textos de la sala y sin escribir", async () => {
     const e = await escenario()
     const sala = await crearPorLaApi(e, salaValida({ claseIds: [e.claseId] }))

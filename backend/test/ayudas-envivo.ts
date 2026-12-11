@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from "node:crypto"
 import { errorApiSchema } from "@campus/shared"
 import type { FastifyInstance, InjectOptions, LightMyRequestResponse } from "fastify"
 
-import { obtenerDb } from "../src/adapters/db/cliente.js"
+import { obtenerDb, type Ejecutor } from "../src/adapters/db/cliente.js"
 import { construirApp } from "../src/app.js"
 import { cargarEnv, type Env } from "../src/config/env.js"
 import { COLA_CLASE_POR_COMENZAR } from "../src/core/eventos/envivo.js"
@@ -248,22 +248,24 @@ export interface OpcionesSalaDePrueba {
   usuarioIds?: readonly string[]
 }
 
-export const crearSalaDePrueba = async (
-  registro: string[],
-  {
-    creadoPor,
-    titulo = "Sala de prueba",
-    inicio = new Date(Date.now() + 2 * HORA_MS),
-    duracionMinutos = 60,
-    abiertaEn = null,
-    trabajoId = null,
-    version = 0,
-    claseIds = [],
-    usuarioIds = [],
-  }: OpcionesSalaDePrueba,
-): Promise<{ id: string; meetingId: string }> => {
+type DatosDeSesionEnVivo = Parameters<
+  ReturnType<typeof obtenerDb>["sesionEnVivo"]["create"]
+>[0]["data"]
+
+const datosDeSalaDePrueba = ({
+  creadoPor,
+  titulo = "Sala de prueba",
+  inicio = new Date(Date.now() + 2 * HORA_MS),
+  duracionMinutos = 60,
+  abiertaEn = null,
+  trabajoId = null,
+  version = 0,
+  claseIds = [],
+  usuarioIds = [],
+}: OpcionesSalaDePrueba): { data: DatosDeSesionEnVivo; meetingId: string } => {
   const meetingId = randomBytes(16).toString("base64url")
-  const { id } = await obtenerDb().sesionEnVivo.create({
+  return {
+    meetingId,
     data: {
       claseId: null,
       creadoPor,
@@ -282,10 +284,60 @@ export const crearSalaDePrueba = async (
         ],
       },
     },
-    select: { id: true },
-  })
+  }
+}
+
+// N-58: una sala confirmada que invita a la administración la ve la lista de salas de cualquier otro
+// archivo que corra a la vez, y esa lista responde 500 (comoRolDeInvitado no admite al admin). Por eso
+// esta ayuda la rechaza antes de escribir; la única forma de invitar al admin es conSalaQueSeRevierte.
+export const crearSalaDePrueba = async (
+  registro: string[],
+  opciones: OpcionesSalaDePrueba,
+): Promise<{ id: string; meetingId: string }> => {
+  const usuarioIds = opciones.usuarioIds ?? []
+  if (usuarioIds.length > 0) {
+    const admins = await obtenerDb().usuario.count({
+      where: { id: { in: [...usuarioIds] }, rol: "admin" },
+    })
+    if (admins > 0) {
+      throw new Error(
+        "crearSalaDePrueba (N-58): una sala confirmada no invita a la administración; la lista de salas de otro archivo la leería y respondería 500. Usa conSalaQueSeRevierte.",
+      )
+    }
+  }
+  const { data, meetingId } = datosDeSalaDePrueba(opciones)
+  const { id } = await obtenerDb().sesionEnVivo.create({ data, select: { id: true } })
   registro.push(id)
   return { id, meetingId }
+}
+
+// N-58: crea la sala (con cualquier invitado, también la administración) dentro de una transacción que
+// nunca se confirma: corre `leer` con esa transacción y revierte. Otra conexión nunca ve la sala, así
+// que la lista de salas de otros archivos no la lee. El valor de `leer` viaja en el error que revierte
+// (una clase de cada llamada), y el catch solo traga ese error; cualquier otro se propaga.
+export const conSalaQueSeRevierte = async <T>(
+  opciones: OpcionesSalaDePrueba,
+  leer: (tx: Ejecutor, sala: { id: string; meetingId: string }) => Promise<T>,
+): Promise<T> => {
+  class Revertida extends Error {
+    constructor(readonly valor: T) {
+      super("revertir (N-58)")
+    }
+  }
+  return obtenerDb()
+    .$transaction(
+      async (tx): Promise<never> => {
+        const { data, meetingId } = datosDeSalaDePrueba(opciones)
+        const { id } = await tx.sesionEnVivo.create({ data, select: { id: true } })
+        const sala = { id, meetingId }
+        throw new Revertida(await leer(tx, sala))
+      },
+      { timeout: 10_000, maxWait: 5_000 },
+    )
+    .catch((error: unknown) => {
+      if (error instanceof Revertida) return error.valor
+      throw error
+    })
 }
 
 export const borrarSalasDePrueba = async (ids: readonly string[]): Promise<void> => {

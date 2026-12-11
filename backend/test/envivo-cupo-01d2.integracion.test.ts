@@ -4,7 +4,10 @@ import type { FastifyInstance, LightMyRequestResponse } from "fastify"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import { obtenerDb } from "../src/adapters/db/cliente.js"
-import { sentenciaParaContarGrupoDeLaSala } from "../src/adapters/db/proximas.js"
+import {
+  contarGrupoDeLaSala,
+  sentenciaParaContarGrupoDeLaSala,
+} from "../src/adapters/db/proximas.js"
 import { construirApp } from "../src/app.js"
 import { cargarEnv } from "../src/config/env.js"
 import { urlDeSalidaDelAula } from "../src/config/envivo.js"
@@ -24,6 +27,7 @@ import {
 import {
   borrarSalasDePrueba,
   codigoDe,
+  conSalaQueSeRevierte,
   construirAppDeEnVivo,
   crearSalaDePrueba,
   crearSesionDePrueba,
@@ -251,7 +255,7 @@ describe("VIVO-1D2A-02: el cupo de una clase en vivo", () => {
 })
 
 describe("VIVO-1D2A-03: el cupo de una sala", () => {
-  it("VIVO-1D2A-03: cuenta una vez a la invitada directa que es alumna de una clase invitada, a los maestros de la clase invitada y no a la administración, a los alumnos de una clase invitada archivada ni a las cuentas dadas de baja; el doble recibe ese cupo (el grupo de 3 más 3 lugares; DH-60 a) y la entrada del invitado decide con él", async () => {
+  it("VIVO-1D2A-03: cuenta una vez a la invitada directa que es alumna de una clase invitada, a los maestros de la clase invitada y no a los alumnos de una clase invitada archivada ni a las cuentas dadas de baja; el doble recibe ese cupo (el grupo de 3 más 3 lugares; DH-60 a) y la entrada del invitado decide con él", async () => {
     const d = obtenerDoble()
     reiniciar(d)
     const adminId = await idDelAdmin()
@@ -278,11 +282,12 @@ describe("VIVO-1D2A-03: el cupo de una sala", () => {
       data: { activa: false, archivadaEn: new Date() },
       select: { id: true },
     })
+    // N-58: la administración invitada la vigila N58-02, sin confirmar.
     const sala = await crearSalaDePrueba(idsSalas, {
       creadoPor: adminId,
       titulo: "Sala con cupo",
       claseIds: [clase.id, archivada.id],
-      usuarioIds: [directa, bajaDirecta, adminId],
+      usuarioIds: [directa, bajaDirecta],
     })
     // El grupo: la directa (una vez), la otra alumna y la maestra de la clase invitada.
     const total = await obtenerDb().$queryRaw<{ total: number }[]>(
@@ -678,5 +683,53 @@ describe("VIVO-1D2A-08: la URL de salida en la apertura", () => {
     expect(aperturas(dobleConSalida).map((l) => l.datos.urlDeSalida)).toEqual([esperada, esperada])
     expect(aperturas(d)).toHaveLength(2)
     for (const apertura of aperturas(d)) expect("urlDeSalida" in apertura.datos).toBe(false)
+  })
+})
+
+describe("N58: la sala que invita a la administración nunca se confirma", () => {
+  it("N58-02: con la administración invitada en una sala que se revierte, el grupo no la cuenta; otra conexión no ve la sala mientras vive y no queda nada al terminar", async () => {
+    const adminId = await idDelAdmin()
+    const [alumno] = await cuentasDePrueba(1)
+    if (alumno === undefined) throw new Error("Precondición: el alumno")
+    const dentro = await conSalaQueSeRevierte(
+      { creadoPor: adminId, titulo: `N58-02 ${randomUUID()}`, usuarioIds: [alumno, adminId] },
+      async (tx, sala) => ({
+        sesionId: sala.id,
+        adminInvitado: await tx.invitacionDeSala.count({
+          where: { sesionId: sala.id, usuarioId: adminId },
+        }),
+        grupo: await contarGrupoDeLaSala(sala.id, tx),
+        vistaDeOtraConexion: await obtenerDb().sesionEnVivo.count({ where: { id: sala.id } }),
+      }),
+    )
+    expect(dentro.adminInvitado, "el dato existe dentro de la transacción").toBe(1)
+    expect(dentro.grupo, "el grupo no cuenta a la administración").toBe(1)
+    expect(dentro.vistaDeOtraConexion, "otra conexión no ve la sala").toBe(0)
+    expect(await obtenerDb().sesionEnVivo.count({ where: { id: dentro.sesionId } })).toBe(0)
+    expect(await obtenerDb().invitacionDeSala.count({ where: { sesionId: dentro.sesionId } })).toBe(
+      0,
+    )
+  })
+
+  it("N58-03: crearSalaDePrueba rechaza a la administración en usuarioIds sin escribir ni registrar", async () => {
+    const adminId = await idDelAdmin()
+    const [alumno] = await cuentasDePrueba(1)
+    if (alumno === undefined) throw new Error("Precondición: el alumno")
+    const titulo = `N58-03 ${randomUUID()}`
+    const registradas = idsSalas.length
+    await expect(
+      crearSalaDePrueba(idsSalas, { creadoPor: adminId, titulo, usuarioIds: [alumno, adminId] }),
+    ).rejects.toThrow(/N-58/)
+    expect(await obtenerDb().sesionEnVivo.count({ where: { titulo } })).toBe(0)
+    expect(idsSalas.length).toBe(registradas)
+  })
+
+  it("N58-04: conSalaQueSeRevierte propaga un error de leer que no es el suyo y no deja la sala", async () => {
+    const adminId = await idDelAdmin()
+    const titulo = `N58-04 ${randomUUID()}`
+    await expect(
+      conSalaQueSeRevierte({ creadoPor: adminId, titulo }, () => Promise.reject(new Error("otro"))),
+    ).rejects.toThrow("otro")
+    expect(await obtenerDb().sesionEnVivo.count({ where: { titulo } })).toBe(0)
   })
 })

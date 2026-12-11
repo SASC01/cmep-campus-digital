@@ -321,7 +321,8 @@ describe("ATQ-1D2A-05: los bordes del grupo (punto 1)", () => {
   })
 
   // ENVIVO-01d2a ronda 1 bis (C-56, §E-01d2.T; DH-60 a): el grupo es 3 y el cupo, 3 + 3 = 6.
-  it("ATQ-1D2A-05c: en una sala, la misma alumna por invitación directa y por dos clases cuenta una vez; la maestra de dos clases invitadas e invitada directa, una vez; la administración invitada, el maestro dado de baja y la clase archivada, nada; el restringido invitado cuenta", async () => {
+  // N-58 (C-1): sin la administración invitada, que una sala confirmada mostraba a la lista de salas de otros archivos (500); la vigila N58-02 (envivo-cupo-01d2), en una transacción que se revierte.
+  it("ATQ-1D2A-05c: en una sala, la misma alumna por invitación directa y por dos clases cuenta una vez; la maestra de dos clases invitadas e invitada directa, una vez; el maestro dado de baja y la clase archivada, nada; el restringido invitado cuenta", async () => {
     const d = reiniciar()
     const adminId = await idDelAdmin()
     const maestra = await maestro()
@@ -341,7 +342,7 @@ describe("ATQ-1D2A-05: los bordes del grupo (punto 1)", () => {
     const sala = await crearSalaDePrueba(idsSalas, {
       creadoPor: adminId,
       claseIds: [x.id, y.id, z.id],
-      usuarioIds: [repetida.id, maestra.id, adminId, restringido.id],
+      usuarioIds: [repetida.id, maestra.id, restringido.id],
     })
     const abrir = await entrarSala(sala.id, await tokenDelAdminDePrueba())
     expect(abrir.statusCode, abrir.body).toBe(200)

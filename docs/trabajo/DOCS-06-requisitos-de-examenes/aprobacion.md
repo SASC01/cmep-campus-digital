@@ -56,3 +56,8 @@ El orquestador presentó al humano, una sola vez, las 17 DH del Grupo A y el cue
 - **Huellas al cierre:** `plan.md`, 759 líneas, `26b3b008eca71389d20e69f6fa8689356e2e170f71ceb534e7d55b2db28d56f4`; `preguntas-para-el-cliente.md`, 148 líneas, `3dd764388101e82477a602df3a073bc6e1d440c1534ba09faa433c17daad3a83`; `revision.md`, 445 líneas, `476409166bd4f54233c40a60fdbe28ab8ac4c0b9438dfddf380a5dac02a98bc6`; `docs/PRD.md`, 469 líneas, `f7ae329c4899aa7f55b346e8bcf3ea75bbf28a6a2797b24f664b19086be91051`; `docs/ARCHITECTURE.md`, `2f68ac2c8af9c1cabe816cd5a9afcce0bb6be9fcce580ca91e72eb1c54e3188f`; `docs/ARCHITECTURE-ESSENTIALS.md`, `880c885ddd1b0b43b9818862eb39c3d2e6c86991886a955443eadf938ea26ba4`.
 - **`docs/ESTADO.md` al cierre** (encabezado, sección 2, las decisiones 2 y 3 de 2b con las notas para el plan de EXAMENES, y la sección 4; script de anclas únicas con copia previa): 1378 líneas, SHA-256 `34a2671d9ecf5f680e1a093c03b4357669df54a6062e675c7c5f964b5fa07e36`.
 - **Pendiente:** el commit del humano (uno solo, solo documentos), el PR y el envío del cuestionario al colegio. Sigue EXAMENES; la pregunta 1 del cuestionario detiene su modelo de datos.
+
+## Commit de DOCS-06 (2026-12-10)
+- El humano hizo el commit: `f521182` (`f521182016e26ab44b58834b7e667ed2602a225f`), «docs(examenes): DOCS-06, requisitos de exámenes en PRD §4.8 y cuestionario para el colegio», 10 archivos, sobre `4a9cefc`. Leído por el orquestador con `git log`; `docs/trabajo/DEPLOY-investigacion-vps.md` quedó fuera.
+- `docs/ESTADO.md` con el hash (tres anclas únicas; copia previa en el scratchpad): 1378 líneas, SHA-256 `195904639383a84732bedc5c5fe3490e21558e4da9924caf2b1d014ea8589383`.
+- Pendiente: el commit de este registro, el PR y el envío del cuestionario al colegio.

@@ -13,5 +13,6 @@ coverage/
 .DS_Store
 Thumbs.db
 .codex/
+.agents/
 *.dump
 *.sql.gz
